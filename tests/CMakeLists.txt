@@ -57,7 +57,8 @@ add_executable(utests
     unit_test/graph_model_test.cpp
     unit_test/tree_model_test.cpp
     unit_test/search_context_model_test.cpp
-    unit_test/search_reference_test.cpp)
+    unit_test/search_reference_test.cpp
+    unit_test/search_variants_test.cpp)
 target_link_libraries(utests PRIVATE gtest gmock gtest_main graph)
 # tests/support holds reference implementations shared by the tests
 target_include_directories(utests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
