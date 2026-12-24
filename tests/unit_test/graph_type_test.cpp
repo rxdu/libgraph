@@ -17,6 +17,8 @@
 
 using namespace xmotion;
 
+namespace {
+
 struct TestState {
   TestState(uint64_t id) : id_(id){};
 
@@ -138,3 +140,5 @@ TEST_F(GraphTypeTest, SharedPointerType) {
   ASSERT_EQ(graph.GetTotalEdgeNumber(), 20)
       << "Failed to add vertices to pointer-type graph ";
 }
+
+}  // namespace

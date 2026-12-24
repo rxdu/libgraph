@@ -20,6 +20,8 @@
 
 using namespace xmotion;
 
+namespace {
+
 // Test state with coordinates
 struct Point {
     int x, y;
@@ -340,3 +342,5 @@ TEST_F(ProductionFeaturesTest, NodesExpandedInResult) {
     EXPECT_GT(result.nodes_expanded, 0u);
     EXPECT_EQ(result.nodes_expanded, context.GetNodesExpanded());
 }
+
+}  // namespace

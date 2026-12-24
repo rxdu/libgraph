@@ -21,6 +21,8 @@
 
 using namespace xmotion;
 
+namespace {
+
 // Test custom cost types
 struct Priority {
     int level;
@@ -68,6 +70,8 @@ struct TupleCost {
     }
 };
 
+}  // namespace
+
 // CostTraits specializations
 namespace xmotion {
 
@@ -82,6 +86,8 @@ struct CostTraits<TupleCost> {
 };
 
 } // namespace xmotion
+
+namespace {
 
 // Test state
 struct SimpleNode {
@@ -351,3 +357,5 @@ TEST_F(GenericCostFrameworkTest, EdgeCasesAndErrorConditions) {
     EXPECT_EQ(default_cost.level, std::numeric_limits<int>::max());
     EXPECT_EQ(default_cost.weight, std::numeric_limits<double>::max());
 }
+
+}  // namespace

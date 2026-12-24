@@ -14,6 +14,8 @@
 
 using namespace xmotion;
 
+namespace {
+
 struct MapTestElement {
   MapTestElement() = default;
   MapTestElement(int64_t _id, double _value) : id(_id), value(_value) {}
@@ -134,3 +136,5 @@ TEST(DynamicPriorityQueueMapTest, StressTest) {
     last_value = elem.value;
   }
 }
+
+}  // namespace

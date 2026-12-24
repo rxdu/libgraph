@@ -16,19 +16,6 @@
 
 #include "gtest/gtest.h"
 
-// Detect if running under ThreadSanitizer
-// Tests that intentionally trigger races should be skipped under TSAN
-#if defined(__SANITIZE_THREAD__)
-  #define RUNNING_UNDER_TSAN 1
-#elif defined(__has_feature)
-  #if __has_feature(thread_sanitizer)
-    #define RUNNING_UNDER_TSAN 1
-  #endif
-#endif
-#ifndef RUNNING_UNDER_TSAN
-  #define RUNNING_UNDER_TSAN 0
-#endif
-
 #include "graph/graph.hpp"
 #include "graph/tree.hpp"
 #include "graph/search/astar.hpp"
@@ -36,6 +23,15 @@
 #include "graph/search/search_context.hpp"
 
 using namespace xmotion;
+
+namespace {
+
+// A different fixed seed for each caller, so that a failure can be run again
+// with the same inputs.
+unsigned NextSeed() {
+  static std::atomic<unsigned> next(1);
+  return next.fetch_add(1);
+}
 
 // Thread-safe test state with atomic counter
 class ThreadSafeState {
@@ -107,8 +103,7 @@ TEST_F(ThreadSafetyTest, ConcurrentVertexReads) {
   
   auto read_operation = [&]() {
     try {
-      std::random_device rd;
-      std::mt19937 gen(rd());
+      std::mt19937 gen(NextSeed());
       std::uniform_int_distribution<> dis(0, VERTEX_COUNT - 1);
       
       for (int i = 0; i < 100; ++i) {
@@ -208,160 +203,6 @@ TEST_F(ThreadSafetyTest, ConcurrentIteratorTraversal) {
     << "Incorrect vertex count during concurrent iteration";
 }
 
-// ===== CONCURRENT WRITE OPERATIONS =====
-
-TEST_F(ThreadSafetyTest, DISABLED_ConcurrentVertexAdditions) {
-  Graph<ThreadSafeState> graph;
-  std::atomic<int> base_id(0);
-  std::atomic<bool> error_occurred(false);
-  
-  auto write_operation = [&]() {
-    try {
-      for (int i = 0; i < 25; ++i) {
-        int id = base_id.fetch_add(1);
-        graph.AddVertex(ThreadSafeState(id));
-        ThreadSafeState::operation_count++;
-      }
-    } catch (...) {
-      error_occurred = true;
-    }
-  };
-  
-  // WARNING: This test demonstrates that the current implementation
-  // is NOT thread-safe for concurrent writes
-  DetectDataRace(write_operation, 4);
-  
-  // The graph may have inconsistent state after concurrent writes
-  // This test documents the current behavior
-  int vertex_count = graph.GetTotalVertexNumber();
-  
-  // Due to race conditions, vertex count may not be exactly 100
-  // Some vertices might be lost or duplicated
-  std::cout << "Note: Graph has " << vertex_count 
-            << " vertices after 100 concurrent additions (expected 100)" << std::endl;
-  
-  // Document that concurrent writes are unsafe
-  EXPECT_TRUE(true) << "Concurrent writes are currently NOT thread-safe";
-}
-
-TEST_F(ThreadSafetyTest, ConcurrentEdgeAdditions) {
-  // This test intentionally triggers race conditions to document unsafe patterns
-  // Skip under TSAN since it will detect the intentional races and abort
-  if (RUNNING_UNDER_TSAN) {
-    GTEST_SKIP() << "Skipping intentional race test under ThreadSanitizer";
-  }
-
-  Graph<ThreadSafeState> graph;
-
-  // Pre-create vertices
-  const int VERTEX_COUNT = 20;
-  for (int i = 0; i < VERTEX_COUNT; ++i) {
-    graph.AddVertex(ThreadSafeState(i));
-  }
-  
-  std::atomic<bool> error_occurred(false);
-  std::atomic<int> edges_added(0);
-  
-  auto write_operation = [&]() {
-    try {
-      std::random_device rd;
-      std::mt19937 gen(rd());
-      std::uniform_int_distribution<> dis(0, VERTEX_COUNT - 1);
-      
-      for (int i = 0; i < 20; ++i) {
-        int src = dis(gen);
-        int dst = dis(gen);
-        graph.AddEdge(ThreadSafeState(src), ThreadSafeState(dst), 1.0);
-        edges_added++;
-      }
-    } catch (...) {
-      error_occurred = true;
-    }
-  };
-  
-  // WARNING: This test demonstrates race conditions in edge addition
-  DetectDataRace(write_operation, 4);
-  
-  int edge_count = graph.GetTotalEdgeNumber();
-  
-  // Due to race conditions, edge count may vary
-  std::cout << "Note: Graph has " << edge_count 
-            << " edges after " << edges_added 
-            << " concurrent additions" << std::endl;
-  
-  EXPECT_TRUE(true) << "Concurrent edge additions are currently NOT thread-safe";
-}
-
-// ===== MIXED READ/WRITE OPERATIONS =====
-
-TEST_F(ThreadSafetyTest, MixedReadWriteOperations) {
-  // This test intentionally triggers race conditions to document unsafe patterns
-  // Skip under TSAN since it will detect the intentional races and abort
-  if (RUNNING_UNDER_TSAN) {
-    GTEST_SKIP() << "Skipping intentional race test under ThreadSanitizer";
-  }
-
-  Graph<ThreadSafeState> graph;
-
-  // Pre-populate with some vertices
-  for (int i = 0; i < 50; ++i) {
-    graph.AddVertex(ThreadSafeState(i));
-  }
-  
-  std::atomic<bool> stop_flag(false);
-  std::atomic<int> read_count(0);
-  std::atomic<int> write_count(0);
-  std::atomic<bool> error_occurred(false);
-  
-  // Reader threads
-  auto reader = [&]() {
-    try {
-      while (!stop_flag) {
-        for (auto it = graph.vertex_begin(); it != graph.vertex_end(); ++it) {
-          read_count++;
-        }
-        auto edges = graph.GetAllEdges();
-        read_count += edges.size();
-      }
-    } catch (...) {
-      error_occurred = true;
-    }
-  };
-  
-  // Writer thread
-  auto writer = [&]() {
-    try {
-      for (int i = 50; i < 100; ++i) {
-        graph.AddVertex(ThreadSafeState(i));
-        write_count++;
-        std::this_thread::sleep_for(std::chrono::milliseconds(1));
-      }
-      stop_flag = true;
-    } catch (...) {
-      error_occurred = true;
-      stop_flag = true;
-    }
-  };
-  
-  // Start readers and writer
-  std::vector<std::thread> threads;
-  for (int i = 0; i < 3; ++i) {
-    threads.emplace_back(reader);
-  }
-  threads.emplace_back(writer);
-  
-  // Join all threads
-  for (auto& t : threads) {
-    t.join();
-  }
-  
-  std::cout << "Note: " << read_count << " reads and " 
-            << write_count << " writes performed" << std::endl;
-  
-  // This test documents that mixed operations can cause issues
-  EXPECT_TRUE(true) << "Mixed read/write operations may cause race conditions";
-}
-
 // ===== SEARCH ALGORITHM THREAD SAFETY =====
 
 TEST_F(ThreadSafetyTest, ConcurrentDijkstraSearches) {
@@ -452,77 +293,6 @@ TEST_F(ThreadSafetyTest, ConcurrentAStarSearches) {
   EXPECT_EQ(successful_searches, 20) << "Not all A* searches found a path";
 }
 
-// ===== ITERATOR INVALIDATION TESTS =====
-
-TEST_F(ThreadSafetyTest, IteratorInvalidationDuringModification) {
-  Graph<ThreadSafeState> graph;
-  
-  // Pre-populate graph
-  for (int i = 0; i < 100; ++i) {
-    graph.AddVertex(ThreadSafeState(i));
-  }
-  
-  std::atomic<bool> modification_started(false);
-  std::atomic<bool> iterator_invalid(false);
-  std::atomic<bool> error_occurred(false);
-  
-  // Thread that iterates
-  auto iterator_thread = [&]() {
-    try {
-      auto it = graph.vertex_begin();
-      auto initial_vertex_id = it->vertex_id;
-      
-      // Wait for modification to start
-      while (!modification_started) {
-        std::this_thread::yield();
-      }
-      
-      // Try to use iterator after modification
-      if (it != graph.vertex_end()) {
-        // Iterator may be invalid here
-        try {
-          auto id = it->vertex_id;
-          if (id != initial_vertex_id) {
-            iterator_invalid = true;
-          }
-        } catch (...) {
-          iterator_invalid = true;
-        }
-      }
-    } catch (...) {
-      error_occurred = true;
-    }
-  };
-  
-  // Thread that modifies
-  auto modifier_thread = [&]() {
-    try {
-      std::this_thread::sleep_for(std::chrono::milliseconds(10));
-      modification_started = true;
-      
-      // Remove some vertices
-      for (int i = 0; i < 10; ++i) {
-        graph.RemoveVertex(ThreadSafeState(i));
-      }
-    } catch (...) {
-      error_occurred = true;
-    }
-  };
-  
-  std::thread t1(iterator_thread);
-  std::thread t2(modifier_thread);
-  
-  t1.join();
-  t2.join();
-  
-  // This test documents that iterators can become invalid
-  std::cout << "Note: Iterator invalidation " 
-            << (iterator_invalid ? "detected" : "not detected") 
-            << " during concurrent modification" << std::endl;
-  
-  EXPECT_TRUE(true) << "Iterator invalidation is possible with concurrent modifications";
-}
-
 // ===== PERFORMANCE UNDER CONTENTION =====
 
 TEST_F(ThreadSafetyTest, PerformanceUnderHighContention) {
@@ -538,8 +308,7 @@ TEST_F(ThreadSafetyTest, PerformanceUnderHighContention) {
   std::atomic<int> operations_completed(0);
   
   auto high_contention_operation = [&]() {
-    std::random_device rd;
-    std::mt19937 gen(rd());
+    std::mt19937 gen(NextSeed());
     std::uniform_int_distribution<> dis(0, 999);
     
     for (int i = 0; i < 1000; ++i) {
@@ -603,3 +372,5 @@ TEST_F(ThreadSafetyTest, NoDeadlockInBasicOperations) {
   
   EXPECT_FALSE(deadlock_detected) << "Potential deadlock detected in basic operations";
 }
+
+}  // namespace

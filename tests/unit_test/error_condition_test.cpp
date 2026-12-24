@@ -18,6 +18,8 @@
 
 using namespace xmotion;
 
+namespace {
+
 struct TestState {
   TestState(int64_t id) : id_(id) {}
   int64_t id_;
@@ -222,3 +224,5 @@ TEST_F(ErrorConditionTest, SearchSameStartAndGoal) {
   EXPECT_EQ(dijkstra_result.size(), 1) << "Dijkstra with same start/goal should return single vertex path";
   EXPECT_EQ(dijkstra_result[0].id_, 1) << "Path should contain the start/goal vertex";
 }
+
+}  // namespace

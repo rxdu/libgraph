@@ -18,6 +18,8 @@
 
 using namespace xmotion;
 
+namespace {
+
 struct TestState {
   TestState(uint64_t id) : id_(id) {};
 
@@ -531,3 +533,5 @@ TEST_F(GraphModificationTest, VertexAccessEdge) {
   ASSERT_TRUE(check_neighbour) << "Vertex 0 and 1,2,3 should be neighbours";
   ASSERT_FALSE(graph.FindVertex(0)->CheckNeighbour(4));
 }
+
+}  // namespace

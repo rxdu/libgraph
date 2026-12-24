@@ -18,6 +18,8 @@
 
 using namespace xmotion;
 
+namespace {
+
 // Custom state class to track construction/destruction
 class MemoryTrackingState {
 public:
@@ -422,3 +424,5 @@ TEST_F(MemoryManagementTest, TreeSubtreeRemovalCleansUpMemory) {
   EXPECT_NE(tree.FindVertex(MemoryTrackingState(2)), tree.vertex_end());
   EXPECT_NE(tree.FindVertex(MemoryTrackingState(5)), tree.vertex_end());
 }
+
+}  // namespace

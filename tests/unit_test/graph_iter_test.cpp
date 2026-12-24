@@ -18,6 +18,8 @@
 
 using namespace xmotion;
 
+namespace {
+
 struct TestState {
   TestState(uint64_t id) : id_(id){};
 
@@ -162,3 +164,5 @@ TEST_F(GraphIteratorTest, RangeBasedForLoopModification) {
     ASSERT_EQ(sorted_ids[i], i) << "Vertex ID " << i << " should be present";
   }
 }
+
+}  // namespace

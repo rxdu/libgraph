@@ -13,6 +13,8 @@
 
 using namespace xmotion;
 
+namespace {
+
 // Simple test state
 struct SimpleTestState {
     int id;
@@ -182,3 +184,5 @@ TEST_F(SimpleAttributeTest, ModernizedSearchVertexInfoUsage) {
     EXPECT_FALSE(info.HasAttribute("custom_algorithm_data"));
     EXPECT_FALSE(info.HasAttribute("iteration_count"));
 }
+
+}  // namespace

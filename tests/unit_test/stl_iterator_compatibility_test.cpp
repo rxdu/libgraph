@@ -18,6 +18,8 @@
 
 using namespace xmotion;
 
+namespace {
+
 struct STLTestState {
     int64_t id;
     std::string name;
@@ -266,3 +268,5 @@ TEST_F(STLIteratorCompatibilityTest, EdgeIteratorSTLCompatibility) {
     EXPECT_EQ(edge_costs.size(), 1);
     EXPECT_EQ(edge_costs[0], 1.0);
 }
+
+}  // namespace

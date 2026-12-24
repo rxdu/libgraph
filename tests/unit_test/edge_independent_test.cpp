@@ -17,6 +17,8 @@
 
 using namespace xmotion;
 
+namespace {
+
 struct TestState {
   TestState(int64_t id) : id_(id) {}
   int64_t id_;
@@ -135,3 +137,5 @@ TEST_F(EdgeIndependentTest, EdgePointerStabilityAfterRehash) {
   EXPECT_EQ(edge.src->state.id_, 1) << "State data should be accessible after rehash";
   EXPECT_EQ(edge.dst->state.id_, 2) << "State data should be accessible after rehash";
 }
+
+}  // namespace

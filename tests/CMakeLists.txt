@@ -47,8 +47,6 @@ add_executable(utests
     unit_test/advanced_graph_operations_test.cpp
     unit_test/search_context_comprehensive_test.cpp
     # Production readiness tests (Phase 4)
-    unit_test/performance_scaling_test.cpp
-    unit_test/timing_bounds_test.cpp
     unit_test/determinism_test.cpp
     unit_test/concurrent_stress_test.cpp
     unit_test/production_features_test.cpp
@@ -67,6 +65,14 @@ target_include_directories(utests PRIVATE ${PRIVATE_HEADERS})
 
 gtest_discover_tests(utests)
 add_test(NAME gtest_all COMMAND utests)
+
+# Timing and scaling measurements. They assert on wall-clock time, so they
+# are built with the tests and registered with CTest under no name: a loaded
+# machine must not fail a build. Run ./bin/timing_tests by hand.
+add_executable(timing_tests
+    benchmark/performance_scaling_test.cpp
+    benchmark/timing_bounds_test.cpp)
+target_link_libraries(timing_tests PRIVATE gtest gtest_main graph)
 
 # additional tests 
 add_subdirectory(devel_test)
