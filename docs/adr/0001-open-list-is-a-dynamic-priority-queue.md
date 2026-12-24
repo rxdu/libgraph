@@ -51,6 +51,7 @@ Rejected because its correctness depends on the caller. The queue is only valid 
 - `DynamicPriorityQueue::Update` restores order in both directions. It no longer takes the direction from a comparison that an outside-key comparator defeats.
 - `DynamicPriorityQueue` accepts a comparator and an indexer instance, because the open list's comparator holds a reference to the search strategy.
 - `SearchAlgorithm` no longer has `VertexComparator`, `DPQComparator` or `VertexIteratorIndexer`. They were unused, and the two comparators belonged to the rejected alternatives.
+- `PriorityQueue`, the v1.0 queue in `graph/impl/priority_queue.hpp`, is removed. Nothing had used it since v2.0.
 - The queue writes its position map, a hash map, on every step of a sift. That is the cost behind the Dijkstra figures below.
 
 Median time of one search, in milliseconds. Measured on one x86-64 Linux machine with g++ 13.3, `-O2 -DNDEBUG`, median of 15 runs, repeated three times with the same ranking. The benchmark program is not in the repository.
