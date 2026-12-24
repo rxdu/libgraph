@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - **`Tree::GetRootVertex` returned an iterator to a removed vertex** after `RemoveSubtree` removed the root. It now returns `vertex_end()`, as its documentation says.
+- **A moved `SearchVertexInfo` read the object it was moved from** through `is_checked`, `is_in_openlist`, `parent_id`, `g_cost`, `h_cost` and `f_cost`, and read freed memory once that object was gone. A move now takes the attributes only. The library's own searches never move a `SearchVertexInfo`.
 - **The docs promised an optimal A\* path for any admissible heuristic.** A\* expands each vertex once and needs a consistent heuristic. The docs now say so; the search is unchanged. See [ADR 0002](docs/adr/0002-astar-requires-a-consistent-heuristic.md).
 
 ## [3.2.0] - 2026-12-24
