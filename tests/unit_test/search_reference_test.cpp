@@ -11,10 +11,13 @@
  * - A* under three heuristics: zero, half the remaining distance, and the
  *   exact remaining distance (the largest admissible heuristic)
  * - BFS: the path has the reference hop count
- * - DFS: a path is found exactly when the goal is reachable, and it is a
- *   simple walk over existing edges
+ * - DFS: the path is the one a recursive depth-first search returns when it
+ *   takes a vertex's edges in the order they were added
+ * - SearchAlgorithm with DfsStrategy: the same, with a vertex's edges taken
+ *   last added first
  * - the same searches again through one SearchContext that is never replaced
  * - Dijkstra::SearchAll: the distance it leaves for every vertex
+ * - DFS::TraverseAll: the parent it leaves for every vertex
  *
  * Copyright (c) 2025 Ruixiang Du (rdu)
  */
@@ -54,6 +57,8 @@ using ContextType = SearchContext<RefNode, double, Indexer>;
 using DijkstraStrategyType = DijkstraStrategy<RefNode, double, Indexer>;
 using DijkstraAlgorithm =
     SearchAlgorithm<DijkstraStrategyType, RefNode, double, Indexer>;
+using DfsStrategyType = DfsStrategy<RefNode, double, Indexer>;
+using DfsAlgorithm = SearchAlgorithm<DfsStrategyType, RefNode, double, Indexer>;
 
 std::vector<int64_t> Ids(const Path<RefNode>& path) {
     std::vector<int64_t> ids;
@@ -119,7 +124,10 @@ public:
           searches_(searches),
           shortest_(test_support::ShortestDistances(c.reference, kStart)),
           hops_(test_support::ShortestDistances(c.reference.WithUnitCosts(),
-                                                kStart)) {}
+                                                kStart)),
+          depth_first_(test_support::DepthFirstTreeFrom(c.reference, kStart)),
+          depth_first_last_arc_first_(
+              test_support::DepthFirstTreeFrom(c.reference, kStart, true)) {}
 
     void Check(int64_t goal, ContextType& reused) {
         goal_ = goal;
@@ -227,8 +235,18 @@ public:
         }
         {
             ContextType context;
-            ExpectSimpleWalk("DFS::Search",
-                             DFS::Search(&case_.graph, context, kStart, goal));
+            ExpectDepthFirstPath(
+                "DFS::Search", depth_first_,
+                DFS::Search(&case_.graph, context, kStart, goal));
+        }
+        {
+            ContextType context;
+            ExpectDepthFirstPath(
+                "SearchAlgorithm with DfsStrategy", depth_first_last_arc_first_,
+                DfsAlgorithm::Search(&case_.graph, context,
+                                     case_.graph.FindVertex(kStart),
+                                     case_.graph.FindVertex(goal),
+                                     DfsStrategyType()));
         }
 
         // The same context for every algorithm and every goal of this graph
@@ -239,8 +257,8 @@ public:
         ExpectShortest("AStar::Search, reused context",
                        AStar::Search(&case_.graph, reused, kStart, goal,
                                      ZeroHeuristic));
-        ExpectSimpleWalk("DFS::Search, reused context",
-                         DFS::Search(&case_.graph, reused, kStart, goal));
+        ExpectDepthFirstPath("DFS::Search, reused context", depth_first_,
+                             DFS::Search(&case_.graph, reused, kStart, goal));
     }
 
 private:
@@ -299,19 +317,18 @@ private:
         if (hops != hops_[goal_]) Add(entry + ": hop count", hops, hops_[goal_]);
     }
 
-    void ExpectSimpleWalk(const std::string& entry, const Path<RefNode>& path) {
+    // The path is the tree path of the reference depth-first search, which
+    // is empty for a goal that cannot be reached.
+    void ExpectDepthFirstPath(const std::string& entry,
+                              const test_support::DepthFirstTree& tree,
+                              const Path<RefNode>& path) {
         ++searches_;
         const auto ids = Ids(path);
-        if (hops_[goal_] == test_support::Unreachable()) {
-            if (!ids.empty()) Add(entry + ": path to an unreachable goal", 0, 0);
-            return;
-        }
-        if (test_support::WalkedCost(ids, case_.costs, kStart, goal_) < 0.0) {
-            Add(entry + ": not a walk from start to goal", -1, 0);
-            return;
-        }
-        if (!test_support::IsSimple(ids)) {
-            Add(entry + ": a vertex occurs twice", 0, 0);
+        const auto want = tree.PathTo(goal_);
+        if (ids != want) {
+            Add(entry + ": not the depth-first path (vertices on the path)",
+                static_cast<double>(ids.size()),
+                static_cast<double>(want.size()));
         }
     }
 
@@ -330,6 +347,8 @@ private:
     int& searches_;
     const std::vector<double> shortest_;
     const std::vector<double> hops_;
+    const test_support::DepthFirstTree depth_first_;
+    const test_support::DepthFirstTree depth_first_last_arc_first_;
     int64_t goal_ = 0;
 };
 
@@ -393,6 +412,35 @@ TEST_P(SearchReferenceTest, EveryEntryPointMatchesReference) {
                     known ? context.GetSearchInfo(v).GetGCost<double>() : -1.0;
                 if (got != shortest[v]) {
                     mismatches.Add("SearchAll distance", i, v, got, shortest[v]);
+                }
+            }
+        }
+
+        // TraverseAll leaves the depth-first tree in the context: every
+        // vertex it can reach is checked and has the parent it was first
+        // reached from.
+        {
+            ContextType context;
+            EXPECT_TRUE(DFS::TraverseAll(&c.graph, context, int64_t{0}));
+            ++searches;
+            const auto tree = test_support::DepthFirstTreeFrom(c.reference, 0);
+            if (context.GetNodesExpanded() != tree.order.size()) {
+                mismatches.Add("DFS::TraverseAll expansions", i, 0,
+                               static_cast<double>(context.GetNodesExpanded()),
+                               static_cast<double>(tree.order.size()));
+            }
+            for (int64_t v = 0; v < c.reference.vertex_count; ++v) {
+                const bool reached = context.HasSearchInfo(v) &&
+                                     context.GetSearchInfo(v).GetChecked();
+                if (reached != tree.reached[v]) {
+                    mismatches.Add("DFS::TraverseAll reached", i, v, reached,
+                                   tree.reached[v]);
+                } else if (reached && context.GetSearchInfo(v).GetParent() !=
+                                          tree.parent[v]) {
+                    mismatches.Add(
+                        "DFS::TraverseAll parent", i, v,
+                        static_cast<double>(context.GetSearchInfo(v).GetParent()),
+                        static_cast<double>(tree.parent[v]));
                 }
             }
         }

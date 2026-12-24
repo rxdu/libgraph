@@ -4,7 +4,8 @@
  * Reference checks for the ways a caller can vary a search, each on generated
  * graphs: integer costs, a lexicographic cost type, a cost type ordered only
  * by a caller's comparator, pointer and shared_ptr states, undirected edges,
- * and a graph edited between searches. search_reference_test.cpp covers the
+ * a graph edited between searches, and depth-first search over cost types
+ * that cannot hold a counter. search_reference_test.cpp covers the
  * entry points themselves, with double costs.
  *
  * Copyright (c) 2025 Ruixiang Du (rdu)
@@ -24,6 +25,7 @@
 
 #include "graph/graph.hpp"
 #include "graph/search/astar.hpp"
+#include "graph/search/dfs.hpp"
 #include "graph/search/dijkstra.hpp"
 #include "graph/search/search_context.hpp"
 
@@ -348,6 +350,42 @@ TEST(SearchVariantsTest, UndirectedEdges) {
             ContextType context;
             return IdsOfValues(Dijkstra::Search(&graph, context, kStart, goal));
         }), "") << "Dijkstra, graph " << index;
+        ++index;
+    }
+}
+
+// A depth-first search does not look at costs, so it returns the same path
+// whatever the cost type is: here an unsigned integer and a cost that is not
+// a number. The path is the one the recursive reference search returns.
+TEST(SearchVariantsTest, DepthFirstSearchIgnoresTheCostType) {
+    int index = 0;
+    for (const auto& reference : GeneratedGraphs(8u)) {
+        Graph<VarNode, unsigned> unsigned_graph;
+        Graph<VarNode, LexCost> lex_graph;
+        for (int i = 0; i < reference.vertex_count; ++i) {
+            unsigned_graph.AddVertex(VarNode{i});
+            lex_graph.AddVertex(VarNode{i});
+        }
+        for (const auto& arc : reference.arcs) {
+            unsigned_graph.AddEdge(VarNode{arc.src}, VarNode{arc.dst},
+                                   static_cast<unsigned>(arc.cost));
+            lex_graph.AddEdge(VarNode{arc.src}, VarNode{arc.dst},
+                              LexCost(static_cast<long>(arc.cost) % 3, arc.cost));
+        }
+        const auto tree = test_support::DepthFirstTreeFrom(reference, kStart);
+        int unsigned_mismatches = 0;
+        int lex_mismatches = 0;
+        for (int64_t goal = 0; goal < reference.vertex_count; ++goal) {
+            const auto want = tree.PathTo(goal);
+            if (IdsOfValues(DFS::Search(&unsigned_graph, kStart, goal)) != want) {
+                ++unsigned_mismatches;
+            }
+            if (IdsOfValues(DFS::Search(&lex_graph, kStart, goal)) != want) {
+                ++lex_mismatches;
+            }
+        }
+        EXPECT_EQ(unsigned_mismatches, 0) << "unsigned costs, graph " << index;
+        EXPECT_EQ(lex_mismatches, 0) << "lexicographic costs, graph " << index;
         ++index;
     }
 }

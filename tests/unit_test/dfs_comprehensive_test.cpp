@@ -292,6 +292,47 @@ TEST_F(DFSComprehensiveTest, ContextReuseKeepsResult) {
   }
 }
 
+// Two branches leave the start. A depth-first search follows the branch added
+// first to its end before it tries the other one, so the path it returns
+// depends on which branch reaches the goal first in that order, not on which
+// is shorter.
+TEST_F(DFSComprehensiveTest, FollowsTheFirstBranchToItsEnd) {
+  SearchContext<DFSTestState, double, DefaultIndexer<DFSTestState>> context;
+  for (int i = 0; i <= 4; ++i) graph_->AddVertex(DFSTestState(i));
+  // Long branch first: 0 -> 1 -> 3 -> 4. Short branch second: 0 -> 2 -> 4.
+  graph_->AddEdge(DFSTestState(0), DFSTestState(1), 1.0);
+  graph_->AddEdge(DFSTestState(0), DFSTestState(2), 1.0);
+  graph_->AddEdge(DFSTestState(1), DFSTestState(3), 1.0);
+  graph_->AddEdge(DFSTestState(3), DFSTestState(4), 1.0);
+  graph_->AddEdge(DFSTestState(2), DFSTestState(4), 1.0);
+
+  auto path = DFS::Search(graph_.get(), context, DFSTestState(0), DFSTestState(4));
+  ASSERT_EQ(path.size(), 4u);
+  EXPECT_EQ(path[1].id, 1);
+  EXPECT_EQ(path[2].id, 3);
+
+  // Vertex 2 is reached only after the first branch is exhausted, so a
+  // traversal reaches it from the start and reaches 4 from 3.
+  ASSERT_TRUE(DFS::TraverseAll(graph_.get(), context, DFSTestState(0)));
+  EXPECT_EQ(context.GetSearchInfo(4).GetParent(), 3);
+  EXPECT_EQ(context.GetSearchInfo(2).GetParent(), 0);
+}
+
+// The same graph with the short branch added first: the search takes it.
+TEST_F(DFSComprehensiveTest, TakesTheShortBranchWhenItWasAddedFirst) {
+  SearchContext<DFSTestState, double, DefaultIndexer<DFSTestState>> context;
+  for (int i = 0; i <= 4; ++i) graph_->AddVertex(DFSTestState(i));
+  graph_->AddEdge(DFSTestState(0), DFSTestState(2), 1.0);
+  graph_->AddEdge(DFSTestState(0), DFSTestState(1), 1.0);
+  graph_->AddEdge(DFSTestState(1), DFSTestState(3), 1.0);
+  graph_->AddEdge(DFSTestState(3), DFSTestState(4), 1.0);
+  graph_->AddEdge(DFSTestState(2), DFSTestState(4), 1.0);
+
+  auto path = DFS::Search(graph_.get(), context, DFSTestState(0), DFSTestState(4));
+  ASSERT_EQ(path.size(), 3u);
+  EXPECT_EQ(path[1].id, 2);
+}
+
 // Test concurrent DFS searches with shared strategy instance
 // This verifies the thread-safety fix where the timestamp counter is stored
 // in SearchContext instead of the DfsStrategy
@@ -368,7 +409,8 @@ TEST_F(DFSComprehensiveTest, ConcurrentSearchesWithSharedStrategy) {
       << "Not all concurrent searches completed successfully";
 }
 
-// Test that context-level attributes are properly reset between searches
+// DfsStrategy keeps its timestamp counter in the SearchContext. A search
+// through the strategy leaves the counter there, and Reset() clears it.
 TEST_F(DFSComprehensiveTest, ContextAttributeResetBetweenSearches) {
   // Create simple graph
   for (int i = 1; i <= 5; ++i) {
@@ -378,30 +420,40 @@ TEST_F(DFSComprehensiveTest, ContextAttributeResetBetweenSearches) {
     }
   }
 
+  using Strategy = DfsStrategy<DFSTestState, double, DefaultIndexer<DFSTestState>>;
+  using Algorithm =
+      SearchAlgorithm<Strategy, DFSTestState, double, DefaultIndexer<DFSTestState>>;
+  const Strategy strategy;
+  const Graph<DFSTestState, double>* graph = graph_.get();
+  const auto start = graph->FindVertex(DFSTestState(1));
+  const auto goal = graph->FindVertex(DFSTestState(5));
   SearchContext<DFSTestState, double, DefaultIndexer<DFSTestState>> context;
 
   // First search
-  auto path1 = DFS::Search(graph_.get(), context, DFSTestState(1), DFSTestState(5));
+  auto path1 = Algorithm::Search(graph, context, start, goal, strategy);
   EXPECT_EQ(path1.size(), 5);
 
   // Check that timestamp counter was used
-  EXPECT_TRUE(context.HasContextAttribute("dfs_timestamp_counter"));
-  int64_t first_counter = context.GetContextAttributeOr<int64_t>("dfs_timestamp_counter", 0);
+  EXPECT_TRUE(context.HasContextAttribute(Strategy::TIMESTAMP_COUNTER_KEY));
+  int64_t first_counter =
+      context.GetContextAttributeOr<int64_t>(Strategy::TIMESTAMP_COUNTER_KEY, 0);
   EXPECT_GT(first_counter, 0);
 
   // Reset context
   context.Reset();
 
   // Counter should be cleared
-  int64_t reset_counter = context.GetContextAttributeOr<int64_t>("dfs_timestamp_counter", 0);
+  int64_t reset_counter =
+      context.GetContextAttributeOr<int64_t>(Strategy::TIMESTAMP_COUNTER_KEY, 0);
   EXPECT_EQ(reset_counter, 0);
 
   // Second search should work correctly
-  auto path2 = DFS::Search(graph_.get(), context, DFSTestState(1), DFSTestState(5));
+  auto path2 = Algorithm::Search(graph, context, start, goal, strategy);
   EXPECT_EQ(path2.size(), 5);
 
   // Counter should be populated again
-  int64_t second_counter = context.GetContextAttributeOr<int64_t>("dfs_timestamp_counter", 0);
+  int64_t second_counter =
+      context.GetContextAttributeOr<int64_t>(Strategy::TIMESTAMP_COUNTER_KEY, 0);
   EXPECT_GT(second_counter, 0);
 }
 

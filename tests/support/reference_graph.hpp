@@ -162,9 +162,55 @@ inline double WalkedCost(const std::vector<int64_t>& ids,
     return total;
 }
 
-/// True if no vertex id occurs twice
-inline bool IsSimple(const std::vector<int64_t>& ids) {
-    return std::set<int64_t>(ids.begin(), ids.end()).size() == ids.size();
+/// The tree a depth-first search from one vertex leaves behind
+struct DepthFirstTree {
+    /// Vertices in the order the search first reached them
+    std::vector<int64_t> order;
+    /// parent[v] is the vertex v was first reached from; -1 for the source
+    /// and for a vertex the search did not reach
+    std::vector<int64_t> parent;
+    std::vector<bool> reached;
+
+    /// The tree path from the source to `goal`; empty if `goal` was not reached
+    std::vector<int64_t> PathTo(int64_t goal) const {
+        std::vector<int64_t> path;
+        if (!reached[goal]) return path;
+        for (int64_t v = goal; v != -1; v = parent[v]) path.push_back(v);
+        return std::vector<int64_t>(path.rbegin(), path.rend());
+    }
+};
+
+namespace detail {
+inline void DepthFirstVisit(const std::vector<std::vector<int64_t>>& successors,
+                            int64_t vertex, DepthFirstTree& tree) {
+    tree.reached[vertex] = true;
+    tree.order.push_back(vertex);
+    for (int64_t next : successors[vertex]) {
+        if (tree.reached[next]) continue;
+        tree.parent[next] = vertex;
+        DepthFirstVisit(successors, next, tree);
+    }
+}
+}  // namespace detail
+
+/// Depth-first search from `source` by recursion. A vertex's arcs are taken
+/// in the order `graph.arcs` lists them, or last listed first with
+/// `last_arc_first`.
+inline DepthFirstTree DepthFirstTreeFrom(const ReferenceGraph& graph,
+                                         int64_t source,
+                                         bool last_arc_first = false) {
+    std::vector<std::vector<int64_t>> successors(graph.vertex_count);
+    for (const auto& arc : graph.arcs) successors[arc.src].push_back(arc.dst);
+    if (last_arc_first) {
+        for (auto& list : successors) {
+            list = std::vector<int64_t>(list.rbegin(), list.rend());
+        }
+    }
+    DepthFirstTree tree;
+    tree.parent.assign(graph.vertex_count, -1);
+    tree.reached.assign(graph.vertex_count, false);
+    detail::DepthFirstVisit(successors, source, tree);
+    return tree;
 }
 
 }  // namespace test_support

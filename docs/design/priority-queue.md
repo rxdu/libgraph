@@ -4,7 +4,7 @@
 
 The `DynamicPriorityQueue` is a binary heap that supports **dynamic priority updates**: the ability to change an element's priority after insertion.
 
-Dijkstra, A* and DFS use it as their open list. Each open-list entry holds a vertex and a copy of its priority; see [Search Algorithms](search_algorithms.md#implementation-details) and `OpenList` in `include/graph/search/search_algorithm.hpp`. [ADR 0001](../adr/0001-open-list-is-a-dynamic-priority-queue.md) records why.
+Dijkstra and A* use it as their open list, as does `DfsStrategy`. Each open-list entry holds a vertex and a copy of its priority; see [Search Algorithms](search_algorithms.md#implementation-details) and `OpenList` in `include/graph/search/search_algorithm.hpp`. [ADR 0001](../adr/0001-open-list-is-a-dynamic-priority-queue.md) records why.
 
 ## Why Dynamic Priority Updates Matter
 
