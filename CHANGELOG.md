@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- **`Tree::GetRootVertex` returned an iterator to a removed vertex** after `RemoveSubtree` removed the root. It now returns `vertex_end()`, as its documentation says.
 - **The docs promised an optimal A\* path for any admissible heuristic.** A\* expands each vertex once and needs a consistent heuristic. The docs now say so; the search is unchanged. See [ADR 0002](docs/adr/0002-astar-requires-a-consistent-heuristic.md).
 
 ## [3.2.0] - 2026-12-24
