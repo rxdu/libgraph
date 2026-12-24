@@ -50,7 +50,7 @@ Each layer has one kind of oracle. A test that has none of these is not a correc
 | Regression | one fixed case per reported defect | hand-computed answer | done for #25 (`search_optimality_test.cpp`) |
 | Contract | each documented precondition and error path | the documented outcome, tested at the boundary | exists, not audited |
 | Concurrency | concurrent searches | ThreadSanitizer, plus the reference | exists; draws from `std::random_device` |
-| Benchmark | timing and scaling | none: reports numbers, gates nothing | left; today these are gating tests |
+| Benchmark | timing and scaling | none: reports numbers, gates nothing | done: `tests/benchmark`, target `timing_tests`, not registered with CTest |
 
 Rules that keep the suite in this shape:
 
@@ -70,8 +70,6 @@ Rules that keep the suite in this shape:
 
 ## Left to do
 
-- **Timing tests:** move every one to a benchmark target that CTest does not gate on. Replace complexity checks with counts, such as `nodes_expanded`.
-- **Hygiene:** put every test type in an anonymous namespace; seed the three `std::random_device` users.
 - **Consolidation:** merge the test files by subject and delete tests that only assert a non-empty path once a reference test covers the same call.
 - **More planted bugs** for DFS, multi-goal search, copy and move, and the cost traits; make each fail a test.
 - **Docs and CI:** write `docs/design/testing.md`; add the mutation check to CI.

@@ -11,19 +11,14 @@
 Found while fixing issue #25 (open list returned longer paths). None is fixed yet.
 
 - [ ] **The queue-based open list is slower than lazy deletion for Dijkstra.** ADR 0001 has the figures. The queue writes a hash map on every sift step; a position stored with the vertex's search data would avoid that. Not investigated.
-- [ ] **`ThreadSafeSearchTest.ContextReusePerformance` is flaky** (`tests/unit_test/threadsafe_search_test.cpp:355`). It asserts that 100 searches on a reused context take under twice the wall-clock time of 100 on fresh contexts. Verified at v3.1.0: 3 failures in 900 runs on a loaded machine, median ratio about 1.8.
-- [ ] **A reused `SearchContext` may be slower than a fresh one.** The same test reports its reused-context loop at about 1.6 to 1.8 times its fresh-context loop. The reused loop runs first and resets the context twice per search, so the cause is not established. `search_context.hpp:387` calls the storage "optimized for reuse".
+- [ ] **A reused `SearchContext` may be slower than a fresh one.** `PerformanceScalingTest.SearchContextReuse` in `tests/benchmark/performance_scaling_test.cpp` times both. A test deleted on 2026-12-24 (`ThreadSafeSearchTest.ContextReusePerformance`) reported its reused-context loop at about 1.6 to 1.8 times its fresh-context loop. That loop ran first and reset the context twice per search, so the cause is not established. `search_context.hpp:387` calls the storage "optimized for reuse".
 - [ ] **Design docs sketch an API that does not exist.** `docs/design/architecture.md:236-303` shows a `SearchAlgorithmBase` and a `SearchContext` that owns a `DynamicPriorityQueue`. `docs/design/search_algorithms.md` from "Advanced Usage Patterns" on calls `queue.Push(state, cost)` and `context.distances`. Verified by reading the headers: none of these exist. The project rule is that code snippets compile.
-- [ ] **Search with a custom cost type or a custom comparator has no reference check on generated graphs.** `tests/unit_test/search_reference_test.cpp` checks every entry point against a reference, for `double` costs and the default comparator only. The issue #25 graph is the one case checked with a custom cost type (`tests/unit_test/search_optimality_test.cpp`).
 
 Found while reviewing the test suite after issue #25. `PLAN.md` holds the review and the work that follows from it.
 
 - [ ] **`Tree` accepts edges that break the invariants its header says it maintains** (`include/graph/tree.hpp:77-81`, `include/graph/impl/tree_impl.hpp`, `Tree::AddEdge`). Verified on this branch: `AddEdge(1, 2)` then `AddEdge(3, 2)` gives vertex 2 two parents; `AddEdge(1, 2)`, `AddEdge(2, 3)`, `AddEdge(3, 1)` makes a cycle; the inherited `RemoveVertex(2)` on a chain leaves the tree disconnected. `IsValidTree()` or `IsConnected()` reports each afterwards. Needs an owner decision: reject such calls, or change the header to say the caller keeps the invariants. `tests/unit_test/tree_model_test.cpp` covers only operations that keep the structure a tree.
 - [ ] **`Tree::root_` is an `unordered_map` iterator kept across insertions** (`include/graph/tree.hpp`, member `root_`). The standard lets a rehash invalidate it. libstdc++ keeps such iterators usable, and no failure was observed; `Graph` moved its incoming-vertex lists from iterators to `Vertex*` for this reason. Found by reading.
 - [ ] **Path reconstruction does not stop when parent links form a cycle** (`include/graph/search/bfs.hpp:208`). Observed once: with a planted BFS bug that overwrites parents, the test process grew to 16 GB before it was stopped. That the loop at this line is the cause is inferred from the code, not traced. Only a library bug can create such a cycle; a bound of the vertex count would turn it into an error.
-- [ ] **Test files define different types under one name.** Nine test files define a global `TestState`, in three forms (`edge_independent_test.cpp`, `error_condition_test.cpp`, `graph_bigfive_test.cpp`, `graph_iter_test.cpp`, `graph_mod_test.cpp`, `graph_type_test.cpp`, `tree_bigfive_test.cpp`, `tree_mod_test.cpp`, `vertex_independent_test.cpp`). `priority_queue_test.cpp` and `pq_with_graph_test.cpp` both define `TestElement`, `TEComparator` and the fixture `DynamicPriorityQueueTest`. All link into one binary, which breaks the one-definition rule: the linker keeps one copy of each inline function, so a test can run another file's code. Verified by grep; no wrong result observed.
-- [ ] **Tests that assert on wall-clock time gate every build.** `TimingBoundsTest` (8 tests), `PerformanceScalingTest` (9) and five others (`bfs_comprehensive_test.cpp:342`, `:525`, `dfs_comprehensive_test.cpp:301`, `search_context_comprehensive_test.cpp:408`, `threadsafe_search_test.cpp:355`). They fail on a loaded machine and cannot see a wrong answer: the 11 searches in `timing_bounds_test.cpp` check that a path came back, and four of them its vertex count; none checks its cost.
-- [ ] **Three thread tests draw from `std::random_device`** (`tests/unit_test/thread_safety_test.cpp:110`, `:267`, `:541`), so a failure cannot be run again with the same inputs.
 - [ ] **`tests/devel_test` is not run.** Its `CMakeLists.txt` registers no test with CTest, and 5 of its 17 `add_executable` lines are commented out.
 
 ---
@@ -223,7 +218,7 @@ Found while reviewing the test suite after issue #25. `PLAN.md` holds the review
 **Priority: REQUIRED for robotics deployment**
 
 ### 4.1 Performance Scaling Tests - COMPLETED
-**File:** `tests/unit_test/performance_scaling_test.cpp`
+**File:** `tests/benchmark/performance_scaling_test.cpp`
 
 **Tests Implemented:**
 - [x] `Construction_1K` - 32x32 grid (1024 vertices), < 100ms
@@ -239,7 +234,7 @@ Found while reviewing the test suite after issue #25. `PLAN.md` holds the review
 ---
 
 ### 4.2 Timing Bounds Tests - COMPLETED
-**File:** `tests/unit_test/timing_bounds_test.cpp`
+**File:** `tests/benchmark/timing_bounds_test.cpp`
 
 **Tests Implemented:**
 - [x] `SearchLatency_Distribution` - P50, P90, P99 latency measurement

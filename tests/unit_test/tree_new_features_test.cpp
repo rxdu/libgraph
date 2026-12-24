@@ -12,6 +12,8 @@
 
 using namespace xmotion;
 
+namespace {
+
 struct TreeNewFeaturesTest : testing::Test {
   struct TestState {
     TestState(uint64_t id) : id_(id) {}
@@ -189,3 +191,5 @@ TEST_F(TreeNewFeaturesTest, ExceptionHandling) {
   auto parent = tree.GetParentVertex(6);
   EXPECT_EQ(parent->vertex_id, 3);
 }
+
+}  // namespace

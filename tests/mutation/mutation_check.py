@@ -35,18 +35,6 @@ import sys
 import tempfile
 import time
 
-# Tests that assert on wall-clock time. They can fail on a loaded machine with
-# no bug present, which would count a surviving mutant as killed.
-TIMING_TESTS = [
-    "TimingBoundsTest.*",
-    "PerformanceScalingTest.*",
-    "ThreadSafeSearchTest.ContextReusePerformance",
-    "BFSComprehensiveTest.LargeGraphPerformance",
-    "BFSComprehensiveTest.LinearTimeComplexityVerification",
-    "DFSComprehensiveTest.ContextReusePerformance",
-    "SearchContextComprehensiveTest.LargeDataPerformance",
-]
-
 TEST_TIMEOUT_S = 180
 # A mutant can turn a loop into an endless one that allocates as it goes. The
 # limit is on resident memory: a limit on address space stops the thread tests,
@@ -229,8 +217,7 @@ def resident_kb(pid):
 def run_tests(work):
     """Returns (verdict, names of failed tests, end of the test output)."""
     command = [os.path.join(work, "build", "bin", "utests"),
-               "--gtest_brief=1",
-               "--gtest_filter=-" + ":".join(TIMING_TESTS)]
+               "--gtest_brief=1"]
     log_path = os.path.join(work, "utests.log")
     stopped = None
     with open(log_path, "w") as log:

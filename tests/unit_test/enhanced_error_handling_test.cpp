@@ -15,6 +15,8 @@
 
 using namespace xmotion;
 
+namespace {
+
 struct ErrorTestState {
     int64_t id;
     ErrorTestState(int64_t id_) : id(id_) {}
@@ -157,3 +159,5 @@ TEST_F(EnhancedErrorHandlingTest, UnsupportedOperationError) {
         EXPECT_NE(std::string(e.what()).find("Unsupported operation 'concurrent writes': Not supported in current implementation"), std::string::npos);
     }
 }
+
+}  // namespace

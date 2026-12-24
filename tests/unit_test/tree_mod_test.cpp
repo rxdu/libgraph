@@ -16,6 +16,8 @@
 
 using namespace xmotion;
 
+namespace {
+
 struct TestState {
   TestState(uint64_t id) : id_(id){};
 
@@ -350,3 +352,5 @@ TEST_F(TreeModificationTest, VertexAccessEdge) {
                          tree.FindVertex(0)->CheckNeighbour(3);
   ASSERT_TRUE(check_neighbour) << "Vertex 0 and 1,2,3 should be neighbours";
 }
+
+}  // namespace

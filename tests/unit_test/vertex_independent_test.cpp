@@ -18,6 +18,8 @@
 
 using namespace xmotion;
 
+namespace {
+
 struct TestState {
   TestState(int64_t id) : id_(id) {}
   int64_t id_;
@@ -149,3 +151,5 @@ TEST_F(VertexIndependentTest, VertexWithDifferentStateTypes) {
   EXPECT_EQ(custom_vertex->state.value, 100) << "Vertex should work with custom state types";
   EXPECT_EQ(custom_vertex->vertex_id, 100) << "Custom vertex should have correct ID";
 }
+
+}  // namespace

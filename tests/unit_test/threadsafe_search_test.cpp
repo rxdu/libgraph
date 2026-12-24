@@ -24,6 +24,8 @@
 
 using namespace xmotion;
 
+namespace {
+
 // Test state for thread-safe search tests
 class ThreadSafeSearchState {
 public:
@@ -319,42 +321,6 @@ TEST_F(ThreadSafeSearchTest, MixedConcurrentSearchAlgorithms) {
 
 // ===== PERFORMANCE AND STRESS TESTS =====
 
-TEST_F(ThreadSafeSearchTest, ContextReusePerformance) {
-  SearchContext<ThreadSafeSearchState, double, DefaultIndexer<ThreadSafeSearchState>> reused_context;
-  SearchContext<ThreadSafeSearchState, double, DefaultIndexer<ThreadSafeSearchState>> fresh_context;
-  
-  const int NUM_SEARCHES = 100;
-  
-  // Time reused context
-  auto start_time = std::chrono::high_resolution_clock::now();
-  for (int i = 0; i < NUM_SEARCHES; ++i) {
-    reused_context.Reset(); // Reset instead of clear for performance
-    Dijkstra::Search(&test_graph_, reused_context,
-                               ThreadSafeSearchState(0), 
-                               ThreadSafeSearchState(4));
-  }
-  auto reused_time = std::chrono::high_resolution_clock::now() - start_time;
-  
-  // Time fresh contexts
-  start_time = std::chrono::high_resolution_clock::now();
-  for (int i = 0; i < NUM_SEARCHES; ++i) {
-    SearchContext<ThreadSafeSearchState, double, DefaultIndexer<ThreadSafeSearchState>> temp_context;
-    Dijkstra::Search(&test_graph_, temp_context,
-                               ThreadSafeSearchState(0), 
-                               ThreadSafeSearchState(4));
-  }
-  auto fresh_time = std::chrono::high_resolution_clock::now() - start_time;
-  
-  // Reused context should be faster or at least not significantly slower
-  auto reused_ms = std::chrono::duration_cast<std::chrono::microseconds>(reused_time).count();
-  auto fresh_ms = std::chrono::duration_cast<std::chrono::microseconds>(fresh_time).count();
-  
-  std::cout << "Context reuse performance - Reused: " << reused_ms 
-            << "μs, Fresh: " << fresh_ms << "μs\n";
-  
-  EXPECT_LT(reused_ms, fresh_ms * 2); // Reused should not be more than 2x slower
-}
-
 TEST_F(ThreadSafeSearchTest, HighConcurrencyStressTest) {
   const int NUM_THREADS = 20;
   const int OPERATIONS_PER_THREAD = 50;
@@ -443,3 +409,5 @@ TEST_F(ThreadSafeSearchTest, NoPathFoundThreadSafety) {
     EXPECT_TRUE(future.get());
   }
 }
+
+}  // namespace

@@ -19,6 +19,8 @@
 
 using namespace xmotion;
 
+namespace {
+
 #define ROW_SIZE 4
 #define COL_SIZE 4
 
@@ -186,3 +188,5 @@ TEST_F(GraphSearchTest, NoPathFound) {
   Path<SimpleState> path2 = AStar::Search(&graph_val, 0, 15, CalcHeuristicVal);
   ASSERT_TRUE(path2.empty()) << "No path should be found by A*";
 }
+
+}  // namespace
