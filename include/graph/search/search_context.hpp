@@ -233,11 +233,16 @@ public:
       return *this;
     }
 
-    // Move constructor
-    SearchVertexInfo(SearchVertexInfo&&) = default;
-    
-    // Move assignment
-    SearchVertexInfo& operator=(SearchVertexInfo&&) = default;
+    // Move constructor and move assignment take the attributes only. The
+    // field-like members below (is_checked, g_cost, ...) hold a pointer to
+    // their owner, so each object keeps its own.
+    SearchVertexInfo(SearchVertexInfo&& other) noexcept
+        : attributes(std::move(other.attributes)) {}
+
+    SearchVertexInfo& operator=(SearchVertexInfo&& other) noexcept {
+      attributes = std::move(other.attributes);
+      return *this;
+    }
 
     /// Reset all search information to initial state
     void Reset() {

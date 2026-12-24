@@ -56,6 +56,7 @@ add_executable(utests
     # Model-based and reference-checked tests (see tests/support)
     unit_test/graph_model_test.cpp
     unit_test/tree_model_test.cpp
+    unit_test/search_context_model_test.cpp
     unit_test/search_reference_test.cpp)
 target_link_libraries(utests PRIVATE gtest gmock gtest_main graph)
 # tests/support holds reference implementations shared by the tests
