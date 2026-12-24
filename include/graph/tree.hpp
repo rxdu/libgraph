@@ -141,8 +141,14 @@ class Tree : public Graph<State, Transition, StateIndexer> {
   // std::enable_if<!std::is_integral<T>::value>::type * = nullptr> void
   // RemoveVertex(T state) { RemoveVertex(TreeType::GetStateIndex(state)); }
 
-  /// This function returns the root vertex of the tree
-  vertex_iterator GetRootVertex() const noexcept { return root_; }
+  /// This function returns the root vertex of the tree, or vertex_end() if
+  /// the tree has none
+  vertex_iterator GetRootVertex() const noexcept {
+    // The lookup needs a non-const map to give a vertex_iterator, which is
+    // what this function has always returned. It changes nothing.
+    auto& map = const_cast<Tree*>(this)->vertex_map_;
+    return vertex_iterator(has_root_ ? map.find(root_id_) : map.end());
+  }
 
   // / This function returns the parent vertex of the specified node
   vertex_iterator GetParentVertex(int64_t state_id);
@@ -252,7 +258,20 @@ class Tree : public Graph<State, Transition, StateIndexer> {
   ///@}
 
  protected:
-  vertex_iterator root_{vertex_iterator(TreeType::vertex_map_.end())};
+  // The root is kept as a vertex id. An id stays right when the tree is
+  // copied or moved and when the vertex map rehashes. When the root vertex
+  // is removed the lookup finds no vertex, so the tree has no root; AddEdge()
+  // then clears has_root_ before it adds vertices. Only AddRoot() and
+  // AddEdge() add vertices, and only they set these two members.
+  bool has_root_{false};
+  int64_t root_id_{0};
+
+  /// Returns the root vertex, or nullptr if the tree has none
+  const Vertex* RootVertexPtr() const {
+    if (!has_root_) return nullptr;
+    auto it = TreeType::vertex_map_.find(root_id_);
+    return it == TreeType::vertex_map_.end() ? nullptr : it->second.get();
+  }
 
  private:
   vertex_iterator AddVertex(State state);
