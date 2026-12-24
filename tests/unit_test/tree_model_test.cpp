@@ -3,7 +3,9 @@
  *
  * Model-based test of Tree: a random sequence of operations that keep the
  * structure a tree is applied to a Tree and to a plain-data model, and every
- * query is compared with the model after each operation.
+ * query is compared with the model after each operation. At intervals the
+ * tree is replaced by a copy or a moved copy of itself and the original is
+ * destroyed, so anything a copy still shares with its source is caught.
  *
  * Copyright (c) 2025 Ruixiang Du (rdu)
  */
@@ -13,10 +15,12 @@
 #include <algorithm>
 #include <cstdint>
 #include <map>
+#include <memory>
 #include <random>
 #include <set>
 #include <sstream>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "graph/tree.hpp"
@@ -285,16 +289,122 @@ class TreeModelTest : public ::testing::TestWithParam<unsigned> {};
 
 TEST_P(TreeModelTest, RandomOperationsMatchModel) {
     std::mt19937 rng(GetParam());
-    TreeType tree;
+    std::unique_ptr<TreeType> tree(new TreeType());
     TreeModel model;
 
     for (int step = 0; step < 2000; ++step) {
-        const std::string what = ApplyRandomOperation(rng, tree, model);
-        ASSERT_TRUE(MatchesModel(tree, model))
+        std::string what = ApplyRandomOperation(rng, *tree, model);
+        ASSERT_TRUE(MatchesModel(*tree, model))
+            << "after step " << step << ": " << what;
+
+        // Replace the tree and destroy the one it came from.
+        if (step % 40 == 9) {
+            what = "copy construction";
+            std::unique_ptr<TreeType> copy(new TreeType(*tree));
+            tree = std::move(copy);
+        } else if (step % 40 == 19) {
+            what = "copy assignment";
+            std::unique_ptr<TreeType> copy(new TreeType());
+            *copy = *tree;
+            tree = std::move(copy);
+        } else if (step % 40 == 29) {
+            what = "move construction";
+            std::unique_ptr<TreeType> moved(new TreeType(std::move(*tree)));
+            ASSERT_EQ(tree->GetRootVertex(), tree->vertex_end())
+                << "the moved-from tree reports a root at step " << step;
+            tree = std::move(moved);
+        } else if (step % 40 == 39) {
+            what = "move assignment";
+            std::unique_ptr<TreeType> moved(new TreeType());
+            *moved = std::move(*tree);
+            ASSERT_EQ(tree->GetRootVertex(), tree->vertex_end())
+                << "the moved-from tree reports a root at step " << step;
+            tree = std::move(moved);
+        } else {
+            continue;
+        }
+        ASSERT_TRUE(MatchesModel(*tree, model))
             << "after step " << step << ": " << what;
     }
 }
 
 INSTANTIATE_TEST_SUITE_P(Seeds, TreeModelTest, ::testing::Values(1u, 2u, 3u));
+
+// A two-vertex tree: root 1 with child 2.
+void BuildSmallTree(TreeType& tree) {
+    tree.AddRoot(TreeNode{1});
+    tree.AddEdge(TreeNode{1}, TreeNode{2}, 1.0);
+}
+
+TEST(TreeRootTest, CopyConstructedTreeHasItsOwnRoot) {
+    std::unique_ptr<TreeType> source(new TreeType());
+    BuildSmallTree(*source);
+
+    TreeType copy(*source);
+    ASSERT_NE(copy.GetRootVertex(), copy.vertex_end());
+    EXPECT_EQ(&*copy.GetRootVertex(), &*copy.FindVertex(1))
+        << "the copy's root is a vertex of another tree";
+
+    source.reset();
+    EXPECT_EQ(copy.GetRootVertex()->vertex_id, 1);
+    EXPECT_EQ(copy.GetTreeHeight(), 1);
+    EXPECT_TRUE(copy.IsValidTree());
+}
+
+TEST(TreeRootTest, CopyAssignedTreeHasItsOwnRoot) {
+    std::unique_ptr<TreeType> source(new TreeType());
+    BuildSmallTree(*source);
+
+    TreeType copy;
+    copy = *source;
+    ASSERT_NE(copy.GetRootVertex(), copy.vertex_end());
+    EXPECT_EQ(&*copy.GetRootVertex(), &*copy.FindVertex(1))
+        << "the copy's root is a vertex of another tree";
+
+    source.reset();
+    EXPECT_EQ(copy.GetRootVertex()->vertex_id, 1);
+    EXPECT_EQ(copy.GetTreeHeight(), 1);
+    EXPECT_TRUE(copy.IsValidTree());
+}
+
+TEST(TreeRootTest, MovedFromTreeHasNoRoot) {
+    TreeType source;
+    BuildSmallTree(source);
+
+    TreeType moved(std::move(source));
+    ASSERT_NE(moved.GetRootVertex(), moved.vertex_end());
+    EXPECT_EQ(moved.GetRootVertex()->vertex_id, 1);
+    EXPECT_EQ(source.GetRootVertex(), source.vertex_end());
+    EXPECT_EQ(source.GetTreeHeight(), 0);
+
+    TreeType assigned;
+    assigned = std::move(moved);
+    ASSERT_NE(assigned.GetRootVertex(), assigned.vertex_end());
+    EXPECT_EQ(assigned.GetRootVertex()->vertex_id, 1);
+    EXPECT_EQ(moved.GetRootVertex(), moved.vertex_end());
+    EXPECT_EQ(moved.GetTreeHeight(), 0);
+}
+
+// Tree inherits RemoveVertex from Graph. Removing the root through it must
+// not leave the tree reporting the vertex that is gone.
+TEST(TreeRootTest, RemoveVertexOnTheRootLeavesNoRoot) {
+    TreeType tree;
+    BuildSmallTree(tree);
+
+    tree.RemoveVertex(1);
+    EXPECT_EQ(tree.GetRootVertex(), tree.vertex_end());
+    EXPECT_EQ(tree.GetTreeHeight(), 0);
+    EXPECT_FALSE(tree.IsConnected());
+
+    // A vertex added later under the removed root's id is not the root.
+    tree.AddEdge(TreeNode{2}, TreeNode{1}, 1.0);
+    EXPECT_EQ(tree.GetRootVertex(), tree.vertex_end());
+
+    TreeType other;
+    BuildSmallTree(other);
+    EXPECT_TRUE(other.RemoveVertexWithResult(1));
+    EXPECT_EQ(other.GetRootVertex(), other.vertex_end());
+    EXPECT_EQ(other.GetTreeHeight(), 0);
+}
 
 }  // namespace
