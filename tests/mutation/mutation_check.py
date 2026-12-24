@@ -1,0 +1,350 @@
+#!/usr/bin/env python3
+"""Mutation check: plant one known bug at a time and see whether a test fails.
+
+A test suite can pass on correct code and still be unable to notice a wrong
+answer. This script measures that. For each entry in MUTANTS it changes one
+expression in a copy of the headers, rebuilds the unit tests and runs them.
+
+    killed    at least one test failed, crashed or hung: the suite sees the bug
+    SURVIVED  every test passed: nothing checks the behaviour that changed
+
+The working tree is never modified. The check copies the repository's files to
+a temporary directory and works there.
+
+Usage, from anywhere inside the repository:
+
+    python3 tests/mutation/mutation_check.py            # every mutant
+    python3 tests/mutation/mutation_check.py --list     # show them, run nothing
+    python3 tests/mutation/mutation_check.py --only a1 s3
+
+Needs cmake, a C++ compiler and the tests/googletest submodule checked out.
+Exit status: 0 when every mutant is killed or listed as a known survivor,
+1 when one survives or no longer applies, 2 when the unchanged suite fails.
+
+To add a mutant, append an entry to MUTANTS. `old` must occur exactly `count`
+times in the file, so a mutant that the code has moved away from is reported,
+not skipped.
+"""
+
+import argparse
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+# Tests that assert on wall-clock time. They can fail on a loaded machine with
+# no bug present, which would count a surviving mutant as killed.
+TIMING_TESTS = [
+    "TimingBoundsTest.*",
+    "PerformanceScalingTest.*",
+    "ThreadSafeSearchTest.ContextReusePerformance",
+    "BFSComprehensiveTest.LargeGraphPerformance",
+    "BFSComprehensiveTest.LinearTimeComplexityVerification",
+    "DFSComprehensiveTest.ContextReusePerformance",
+    "SearchContextComprehensiveTest.LargeDataPerformance",
+]
+
+TEST_TIMEOUT_S = 180
+# A mutant can turn a loop into an endless one that allocates as it goes. The
+# limit is on resident memory: a limit on address space stops the thread tests,
+# which reserve far more than they use.
+TEST_MEMORY_LIMIT_KB = 4 << 20
+
+BFS_VISIT_OLD = """                if (neighbor_info.GetChecked()) {
+                    continue;
+                }
+
+                // Mark as visited and set parent
+                neighbor_info.SetChecked(true);
+                neighbor_info.SetParent(current->vertex_id);"""
+
+BFS_VISIT_NEW = """                neighbor_info.SetParent(current->vertex_id);
+                if (neighbor_info.GetChecked()) {
+                    continue;
+                }
+
+                // Mark as visited and set parent
+                neighbor_info.SetChecked(true);"""
+
+# file: relative to include/graph. survives: why no test is expected to fail.
+MUTANTS = [
+    # --- DynamicPriorityQueue
+    dict(id="q1", what="queue: percolate-up stops one level early",
+         file="impl/dynamic_priority_queue.hpp",
+         old="while (index > 1 && Compare(element, array_[index / 2]))",
+         new="while (index > 2 && Compare(element, array_[index / 2]))"),
+    dict(id="q2", what="queue: Update never percolates down",
+         file="impl/dynamic_priority_queue.hpp",
+         old="    PercolateDown(element_map_[GetItemIndex(element)]);\n", new=""),
+    dict(id="q3", what="queue: Update never percolates up",
+         file="impl/dynamic_priority_queue.hpp",
+         old="    PercolateUp(element, index);\n", new=""),
+    dict(id="q4", what="queue: percolate-down picks the larger child",
+         file="impl/dynamic_priority_queue.hpp",
+         old="Compare(array_[child + 1], array_[child])",
+         new="Compare(array_[child], array_[child + 1])"),
+    dict(id="q5", what="queue: Pop leaves the element in the position map",
+         file="impl/dynamic_priority_queue.hpp",
+         old="    element_map_.erase(min_index);\n", new=""),
+    # --- search framework
+    dict(id="s1", what="search: expansion limit off by one",
+         file="search/search_algorithm.hpp",
+         old="context.GetNodesExpanded() >= limits.max_expansions",
+         new="context.GetNodesExpanded() > limits.max_expansions"),
+    dict(id="s2", what="search: equal priorities ordered by higher vertex id",
+         file="search/search_algorithm.hpp",
+         old="return x.vertex->vertex_id < y.vertex->vertex_id;",
+         new="return x.vertex->vertex_id > y.vertex->vertex_id;",
+         survives="the order among equal priorities is not a documented "
+                  "contract; either order gives a shortest path"),
+    dict(id="s3", what="search: parent kept from first discovery, not best",
+         file="search/search_algorithm.hpp",
+         old="successor_info.parent_id = current->vertex_id;",
+         new="if (successor_info.parent_id == -1) "
+             "successor_info.parent_id = current->vertex_id;"),
+    dict(id="r1", what="search: context not reset before a search",
+         file="search/search_algorithm.hpp",
+         old="        context.Reset();\n", new="", count=3),
+    dict(id="r2", what="BFS: context not reset before a search",
+         file="search/bfs.hpp", old="        context.Reset();\n", new=""),
+    dict(id="c1", what="context: Reset keeps nodes_expanded",
+         file="search/search_context.hpp",
+         old="    // Reset nodes expanded counter\n    nodes_expanded_ = 0;\n",
+         new="    // Reset nodes expanded counter\n"),
+    # --- strategies
+    dict(id="d1", what="Dijkstra: relaxes on edge cost alone",
+         file="search/dijkstra.hpp",
+         old="Transition new_cost = current_g_cost + edge_cost;",
+         new="Transition new_cost = edge_cost; (void)current_g_cost;"),
+    dict(id="a1", what="A*: heuristic counted twice in f",
+         file="search/astar.hpp",
+         old="successor_info.SetFCost(new_g_cost + h_cost);",
+         new="successor_info.SetFCost(new_g_cost + h_cost + h_cost);"),
+    dict(id="a2", what="A*: f ignores g (greedy best-first)",
+         file="search/astar.hpp",
+         old="successor_info.SetFCost(new_g_cost + h_cost);",
+         new="successor_info.SetFCost(h_cost);"),
+    dict(id="b1", what="BFS: parent overwritten by later discoverers",
+         file="search/bfs.hpp", old=BFS_VISIT_OLD, new=BFS_VISIT_NEW),
+    # --- Graph
+    dict(id="g1", what="graph: RemoveVertex leaves incoming edges",
+         file="impl/graph_impl.hpp",
+         old="return edge.dst->vertex_id == vtx_id;",
+         new="(void)vtx_id; return false;"),
+    dict(id="g2", what="graph: RemoveEdge leaves the reverse link",
+         file="impl/graph_impl.hpp",
+         old="        dst_vertex_ptr->vertices_from.remove(src_vertex_ptr);\n",
+         new=""),
+    dict(id="g3", what="graph: AddUndirectedEdge adds one direction",
+         file="impl/graph_impl.hpp",
+         old="    AddEdge(dstate, sstate, trans);\n  } catch",
+         new="    AddEdge(sstate, dstate, trans);\n  } catch"),
+    dict(id="g4", what="graph: RemoveVertex stays in successors' incoming lists",
+         file="impl/graph_impl.hpp",
+         old="      target_vertex->vertices_from.remove(vtx_ptr);\n",
+         new="      (void)target_vertex;\n"),
+    dict(id="g5", what="graph: AddEdge keeps the old cost of an existing edge",
+         file="impl/graph_impl.hpp",
+         old="    it->cost = trans;\n    return;", new="    return;"),
+    # --- Tree
+    dict(id="t1", what="tree: GetVertexDepth off by one",
+         file="impl/tree_impl.hpp",
+         old="    int32_t depth = 0;\n    auto parent = vtx->vertices_from;",
+         new="    int32_t depth = 1;\n    auto parent = vtx->vertices_from;"),
+    dict(id="t2", what="tree: GetTreeHeight does not count a level",
+         file="impl/tree_impl.hpp",
+         old="    return max_height + 1;\n", new="    return max_height;\n"),
+]
+
+
+def repo_root():
+    here = os.path.dirname(os.path.abspath(__file__))
+    return os.path.normpath(os.path.join(here, "..", ".."))
+
+
+def copy_repository(root, work):
+    """Copies tracked and untracked-but-not-ignored files; links googletest."""
+    listed = subprocess.run(
+        ["git", "-C", root, "ls-files", "--cached", "--others",
+         "--exclude-standard"],
+        check=True, capture_output=True, text=True).stdout.splitlines()
+    for rel in listed:
+        src = os.path.join(root, rel)
+        if rel == "tests/googletest" or rel.startswith("tests/googletest/"):
+            continue
+        if not os.path.isfile(src):
+            continue  # deleted in the working tree
+        dst = os.path.join(work, "src", rel)
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        shutil.copyfile(src, dst)
+    googletest = os.path.join(root, "tests", "googletest")
+    if not os.path.isfile(os.path.join(googletest, "CMakeLists.txt")):
+        sys.exit("tests/googletest is empty: run "
+                 "`git submodule update --init --recursive`")
+    os.symlink(googletest, os.path.join(work, "src", "tests", "googletest"))
+
+
+def build(work, jobs):
+    result = subprocess.run(
+        ["cmake", "--build", os.path.join(work, "build"), "-j", str(jobs),
+         "--target", "utests"],
+        capture_output=True, text=True)
+    return result.returncode == 0, result.stdout + result.stderr
+
+
+def resident_kb(pid):
+    try:
+        with open("/proc/%d/status" % pid) as f:
+            for line in f:
+                if line.startswith("VmRSS:"):
+                    return int(line.split()[1])
+    except OSError:
+        pass
+    return 0
+
+
+def run_tests(work):
+    """Returns (verdict, names of failed tests, end of the test output)."""
+    command = [os.path.join(work, "build", "bin", "utests"),
+               "--gtest_brief=1",
+               "--gtest_filter=-" + ":".join(TIMING_TESTS)]
+    log_path = os.path.join(work, "utests.log")
+    stopped = None
+    with open(log_path, "w") as log:
+        process = subprocess.Popen(command, stdout=log,
+                                   stderr=subprocess.STDOUT)
+        deadline = time.monotonic() + TEST_TIMEOUT_S
+        while process.poll() is None:
+            if time.monotonic() > deadline:
+                stopped = "hung"
+            elif resident_kb(process.pid) > TEST_MEMORY_LIMIT_KB:
+                stopped = "ran out of memory"
+            if stopped:
+                process.kill()
+                process.wait()
+                break
+            time.sleep(0.2)
+    with open(log_path, errors="replace") as log:
+        output = log.read()
+    tail = output[-2000:]
+    if stopped:
+        return stopped, [], tail
+    failed = sorted(set(re.findall(r"\[  FAILED  \] ([\w/.]+)", output)))
+    # GoogleTest exits with 1 when tests fail. Any other non-zero status means
+    # the run ended early, so `failed` holds only the failures before that.
+    if process.returncode not in (0, 1):
+        return "crashed", failed, tail
+    if failed:
+        return "failed", failed, tail
+    if process.returncode != 0:
+        return "crashed", [], tail
+    return "passed", [], tail
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--list", action="store_true",
+                        help="list the mutants and exit")
+    parser.add_argument("--only", nargs="+", metavar="ID",
+                        help="run only these mutants")
+    parser.add_argument("--jobs", type=int, default=os.cpu_count() or 2,
+                        help="parallel compile jobs")
+    args = parser.parse_args()
+
+    if args.list:
+        for m in MUTANTS:
+            note = "  [known survivor]" if m.get("survives") else ""
+            print("%-3s %s%s" % (m["id"], m["what"], note))
+        return 0
+
+    selected = MUTANTS
+    if args.only:
+        unknown = set(args.only) - set(m["id"] for m in MUTANTS)
+        if unknown:
+            sys.exit("unknown mutant id: " + ", ".join(sorted(unknown)))
+        selected = [m for m in MUTANTS if m["id"] in args.only]
+
+    root = repo_root()
+    work = tempfile.mkdtemp(prefix="libgraph-mutation-")
+    try:
+        copy_repository(root, work)
+        subprocess.run(
+            ["cmake", "-DBUILD_TESTING=ON", "-S", os.path.join(work, "src"),
+             "-B", os.path.join(work, "build")],
+            check=True, capture_output=True)
+
+        ok, log = build(work, args.jobs)
+        if not ok:
+            print(log[-3000:])
+            print("the unchanged code does not build")
+            return 2
+        verdict, failed, tail = run_tests(work)
+        if verdict != "passed":
+            print(tail)
+            print("the unchanged suite %s: %s" % (verdict, ", ".join(failed[:5])))
+            return 2
+        print("unchanged suite passes; running %d mutants" % len(selected),
+              flush=True)
+
+        survived, stale, killed = [], [], 0
+        for m in selected:
+            path = os.path.join(work, "src", "include", "graph", m["file"])
+            with open(path) as f:
+                original = f.read()
+            label = "%-3s %s" % (m["id"], m["what"])
+            if original.count(m["old"]) != m.get("count", 1):
+                print("%s\n      NO LONGER APPLIES: pattern found %d times, "
+                      "expected %d" % (label, original.count(m["old"]),
+                                       m.get("count", 1)), flush=True)
+                stale.append(m["id"])
+                continue
+            with open(path, "w") as f:
+                f.write(original.replace(m["old"], m["new"]))
+            try:
+                ok, log = build(work, args.jobs)
+                if not ok:
+                    print("%s\n      NO LONGER APPLIES: does not compile" % label,
+                          flush=True)
+                    stale.append(m["id"])
+                    continue
+                verdict, failed, _ = run_tests(work)
+            finally:
+                with open(path, "w") as f:
+                    f.write(original)
+
+            if verdict == "passed":
+                if m.get("survives"):
+                    print("%s\n      survived, as expected: %s"
+                          % (label, m["survives"]), flush=True)
+                else:
+                    print("%s\n      SURVIVED: no test failed" % label, flush=True)
+                    survived.append(m["id"])
+                continue
+            killed += 1
+            detail = verdict
+            if failed:
+                detail = "%d test%s failed, first: %s" % (
+                    len(failed), "" if len(failed) == 1 else "s", failed[0])
+                if verdict == "crashed":
+                    detail += "; then the run crashed"
+            note = ""
+            if m.get("survives"):
+                note = "  (listed as a known survivor: remove that note)"
+            print("%s\n      killed: %s%s" % (label, detail, note), flush=True)
+
+        print("\n%d killed, %d survived, %d no longer apply, of %d"
+              % (killed, len(survived), len(stale), len(selected)))
+        if survived:
+            print("survived: " + " ".join(survived))
+        if stale:
+            print("no longer apply: " + " ".join(stale))
+        return 1 if (survived or stale) else 0
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
