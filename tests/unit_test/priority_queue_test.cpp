@@ -519,3 +519,99 @@ TEST(DynamicPriorityQueueOrderTest, UsesTheComparatorInstanceItIsGiven) {
     EXPECT_EQ(descending.Pop().id, id);
   }
 }
+
+// ---------------------------------------------------------------------------
+// Storage: growth from an empty array, and the position map after Pop.
+// ---------------------------------------------------------------------------
+
+namespace {
+
+// Pushes ids 1..count with descending keys, then expects them back ascending.
+template <typename Queue>
+void ExpectPushThenPopInOrder(Queue& queue, int64_t count) {
+  for (int64_t id = 1; id <= count; ++id) {
+    KeyedElement element;
+    element.id = id;
+    element.key = static_cast<double>(count - id);
+    queue.Push(element);
+  }
+  ASSERT_EQ(queue.size(), static_cast<std::size_t>(count));
+  for (int64_t id = count; id >= 1; --id) {
+    ASSERT_EQ(queue.Pop().id, id);
+  }
+  EXPECT_TRUE(queue.Empty());
+}
+
+// An element whose id lives in a member that a move empties.
+struct MovedFromLosesId {
+  std::vector<int64_t> id;
+  double key = 0;
+};
+
+struct MovedFromLosesIdIndexer {
+  int64_t operator()(const MovedFromLosesId& e) const {
+    return e.id.empty() ? -1 : e.id[0];
+  }
+};
+
+struct MovedFromLosesIdComparator {
+  bool operator()(const MovedFromLosesId& x, const MovedFromLosesId& y) const {
+    return x.key < y.key;
+  }
+};
+
+using KeyedQueue =
+    DynamicPriorityQueue<KeyedElement, DirectedComparator, KeyedElementIndexer>;
+
+}  // namespace
+
+// Clear() empties the array. The next pushes must grow it again, past the
+// capacity it had before.
+TEST(DynamicPriorityQueueStorageTest, PushAfterClearGrowsTheArray) {
+  KeyedQueue queue(4, DirectedComparator(false));
+  ExpectPushThenPopInOrder(queue, 10);
+
+  queue.Clear();
+
+  ExpectPushThenPopInOrder(queue, 1000);
+}
+
+TEST(DynamicPriorityQueueStorageTest, ZeroInitialCapacityGrowsOnFirstPush) {
+  KeyedQueue queue(0, DirectedComparator(false));
+  ExpectPushThenPopInOrder(queue, 100);
+}
+
+TEST(DynamicPriorityQueueStorageTest, EmptyElementVectorGrowsOnFirstPush) {
+  DynamicPriorityQueue<TestElement, TEComparator> queue(
+      std::vector<TestElement>{});
+  queue.Push(TestElement(7, 1.0));
+  EXPECT_EQ(queue.Pop().id, 7);
+}
+
+// Pop must take the element out of the position map by the id it had in the
+// queue, not by what is left of it after it is moved out.
+TEST(DynamicPriorityQueueStorageTest, PopRemovesTheElementFromThePositionMap) {
+  DynamicPriorityQueue<MovedFromLosesId, MovedFromLosesIdComparator,
+                       MovedFromLosesIdIndexer>
+      queue;
+  for (int64_t id = 1; id <= 3; ++id) {
+    MovedFromLosesId element;
+    element.id.push_back(id);
+    element.key = static_cast<double>(id);
+    queue.Push(element);
+  }
+
+  MovedFromLosesId popped = queue.Pop();
+
+  ASSERT_EQ(popped.id.size(), 1u);
+  EXPECT_EQ(popped.id[0], 1);
+  EXPECT_FALSE(queue.Contains(popped));
+  EXPECT_EQ(queue.size(), 2u);
+
+  // Pushing it again must insert it, not update a stale position.
+  queue.Push(popped);
+  EXPECT_EQ(queue.size(), 3u);
+  EXPECT_EQ(queue.Pop().id[0], 1);
+  EXPECT_EQ(queue.Pop().id[0], 2);
+  EXPECT_EQ(queue.Pop().id[0], 3);
+}
