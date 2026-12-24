@@ -87,6 +87,8 @@ Dijkstra, A* and DFS keep their open list in a priority queue with decrease-key:
 
 ## Testing Structure
 
+`docs/design/testing.md` says what each kind of test compares its result with, and how to run the tests.
+
 - **Unit Tests** (`tests/unit_test/`): Core functionality tests using Google Test
   - Graph construction, modification, iteration
   - Search algorithm correctness
