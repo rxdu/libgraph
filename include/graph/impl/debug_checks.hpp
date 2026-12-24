@@ -102,7 +102,8 @@ AssertValidEdgeCost(CostType /*cost*/, const char* /*context*/ = nullptr) noexce
  * 2. Heuristic is non-negative (required property)
  *
  * Note: This does NOT check admissibility (h(n) <= actual cost to goal)
- * as that requires knowledge of the true cost.
+ * as that requires knowledge of the true cost. It does not check
+ * consistency either.
  */
 template <typename CostType>
 inline typename std::enable_if<std::is_arithmetic<CostType>::value>::type
