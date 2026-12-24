@@ -2,11 +2,13 @@
  * dfs.hpp
  *
  * Created on: Aug 2025
- * Description: Depth-First Search algorithm using unified search framework
+ * Description: Depth-First Search. DFS runs on its own stack; DfsStrategy
+ *              runs a depth-first search on the unified search framework.
  *
  * Copyright (c) 2025 Ruixiang Du (rdu)
  *
  * THREAD SAFETY:
+ * - DFS keeps all search state in the SearchContext
  * - DfsStrategy is stateless and can be shared across threads
  * - Timestamp counter is stored in SearchContext (not in strategy) for thread-safety
  * - For concurrent searches, each thread must use its own SearchContext
@@ -19,20 +21,29 @@
 #define DFS_HPP
 
 #include <limits>
+#include <utility>
+#include <vector>
 #include "graph/search/search_algorithm.hpp"
 #include "graph/search/search_strategy.hpp"
 
 namespace xmotion {
 
 /**
- * @brief Depth-First Search strategy implementation
- * 
- * Implements DFS using a timestamp-based priority system to achieve LIFO behavior.
- * DFS explores as far as possible along each branch before backtracking, making it
- * useful for cycle detection, topological sorting, and connectivity analysis.
- * 
- * The strategy uses negative timestamps as priorities to make the priority queue
- * behave like a stack (most recently added vertices get processed first).
+ * @brief Depth-First Search strategy for SearchAlgorithm
+ *
+ * Makes the open list of SearchAlgorithm behave like a stack: each vertex
+ * gets a negative timestamp as its priority when it is reached, so the vertex
+ * reached last is expanded first. A vertex reached again before it is
+ * expanded moves to the top of the stack under its new parent. The search
+ * therefore takes a vertex's edges last added first.
+ *
+ * The cost type must be arithmetic and ordered by the default comparator.
+ * With any other cost type or comparator the search still returns a valid
+ * path, but the order in which it expands vertices is unspecified.
+ *
+ * The DFS class does not use this strategy. It needs no priority, so it works
+ * with every cost type, and it takes a vertex's edges in the order they were
+ * added.
  */
 template<typename State, typename Transition, typename StateIndexer,
          typename TransitionComparator = std::less<Transition>>
@@ -52,82 +63,65 @@ public:
     DfsStrategy() = default;
     explicit DfsStrategy(const TransitionComparator& comp) : Base(comp) {}
     
-    /**
-     * @brief Get priority for DFS (implements LIFO using negative timestamps)
-     * 
-     * Uses negative timestamps to ensure that vertices added more recently
-     * get higher priority in the min-heap, creating LIFO behavior.
-     */
+    /// The priority of a vertex is its timestamp, which is held in its g cost
     Transition GetPriorityImpl(const SearchInfo& info) const noexcept {
-        // For DFS with custom costs, we need to return timestamp-based priority
-        // This assumes arithmetic-like behavior for the Transition type
         return info.template GetGCost<Transition>();
     }
-    
-    /**
-     * @brief Initialize vertex for DFS
-     *
-     * Sets the timestamp for this vertex to enable LIFO ordering.
-     * The timestamp counter is stored in the SearchContext for thread-safety.
-     */
+
+    /// Gives the start vertex the first timestamp
     void InitializeVertexImpl(SearchInfo& info, vertex_iterator vertex,
                              vertex_iterator goal_vertex,
                              typename Base::SearchContextType& context) const {
-        // For DFS, we use timestamp-based ordering. For custom costs, convert timestamp to Transition type
-        // The counter is stored in the context for thread-safety
-        Transition timestamp_cost;
-        if (std::is_arithmetic<Transition>::value) {
-            int64_t timestamp = context.IncrementContextCounter(TIMESTAMP_COUNTER_KEY);
-            timestamp_cost = static_cast<Transition>(timestamp);
-        } else {
-            // For non-arithmetic types, use default constructor and rely on insertion order
-            timestamp_cost = Transition{};
-        }
-
-        info.SetGCost(timestamp_cost);
-        info.SetHCost(Transition{});  // DFS doesn't use heuristic
-        info.SetFCost(timestamp_cost);  // f = g for DFS
+        SetTimestamp(info, context);
         info.SetChecked(false);
         info.SetInOpenList(false);
         info.SetParent(-1);
     }
-    
+
     /**
-     * @brief Relax vertex for DFS
+     * @brief Put a successor on top of the stack
      *
-     * In DFS, we typically visit each vertex only once (first encounter).
-     * This implements the standard DFS behavior where we don't revisit vertices.
-     * The timestamp counter is stored in the SearchContext for thread-safety.
+     * SearchAlgorithm calls this only for a successor that has not been
+     * expanded. With an arithmetic cost type the successor always takes a new
+     * timestamp, also when it is in the open list already: the edge reached
+     * last is the one a depth-first search follows. With any other cost type
+     * there is no timestamp, and a successor keeps the parent that reached it
+     * first.
      */
     bool RelaxVertexImpl(SearchInfo& current_info, SearchInfo& successor_info,
                         vertex_iterator successor_vertex, vertex_iterator goal_vertex,
                         const Transition& edge_cost,
                         typename Base::SearchContextType& context) const {
-        // In DFS, we only process each vertex once (first visit)
-        Transition successor_g_cost = successor_info.template GetGCost<Transition>();
-        Transition max_cost = CostTraits<Transition>::infinity();
-
-        // Check if vertex hasn't been visited yet
-        if (successor_g_cost == max_cost || this->cost_comparator_(max_cost, successor_g_cost)) {
-            // Assign new timestamp for LIFO ordering (stored in context for thread-safety)
-            Transition timestamp_cost;
-            if (std::is_arithmetic<Transition>::value) {
-                int64_t timestamp = context.IncrementContextCounter(TIMESTAMP_COUNTER_KEY);
-                timestamp_cost = static_cast<Transition>(timestamp);
-            } else {
-                // For non-arithmetic types, we can't use timestamps effectively
-                // Fall back to first-visit behavior
-                timestamp_cost = Transition{};
-            }
-
-            successor_info.SetGCost(timestamp_cost);
-            successor_info.SetHCost(Transition{});  // No heuristic in DFS
-            successor_info.SetFCost(timestamp_cost);  // f = g for DFS
-            return true;
+        if (!std::is_arithmetic<Transition>::value) {
+            Transition successor_g_cost = successor_info.template GetGCost<Transition>();
+            Transition max_cost = CostTraits<Transition>::infinity();
+            const bool unvisited = successor_g_cost == max_cost ||
+                                   this->cost_comparator_(max_cost, successor_g_cost);
+            if (!unvisited) return false;
         }
-        return false; // Already visited
+        SetTimestamp(successor_info, context);
+        return true;
     }
-    
+
+private:
+    /// Stores the next timestamp in the vertex's costs. Timestamps decrease,
+    /// so the open list, which expands the smallest priority first, expands
+    /// the vertex reached last. The counter lives in the SearchContext so
+    /// that one strategy can serve concurrent searches.
+    void SetTimestamp(SearchInfo& info,
+                      typename Base::SearchContextType& context) const {
+        Transition timestamp_cost{};
+        if (std::is_arithmetic<Transition>::value) {
+            int64_t timestamp = context.IncrementContextCounter(TIMESTAMP_COUNTER_KEY);
+            timestamp_cost = static_cast<Transition>(-timestamp);
+        }
+        info.SetGCost(timestamp_cost);
+        info.SetHCost(Transition{});  // DFS doesn't use heuristic
+        info.SetFCost(timestamp_cost);  // f = g for DFS
+    }
+
+public:
+
     // Use default implementations for optional methods
     using Base::ProcessVertexImpl;
     using Base::IsGoalReachedImpl;
@@ -144,16 +138,80 @@ MakeDfsStrategy(const TransitionComparator& comp = TransitionComparator{}) {
 }
 
 /**
- * @brief Depth-First Search algorithm - unified implementation
- * 
- * This class provides the public API for DFS searches using the strategy framework.
- * DFS is particularly useful for:
- * - Cycle detection in graphs
- * - Topological sorting of DAGs
- * - Connected components analysis
- * - Path finding (though not optimal)
+ * @brief Depth-First Search algorithm
+ *
+ * Follows each branch to its end before it tries the next one. A vertex's
+ * edges are taken in the order they were added to the graph, so the search
+ * visits vertices in the order a recursive depth-first search does. The path
+ * it returns is the first one found in that order, which is not the shortest
+ * in general.
+ *
+ * The search runs on its own stack and never reads an edge cost, so it works
+ * with every cost type. Time is O(V + E); the stack holds one entry per
+ * vertex on the current branch.
  */
 class DFS final {
+private:
+    /**
+     * @brief Depth-first search from start_it on an explicit stack
+     *
+     * Marks every vertex it reaches as checked and records the vertex it was
+     * first reached from as its parent. Stops as soon as it reaches goal_it;
+     * pass vertex_end() to reach every vertex it can.
+     *
+     * @return true if goal_it was reached
+     */
+    template<typename State, typename Transition, typename StateIndexer>
+    static bool StackBasedSearch(
+        const Graph<State, Transition, StateIndexer>* graph,
+        SearchContext<State, Transition, StateIndexer>& context,
+        typename Graph<State, Transition, StateIndexer>::const_vertex_iterator start_it,
+        typename Graph<State, Transition, StateIndexer>::const_vertex_iterator goal_it) {
+
+        using vertex_iterator = typename Graph<State, Transition, StateIndexer>::const_vertex_iterator;
+        using edge_iterator = decltype(start_it->edges_to.begin());
+
+        // Reset context for fresh search
+        context.Reset();
+
+        // Track start vertex for reliable path reconstruction
+        context.SetStartVertexId(start_it->vertex_id);
+
+        auto& start_info = context.GetSearchInfo(start_it);
+        start_info.SetChecked(true);
+        start_info.SetParent(-1);
+        context.IncrementNodesExpanded();
+        if (start_it == goal_it) return true;
+
+        // One frame per vertex on the current branch: the vertex, and the
+        // next of its edges to try
+        std::vector<std::pair<vertex_iterator, edge_iterator>> stack;
+        stack.emplace_back(start_it, start_it->edges_to.begin());
+
+        while (!stack.empty()) {
+            auto& frame = stack.back();
+            if (frame.second == frame.first->edges_to.end()) {
+                stack.pop_back();  // branch exhausted, back to the parent
+                continue;
+            }
+            const auto& edge = *frame.second;
+            ++frame.second;
+
+            vertex_iterator next = graph->FindVertex(edge.dst->vertex_id);
+            auto& next_info = context.GetSearchInfo(next);
+            if (next_info.GetChecked()) continue;
+
+            next_info.SetChecked(true);
+            next_info.SetParent(frame.first->vertex_id);
+            context.IncrementNodesExpanded();
+            if (next == goal_it) return true;
+
+            // Invalidates `frame`, which is not used again in this iteration
+            stack.emplace_back(next, next->edges_to.begin());
+        }
+        return false;
+    }
+
 public:
     /**
      * @brief Thread-safe DFS search with external search context
@@ -175,9 +233,11 @@ public:
             return Path<State>();
         }
         
-        auto strategy = MakeDfsStrategy<State, Transition, StateIndexer>();
-        return SearchAlgorithm<decltype(strategy), State, Transition, StateIndexer>
-            ::Search(graph, context, start_it, goal_it, strategy);
+        if (!StackBasedSearch<State, Transition, StateIndexer>(
+                graph, context, start_it, goal_it)) {
+            return Path<State>();
+        }
+        return context.template ReconstructPath<State>(graph, goal_it->vertex_id);
     }
     
     /**
@@ -225,8 +285,9 @@ public:
     /**
      * @brief DFS traversal from start to all reachable vertices
      * 
-     * Performs a complete DFS traversal starting from the given vertex.
-     * Useful for connectivity analysis and cycle detection.
+     * Reaches every vertex that can be reached from the start. Afterwards each
+     * of them is checked in the context and has the vertex it was first
+     * reached from as its parent.
      */
     template<typename State, typename Transition, typename StateIndexer,
              typename VertexIdentifier>
@@ -240,12 +301,9 @@ public:
         auto start_it = graph->FindVertex(start);
         if (start_it == graph->vertex_end()) return false;
         
-        auto strategy = MakeDfsStrategy<State, Transition, StateIndexer>();
-        auto dummy_goal = graph->vertex_end();
-        
-        SearchAlgorithm<decltype(strategy), State, Transition, StateIndexer>
-            ::Search(graph, context, start_it, dummy_goal, strategy);
-        
+        StackBasedSearch<State, Transition, StateIndexer>(
+            graph, context, start_it, graph->vertex_end());
+
         return true;
     }
     

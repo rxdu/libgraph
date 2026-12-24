@@ -22,7 +22,7 @@ The references live in `tests/support/reference_graph.hpp`. They include no libr
 
 A model-based test applies a seeded sequence of random operations to the library object and to the model, and compares the two after every operation. A reference-checked test generates graphs from a fixed seed, runs every search from one start to every goal, and compares cost, path and expansion count with the reference.
 
-`DFS` is checked for reachability and for a simple path only. `TODO.md` ("Open Findings") lists what no test covers yet.
+`DFS` is compared with a recursive depth-first reference: the path `DFS::Search` returns, and the parent `DFS::TraverseAll` leaves for every vertex. `TODO.md` ("Open Findings") lists what no test covers yet.
 
 ## Rules
 
