@@ -44,7 +44,7 @@ Each layer has one kind of oracle. A test that has none of these is not a correc
 |---|---|---|---|
 | Model-based | `DynamicPriorityQueue` | linear scan over a plain map, after every random operation | done (`priority_queue_test.cpp`, suites `DynamicPriorityQueueOrderTest`, `DynamicPriorityQueueStorageTest`) |
 | Model-based | `Graph` | vertex set and arc map, compared in full after every random operation | done (`graph_model_test.cpp`) |
-| Model-based | `Tree`, `SearchContext` | plain-data model | left |
+| Model-based | `Tree`, `SearchContext` | plain-data model, every query compared after each random operation | done (`tree_model_test.cpp`, `search_context_model_test.cpp`); each found a defect on its first run, both fixed |
 | Reference-checked | Dijkstra, A\*, BFS, DFS, limits, multi-goal, reused context | Bellman-Ford and hop counts from `tests/support/reference_graph.hpp` | done for `double` costs (`search_reference_test.cpp`) |
 | Reference-checked | custom cost types, custom comparators, pointer states, graphs edited between searches | same | left |
 | Regression | one fixed case per reported defect | hand-computed answer | done for #25 (`search_optimality_test.cpp`) |
@@ -70,20 +70,19 @@ Rules that keep the suite in this shape:
 
 ## Left to do
 
-1. Tree and `SearchContext` model tests.
-2. Reference checks for custom cost types (lexicographic, tuple, integer), custom comparators, pointer and `shared_ptr` states, undirected graphs, and a graph edited between searches.
-3. Move every timing test to a benchmark target that CTest does not gate on. Replace complexity checks with counts, such as `nodes_expanded`.
-4. Put every test type in an anonymous namespace; seed the three `std::random_device` users.
-5. Merge the 36 test files by subject and delete tests that only assert a non-empty path once a reference test covers the same call.
-6. Add planted bugs for DFS, multi-goal search, `Tree` edits, copy and move, and the cost traits; make each fail a test.
-7. Write `docs/design/testing.md`; add the mutation check to CI if the owner wants it.
+- **Reference checks** for custom cost types (lexicographic, tuple, integer), custom comparators, pointer and `shared_ptr` states, undirected graphs, and a graph edited between searches.
+- **Timing tests:** move every one to a benchmark target that CTest does not gate on. Replace complexity checks with counts, such as `nodes_expanded`.
+- **Hygiene:** put every test type in an anonymous namespace; seed the three `std::random_device` users.
+- **Consolidation:** merge the test files by subject and delete tests that only assert a non-empty path once a reference test covers the same call.
+- **More planted bugs** for DFS, multi-goal search, copy and move, and the cost traits; make each fail a test.
+- **Docs and CI:** write `docs/design/testing.md`; add the mutation check to CI.
 
 ## Decisions
 
 The owner decided all five on 2026-12-24.
 
 1. **A\* and heuristics that are not consistent.** The search stays as it is and the docs require a consistent heuristic. See [ADR 0002](docs/adr/0002-astar-requires-a-consistent-heuristic.md).
-2. **Timing tests leave the gating suite** and move to a benchmark target (item 3). They are the suite's one known flake and they check no answer.
-3. **Existing tests are merged by subject, and tests that only assert a non-empty path are deleted** (item 5), once a reference test covers the same call. The mutation check runs before and after as the proof that nothing was lost.
+2. **Timing tests leave the gating suite** and move to a benchmark target. They are the suite's one known flake and they check no answer.
+3. **Existing tests are merged by subject, and tests that only assert a non-empty path are deleted**, once a reference test covers the same call. The mutation check runs before and after as the proof that nothing was lost.
 4. **The mutation check runs in CI** as a separate job on pushes to `main`, not on every pull request, because it rebuilds the tests once per planted bug.
 5. **The order among equal priorities stays unspecified.** The open list expands the lower vertex id first, and no doc promises it.
