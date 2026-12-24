@@ -135,3 +135,17 @@ jobs:
       env:
         TSAN_OPTIONS: halt_on_error=1:second_deadlock_stack=1
       run: cd build && ./bin/utests
+
+  # Plants known bugs one at a time and fails if the tests pass with one
+  # planted. It rebuilds the tests once per bug, so it runs on main only.
+  # See docs/design/testing.md.
+  mutation:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+    - uses: actions/checkout@v4
+    - name: Update submodules
+      run: git submodule update --init --recursive
+    - name: Run the mutation check
+      run: python3 tests/mutation/mutation_check.py
