@@ -107,27 +107,22 @@ auto optimal_travel = Dijkstra::Search(travel_map, context, start, goal);
 ### Performance Characteristics
 
 - **Time Complexity**: O((V + E) log V) using binary heap
-- **Space Complexity**: O(V) for distance tracking, O(E) for the open list in the worst case
+- **Space Complexity**: O(V) for distance tracking and priority queue
 - **Optimal**: Always finds the shortest path for non-negative weights
 - **Preprocessing**: None required
 
 ### Implementation Details
 
-Dijkstra, A* and DFS all run on `SearchAlgorithm` in `include/graph/search/search_algorithm.hpp`. Its open list is a `std::priority_queue` used as a min-heap.
+Dijkstra, A* and DFS all run on `SearchAlgorithm` in `include/graph/search/search_algorithm.hpp`. Its open list is a [`DynamicPriorityQueue`](priority-queue.md), a binary heap with decrease-key. [ADR 0001](../adr/0001-open-list-is-a-dynamic-priority-queue.md) records why.
 
-Each open-list entry holds a vertex and a copy of the priority the vertex had when it was pushed. The copy matters: relaxing a vertex changes its cost in the `SearchContext`, and a heap is only valid while the keys it holds do not change.
-
-`std::priority_queue` cannot update an entry, so a vertex that is relaxed while it waits in the open list is pushed again. A relaxation only ever improves a priority, so the newest entry is the best one and is popped first. The loop skips the older entries, because the vertex is already checked by then.
+Each open-list entry holds a vertex and a copy of its priority, and the queue holds at most one entry per vertex. When a vertex in the open list is relaxed, pushing it again replaces its priority and moves the entry to its new position.
 
 ```cpp
 // Simplified flow of SearchAlgorithm::PerformSearch with the Dijkstra strategy
-open_list.push({g[start], start});
+open_list.Push({g[start], start});
 
-while (!open_list.empty()) {
-    auto current = open_list.top().vertex;
-    open_list.pop();
-
-    if (checked[current]) continue;  // older entry of a vertex already expanded
+while (!open_list.Empty()) {
+    auto current = open_list.Pop().vertex;
     checked[current] = true;
 
     if (current == goal) return ReconstructPath(context, goal);
@@ -140,13 +135,13 @@ while (!open_list.empty()) {
         if (new_cost < g[successor]) {
             g[successor] = new_cost;
             parent[successor] = current;
-            open_list.push({new_cost, successor});  // push again: no update in place
+            open_list.Push({new_cost, successor});  // insert, or decrease-key
         }
     }
 }
 ```
 
-Each vertex is expanded once, so `nodes_expanded` and `SearchLimits::max_expansions` count vertices, not open-list entries.
+Each vertex is expanded once, so `nodes_expanded` and `SearchLimits::max_expansions` count vertices.
 
 ## A* Algorithm
 

@@ -8,8 +8,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
-- **Dijkstra and A\* could return a longer path** ([#25](https://github.com/rxdu/libgraph/issues/25)): the open list compared vertices by a priority read from the `SearchContext`, so relaxing a vertex changed a key inside the heap and broke its order. Open-list entries now hold a copy of the priority they were pushed with. This affects `Search`, `SearchWithResult`, `SearchWithLimits` and `SearchMultiGoal` in every release since 3.0.0.
+- **Dijkstra and A\* could return a longer path** ([#25](https://github.com/rxdu/libgraph/issues/25)): the open list was a `std::priority_queue` that compared vertices by a priority read from the `SearchContext`, so relaxing a vertex changed a key inside the heap and broke its order. This affects `Search`, `SearchWithResult`, `SearchWithLimits` and `SearchMultiGoal` in every release since 3.0.0.
 - **`nodes_expanded` and `SearchLimits::max_expansions` counted a vertex once per open-list entry**: a vertex pushed again after relaxation was expanded again. Each vertex is now expanded once.
+- **`DynamicPriorityQueue::Update` moved a lowered priority down instead of up** when the comparator read the priority from outside the element. `Update` now restores order in both directions.
+
+### Changed
+- **The search open list is a `DynamicPriorityQueue`** with one entry per vertex and decrease-key. See [ADR 0001](docs/adr/0001-open-list-is-a-dynamic-priority-queue.md).
+
+### Added
+- **`DynamicPriorityQueue` constructor** that takes a comparator and an indexer instance.
 
 ## [3.1.0] - 2025-12-21
 

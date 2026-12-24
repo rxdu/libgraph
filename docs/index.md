@@ -40,6 +40,8 @@ docs/
 │   ├── thread-safety.md      # Concurrent search design
 │   └── priority-queue.md     # Priority queue internals
 │
+├── adr/                      # Design decisions and the alternatives rejected
+│
 └── guides/                   # Advanced usage and examples
     ├── advanced_features.md  # Custom costs, threading, production features
     ├── performance.md        # Benchmarking and optimization

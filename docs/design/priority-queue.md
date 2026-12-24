@@ -4,7 +4,7 @@
 
 The `DynamicPriorityQueue` is a binary heap that supports **dynamic priority updates**: the ability to change an element's priority after insertion.
 
-It is a standalone container. Dijkstra, A* and DFS do not use it. Their open list is a `std::priority_queue` whose entries each hold a copy of the priority; see [Search Algorithms](search_algorithms.md#implementation-details) and `OpenList` in `include/graph/search/search_algorithm.hpp`.
+Dijkstra, A* and DFS use it as their open list. Each open-list entry holds a vertex and a copy of its priority; see [Search Algorithms](search_algorithms.md#implementation-details) and `OpenList` in `include/graph/search/search_algorithm.hpp`. [ADR 0001](../adr/0001-open-list-is-a-dynamic-priority-queue.md) records why.
 
 ## Why Dynamic Priority Updates Matter
 
@@ -77,11 +77,11 @@ T Pop()
 void Update(const T& element)
 ```
 1. Find element position via element_map_
-2. Compare new vs old priority
-3. If decreased: percolate up
-4. If increased: percolate down
+2. Store the element at that position
+3. Percolate up
+4. Percolate down from where the element landed; at most one of steps 3 and 4 moves it
 - **Complexity**: O(log n) instead of O(n) linear search
-- **Requirement**: the comparator must read the priority from the element itself. `Update()` compares the element passed in with the copy stored in the heap to choose a direction. A comparator that reads the priority from elsewhere, such as a `SearchContext`, sees the same priority on both sides, so a lowered priority is percolated down instead of up and the heap is left out of order.
+- **Where the priority lives**: the comparator may read the priority from the element or from outside it. If it reads from outside, call `Push()` or `Update()` for an element after every change to its priority, before any other queue operation. The queue cannot see a change it is not told about.
 
 ### 4. Contains (Check Existence)
 ```cpp
@@ -269,8 +269,9 @@ The implementation includes comprehensive tests:
 3. **Update Correctness**: Elements move to correct positions
 4. **Map Consistency**: element_map_ always synchronized with array_
 5. **Stress Testing**: 1000+ operations with random priorities
+6. **Reference Checks**: random pushes, priority changes and pops compared with a linear scan for the minimum, with the priority inside and outside the element
 
-These tests cover the queue alone, with the priority stored in each element. They say nothing about the search algorithms, which do not use the queue.
+These tests cover the queue alone. The search algorithms have their own reference tests in `tests/unit_test/search_optimality_test.cpp`.
 
 ## Design Trade-offs
 
@@ -291,4 +292,4 @@ These tests cover the queue alone, with the priority stored in each element. The
 
 ## Conclusion
 
-The DynamicPriorityQueue keeps a position map beside a binary heap so that an element's priority can change in O(log n). Its elements must carry their own priority, as [Update](#3-update-change-priority) requires.
+The DynamicPriorityQueue keeps a position map beside a binary heap so that an element's priority can change in O(log n). The search algorithms rely on it for decrease-key.
