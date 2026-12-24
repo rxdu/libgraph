@@ -1,7 +1,7 @@
 # Plan: tests that can see a wrong answer
 
 **Branch:** `test/systematic-suite`, on top of `fix/search-open-list-order`.
-**Status:** first slice built and verified. The rest waits for the owner's answers to "Decisions for the owner" below.
+**Status:** first slice built and verified. The owner approved the plan on 2026-12-24; "Left to do" is in progress.
 **Goal:** a defect like issue #25 (a search that returns a valid but longer path) fails a test on the commit that introduces it.
 
 ## What the review found
@@ -78,10 +78,12 @@ Rules that keep the suite in this shape:
 6. Add planted bugs for DFS, multi-goal search, `Tree` edits, copy and move, and the cost traits; make each fail a test.
 7. Write `docs/design/testing.md`; add the mutation check to CI if the owner wants it.
 
-## Decisions for the owner
+## Decisions
 
-1. **A\* and heuristics that are not consistent.** Decided 2026-12-24 by the owner: the search stays as it is and the docs require a consistent heuristic. See [ADR 0002](docs/adr/0002-astar-requires-a-consistent-heuristic.md).
-2. **Timing tests leave the gating suite** (item 3). Recommendation: yes. They are the suite's one known flake and they check no answer.
-3. **Merging and deleting existing tests** (item 5). Recommendation: yes, after the reference tests cover the same calls, with the mutation check run before and after as the proof that nothing was lost.
-4. **Mutation check in CI.** Recommendation: a separate job on pushes to `main`, not on every pull request, because it rebuilds the tests once per planted bug.
-5. **Order among equal priorities.** The open list expands the lower vertex id first, and no doc promises it. Recommendation: leave it unspecified.
+The owner decided all five on 2026-12-24.
+
+1. **A\* and heuristics that are not consistent.** The search stays as it is and the docs require a consistent heuristic. See [ADR 0002](docs/adr/0002-astar-requires-a-consistent-heuristic.md).
+2. **Timing tests leave the gating suite** and move to a benchmark target (item 3). They are the suite's one known flake and they check no answer.
+3. **Existing tests are merged by subject, and tests that only assert a non-empty path are deleted** (item 5), once a reference test covers the same call. The mutation check runs before and after as the proof that nothing was lost.
+4. **The mutation check runs in CI** as a separate job on pushes to `main`, not on every pull request, because it rebuilds the tests once per planted bug.
+5. **The order among equal priorities stays unspecified.** The open list expands the lower vertex id first, and no doc promises it.
