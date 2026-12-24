@@ -40,6 +40,14 @@ class DynamicPriorityQueue {
     array_.resize(initial_capacity);
   }
 
+  /// Construct a queue that orders with the given comparator and indexes with
+  /// the given indexer, for a comparator or indexer that carries state
+  DynamicPriorityQueue(std::size_t initial_capacity, const Comparator& compare,
+                       const ItemIndexer& indexer = ItemIndexer())
+      : GetItemIndex(indexer), Compare(compare) {
+    array_.resize(initial_capacity);
+  }
+
   /// Construct a queue with given elements
   DynamicPriorityQueue(const std::vector<T>& elements) {
     array_.resize(elements.size() * 2);
@@ -90,13 +98,13 @@ class DynamicPriorityQueue {
     auto index_entry = element_map_.find(GetItemIndex(element));
     if (index_entry == element_map_.end()) return;
     auto index = index_entry->second;
-    if (Compare(element, array_[index])) {
-      array_[index] = element;
-      PercolateUp(element, index);
-    } else {
-      array_[index] = element;
-      PercolateDown(index);
-    }
+    array_[index] = element;
+    // Restore order in both directions; at most one of the two moves the
+    // element. The direction is not taken from comparing `element` with the
+    // stored copy: a comparator that reads the priority from outside the
+    // element sees the same priority on both.
+    PercolateUp(element, index);
+    PercolateDown(element_map_[GetItemIndex(element)]);
   }
 
   /// Empty all elements in queue
