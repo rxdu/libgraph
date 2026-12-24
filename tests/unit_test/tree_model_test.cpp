@@ -1,10 +1,13 @@
 /*
  * tree_model_test.cpp
  *
- * Model-based test of Tree: a random sequence of operations that keep the
- * structure a tree is applied to a Tree and to a plain-data model, and every
- * query is compared with the model after each operation. At intervals the
- * tree is replaced by a copy or a moved copy of itself and the original is
+ * Model-based test of Tree: a random sequence of operations is applied to a
+ * Tree and to a plain-data model, and every query is compared with the model
+ * after each operation. After each one the test also tries an edge that
+ * would give a vertex a second parent or close a cycle, which the Tree must
+ * refuse and leave itself unchanged. Some steps move a subtree to another
+ * parent by removing its edge and adding a new one. At intervals the tree is
+ * replaced by a copy or a moved copy of itself and the original is
  * destroyed, so anything a copy still shares with its source is caught.
  *
  * Copyright (c) 2025 Ruixiang Du (rdu)
@@ -20,9 +23,12 @@
 #include <set>
 #include <sstream>
 #include <string>
+#include <tuple>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
+#include "graph/exceptions.hpp"
 #include "graph/tree.hpp"
 
 using namespace xmotion;
@@ -285,6 +291,93 @@ std::string ApplyRandomOperation(std::mt19937& rng, TreeType& tree,
     return what.str();
 }
 
+// Tries one edge that would break the tree. The Tree must throw and change
+// nothing; the caller compares it with the unchanged model afterwards.
+std::string TryForbiddenEdge(std::mt19937& rng, TreeType& tree,
+                             const TreeModel& model) {
+    const unsigned choice = rng() % 4;
+    const int64_t fresh = rng() % kIdRange;
+    std::ostringstream what;
+
+    if (model.empty || choice == 0) {
+        what << "AddEdge(" << fresh << ", " << fresh << "), a vertex to itself";
+        EXPECT_THROW(tree.AddEdge(TreeNode{fresh}, TreeNode{fresh}, 1.0),
+                     StructureViolationError)
+            << what.str();
+        return what.str();
+    }
+
+    const int64_t dst = PickMember(rng, model.vertices);
+    const auto dst_parent = model.parent.find(dst);
+    if (choice == 1) {
+        // Both in the tree. Unless the edge exists, dst either has a parent
+        // already or is the root, which src descends from.
+        const int64_t src = PickMember(rng, model.vertices);
+        if (src == dst) return "skipped: same vertex";
+        if (dst_parent != model.parent.end() && dst_parent->second == src) {
+            return "skipped: the edge exists";
+        }
+        what << "AddEdge(" << src << ", " << dst << ") between two vertices of the tree";
+        EXPECT_THROW(tree.AddEdge(TreeNode{src}, TreeNode{dst}, 1.0),
+                     StructureViolationError)
+            << what.str();
+    } else if (choice == 2) {
+        if (model.vertices.count(fresh) != 0) return "skipped: id in use";
+        if (dst_parent == model.parent.end()) return "skipped: dst is the root";
+        what << "AddEdge(" << fresh << ", " << dst
+             << "), a second parent from a new vertex";
+        EXPECT_THROW(tree.AddEdge(TreeNode{fresh}, TreeNode{dst}, 1.0),
+                     StructureViolationError)
+            << what.str();
+    } else {
+        const int64_t src = PickMember(rng, model.vertices);
+        if (src == dst) return "skipped: same vertex";
+        if (dst_parent != model.parent.end() && dst_parent->second == src) {
+            return "skipped: the edge exists";
+        }
+        what << "AddEdgeWithResult(" << src << ", " << dst << ")";
+        EXPECT_FALSE(tree.AddEdgeWithResult(TreeNode{src}, TreeNode{dst}, 1.0))
+            << what.str();
+        EXPECT_FALSE(
+            tree.AddUndirectedEdgeWithResult(TreeNode{src}, TreeNode{dst}, 1.0))
+            << "undirected, " << what.str();
+    }
+    return what.str();
+}
+
+// Moves a subtree to another parent: removes the edge above its top vertex,
+// then adds an edge from a vertex outside the subtree. Between the two calls
+// the subtree is detached, and an edge from inside it to its top vertex would
+// close a cycle.
+std::string MoveSubtree(std::mt19937& rng, TreeType& tree, TreeModel& model) {
+    if (model.parent.empty()) return "skipped: no edge yet";
+    auto it = model.parent.begin();
+    std::advance(it, rng() % model.parent.size());
+    const int64_t top = it->first;
+    const int64_t old_parent = it->second;
+    const std::set<int64_t> subtree = model.Subtree(top);
+    std::set<int64_t> outside;
+    for (int64_t id : model.vertices) {
+        if (subtree.count(id) == 0) outside.insert(id);
+    }
+    const int64_t new_parent = PickMember(rng, outside);
+    const int64_t inside = PickMember(rng, subtree);
+    const double cost = static_cast<double>(1 + rng() % 100);
+    std::ostringstream what;
+    what << "move subtree " << top << " from " << old_parent << " to "
+         << new_parent;
+
+    EXPECT_TRUE(tree.RemoveEdge(TreeNode{old_parent}, TreeNode{top})) << what.str();
+    EXPECT_FALSE(tree.IsConnected()) << what.str();
+    EXPECT_THROW(tree.AddEdge(TreeNode{inside}, TreeNode{top}, 1.0),
+                 StructureViolationError)
+        << what.str() << ": edge from " << inside << " inside the subtree";
+    tree.AddEdge(TreeNode{new_parent}, TreeNode{top}, cost);
+    model.parent[top] = new_parent;
+    model.cost_from_parent[top] = cost;
+    return what.str();
+}
+
 class TreeModelTest : public ::testing::TestWithParam<unsigned> {};
 
 TEST_P(TreeModelTest, RandomOperationsMatchModel) {
@@ -296,6 +389,16 @@ TEST_P(TreeModelTest, RandomOperationsMatchModel) {
         std::string what = ApplyRandomOperation(rng, *tree, model);
         ASSERT_TRUE(MatchesModel(*tree, model))
             << "after step " << step << ": " << what;
+
+        what = TryForbiddenEdge(rng, *tree, model);
+        ASSERT_TRUE(MatchesModel(*tree, model))
+            << "after step " << step << ": " << what;
+
+        if (step % 7 == 3) {
+            what = MoveSubtree(rng, *tree, model);
+            ASSERT_TRUE(MatchesModel(*tree, model))
+                << "after step " << step << ": " << what;
+        }
 
         // Replace the tree and destroy the one it came from.
         if (step % 40 == 9) {
@@ -405,6 +508,162 @@ TEST(TreeRootTest, RemoveVertexOnTheRootLeavesNoRoot) {
     EXPECT_TRUE(other.RemoveVertexWithResult(1));
     EXPECT_EQ(other.GetRootVertex(), other.vertex_end());
     EXPECT_EQ(other.GetTreeHeight(), 0);
+}
+
+// Detects whether `object.AddVertex(state)`, `AddVertices(states)` and
+// `AddVertexWithResult(state)` can be called. A private member counts as not
+// callable.
+template <typename T, typename = void>
+struct CanAddVertex : std::false_type {};
+template <typename T>
+struct CanAddVertex<
+    T, decltype(void(std::declval<T&>().AddVertex(std::declval<TreeNode>())))>
+    : std::true_type {};
+
+template <typename T, typename = void>
+struct CanAddVertices : std::false_type {};
+template <typename T>
+struct CanAddVertices<T, decltype(void(std::declval<T&>().AddVertices(
+                             std::declval<std::vector<TreeNode>>())))>
+    : std::true_type {};
+
+template <typename T, typename = void>
+struct CanAddVertexWithResult : std::false_type {};
+template <typename T>
+struct CanAddVertexWithResult<
+    T, decltype(void(std::declval<T&>().AddVertexWithResult(
+           std::declval<TreeNode>())))>
+    : std::true_type {};
+
+// A vertex added without an edge would have no parent and no path from the
+// root, so a Tree does not offer Graph's functions that add one.
+TEST(TreeInvariantTest, AVertexCannotBeAddedWithoutAnEdge) {
+    using GraphType = Graph<TreeNode, double>;
+    EXPECT_TRUE(CanAddVertex<GraphType>::value);
+    EXPECT_TRUE(CanAddVertices<GraphType>::value);
+    EXPECT_TRUE(CanAddVertexWithResult<GraphType>::value);
+
+    EXPECT_FALSE(CanAddVertex<TreeType>::value);
+    EXPECT_FALSE(CanAddVertices<TreeType>::value);
+    EXPECT_FALSE(CanAddVertexWithResult<TreeType>::value);
+}
+
+// 1 -> 2 -> 3
+void BuildChain(TreeType& tree) {
+    tree.AddEdge(TreeNode{1}, TreeNode{2}, 1.0);
+    tree.AddEdge(TreeNode{2}, TreeNode{3}, 1.0);
+}
+
+TEST(TreeInvariantTest, SecondParentIsRefusedAndNothingChanges) {
+    TreeType tree;
+    BuildChain(tree);
+
+    EXPECT_THROW(tree.AddEdge(TreeNode{9}, TreeNode{3}, 1.0),
+                 StructureViolationError);
+    EXPECT_EQ(tree.FindVertex(9), tree.vertex_end())
+        << "the refused edge left its new source vertex behind";
+    EXPECT_THROW(tree.AddEdge(TreeNode{1}, TreeNode{3}, 1.0),
+                 StructureViolationError);
+    EXPECT_EQ(tree.GetVertexCount(), 3u);
+    EXPECT_EQ(tree.GetEdgeCount(), 2u);
+    EXPECT_EQ(tree.GetParentVertex(3)->vertex_id, 2);
+    EXPECT_TRUE(tree.IsValidTree());
+}
+
+TEST(TreeInvariantTest, CycleIsRefusedAndNothingChanges) {
+    TreeType tree;
+    BuildChain(tree);
+
+    EXPECT_THROW(tree.AddEdge(TreeNode{3}, TreeNode{1}, 1.0),
+                 StructureViolationError);
+    EXPECT_THROW(tree.AddEdge(TreeNode{2}, TreeNode{2}, 1.0),
+                 StructureViolationError);
+    EXPECT_EQ(tree.GetEdgeCount(), 2u);
+    EXPECT_EQ(tree.GetRootVertex()->vertex_id, 1);
+    EXPECT_TRUE(tree.IsValidTree());
+
+    TreeType empty;
+    EXPECT_THROW(empty.AddEdge(TreeNode{5}, TreeNode{5}, 1.0),
+                 StructureViolationError);
+    EXPECT_EQ(empty.GetVertexCount(), 0u);
+}
+
+TEST(TreeInvariantTest, AnExistingEdgeTakesItsNewCost) {
+    TreeType tree;
+    BuildChain(tree);
+
+    tree.AddEdge(TreeNode{2}, TreeNode{3}, 7.5);
+    EXPECT_EQ(tree.GetEdgeWeight(TreeNode{2}, TreeNode{3}), 7.5);
+    EXPECT_TRUE(tree.AddEdgeWithResult(TreeNode{2}, TreeNode{3}, 8.5));
+    EXPECT_EQ(tree.GetEdgeWeight(TreeNode{2}, TreeNode{3}), 8.5);
+    EXPECT_EQ(tree.GetEdgeCount(), 2u);
+}
+
+// The undirected forms add one edge in a tree, never the reverse edge, which
+// would close a cycle of two.
+TEST(TreeInvariantTest, UndirectedFormsAddOneEdge) {
+    TreeType tree;
+    tree.AddUndirectedEdge(TreeNode{1}, TreeNode{2}, 1.0);
+    EXPECT_EQ(tree.GetEdgeCount(), 1u);
+
+    EXPECT_TRUE(tree.AddUndirectedEdgeWithResult(TreeNode{1}, TreeNode{2}, 2.0));
+    EXPECT_EQ(tree.GetEdgeCount(), 1u);
+    EXPECT_FALSE(tree.HasEdge(TreeNode{2}, TreeNode{1}));
+    EXPECT_EQ(tree.GetEdgeWeight(TreeNode{1}, TreeNode{2}), 2.0);
+    EXPECT_TRUE(tree.IsValidTree());
+}
+
+// AddEdges applies the same checks as AddEdge. It stops at the first edge
+// that is refused and keeps the edges before it.
+TEST(TreeInvariantTest, AddEdgesRefusesAnEdgeThatBreaksTheTree) {
+    using EdgeList = std::vector<std::tuple<TreeNode, TreeNode, double>>;
+    TreeType tree;
+    const EdgeList edges{
+        std::make_tuple(TreeNode{1}, TreeNode{2}, 1.0),
+        std::make_tuple(TreeNode{2}, TreeNode{3}, 1.0),
+        std::make_tuple(TreeNode{1}, TreeNode{3}, 1.0),
+        std::make_tuple(TreeNode{3}, TreeNode{4}, 1.0)};
+
+    EXPECT_THROW(tree.AddEdges(edges), StructureViolationError);
+    EXPECT_EQ(tree.GetEdgeCount(), 2u);
+    EXPECT_EQ(tree.FindVertex(4), tree.vertex_end());
+    EXPECT_TRUE(tree.IsValidTree());
+}
+
+// A subtree is moved by removing the edge above it and adding another. While
+// it is detached, an edge from inside it to its top vertex is refused.
+TEST(TreeInvariantTest, ADetachedSubtreeCanBeAttachedElsewhere) {
+    TreeType tree;
+    BuildChain(tree);
+    tree.AddEdge(TreeNode{1}, TreeNode{4}, 1.0);
+
+    ASSERT_TRUE(tree.RemoveEdge(TreeNode{1}, TreeNode{2}));
+    EXPECT_FALSE(tree.IsConnected());
+    EXPECT_THROW(tree.AddEdge(TreeNode{3}, TreeNode{2}, 1.0),
+                 StructureViolationError);
+
+    tree.AddEdge(TreeNode{4}, TreeNode{2}, 1.0);
+    EXPECT_TRUE(tree.IsConnected());
+    EXPECT_TRUE(tree.IsValidTree());
+    EXPECT_EQ(tree.GetParentVertex(2)->vertex_id, 4);
+    EXPECT_EQ(tree.GetVertexDepth(3), 3);
+}
+
+// The root is put under a vertex of a detached subtree. The top of that
+// subtree is the only vertex left without a parent, so it becomes the root.
+TEST(TreeInvariantTest, RootMovesToTheTopOfTheSubtreeItIsPutUnder) {
+    TreeType tree;
+    tree.AddEdge(TreeNode{1}, TreeNode{2}, 1.0);
+    tree.AddEdge(TreeNode{2}, TreeNode{3}, 1.0);
+    ASSERT_TRUE(tree.RemoveEdge(TreeNode{1}, TreeNode{2}));
+    ASSERT_EQ(tree.GetRootVertex()->vertex_id, 1);
+
+    tree.AddEdge(TreeNode{3}, TreeNode{1}, 1.0);  // now 2 -> 3 -> 1
+    ASSERT_NE(tree.GetRootVertex(), tree.vertex_end());
+    EXPECT_EQ(tree.GetRootVertex()->vertex_id, 2);
+    EXPECT_TRUE(tree.IsValidTree());
+    EXPECT_TRUE(tree.IsConnected());
+    EXPECT_EQ(tree.GetTreeHeight(), 2);
 }
 
 }  // namespace

@@ -9,12 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - **`DFS` explored breadth-first.** It expanded vertices in the order it first reached them, so `DFS::Search` returned the same fewest-hop path as `BFS`. `DFS` now runs a depth-first search on its own stack and takes a vertex's edges in the order they were added. **`DFS::Search` can return a different path than before**; a caller that needs the fewest edges calls `BFS::Search`. `DfsStrategy`, used with `SearchAlgorithm`, is depth-first for arithmetic cost types. See [ADR 0004](docs/adr/0004-dfs-runs-on-its-own-stack.md).
+- **`Tree::AddEdge` accepted an edge that gave a vertex a second parent or closed a cycle**, although the class documents both as invariants. It now throws `StructureViolationError` and leaves the tree unchanged. `AddEdges`, `AddEdgeWithResult` and `AddUndirectedEdgeWithResult` on a `Tree` apply the same checks; they used to add the edge unchecked, and the undirected form added the reverse edge as well.
+- **An edge from a detached subtree into the root made a vertex with a parent the root.** The root now moves to the top of that subtree.
 - **`Tree::GetRootVertex` returned an iterator to a removed vertex** after `RemoveSubtree` removed the root. It now returns `vertex_end()`, as its documentation says.
 - **A copied `Tree` kept its root in the tree it was copied from**, and read freed memory once that tree was gone. A moved-from `Tree` still reported a root, and the inherited `RemoveVertex` on the root left `GetRootVertex` referring to the removed vertex. A `Tree` now keeps its root as a vertex id.
 - **A moved `SearchVertexInfo` read the object it was moved from** through `is_checked`, `is_in_openlist`, `parent_id`, `g_cost`, `h_cost` and `f_cost`, and read freed memory once that object was gone. A move now takes the attributes only. The library's own searches never move a `SearchVertexInfo`.
 - **The docs promised an optimal A\* path for any admissible heuristic.** A\* expands each vertex once and needs a consistent heuristic. The docs now say so; the search is unchanged. See [ADR 0002](docs/adr/0002-astar-requires-a-consistent-heuristic.md).
 
 ### Changed
+- **A `Tree` no longer offers `AddVertices` and `AddVertexWithResult`**, as it never offered `AddVertex`. A vertex added without an edge had no parent and no path from the root. `AddRoot` adds the first vertex and `AddEdge` every other one.
+- `Tree`'s header now says what the class enforces: at most one parent per vertex, no cycles, and a root without a parent. It no longer claims that every vertex stays reachable from the root, or that `RemoveVertex` removes a subtree. `RemoveVertex` and `RemoveEdge` detach what was below; `IsConnected()` reports it.
 - `DFS` leaves no costs in the `SearchContext` and no `dfs_timestamp_counter` attribute. It works with every cost type, including one that has no ordering.
 - `Tree`'s protected member `root_`, an iterator, is replaced by `has_root_` and `root_id_`. A class derived from `Tree` that used `root_` calls `GetRootVertex()` instead.
 - The tests that assert on wall-clock time moved from `utests` to a separate `timing_tests` program, which CTest does not run. A loaded machine no longer fails the build.

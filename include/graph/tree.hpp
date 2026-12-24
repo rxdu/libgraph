@@ -4,16 +4,19 @@
  * Created on: Dec 30, 2018 07:28
  * Description: tree - a specialized graph
  *          main difference to Graph:
- *          1. Tree always maintains a root vertex, can be obtaind by
+ *          1. Tree keeps track of a root vertex, can be obtaind by
  * GetRootVertex()
- *          2. AddVertex() should only be used for adding root vertex
- *          3. RemoveVertex() internally invokes RemoveSubtree()
- *          4. AddUndirectedEdge()/RemoveUndirectedEdge() are defined the same
+ *          2. AddVertex(), AddVertices() and AddVertexWithResult() are not
+ * available; AddRoot() adds the root vertex
+ *          3. AddEdge() refuses an edge that would give a vertex a second
+ * parent or close a cycle
+ *          4. RemoveVertex() and RemoveEdge() are inherited from Graph and
+ * remove one vertex or one edge. What was below it stays in the tree,
+ * detached, until AddEdge() attaches it again. RemoveSubtree() removes a
+ * vertex with everything below it.
+ *          5. AddUndirectedEdge()/RemoveUndirectedEdge() are defined the same
  * as AddEdge()/RemoveEdge()
- *          5. Addtional tree-specific operations
- *
- * Note: there is no loop checking when AddVertex() is called since checking by
- * default could be costly
+ *          6. Addtional tree-specific operations
  *
  * Major Revisions:
  *
@@ -36,6 +39,8 @@
 #define GRAPH_TREE_HPP
 
 #include <vector>
+#include <tuple>
+#include <utility>
 #include <cstdint>
 #include <limits>
 #include <algorithm>
@@ -62,7 +67,9 @@ namespace xmotion {
  * 
  * **Tree Structure Operations (Strong Guarantee)**
  * - AddRoot(): Strong guarantee - root added or tree unchanged
- * - AddEdge(): Strong guarantee - maintains tree structure invariants
+ * - AddEdge(): Strong guarantee - throws StructureViolationError and leaves
+ *              the tree unchanged if the edge would break an invariant
+ * - AddEdges(): Basic guarantee - edges before the refused one stay
  * - RemoveSubtree(): Strong guarantee - subtree fully removed or unchanged
  * - GetParentVertex(): Throws ElementNotFoundError if vertex not found,
  *                       StructureViolationError if tree invariant violated
@@ -74,11 +81,22 @@ namespace xmotion {
  * 
  * @section tree_invariants Tree Invariants
  * 
- * The Tree class maintains these invariants:
- * - Each vertex (except root) has exactly one parent
+ * The Tree class maintains these invariants through every member function
+ * it declares:
+ * - Each vertex has at most one parent
  * - No cycles exist in the structure
- * - All vertices are reachable from the root
  * - Root vertex has no parent vertices
+ *
+ * The Tree class does not keep every vertex reachable from the root. To move
+ * a subtree, a caller removes the edge above it with RemoveEdge() and adds
+ * another with AddEdge(); between the two calls the subtree is detached.
+ * RemoveVertex() detaches what was below the vertex in the same way, and on
+ * the root it leaves the tree without a root. IsConnected() and
+ * IsValidTree() report whether every vertex is reachable from the root.
+ *
+ * Tree derives publicly from Graph, and Graph's member functions are not
+ * virtual. A Tree changed through a Graph reference or pointer is not
+ * checked.
  * 
  * @section thread_safety_tree Thread Safety
  * 
@@ -171,7 +189,23 @@ class Tree : public Graph<State, Transition, StateIndexer> {
 
   /// This function is used to add an edge between the vertices associated with
   /// the given two states. Update the transition if edge already exists.
+  /// @throws StructureViolationError if the edge would give dstate a second
+  ///         parent or close a cycle. The tree is then unchanged.
   void AddEdge(State sstate, State dstate, Transition trans);
+
+  /// Adds the edges one by one with AddEdge(). Stops at the first edge that
+  /// AddEdge() refuses; the edges before it stay.
+  /// @throws StructureViolationError as AddEdge() does
+  void AddEdges(const std::vector<std::tuple<State, State, Transition>>& edges);
+
+  /// Adds an edge between two vertices that are both in the tree already.
+  /// @return false if either vertex is missing or AddEdge() refuses the edge
+  bool AddEdgeWithResult(State from, State to, Transition trans);
+
+  /// Same with AddEdgeWithResult()
+  bool AddUndirectedEdgeWithResult(State from, State to, Transition trans) {
+    return AddEdgeWithResult(from, to, trans);
+  }
 
   /// This function is used to remove the edge from src_node to dst_node.
   // bool RemoveEdge(State sstate, State dstate);
@@ -274,7 +308,12 @@ class Tree : public Graph<State, Transition, StateIndexer> {
   }
 
  private:
+  // Graph's ways to add a vertex without an edge are hidden: such a vertex
+  // would be in the tree with no parent and no path from the root. AddRoot()
+  // adds the first vertex and AddEdge() every other one.
   vertex_iterator AddVertex(State state);
+  void AddVertices(const std::vector<State>& states);
+  std::pair<vertex_iterator, bool> AddVertexWithResult(State state);
 };
 
 template <typename State, typename Transition = double,
