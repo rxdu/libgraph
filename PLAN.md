@@ -80,7 +80,7 @@ Rules that keep the suite in this shape:
 
 ## Decisions for the owner
 
-1. **A\* with an admissible but inconsistent heuristic returns a longer path** (`TODO.md` has the case). Recommendation: keep the search as it is and state the requirement in the docs. The search is A\* with a closed list that never expands a vertex twice, and that form is optimal only for a consistent heuristic. The docs list consistency as a quality of a good heuristic (`docs/design/search_algorithms.md:639`) but promise the optimal path for an admissible one (`:240`, and `docs/getting-started/tutorials/02-pathfinding.md:215`). Those two lines are what is wrong. The alternative is to expand a vertex again when a cheaper route reaches it, which is optimal for any admissible heuristic; it can expand a vertex many times and breaks the bound that `nodes_expanded` never exceeds the vertex count.
+1. **A\* and heuristics that are not consistent.** Decided 2026-12-24 by the owner: the search stays as it is and the docs require a consistent heuristic. See [ADR 0002](docs/adr/0002-astar-requires-a-consistent-heuristic.md).
 2. **Timing tests leave the gating suite** (item 3). Recommendation: yes. They are the suite's one known flake and they check no answer.
 3. **Merging and deleting existing tests** (item 5). Recommendation: yes, after the reference tests cover the same calls, with the mutation check run before and after as the proof that nothing was lost.
 4. **Mutation check in CI.** Recommendation: a separate job on pushes to `main`, not on every pull request, because it rebuilds the tests once per planted bug.
