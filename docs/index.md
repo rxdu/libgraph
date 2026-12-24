@@ -38,9 +38,11 @@ docs/
 │   ├── search_algorithms.md  # A*, Dijkstra, BFS, DFS guide
 │   ├── architecture.md       # System design and patterns
 │   ├── thread-safety.md      # Concurrent search design
-│   └── priority-queue.md     # Priority queue internals
+│   ├── priority-queue.md     # Priority queue internals
+│   └── testing.md            # What each test compares its result with
 │
 ├── adr/                      # Design decisions and the alternatives rejected
+├── LESSONS.md                # Operational lessons from work on this repository
 │
 └── guides/                   # Advanced usage and examples
     ├── advanced_features.md  # Custom costs, threading, production features
