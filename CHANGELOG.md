@@ -20,6 +20,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - **`DynamicPriorityQueue` constructor** that takes a comparator and an indexer instance.
 
+### Removed
+- **`SearchAlgorithm::VertexComparator`, `SearchAlgorithm::DPQComparator` and `SearchAlgorithm::VertexIteratorIndexer`**: unused, and both comparators ordered a queue by priorities read from the `SearchContext`, the arrangement behind #25.
+
 ## [3.1.0] - 2025-12-21
 
 ### Added

@@ -41,7 +41,7 @@ Rejected because it works around a container that cannot reprioritise an element
 
 ### `DynamicPriorityQueue` ordered by priorities read from the `SearchContext`
 
-This is the v2 arrangement, and the unused `DPQComparator` in `search_algorithm.hpp` is written for it. It avoids copying the priority into the entry.
+This is the v2 arrangement. It avoids copying the priority into the entry.
 
 Rejected because its correctness depends on the caller. The queue is only valid if `Push` or `Update` is called after every change to a priority, before any other queue operation. A missed call fails silently. A design of this kind has shipped wrong answers twice.
 
@@ -50,6 +50,7 @@ Rejected because its correctness depends on the caller. The queue is only valid 
 - The open list holds at most one entry per vertex.
 - `DynamicPriorityQueue::Update` restores order in both directions. It no longer takes the direction from a comparison that an outside-key comparator defeats.
 - `DynamicPriorityQueue` accepts a comparator and an indexer instance, because the open list's comparator holds a reference to the search strategy.
+- `SearchAlgorithm` no longer has `VertexComparator`, `DPQComparator` or `VertexIteratorIndexer`. They were unused, and the two comparators belonged to the rejected alternatives.
 - The queue writes its position map, a hash map, on every step of a sift. That is the cost behind the Dijkstra figures below.
 
 Median time of one search, in milliseconds. Measured on one x86-64 Linux machine with g++ 13.3, `-O2 -DNDEBUG`, median of 15 runs, repeated three times with the same ranking. The benchmark program is not in the repository.
