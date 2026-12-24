@@ -110,10 +110,16 @@ void Tree<State, Transition, StateIndexer>::RemoveSubtree(int64_t state_id) {
       queue.pop();
     }
 
+    // root_ refers to a vertex; it must not outlive that vertex
+    const bool removes_root = root_ != TreeType::vertex_end() &&
+                              visited.count(root_->vertex_id) > 0;
+
     for (auto vertex_id : child_vertex_ids) {
       // remove from vertex map - unique_ptr handles cleanup automatically
       TreeType::vertex_map_.erase(vertex_id);
     }
+
+    if (removes_root) root_ = TreeType::vertex_end();
   }
 }
 
