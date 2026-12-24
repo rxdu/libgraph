@@ -45,8 +45,8 @@ Each layer has one kind of oracle. A test that has none of these is not a correc
 | Model-based | `DynamicPriorityQueue` | linear scan over a plain map, after every random operation | done (`priority_queue_test.cpp`, suites `DynamicPriorityQueueOrderTest`, `DynamicPriorityQueueStorageTest`) |
 | Model-based | `Graph` | vertex set and arc map, compared in full after every random operation | done (`graph_model_test.cpp`) |
 | Model-based | `Tree`, `SearchContext` | plain-data model, every query compared after each random operation | done (`tree_model_test.cpp`, `search_context_model_test.cpp`); each found a defect on its first run, both fixed |
-| Reference-checked | Dijkstra, A\*, BFS, DFS, limits, multi-goal, reused context | Bellman-Ford and hop counts from `tests/support/reference_graph.hpp` | done for `double` costs (`search_reference_test.cpp`) |
-| Reference-checked | custom cost types, custom comparators, pointer states, graphs edited between searches | same | left |
+| Reference-checked | Dijkstra, A\*, BFS, DFS, limits, multi-goal, `SearchAll`, reused context | Bellman-Ford and hop counts from `tests/support/reference_graph.hpp` | done for `double` costs (`search_reference_test.cpp`) |
+| Reference-checked | integer and lexicographic costs, a cost ordered only by a caller's comparator, pointer and `shared_ptr` states, undirected edges, a graph edited between searches | same | done (`search_variants_test.cpp`); all seven tests fail on the v3.1.0 headers |
 | Regression | one fixed case per reported defect | hand-computed answer | done for #25 (`search_optimality_test.cpp`) |
 | Contract | each documented precondition and error path | the documented outcome, tested at the boundary | exists, not audited |
 | Concurrency | concurrent searches | ThreadSanitizer, plus the reference | exists; draws from `std::random_device` |
@@ -70,7 +70,6 @@ Rules that keep the suite in this shape:
 
 ## Left to do
 
-- **Reference checks** for custom cost types (lexicographic, tuple, integer), custom comparators, pointer and `shared_ptr` states, undirected graphs, and a graph edited between searches.
 - **Timing tests:** move every one to a benchmark target that CTest does not gate on. Replace complexity checks with counts, such as `nodes_expanded`.
 - **Hygiene:** put every test type in an anonymous namespace; seed the three `std::random_device` users.
 - **Consolidation:** merge the test files by subject and delete tests that only assert a non-empty path once a reference test covers the same call.

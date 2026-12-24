@@ -1,0 +1,419 @@
+/*
+ * search_variants_test.cpp
+ *
+ * Reference checks for the ways a caller can vary a search, each on generated
+ * graphs: integer costs, a lexicographic cost type, a cost type ordered only
+ * by a caller's comparator, pointer and shared_ptr states, undirected edges,
+ * and a graph edited between searches. search_reference_test.cpp covers the
+ * entry points themselves, with double costs.
+ *
+ * Copyright (c) 2025 Ruixiang Du (rdu)
+ */
+
+#include <gtest/gtest.h>
+
+#include <cstdint>
+#include <limits>
+#include <map>
+#include <memory>
+#include <random>
+#include <sstream>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "graph/graph.hpp"
+#include "graph/search/astar.hpp"
+#include "graph/search/dijkstra.hpp"
+#include "graph/search/search_context.hpp"
+
+#include "support/reference_graph.hpp"
+
+using namespace xmotion;
+using xmotion::test_support::ReferenceGraph;
+
+namespace {
+
+struct VarNode {
+    int64_t id;
+};
+
+// Lexicographic cost: level decides, weight breaks ties.
+struct LexCost {
+    long level;
+    double weight;
+
+    LexCost(long l = 0, double w = 0.0) : level(l), weight(w) {}
+
+    bool operator<(const LexCost& other) const {
+        if (level != other.level) return level < other.level;
+        return weight < other.weight;
+    }
+    bool operator==(const LexCost& other) const {
+        return level == other.level && weight == other.weight;
+    }
+    LexCost operator+(const LexCost& other) const {
+        return LexCost(level + other.level, weight + other.weight);
+    }
+};
+
+// A cost with no operator<: only the caller's comparator can order it.
+struct OpaqueCost {
+    double value;
+
+    OpaqueCost(double v = 0.0) : value(v) {}
+
+    OpaqueCost operator+(const OpaqueCost& other) const {
+        return OpaqueCost(value + other.value);
+    }
+};
+
+struct OpaqueCostLess {
+    bool operator()(const OpaqueCost& a, const OpaqueCost& b) const {
+        return a.value < b.value;
+    }
+};
+
+}  // namespace
+
+namespace xmotion {
+template <>
+struct CostTraits<LexCost> {
+    static LexCost infinity() {
+        return LexCost(std::numeric_limits<long>::max(),
+                       std::numeric_limits<double>::max());
+    }
+};
+template <>
+struct CostTraits<OpaqueCost> {
+    static OpaqueCost infinity() {
+        return OpaqueCost(std::numeric_limits<double>::max());
+    }
+};
+}  // namespace xmotion
+
+namespace {
+
+const int64_t kStart = 0;
+
+// Four complete digraphs, which lower many open-list entries, and three
+// sparse ones, which leave some goals unreachable. Each test's seed is one
+// with which the v3.1.0 open list (issue #25) fails that test.
+std::vector<ReferenceGraph> GeneratedGraphs(unsigned seed) {
+    std::mt19937 rng(seed);
+    std::vector<ReferenceGraph> graphs;
+    for (int i = 0; i < 4; ++i) {
+        graphs.push_back(test_support::RandomDigraph(rng, 30, 30 * 29, 1, 1000));
+    }
+    for (int i = 0; i < 3; ++i) {
+        graphs.push_back(test_support::RandomDigraph(rng, 40, 240, 1, 100));
+    }
+    return graphs;
+}
+
+// Calls `search(goal)` for every goal. The ids it returns must be a walk from
+// the start whose cost is the reference shortest distance, or empty when the
+// goal cannot be reached. Returns a description of the mismatches, empty if
+// there are none.
+template <typename SearchToGoal>
+std::string CompareWithReference(const ReferenceGraph& reference,
+                                 SearchToGoal search) {
+    const auto costs = reference.CostMap();
+    const auto shortest = test_support::ShortestDistances(reference, kStart);
+    int mismatches = 0;
+    std::ostringstream first;
+    for (int64_t goal = 0; goal < reference.vertex_count; ++goal) {
+        const std::vector<int64_t> ids = search(goal);
+        const bool reachable = shortest[goal] != test_support::Unreachable();
+        const double got =
+            ids.empty() ? test_support::Unreachable()
+                        : test_support::WalkedCost(ids, costs, kStart, goal);
+        const double want = reachable ? shortest[goal] : test_support::Unreachable();
+        if (got != want && ++mismatches == 1) {
+            first << "goal " << goal << ": got " << got << ", want " << want;
+        }
+    }
+    if (mismatches == 0) return "";
+    std::ostringstream out;
+    out << mismatches << " mismatches, first: " << first.str();
+    return out.str();
+}
+
+template <typename PathType>
+std::vector<int64_t> IdsOfValues(const PathType& path) {
+    std::vector<int64_t> ids;
+    for (const auto& node : path) ids.push_back(node.id);
+    return ids;
+}
+
+template <typename PathType>
+std::vector<int64_t> IdsOfPointers(const PathType& path) {
+    std::vector<int64_t> ids;
+    for (const auto& node : path) ids.push_back(node->id);
+    return ids;
+}
+
+TEST(SearchVariantsTest, IntegerCosts) {
+    using GraphType = Graph<VarNode, int>;
+    using ContextType = SearchContext<VarNode, int, DefaultIndexer<VarNode>>;
+    int index = 0;
+    for (const auto& reference : GeneratedGraphs(8u)) {
+        GraphType graph;
+        for (int i = 0; i < reference.vertex_count; ++i) graph.AddVertex(VarNode{i});
+        for (const auto& arc : reference.arcs) {
+            graph.AddEdge(VarNode{arc.src}, VarNode{arc.dst},
+                          static_cast<int>(arc.cost));
+        }
+        EXPECT_EQ(CompareWithReference(reference, [&](int64_t goal) {
+            ContextType context;
+            return IdsOfValues(Dijkstra::Search(&graph, context, kStart, goal));
+        }), "") << "Dijkstra, graph " << index;
+        EXPECT_EQ(CompareWithReference(reference, [&](int64_t goal) {
+            ContextType context;
+            return IdsOfValues(AStar::Search(&graph, context, kStart, goal,
+                                             [](VarNode, VarNode) { return 0; }));
+        }), "") << "A*, graph " << index;
+        ++index;
+    }
+}
+
+// The level of an arc is its cost modulo 3, so the path with the lowest level
+// sum is rarely the path with the lowest weight sum.
+TEST(SearchVariantsTest, LexicographicCosts) {
+    using GraphType = Graph<VarNode, LexCost>;
+    using ContextType = SearchContext<VarNode, LexCost, DefaultIndexer<VarNode>>;
+    int index = 0;
+    for (const auto& reference : GeneratedGraphs(8u)) {
+        auto lex = [](double cost) {
+            return LexCost(static_cast<long>(cost) % 3, cost);
+        };
+        GraphType graph;
+        for (int i = 0; i < reference.vertex_count; ++i) graph.AddVertex(VarNode{i});
+        for (const auto& arc : reference.arcs) {
+            graph.AddEdge(VarNode{arc.src}, VarNode{arc.dst}, lex(arc.cost));
+        }
+
+        // Bellman-Ford over LexCost. Addition keeps the order, so it applies.
+        const int n = reference.vertex_count;
+        std::vector<bool> reached(n, false);
+        std::vector<LexCost> best(n);
+        reached[kStart] = true;
+        for (int round = 0; round < n; ++round) {
+            for (const auto& arc : reference.arcs) {
+                if (!reached[arc.src]) continue;
+                const LexCost candidate = best[arc.src] + lex(arc.cost);
+                if (!reached[arc.dst] || candidate < best[arc.dst]) {
+                    reached[arc.dst] = true;
+                    best[arc.dst] = candidate;
+                }
+            }
+        }
+
+        const auto costs = reference.CostMap();
+        int mismatches = 0;
+        for (int64_t goal = 0; goal < n; ++goal) {
+            for (int algorithm = 0; algorithm < 2; ++algorithm) {
+                ContextType context;
+                const auto path =
+                    algorithm == 0
+                        ? Dijkstra::Search(&graph, context, kStart, goal)
+                        : AStar::Search(&graph, context, kStart, goal,
+                                        [](VarNode, VarNode) { return LexCost(); });
+                const auto ids = IdsOfValues(path);
+                if (!reached[goal]) {
+                    if (!ids.empty()) ++mismatches;
+                    continue;
+                }
+                if (test_support::WalkedCost(ids, costs, kStart, goal) < 0.0) {
+                    ++mismatches;
+                    continue;
+                }
+                LexCost walked;
+                for (std::size_t i = 0; i + 1 < ids.size(); ++i) {
+                    walked = walked +
+                             lex(costs.at(std::make_pair(ids[i], ids[i + 1])));
+                }
+                if (!(walked == best[goal])) ++mismatches;
+            }
+        }
+        EXPECT_EQ(mismatches, 0) << "graph " << index;
+        ++index;
+    }
+}
+
+TEST(SearchVariantsTest, CostOrderedOnlyByACallersComparator) {
+    using Indexer = DefaultIndexer<VarNode>;
+    using GraphType = Graph<VarNode, OpaqueCost, Indexer>;
+    using ContextType = SearchContext<VarNode, OpaqueCost, Indexer>;
+    using StrategyType =
+        DijkstraStrategy<VarNode, OpaqueCost, Indexer, OpaqueCostLess>;
+    int index = 0;
+    for (const auto& reference : GeneratedGraphs(8u)) {
+        GraphType graph;
+        for (int i = 0; i < reference.vertex_count; ++i) graph.AddVertex(VarNode{i});
+        for (const auto& arc : reference.arcs) {
+            graph.AddEdge(VarNode{arc.src}, VarNode{arc.dst}, OpaqueCost(arc.cost));
+        }
+        EXPECT_EQ(CompareWithReference(reference, [&](int64_t goal) {
+            ContextType context;
+            StrategyType strategy{OpaqueCostLess()};
+            return IdsOfValues(
+                SearchAlgorithm<StrategyType, VarNode, OpaqueCost, Indexer>::Search(
+                    &graph, context, graph.FindVertex(kStart),
+                    graph.FindVertex(goal), strategy));
+        }), "") << "Dijkstra strategy, graph " << index;
+        EXPECT_EQ(CompareWithReference(reference, [&](int64_t goal) {
+            ContextType context;
+            return IdsOfValues(AStar::Search(
+                &graph, context, kStart, goal,
+                [](VarNode, VarNode) { return OpaqueCost(); }, OpaqueCostLess()));
+        }), "") << "A*, graph " << index;
+        ++index;
+    }
+}
+
+TEST(SearchVariantsTest, PointerStates) {
+    using GraphType = Graph<VarNode*, double>;
+    using ContextType = SearchContext<VarNode*, double, DefaultIndexer<VarNode*>>;
+    int index = 0;
+    for (const auto& reference : GeneratedGraphs(8u)) {
+        std::vector<std::unique_ptr<VarNode>> nodes;
+        for (int i = 0; i < reference.vertex_count; ++i) {
+            nodes.emplace_back(new VarNode{i});
+        }
+        GraphType graph;
+        for (const auto& node : nodes) graph.AddVertex(node.get());
+        for (const auto& arc : reference.arcs) {
+            graph.AddEdge(nodes[arc.src].get(), nodes[arc.dst].get(), arc.cost);
+        }
+        EXPECT_EQ(CompareWithReference(reference, [&](int64_t goal) {
+            ContextType context;
+            return IdsOfPointers(Dijkstra::Search(&graph, context, kStart, goal));
+        }), "") << "Dijkstra, graph " << index;
+        EXPECT_EQ(CompareWithReference(reference, [&](int64_t goal) {
+            ContextType context;
+            return IdsOfPointers(
+                AStar::Search(&graph, context, kStart, goal,
+                              [](VarNode*, VarNode*) { return 0.0; }));
+        }), "") << "A*, graph " << index;
+        ++index;
+    }
+}
+
+TEST(SearchVariantsTest, SharedPointerStates) {
+    using StateType = std::shared_ptr<VarNode>;
+    using GraphType = Graph<StateType, double>;
+    using ContextType = SearchContext<StateType, double, DefaultIndexer<StateType>>;
+    int index = 0;
+    for (const auto& reference : GeneratedGraphs(8u)) {
+        std::vector<StateType> nodes;
+        for (int i = 0; i < reference.vertex_count; ++i) {
+            nodes.push_back(std::make_shared<VarNode>(VarNode{i}));
+        }
+        GraphType graph;
+        for (const auto& node : nodes) graph.AddVertex(node);
+        for (const auto& arc : reference.arcs) {
+            graph.AddEdge(nodes[arc.src], nodes[arc.dst], arc.cost);
+        }
+        EXPECT_EQ(CompareWithReference(reference, [&](int64_t goal) {
+            ContextType context;
+            return IdsOfPointers(Dijkstra::Search(&graph, context, kStart, goal));
+        }), "") << "Dijkstra, graph " << index;
+        ++index;
+    }
+}
+
+// AddUndirectedEdge stores both directions. Adding a pair again, in either
+// direction, replaces the cost of both.
+TEST(SearchVariantsTest, UndirectedEdges) {
+    using GraphType = Graph<VarNode, double>;
+    using ContextType = SearchContext<VarNode, double, DefaultIndexer<VarNode>>;
+    int index = 0;
+    for (const auto& drawn : GeneratedGraphs(8u)) {
+        GraphType graph;
+        std::map<std::pair<int64_t, int64_t>, double> costs;
+        for (int i = 0; i < drawn.vertex_count; ++i) graph.AddVertex(VarNode{i});
+        for (const auto& arc : drawn.arcs) {
+            graph.AddUndirectedEdge(VarNode{arc.src}, VarNode{arc.dst}, arc.cost);
+            costs[std::make_pair(arc.src, arc.dst)] = arc.cost;
+            costs[std::make_pair(arc.dst, arc.src)] = arc.cost;
+        }
+        ReferenceGraph reference;
+        reference.vertex_count = drawn.vertex_count;
+        for (const auto& entry : costs) {
+            reference.arcs.push_back(
+                test_support::Arc{entry.first.first, entry.first.second, entry.second});
+        }
+        EXPECT_EQ(CompareWithReference(reference, [&](int64_t goal) {
+            ContextType context;
+            return IdsOfValues(Dijkstra::Search(&graph, context, kStart, goal));
+        }), "") << "Dijkstra, graph " << index;
+        ++index;
+    }
+}
+
+// Edges are removed, re-costed and added, and a vertex is removed, between
+// rounds of searches that all share one SearchContext.
+TEST(SearchVariantsTest, GraphEditedBetweenSearches) {
+    using GraphType = Graph<VarNode, double>;
+    using ContextType = SearchContext<VarNode, double, DefaultIndexer<VarNode>>;
+    std::mt19937 rng(10u);  // v3.1.0 fails this test with this seed
+    const int n = 30;
+    ReferenceGraph drawn = test_support::RandomDigraph(rng, n, 600, 1, 1000);
+
+    GraphType graph;
+    std::map<std::pair<int64_t, int64_t>, double> costs = drawn.CostMap();
+    for (int i = 0; i < n; ++i) graph.AddVertex(VarNode{i});
+    for (const auto& arc : drawn.arcs) {
+        graph.AddEdge(VarNode{arc.src}, VarNode{arc.dst}, arc.cost);
+    }
+
+    ContextType reused;
+    for (int round = 0; round < 8; ++round) {
+        for (int edit = 0; edit < 20; ++edit) {
+            const int64_t a = rng() % n;
+            const int64_t b = rng() % n;
+            const double cost = static_cast<double>(1 + rng() % 1000);
+            const unsigned choice = rng() % 10;
+            if (choice < 4 && !costs.empty()) {
+                auto it = costs.begin();
+                std::advance(it, rng() % costs.size());
+                EXPECT_TRUE(graph.RemoveEdge(VarNode{it->first.first},
+                                             VarNode{it->first.second}));
+                costs.erase(it);
+            } else if (choice < 9) {
+                if (a == b) continue;
+                // adds the edge, or replaces its cost; brings back a removed vertex
+                graph.AddEdge(VarNode{a}, VarNode{b}, cost);
+                costs[std::make_pair(a, b)] = cost;
+            } else if (a != kStart) {
+                graph.RemoveVertex(a);
+                for (auto it = costs.begin(); it != costs.end();) {
+                    if (it->first.first == a || it->first.second == a) {
+                        it = costs.erase(it);
+                    } else {
+                        ++it;
+                    }
+                }
+            }
+        }
+
+        // A removed vertex has no arcs here, so the reference calls it
+        // unreachable, and the library returns no path to a missing vertex.
+        ReferenceGraph reference;
+        reference.vertex_count = n;
+        for (const auto& entry : costs) {
+            reference.arcs.push_back(
+                test_support::Arc{entry.first.first, entry.first.second, entry.second});
+        }
+        EXPECT_EQ(CompareWithReference(reference, [&](int64_t goal) {
+            return IdsOfValues(Dijkstra::Search(&graph, reused, kStart, goal));
+        }), "") << "Dijkstra, round " << round;
+        EXPECT_EQ(CompareWithReference(reference, [&](int64_t goal) {
+            return IdsOfValues(AStar::Search(&graph, reused, kStart, goal,
+                                             [](VarNode, VarNode) { return 0.0; }));
+        }), "") << "A*, round " << round;
+    }
+}
+
+}  // namespace

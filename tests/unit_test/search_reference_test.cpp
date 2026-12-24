@@ -14,6 +14,7 @@
  * - DFS: a path is found exactly when the goal is reachable, and it is a
  *   simple walk over existing edges
  * - the same searches again through one SearchContext that is never replaced
+ * - Dijkstra::SearchAll: the distance it leaves for every vertex
  *
  * Copyright (c) 2025 Ruixiang Du (rdu)
  */
@@ -371,6 +372,30 @@ TEST_P(SearchReferenceTest, EveryEntryPointMatchesReference) {
                                                         family.min_cost,
                                                         family.max_cost);
         c.Build();
+
+        // SearchAll leaves the shortest distance to every reachable vertex
+        // in the context, and expands no vertex it cannot reach.
+        {
+            ContextType context;
+            EXPECT_TRUE(Dijkstra::SearchAll(&c.graph, context, int64_t{0}));
+            ++searches;
+            const auto shortest = test_support::ShortestDistances(c.reference, 0);
+            for (int64_t v = 0; v < c.reference.vertex_count; ++v) {
+                const bool known = context.HasSearchInfo(v);
+                if (shortest[v] == test_support::Unreachable()) {
+                    if (known && context.GetSearchInfo(v).GetChecked()) {
+                        mismatches.Add("SearchAll expanded an unreachable vertex",
+                                       i, v, 0, 0);
+                    }
+                    continue;
+                }
+                const double got =
+                    known ? context.GetSearchInfo(v).GetGCost<double>() : -1.0;
+                if (got != shortest[v]) {
+                    mismatches.Add("SearchAll distance", i, v, got, shortest[v]);
+                }
+            }
+        }
 
         GoalChecker checker(c, mismatches, searches);
         ContextType reused;
