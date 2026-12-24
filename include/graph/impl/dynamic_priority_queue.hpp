@@ -64,8 +64,12 @@ class DynamicPriorityQueue {
 
   /// Push new element to queue, update value if element already exists
   void Push(const T& element) {
-    // determine if resizing is necessary
-    if (element_num_ == array_.size() - 1) array_.resize(array_.size() * 2);
+    // Grow when there is no free slot after the last element. Position 0 is
+    // not an element slot, and the array is empty after Clear() or when the
+    // queue was built with no capacity.
+    if (element_num_ + 1 >= array_.size()) {
+      array_.resize(std::max<std::size_t>(array_.size() * 2, element_num_ + 2));
+    }
 
     // check whether element is already in queue
     if (!Contains(element)) {
@@ -86,8 +90,10 @@ class DynamicPriorityQueue {
   /// Assumption: default constructed T is assumed to be invalid
   T Pop() {
     if (Empty()) return T();
+    // Take the index before the move: a moved-from element may not have one
+    const int64_t min_index = GetItemIndex(array_[1]);
     auto min = std::move(array_[1]);
-    DeleteMin();
+    DeleteMin(min_index);
     return min;
   }
 
@@ -144,11 +150,12 @@ class DynamicPriorityQueue {
   ItemIndexer GetItemIndex;
   Comparator Compare;
 
-  void DeleteMin() {
+  /// Remove the root, whose item index is `min_index`
+  void DeleteMin(int64_t min_index) {
     if (Empty()) return;
-    
+
     // Remove the min element from map
-    element_map_.erase(GetItemIndex(array_[1]));
+    element_map_.erase(min_index);
     
     if (element_num_ > 1) {
       // Move last element to root
