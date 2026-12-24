@@ -6,6 +6,18 @@
 
 ---
 
+## Open Findings
+
+Found while fixing issue #25 (open list returned longer paths). None is fixed yet.
+
+- [ ] **The queue-based open list is slower than lazy deletion for Dijkstra.** ADR 0001 has the figures. The queue writes a hash map on every sift step; a position stored with the vertex's search data would avoid that. Not investigated.
+- [ ] **`ThreadSafeSearchTest.ContextReusePerformance` is flaky** (`tests/unit_test/threadsafe_search_test.cpp:355`). It asserts that 100 searches on a reused context take under twice the wall-clock time of 100 on fresh contexts. Verified at v3.1.0: 3 failures in 900 runs on a loaded machine, median ratio about 1.8.
+- [ ] **A reused `SearchContext` may be slower than a fresh one.** The same test reports its reused-context loop at about 1.6 to 1.8 times its fresh-context loop. The reused loop runs first and resets the context twice per search, so the cause is not established. `search_context.hpp:387` calls the storage "optimized for reuse".
+- [ ] **Design docs sketch an API that does not exist.** `docs/design/architecture.md:236-303` shows a `SearchAlgorithmBase` and a `SearchContext` that owns a `DynamicPriorityQueue`. `docs/design/search_algorithms.md` from "Advanced Usage Patterns" on calls `queue.Push(state, cost)` and `context.distances`. Verified by reading the headers: none of these exist. The project rule is that code snippets compile.
+- [ ] **No search test compared results with an independent reference before `search_optimality_test.cpp`.** The tests named "reference" or "optimal" compare the library with itself (`tests/unit_test/determinism_test.cpp:296`). A* with a non-zero heuristic on grids, and custom comparators, still have no reference check.
+
+---
+
 ## Production Readiness Summary
 
 | Category | Status | Blocking Issues |
@@ -108,6 +120,8 @@
 **Future Enhancement (Optional):**
 - Full DynamicPriorityQueue integration for O(log n) updates vs lazy deletion's O(n) memory
 - Requires modifying DPQ to accept comparator at construction time
+
+**Retracted:** the lazy deletion described above did not skip outdated entries and returned longer paths (issue #25). The open list is now a `DynamicPriorityQueue`; see [ADR 0001](docs/adr/0001-open-list-is-a-dynamic-priority-queue.md).
 
 ---
 

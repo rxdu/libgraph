@@ -82,8 +82,7 @@ The library uses a StateIndexer functor to generate unique indices for graph ver
 
 ### Priority Queue Implementation
 
-The search algorithms rely on specialized priority queues:
-- **PriorityQueue** (`src/include/graph/impl/priority_queue.hpp`): Basic priority queue
+Dijkstra, A* and DFS keep their open list in a priority queue with decrease-key:
 - **DynamicPriorityQueue** (`src/include/graph/impl/dynamic_priority_queue.hpp`): Supports priority updates, crucial for efficient graph searches
 
 ## Testing Structure
@@ -111,7 +110,7 @@ The search algorithms rely on specialized priority queues:
 
 ### Core Documentation (docs/)
 - **getting_started.md**: 20-minute tutorial from installation to first working graph
-- **api.md**: Complete API reference covering all 21 header files
+- **api.md**: Complete API reference covering all 20 header files
 - **architecture.md**: In-depth system design, template patterns, and implementation details
 - **advanced_features.md**: Custom costs, thread safety, performance optimization
 - **search_algorithms.md**: Comprehensive guide to A*, Dijkstra, BFS, DFS with examples
