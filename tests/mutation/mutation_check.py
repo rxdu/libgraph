@@ -202,12 +202,31 @@ MUTANTS = [
          new=""),
     dict(id="t4", what="tree: an edge into the root does not move the root",
          file="impl/tree_impl.hpp",
-         old="if (tree_empty || &(*dst_vertex_it) == RootVertexPtr()) {",
+         old="if (tree_empty || dst_is_root) {",
          new="if (tree_empty) {"),
     dict(id="t5", what="tree: GetSubtreeSize leaves out the vertex itself",
          file="impl/tree_impl.hpp",
          old="  size_t size = 1; // Count the root of the subtree",
          new="  size_t size = 0; // Count the root of the subtree"),
+    dict(id="t6", what="tree: a second parent is accepted",
+         file="impl/tree_impl.hpp",
+         old="    if (!dst->vertices_from.empty()) {",
+         new="    if (false) {"),
+    dict(id="t7", what="tree: an edge that closes a cycle is accepted",
+         file="impl/tree_impl.hpp",
+         old="if (v == dst || ++steps > TreeType::vertex_map_.size()) {",
+         new="if (++steps > TreeType::vertex_map_.size()) {"),
+    dict(id="t8", what="tree: the root moves to the edge's source, not the top "
+                       "of its branch",
+         file="impl/tree_impl.hpp",
+         old="root_id_ = (src_top != nullptr) ? src_top->vertex_id\n"
+             "                                    : src_vertex_it->vertex_id;",
+         new="root_id_ = src_vertex_it->vertex_id;"),
+    dict(id="t9", what="tree: the batch form adds edges unchecked",
+         file="impl/tree_impl.hpp",
+         old="    AddEdge(std::get<0>(edge), std::get<1>(edge), std::get<2>(edge));",
+         new="    TreeType::AddEdge(std::get<0>(edge), std::get<1>(edge), "
+             "std::get<2>(edge));"),
 ]
 
 
