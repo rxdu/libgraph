@@ -57,6 +57,10 @@ public:
      * Uses the strategy's GetPriority method to compare vertices.
      * Implements min-heap behavior (lower priority values come first).
      *
+     * @warning Reads each priority from the context at every comparison. A heap
+     * ordered by it is corrupted as soon as a vertex in the heap is relaxed.
+     * The search does not use it: its open list holds OpenListEntry.
+     *
      * DETERMINISTIC TIE-BREAKING: When two vertices have equal priority,
      * ties are broken by vertex_id to ensure reproducible search results
      * regardless of hash map ordering or iteration order.
@@ -319,6 +323,63 @@ public:
 
 private:
     /**
+     * @brief Open-list entry: a vertex and the priority it was pushed with
+     *
+     * The priority is a copy, not a view of the SearchContext. Relaxing a
+     * vertex changes its costs in the context while an entry for it may sit in
+     * the heap, and a heap is only valid while the keys it holds do not change.
+     */
+    struct OpenListEntry {
+        Transition priority;
+        vertex_iterator vertex;
+    };
+
+    /**
+     * @brief Orders OpenListEntry as a min-heap on the stored priority
+     *
+     * Entries with equal priority are ordered by vertex_id (lower first), so
+     * that the expansion order does not depend on hash map iteration order.
+     */
+    struct OpenListComparator {
+        const SearchStrategy& strategy;
+
+        explicit OpenListComparator(const SearchStrategy& s) noexcept
+            : strategy(s) {}
+
+        bool operator()(const OpenListEntry& x, const OpenListEntry& y) const {
+            // std::priority_queue is a max-heap: return true when x comes after y
+            const auto& comp = strategy.GetComparator();
+
+            if (comp(y.priority, x.priority)) {
+                return true;
+            }
+            if (comp(x.priority, y.priority)) {
+                return false;
+            }
+            return x.vertex->vertex_id > y.vertex->vertex_id;
+        }
+    };
+
+    /**
+     * @brief Open list with lazy deletion
+     *
+     * A vertex relaxed while it waits in the open list is pushed again with
+     * its new priority; its earlier entries stay behind. RelaxVertex returns
+     * true only when the priority improved, so the newest entry is the best
+     * one: it is popped first and marks the vertex checked. The search loops
+     * drop every later entry of a checked vertex.
+     */
+    using OpenList = std::priority_queue<OpenListEntry, std::vector<OpenListEntry>,
+                                         OpenListComparator>;
+
+    /// Push a vertex with its current priority
+    static void PushToOpenList(OpenList& openlist, const SearchStrategy& strategy,
+                               SearchInfo& info, vertex_iterator vertex) {
+        openlist.push(OpenListEntry{strategy.GetPriority(info), vertex});
+        info.is_in_openlist = true;
+    }
+
+    /**
      * @brief Main search algorithm implementation
      */
     static Path<State> PerformSearch(
@@ -337,23 +398,26 @@ private:
         // Track start vertex for reliable path reconstruction
         context.SetStartVertexId(start->vertex_id);
 
-        // Priority queue with strategy-based comparison
-        std::priority_queue<vertex_iterator, std::vector<vertex_iterator>,
-                          VertexComparator> openlist(
-            VertexComparator(strategy, context));
+        // Open list ordered by the priority each entry was pushed with
+        OpenList openlist{OpenListComparator(strategy)};
 
         // Initialize start vertex
         auto& start_info = context.GetSearchInfo(start);
         strategy.InitializeVertex(start_info, start, goal, context);
-        openlist.push(start);
-        start_info.is_in_openlist = true;
+        PushToOpenList(openlist, strategy, start_info, start);
         
         // Main search loop
         while (!openlist.empty()) {
-            vertex_iterator current = openlist.top();
+            vertex_iterator current = openlist.top().vertex;
             openlist.pop();
 
             auto& current_info = context.GetSearchInfo(current);
+
+            // Drop an outdated entry: this vertex was expanded from a newer one
+            if (current_info.is_checked) {
+                continue;
+            }
+
             current_info.is_in_openlist = false;
             current_info.is_checked = true;
 
@@ -400,16 +464,13 @@ private:
         auto start_time = Clock::now();
         auto timeout_duration = std::chrono::milliseconds(limits.timeout_ms);
 
-        // Priority queue with strategy-based comparison
-        std::priority_queue<vertex_iterator, std::vector<vertex_iterator>,
-                          VertexComparator> openlist(
-            VertexComparator(strategy, context));
+        // Open list ordered by the priority each entry was pushed with
+        OpenList openlist{OpenListComparator(strategy)};
 
         // Initialize start vertex
         auto& start_info = context.GetSearchInfo(start);
         strategy.InitializeVertex(start_info, start, goal, context);
-        openlist.push(start);
-        start_info.is_in_openlist = true;
+        PushToOpenList(openlist, strategy, start_info, start);
 
         // Main search loop with limit checking
         while (!openlist.empty()) {
@@ -428,10 +489,16 @@ private:
                 }
             }
 
-            vertex_iterator current = openlist.top();
+            vertex_iterator current = openlist.top().vertex;
             openlist.pop();
 
             auto& current_info = context.GetSearchInfo(current);
+
+            // Drop an outdated entry: this vertex was expanded from a newer one
+            if (current_info.is_checked) {
+                continue;
+            }
+
             current_info.is_in_openlist = false;
             current_info.is_checked = true;
 
@@ -479,16 +546,13 @@ private:
         // Use vertex_end() as dummy goal for initialization (no heuristic target)
         vertex_iterator dummy_goal = graph->vertex_end();
 
-        // Priority queue with strategy-based comparison
-        std::priority_queue<vertex_iterator, std::vector<vertex_iterator>,
-                          VertexComparator> openlist(
-            VertexComparator(strategy, context));
+        // Open list ordered by the priority each entry was pushed with
+        OpenList openlist{OpenListComparator(strategy)};
 
         // Initialize start vertex
         auto& start_info = context.GetSearchInfo(start);
         strategy.InitializeVertex(start_info, start, dummy_goal, context);
-        openlist.push(start);
-        start_info.is_in_openlist = true;
+        PushToOpenList(openlist, strategy, start_info, start);
 
         // Check if start is already a goal
         if (goal_ids.count(start->vertex_id) > 0) {
@@ -498,10 +562,16 @@ private:
 
         // Main search loop
         while (!openlist.empty()) {
-            vertex_iterator current = openlist.top();
+            vertex_iterator current = openlist.top().vertex;
             openlist.pop();
 
             auto& current_info = context.GetSearchInfo(current);
+
+            // Drop an outdated entry: this vertex was expanded from a newer one
+            if (current_info.is_checked) {
+                continue;
+            }
+
             current_info.is_in_openlist = false;
             current_info.is_checked = true;
 
@@ -525,11 +595,11 @@ private:
     }
 
     /**
-     * @brief Expand neighbors of current vertex (std::priority_queue version)
+     * @brief Expand neighbors of current vertex
      *
-     * Uses lazy deletion strategy: when a vertex is relaxed with a better
-     * priority while already in the openlist, we push it again. Stale entries
-     * are skipped when popped (checked in main loop via is_checked flag).
+     * Pushes every relaxed successor with its new priority, whether or not it
+     * is in the open list already. See OpenList for how the search loops drop
+     * the entries this leaves behind.
      */
     static void ExpandNeighbors(
         const GraphType* graph,
@@ -537,8 +607,7 @@ private:
         vertex_iterator current,
         vertex_iterator goal,
         const SearchStrategy& strategy,
-        std::priority_queue<vertex_iterator, std::vector<vertex_iterator>,
-                          VertexComparator>& openlist) {
+        OpenList& openlist) {
 
         auto& current_info = context.GetSearchInfo(current);
 
@@ -556,12 +625,7 @@ private:
             if (strategy.RelaxVertex(current_info, successor_info,
                                    successor, goal, edge.cost, context)) {
                 successor_info.parent_id = current->vertex_id;
-
-                // Always push when relaxed - use lazy deletion strategy
-                // If vertex was already in openlist, the old entry becomes stale
-                // and will be skipped when popped (is_checked will be true by then)
-                openlist.push(successor);
-                successor_info.is_in_openlist = true;
+                PushToOpenList(openlist, strategy, successor_info, successor);
             }
         }
     }

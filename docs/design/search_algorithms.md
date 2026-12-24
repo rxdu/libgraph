@@ -107,40 +107,46 @@ auto optimal_travel = Dijkstra::Search(travel_map, context, start, goal);
 ### Performance Characteristics
 
 - **Time Complexity**: O((V + E) log V) using binary heap
-- **Space Complexity**: O(V) for distance tracking and priority queue
+- **Space Complexity**: O(V) for distance tracking, O(E) for the open list in the worst case
 - **Optimal**: Always finds the shortest path for non-negative weights
 - **Preprocessing**: None required
 
 ### Implementation Details
 
-Dijkstra uses a priority queue (min-heap) to efficiently select the next vertex with minimum distance:
+Dijkstra, A* and DFS all run on `SearchAlgorithm` in `include/graph/search/search_algorithm.hpp`. Its open list is a `std::priority_queue` used as a min-heap.
+
+Each open-list entry holds a vertex and a copy of the priority the vertex had when it was pushed. The copy matters: relaxing a vertex changes its cost in the `SearchContext`, and a heap is only valid while the keys it holds do not change.
+
+`std::priority_queue` cannot update an entry, so a vertex that is relaxed while it waits in the open list is pushed again. A relaxation only ever improves a priority, so the newest entry is the best one and is popped first. The loop skips the older entries, because the vertex is already checked by then.
 
 ```cpp
-// Simplified algorithm flow
-void DijkstraImpl(Graph& graph, SearchContext& context, Start start, Goal goal) {
-    context.distances[start] = 0;
-    context.priority_queue.Push(start, 0);
-    
-    while (!context.priority_queue.Empty()) {
-        auto current = context.priority_queue.Pop();
-        
-        if (current == goal) return ReconstructPath(context, start, goal);
-        
-        if (context.distances[current] < context.current_distance) continue;
-        
-        for (const auto& edge : graph.GetVertexPtr(current)->GetEdges()) {
-            auto neighbor = edge.GetDst()->GetState();
-            auto new_distance = context.distances[current] + edge.GetCost();
-            
-            if (new_distance < context.distances[neighbor]) {
-                context.distances[neighbor] = new_distance;
-                context.predecessors[neighbor] = current;
-                context.priority_queue.UpdatePriority(neighbor, new_distance);
-            }
+// Simplified flow of SearchAlgorithm::PerformSearch with the Dijkstra strategy
+open_list.push({g[start], start});
+
+while (!open_list.empty()) {
+    auto current = open_list.top().vertex;
+    open_list.pop();
+
+    if (checked[current]) continue;  // older entry of a vertex already expanded
+    checked[current] = true;
+
+    if (current == goal) return ReconstructPath(context, goal);
+
+    for (const auto& edge : current->edges_to) {
+        auto successor = edge.dst;
+        if (checked[successor]) continue;
+
+        auto new_cost = g[current] + edge.cost;
+        if (new_cost < g[successor]) {
+            g[successor] = new_cost;
+            parent[successor] = current;
+            open_list.push({new_cost, successor});  // push again: no update in place
         }
     }
 }
 ```
+
+Each vertex is expanded once, so `nodes_expanded` and `SearchLimits::max_expansions` count vertices, not open-list entries.
 
 ## A* Algorithm
 

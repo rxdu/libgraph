@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- **Dijkstra and A\* could return a longer path** ([#25](https://github.com/rxdu/libgraph/issues/25)): the open list compared vertices by a priority read from the `SearchContext`, so relaxing a vertex changed a key inside the heap and broke its order. Open-list entries now hold a copy of the priority they were pushed with. This affects `Search`, `SearchWithResult`, `SearchWithLimits` and `SearchMultiGoal` in every release since 3.0.0.
+- **`nodes_expanded` and `SearchLimits::max_expansions` counted a vertex once per open-list entry**: a vertex pushed again after relaxation was expanded again. Each vertex is now expanded once.
+
 ## [3.1.0] - 2025-12-21
 
 ### Added
