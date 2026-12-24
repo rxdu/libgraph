@@ -6,6 +6,18 @@
 
 ---
 
+## Open Findings
+
+Found while fixing issue #25 (open list returned longer paths). None is fixed yet.
+
+- [ ] **Unused search wiring for `DynamicPriorityQueue` cannot work as written.** `DPQComparator`, `VertexIteratorIndexer`, `DPQType` and `ExpandNeighborsDPQ` (`include/graph/search/search_algorithm.hpp:108`, `:140`, `:638`, `:640`) have no caller. `DPQComparator` reads priorities from the context, and `DynamicPriorityQueue::Update` (`include/graph/impl/dynamic_priority_queue.hpp:88`) picks its direction by comparing the new element with the stored copy, so a lowered priority is percolated down. Verified with a standalone probe: after lowering a key and calling `Push`, `Pop` returned an element with a larger key. `VertexComparator` (`search_algorithm.hpp:68`) is unused too and has the fault that caused #25. Decide: remove all of them, or rebuild the wiring on elements that carry their priority.
+- [ ] **`ThreadSafeSearchTest.ContextReusePerformance` is flaky** (`tests/unit_test/threadsafe_search_test.cpp:355`). It asserts that 100 searches on a reused context take under twice the wall-clock time of 100 on fresh contexts. The median ratio is about 1.8 at v3.1.0 and 1.6 after the #25 fix, on a loaded machine. Verified: 3 failures in 900 runs at v3.1.0 and 3 in 900 after the fix.
+- [ ] **A reused `SearchContext` may be slower than a fresh one.** The same test reports its reused-context loop at about 1.6 times its fresh-context loop. The reused loop runs first and resets the context twice per search, so the cause is not established. `search_context.hpp:387` calls the storage "optimized for reuse".
+- [ ] **Design docs sketch an API that does not exist.** `docs/design/architecture.md:236-303` shows a `SearchAlgorithmBase` and a `SearchContext` that owns a `DynamicPriorityQueue`. `docs/design/search_algorithms.md` from "Advanced Usage Patterns" on calls `queue.Push(state, cost)` and `context.distances`. Verified by reading the headers: none of these exist. The project rule is that code snippets compile.
+- [ ] **No search test compared results with an independent reference before `search_optimality_test.cpp`.** The tests named "reference" or "optimal" compare the library with itself (`tests/unit_test/determinism_test.cpp:296`). A* with a non-zero heuristic on grids, and custom comparators, still have no reference check.
+
+---
+
 ## Production Readiness Summary
 
 | Category | Status | Blocking Issues |
