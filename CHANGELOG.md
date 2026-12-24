@@ -5,6 +5,28 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.2.0] - 2026-12-24
+
+### Fixed
+- **Dijkstra and A\* could return a longer path** ([#25](https://github.com/rxdu/libgraph/issues/25)): the open list was a `std::priority_queue` that compared vertices by a priority read from the `SearchContext`, so relaxing a vertex changed a key inside the heap and broke its order. This affects `Search`, `SearchWithResult`, `SearchWithLimits` and `SearchMultiGoal` in every release since 3.0.0.
+- **`nodes_expanded` and `SearchLimits::max_expansions` counted a vertex once per open-list entry**: a vertex pushed again after relaxation was expanded again. Each vertex is now expanded once.
+- **`DynamicPriorityQueue::Update` moved a lowered priority down instead of up** when the comparator read the priority from outside the element. `Update` now restores order in both directions.
+- **`DynamicPriorityQueue::Push` wrote past its array** after `Clear()`, in a queue built with capacity 0, and in a queue built from an empty vector. `Push` now grows the array in all three cases.
+- **`DynamicPriorityQueue::Pop` left a stale entry in its position map** for an element type whose id does not survive a move. `Pop` now reads the id before it moves the element out.
+
+### Changed
+- **The search open list is a `DynamicPriorityQueue`** with one entry per vertex and decrease-key. See [ADR 0001](docs/adr/0001-open-list-is-a-dynamic-priority-queue.md).
+
+### Added
+- **`DynamicPriorityQueue` constructor** that takes a comparator and an indexer instance.
+
+### Removed
+
+These were public names. They leave in a minor release by the project owner's decision, because nothing in the library, its samples or its tests used them.
+
+- **`SearchAlgorithm::VertexComparator`, `SearchAlgorithm::DPQComparator` and `SearchAlgorithm::VertexIteratorIndexer`**: unused, and both comparators ordered a queue by priorities read from the `SearchContext`, the arrangement behind #25.
+- **`PriorityQueue` and `graph/impl/priority_queue.hpp`**: the v1.0 wrapper over `std::priority_queue`, unused since v2.0.
+
 ## [3.1.0] - 2025-12-21
 
 ### Added

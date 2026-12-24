@@ -2,14 +2,16 @@
 
 ## Overview
 
-The `DynamicPriorityQueue` is a critical data structure in the libgraph library that enables efficient graph search algorithms like A* and Dijkstra. Unlike standard priority queues, it supports **dynamic priority updates** - the ability to change an element's priority after insertion, which is essential for optimal pathfinding.
+The `DynamicPriorityQueue` is a binary heap that supports **dynamic priority updates**: the ability to change an element's priority after insertion.
+
+Dijkstra, A* and DFS use it as their open list. Each open-list entry holds a vertex and a copy of its priority; see [Search Algorithms](search_algorithms.md#implementation-details) and `OpenList` in `include/graph/search/search_algorithm.hpp`. [ADR 0001](../adr/0001-open-list-is-a-dynamic-priority-queue.md) records why.
 
 ## Why Dynamic Priority Updates Matter
 
 In graph search algorithms:
 - **Dijkstra**: When we find a shorter path to a vertex, we need to update its distance (priority)
 - **A***: When we discover a better path, we need to update the f-cost (g + h)
-- Without updates, we'd have duplicate vertices in the queue, leading to inefficiency and incorrect results
+- A queue with updates holds each vertex once. A queue without updates must hold a vertex once per priority it has had, and skip the older entries when they are popped.
 
 ## Implementation Design
 
@@ -75,10 +77,11 @@ T Pop()
 void Update(const T& element)
 ```
 1. Find element position via element_map_
-2. Compare new vs old priority
-3. If decreased: percolate up
-4. If increased: percolate down
+2. Store the element at that position
+3. Percolate up
+4. Percolate down from where the element landed; at most one of steps 3 and 4 moves it
 - **Complexity**: O(log n) instead of O(n) linear search
+- **Where the priority lives**: the comparator may read the priority from the element or from outside it. If it reads from outside, call `Push()` or `Update()` for an element after every change to its priority, before any other queue operation. The queue cannot see a change it is not told about.
 
 ### 4. Contains (Check Existence)
 ```cpp
@@ -192,35 +195,15 @@ void PercolateDown(std::size_t index) {
 }
 ```
 
-## Impact on Search Algorithms
+## Impact of These Fixes
 
-### Without These Fixes
+Without them:
 
-1. **Incorrect Path Costs**: 
-   - Update() might modify wrong vertex due to stale map
-   - Could lead to suboptimal or incorrect paths
+1. `Update()` could move the wrong element, because the map pointed at a stale position.
+2. `Contains()` returned true for elements that had already been popped.
+3. The map grew for as long as the queue was in use.
 
-2. **Algorithm Failures**:
-   - Contains() returning true for already-processed vertices
-   - Infinite loops in worst case
-
-3. **Memory Issues**:
-   - Continuous memory growth in long-running searches
-   - Performance degradation over time
-
-### With These Fixes
-
-1. **Correct Optimal Paths**:
-   - Dijkstra guarantees shortest path
-   - A* guarantees optimal path with admissible heuristic
-
-2. **Predictable Performance**:
-   - Consistent O(log n) operations
-   - No memory leaks
-
-3. **Thread Safety Ready**:
-   - Clean state management enables SearchContext usage
-   - Multiple concurrent searches possible
+With them, every operation keeps `element_map_` in step with `array_`, and the costs in [Performance Characteristics](#performance-characteristics) hold.
 
 ## Usage Example
 
@@ -286,7 +269,9 @@ The implementation includes comprehensive tests:
 3. **Update Correctness**: Elements move to correct positions
 4. **Map Consistency**: element_map_ always synchronized with array_
 5. **Stress Testing**: 1000+ operations with random priorities
-6. **Integration**: Works correctly with A* and Dijkstra
+6. **Reference Checks**: random pushes, priority changes and pops compared with a linear scan for the minimum, with the priority inside and outside the element
+
+These tests cover the queue alone. The search algorithms have their own reference tests in `tests/unit_test/search_optimality_test.cpp`.
 
 ## Design Trade-offs
 
@@ -307,10 +292,4 @@ The implementation includes comprehensive tests:
 
 ## Conclusion
 
-The DynamicPriorityQueue is a carefully designed data structure that enables efficient graph search algorithms. The recent bug fixes ensure:
-
-1. **Correctness**: Proper maintenance of the element-position mapping
-2. **Efficiency**: No memory leaks or performance degradation
-3. **Reliability**: Search algorithms produce optimal paths
-
-This implementation represents a production-ready priority queue suitable for real-world graph applications, robotics path planning, and network routing algorithms.
+The DynamicPriorityQueue keeps a position map beside a binary heap so that an element's priority can change in O(log n). The search algorithms rely on it for decrease-key.

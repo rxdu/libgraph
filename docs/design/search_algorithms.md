@@ -113,34 +113,35 @@ auto optimal_travel = Dijkstra::Search(travel_map, context, start, goal);
 
 ### Implementation Details
 
-Dijkstra uses a priority queue (min-heap) to efficiently select the next vertex with minimum distance:
+Dijkstra, A* and DFS all run on `SearchAlgorithm` in `include/graph/search/search_algorithm.hpp`. Its open list is a [`DynamicPriorityQueue`](priority-queue.md), a binary heap with decrease-key. [ADR 0001](../adr/0001-open-list-is-a-dynamic-priority-queue.md) records why.
+
+Each open-list entry holds a vertex and a copy of its priority, and the queue holds at most one entry per vertex. When a vertex in the open list is relaxed, pushing it again replaces its priority and moves the entry to its new position.
 
 ```cpp
-// Simplified algorithm flow
-void DijkstraImpl(Graph& graph, SearchContext& context, Start start, Goal goal) {
-    context.distances[start] = 0;
-    context.priority_queue.Push(start, 0);
-    
-    while (!context.priority_queue.Empty()) {
-        auto current = context.priority_queue.Pop();
-        
-        if (current == goal) return ReconstructPath(context, start, goal);
-        
-        if (context.distances[current] < context.current_distance) continue;
-        
-        for (const auto& edge : graph.GetVertexPtr(current)->GetEdges()) {
-            auto neighbor = edge.GetDst()->GetState();
-            auto new_distance = context.distances[current] + edge.GetCost();
-            
-            if (new_distance < context.distances[neighbor]) {
-                context.distances[neighbor] = new_distance;
-                context.predecessors[neighbor] = current;
-                context.priority_queue.UpdatePriority(neighbor, new_distance);
-            }
+// Simplified flow of SearchAlgorithm::PerformSearch with the Dijkstra strategy
+open_list.Push({g[start], start});
+
+while (!open_list.Empty()) {
+    auto current = open_list.Pop().vertex;
+    checked[current] = true;
+
+    if (current == goal) return ReconstructPath(context, goal);
+
+    for (const auto& edge : current->edges_to) {
+        auto successor = edge.dst;
+        if (checked[successor]) continue;
+
+        auto new_cost = g[current] + edge.cost;
+        if (new_cost < g[successor]) {
+            g[successor] = new_cost;
+            parent[successor] = current;
+            open_list.Push({new_cost, successor});  // insert, or decrease-key
         }
     }
 }
 ```
+
+Each vertex is expanded once, so `nodes_expanded` and `SearchLimits::max_expansions` count vertices.
 
 ## A* Algorithm
 
