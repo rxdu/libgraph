@@ -5,7 +5,9 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [3.3.0] - 2026-12-25
+
+Some `Tree` and `DFS` entries below can stop a caller's code from compiling or change its result. They ship in a minor release by the project owner's decision: each one removes a way to get a wrong result.
 
 ### Fixed
 - **`DFS` explored breadth-first.** It expanded vertices in the order it first reached them, so `DFS::Search` returned the same fewest-hop path as `BFS`. `DFS` now runs a depth-first search on its own stack and takes a vertex's edges in the order they were added. **`DFS::Search` can return a different path than before**; a caller that needs the fewest edges calls `BFS::Search`. `DfsStrategy`, used with `SearchAlgorithm`, is depth-first for arithmetic cost types. See [ADR 0004](docs/adr/0004-dfs-runs-on-its-own-stack.md).
