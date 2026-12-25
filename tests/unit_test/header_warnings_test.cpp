@@ -121,8 +121,10 @@ TEST(HeaderWarningsTest, PriorityQueueEntryPoints) {
 TEST(HeaderWarningsTest, SearchEntryPoints) {
   const GraphType graph = MakeGraph();
   const std::vector<Node> goals{Node{3}, Node{2}};
-  ContextType context;
-  context.Reserve(8);
+  ContextType first_context;
+  first_context.Reserve(8);
+  ContextType context(std::move(first_context));
+  first_context = ContextType();
 
   EXPECT_EQ(Dijkstra::Search(&graph, context, Node{0}, Node{3}).size(), 4u);
   EXPECT_EQ(Dijkstra::Search(&graph, Node{0}, Node{3}).size(), 4u);

@@ -104,7 +104,16 @@ MUTANTS = [
          file="search/bfs.hpp", old="        context.Reset();\n", new=""),
     dict(id="c2", what="context: Reset leaves each vertex's search data",
          file="search/search_context.hpp",
-         old="      pair.second.Reset();\n", new="      (void)pair;\n"),
+         old="      slot->info.Reset();\n", new=""),
+    dict(id="c4", what="context: an entry handed out for writing is not listed "
+                       "for Reset",
+         file="search/search_context.hpp",
+         old="      touched_.push_back(&slot);\n",
+         new=""),
+    dict(id="c5", what="context: Reset leaves an entry marked as listed",
+         file="search/search_context.hpp",
+         old="      slot->listed = false;\n",
+         new=""),
     dict(id="c3", what="context: moved vertex info keeps the old owner",
          file="search/search_context.hpp",
          old="    SearchVertexInfo(SearchVertexInfo&& other) noexcept\n"
