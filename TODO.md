@@ -12,7 +12,7 @@ Found while fixing issue #25 (open list returned longer paths).
 
 Found while reviewing the test suite after issue #25. [ADR 0003](docs/adr/0003-tests-compare-results-with-an-independent-reference.md) holds the review's results and [Testing](docs/design/testing.md) the test design that followed.
 
-- [ ] **`DfsStrategy` and `BfsStrategy` have no user in the library.** `DFS` and `BFS` run their own loops (`include/graph/search/dfs.hpp`, `bfs.hpp`); verified by reading both headers on 2026-12-25. Both strategies are public, so removing them is an API break for the next major release. [ADR 0004](docs/adr/0004-dfs-runs-on-its-own-stack.md) says why `DfsStrategy` was kept.
+- [ ] **Remove `DfsStrategy`, `BfsStrategy`, `MakeDfsStrategy` and `MakeBfsStrategy` in the next major release**, with their tests and planted bugs `f3` and `f4`. [ADR 0007](docs/adr/0007-the-unused-search-strategies-are-deprecated.md) deprecates them.
 - [ ] **A `Tree` changed through a `Graph` reference is not checked.** `Tree` derives publicly from `Graph`, whose member functions are not virtual, so `static_cast<Graph<...>&>(tree).AddEdge(...)` adds any edge (`include/graph/tree.hpp`, "Tree Invariants"). Known from the language rules; not probed. Closing it needs private inheritance or virtual functions, either of which is an API break.
 
 ## Planned Features
