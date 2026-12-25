@@ -160,6 +160,10 @@ TEST_F(SearchContextComprehensiveTest, CustomAttributesFunctionality) {
   
   // Test GetAttributeOr with non-existing keys
   EXPECT_EQ(info.GetAttributeOr<int>("non_existing", 999), 999);
+
+  // A key that holds another type gives the default, as a missing key does
+  EXPECT_EQ(info.GetAttributeOr<int>("custom_string", 7), 7);
+  EXPECT_EQ(info.GetAttributeOr<std::string>("custom_int", "none"), "none");
   
   // Test HasAttribute
   EXPECT_TRUE(info.HasAttribute("custom_int"));
@@ -330,6 +334,26 @@ TEST_F(SearchContextComprehensiveTest, ResetFunctionality) {
   context_->Clear();
   EXPECT_EQ(context_->Size(), 0);
   EXPECT_TRUE(context_->Empty());
+}
+
+// After Reset() a vertex keeps its attribute map, empty. Every read then
+// gives the default, as it does for a vertex that never had a map.
+TEST_F(SearchContextComprehensiveTest, ResetVertexInfoReadsAsUnset) {
+  typename SearchContext<ContextTestState, double, DefaultIndexer<ContextTestState>>::SearchVertexInfo info;
+  info.SetChecked(true);
+  info.SetParent(42);
+  info.SetGCost(3.5);
+  info.SetAttribute("custom_int", 42);
+
+  info.Reset();
+
+  EXPECT_FALSE(info.GetChecked());
+  EXPECT_FALSE(info.GetInOpenList());
+  EXPECT_EQ(info.GetParent(), -1);
+  EXPECT_DOUBLE_EQ(info.GetGCost<double>(), std::numeric_limits<double>::max());
+  EXPECT_EQ(info.GetAttributeOr<int>("custom_int", 5), 5);
+  EXPECT_FALSE(info.is_checked);
+  EXPECT_EQ(static_cast<int64_t>(info.parent_id), -1);
 }
 
 // Parent links that form a cycle cannot come from a correct search. Following

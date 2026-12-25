@@ -389,7 +389,9 @@ public:
   };
 
 private:
-  /// Map from vertex ID to search information - optimized for reuse
+  /// Map from vertex ID to search information. Entries are kept across
+  /// Reset(), so a reused context allocates no map nodes for vertices it has
+  /// seen before.
   std::unordered_map<VertexId, SearchVertexInfo> search_data_;
 
   /// Context-level attributes for algorithm-specific state (e.g., DFS timestamp counter)
@@ -589,9 +591,9 @@ public:
   /**
    * @brief Reset all search information to initial state
    *
-   * This keeps the allocated memory but resets values,
-   * which can be more efficient for repeated searches.
-   * This is the key optimization for 36% improvement shown in benchmarks.
+   * This keeps the allocated memory but resets values. Its cost grows with
+   * the number of vertices the context has ever held, not with the size of
+   * the last search.
    * For complete clearing that removes all entries, use Clear() instead.
    */
   void Reset() {
@@ -609,7 +611,9 @@ public:
     // Reset multi-goal flag
     is_multi_goal_search_ = false;
     // Keep allocated memory in the map for next search
-    // This avoids reallocating hash table buckets
+    // This avoids reallocating hash table buckets. The loop above visits
+    // every vertex this context has ever held, also those the last search
+    // did not touch.
   }
 
   /**
