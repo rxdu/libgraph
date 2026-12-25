@@ -94,7 +94,7 @@ Dijkstra and A* keep their open list in a priority queue with decrease-key; BFS 
   - Search algorithm correctness
   - Priority queue operations
   - Tree operations
-- **Timing Tests** (`tests/benchmark/`): Wall-clock and scaling measurements, built as `timing_tests` and run by hand; CTest does not run them
+- **Timing Tests** (`tests/benchmark/`): Wall-clock and scaling measurements, built as `timing_tests` and run by hand; CTest does not run them. `search_bench` reports the time and allocations of one search
 - **Test Support** (`tests/support/`): Graph generators and reference algorithms that share no code with the library, used to check search results
 - **Development Programs** (`tests/devel_test/`): Programs that print their results; CTest runs them as smoke tests, except `test_unified_benchmarks`, which measures time
 - **Documentation Check** (`tests/docs/check_doc_snippets.py`): Compiles the docs' code blocks that include a library header, and compares a program's output with the output its page claims
