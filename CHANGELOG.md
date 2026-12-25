@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - **The search headers warned under `-Wextra`.** Seventeen unused parameters in `dijkstra.hpp`, `bfs.hpp`, `dfs.hpp`, `search_strategy.hpp` and `search_algorithm.hpp` stopped a caller from building with `-Werror`. One test file now calls every public entry point and builds with `-Wall -Wextra -Werror`.
+- **`Tree::GetVertexDepth` never returned when two vertices were each other's only parent**, which a change made through a `Graph` reference can create. It now returns -1. It also copied a vertex's parent list at every level; it now follows pointers.
 
 ## [3.3.0] - 2026-12-25
 
