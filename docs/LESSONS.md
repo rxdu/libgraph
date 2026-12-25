@@ -29,7 +29,7 @@ Operational lessons from work on this repository. A lesson that a rule, a check 
 
 ### A code block in a doc is compiled before it is committed
 - **Pattern:** Six docs called ten members that no header defines, 70 times in all, and `docs/design/architecture.md` described classes that do not exist. No test or build step reads the docs, so nothing reported it.
-- **Correction:** `tests/docs/check_doc_snippets.py` compiles each block that includes a library header. Compile a fragment by hand, and run a program where its page claims an output; `TODO.md` holds the items for both gaps.
+- **Correction:** `tests/docs/check_doc_snippets.py` compiles each block that includes a library header. It also runs a program whose page claims an output and compares the two. Compile a fragment by hand; `TODO.md` holds the item for that gap.
 - **Context:** Every markdown file with a `cpp` block.
 
 ### `git status --short` is read before `git add -A`
