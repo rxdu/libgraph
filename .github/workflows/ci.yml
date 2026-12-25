@@ -103,6 +103,23 @@ jobs:
         token: ${{ secrets.CODECOV_TOKEN }} # required
         verbose: true # optional (default = false)
 
+  # The headers are compiled by the user's compiler, so the tests also
+  # build and run with Clang. header_warnings_test.cpp builds with -Werror.
+  test-clang:
+    runs-on: ubuntu-24.04
+    steps:
+    - uses: actions/checkout@v4
+    - name: Update submodules
+      run: git submodule update --init --recursive
+    - name: Show the compiler
+      run: clang++ --version
+    - name: Configure with Clang
+      run: mkdir build && cd build && cmake -DBUILD_TESTING=ON -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ ..
+    - name: Build
+      run: cmake --build build
+    - name: Run tests
+      run: cd build && ctest --output-on-failure
+
   # AddressSanitizer + UndefinedBehaviorSanitizer
   sanitize-asan:
     runs-on: ubuntu-24.04
