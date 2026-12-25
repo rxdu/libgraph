@@ -58,7 +58,7 @@ int main() {
     graph.AddEdge(store, work, 4.0);   // Store -> Work: 4km
     
     // Step 5: Find shortest path from Home to Work
-    auto path = Dijkstra::Search(&graph, home, work);
+    auto path = Dijkstra::Search(graph, home, work);
     
     // Step 6: Print the result
     std::cout << "Shortest path from Home to Work:\n";
@@ -193,7 +193,7 @@ int main() {
     GridCell start(0, 0);
     GridCell goal(2, 2);
     
-    auto path = AStar::Search(&grid, start, goal, ManhattanDistance);
+    auto path = AStar::Search(grid, start, goal, ManhattanDistance);
     
     std::cout << "Path from (0,0) to (2,2):\n";
     for (const auto& cell : path) {
@@ -278,7 +278,7 @@ int main() {
     transport.AddEdge(home, downtown, TravelCost(15, 12.00, 9)); // Taxi: fast, expensive, comfy
     transport.AddEdge(downtown, work, TravelCost(20, 8.00, 8));  // Ride-share: medium all
     
-    auto path = Dijkstra::Search(&transport, home, work);
+    auto path = Dijkstra::Search(transport, home, work);
     
     std::cout << "Optimal multi-criteria path:\n";
     for (const auto& location : path) {
@@ -319,7 +319,7 @@ void worker_search(const Graph<Node>& graph, int worker_id) {
     Node goal{worker_id * 10 + 5};   // Different goals
     
     // Thread-safe search using context
-    auto path = Dijkstra::Search(&graph, context, start, goal);
+    auto path = Dijkstra::Search(graph, context, start, goal);
     
     std::cout << "Worker " << worker_id << " found path length: " << path.size() << "\n";
 }

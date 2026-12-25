@@ -19,7 +19,8 @@ Usage, from anywhere inside the repository:
 
 Needs cmake, a C++ compiler and the tests/googletest submodule checked out.
 Exit status: 0 when every mutant is killed or listed as a known survivor,
-1 when one survives or no longer applies, 2 when the unchanged suite fails.
+1 when one survives or no longer applies, 2 when the unchanged suite fails
+or two mutants have one id.
 
 To add a mutant, append an entry to MUTANTS. `old` must occur exactly `count`
 times in the file, so a mutant that the code has moved away from is reported,
@@ -194,6 +195,39 @@ MUTANTS = [
          old="if (!std::is_arithmetic<Transition>::value) {",
          new="if (true) {"),
     # --- Graph
+    dict(id="e1", what="reference form: Dijkstra with a context searches "
+                       "from the goal to the start",
+         file="search/dijkstra.hpp",
+         old="return Search(&graph, context, start, goal);",
+         new="return Search(&graph, context, goal, start);"),
+    dict(id="e2", what="reference form: Dijkstra without a context searches "
+                       "from the goal to the start",
+         file="search/dijkstra.hpp",
+         old="return Search(&graph, start, goal);",
+         new="return Search(&graph, goal, start);"),
+    dict(id="e3", what="reference form: A* with a context drops the "
+                       "comparator",
+         file="search/astar.hpp",
+         old="return Search(&graph, context, start, goal, "
+             "std::move(heuristic), comp);",
+         new="(void)comp; return Search(&graph, context, start, goal, "
+             "std::move(heuristic));"),
+    dict(id="e4", what="reference form: A* multi-goal drops the comparator",
+         file="search/astar.hpp",
+         old="return SearchMultiGoal(&graph, context, start, goals, "
+             "std::move(heuristic), comp);",
+         new="(void)comp; return SearchMultiGoal(&graph, context, start, "
+             "goals, std::move(heuristic));"),
+    dict(id="e5", what="reference form: BFS::IsReachable asks the reverse "
+                       "question",
+         file="search/bfs.hpp",
+         old="return IsReachable(&graph, start, target);",
+         new="return IsReachable(&graph, target, start);"),
+    dict(id="e6", what="reference form: DFS without a context searches from "
+                       "the goal to the start",
+         file="search/dfs.hpp",
+         old="return Search(&graph, start, goal);",
+         new="return Search(&graph, goal, start);"),
     dict(id="g1", what="graph: RemoveVertex leaves incoming edges",
          file="impl/graph_impl.hpp",
          old="return edge.dst->vertex_id == vtx_id;",
@@ -378,6 +412,12 @@ def main():
     parser.add_argument("--jobs", type=int, default=os.cpu_count() or 2,
                         help="parallel compile jobs")
     args = parser.parse_args()
+
+    ids = [m["id"] for m in MUTANTS]
+    repeated = sorted(set(i for i in ids if ids.count(i) > 1))
+    if repeated:
+        print("mutant ids used more than once: " + " ".join(repeated))
+        return 2
 
     if args.list:
         for m in MUTANTS:

@@ -324,6 +324,47 @@ public:
         auto path = Search(graph, context, start, goal);
         return !path.empty();
     }
+
+    // ------------------------------------------------------------------
+    // The entry points above, with the graph passed by reference. A
+    // reference cannot be null. Each forwards to the pointer form.
+    // ------------------------------------------------------------------
+    template<typename State, typename Transition, typename StateIndexer,
+             typename VertexIdentifier>
+    static Path<State> Search(
+        const Graph<State, Transition, StateIndexer>& graph,
+        SearchContext<State, Transition, StateIndexer>& context,
+        VertexIdentifier start,
+        VertexIdentifier goal) {
+        return Search(&graph, context, start, goal);
+    }
+
+    template<typename State, typename Transition, typename StateIndexer,
+             typename VertexIdentifier>
+    static Path<State> Search(
+        const Graph<State, Transition, StateIndexer>& graph,
+        VertexIdentifier start,
+        VertexIdentifier goal) {
+        return Search(&graph, start, goal);
+    }
+
+    template<typename State, typename Transition, typename StateIndexer,
+             typename VertexIdentifier>
+    static bool TraverseAll(
+        const Graph<State, Transition, StateIndexer>& graph,
+        SearchContext<State, Transition, StateIndexer>& context,
+        VertexIdentifier start) {
+        return TraverseAll(&graph, context, start);
+    }
+
+    template<typename State, typename Transition, typename StateIndexer,
+             typename VertexIdentifier>
+    static bool IsReachable(
+        const Graph<State, Transition, StateIndexer>& graph,
+        VertexIdentifier start,
+        VertexIdentifier goal) {
+        return IsReachable(&graph, start, goal);
+    }
 };
 
 // Compatibility typedefs for existing code

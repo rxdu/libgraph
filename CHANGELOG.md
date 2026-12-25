@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Every search entry point takes the graph by reference.** `Dijkstra::Search(graph, start, goal)` now compiles, as the documentation always wrote it; the pointer and `shared_ptr` forms stay ([ADR 0006](docs/adr/0006-search-entry-points-take-the-graph-by-reference.md)).
 - **`PathResult::limit_reached`** says that `SearchWithLimits` stopped at its expansion limit or its timeout. Before, a stopped search and a search that proved there is no path both returned `found == false`, and a caller on a deadline could not tell them apart.
 
 ### Changed

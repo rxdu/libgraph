@@ -56,14 +56,16 @@ add_executable(utests
     unit_test/threadsafe_search_test.cpp
     unit_test/concurrent_stress_test.cpp
     # Header warnings
-    unit_test/header_warnings_test.cpp)
+    unit_test/header_warnings_test.cpp
+    unit_test/graph_reference_overload_test.cpp)
 target_link_libraries(utests PRIVATE gtest gmock gtest_main graph)
 
-# A warning in a library header fails the build of this one file, which calls
-# each public entry point. The other test files call deprecated functions on
-# purpose and are not held to it.
+# A warning in a library header fails the build of these two files, which
+# between them call each public entry point. The other test files call
+# deprecated functions on purpose and are not held to it.
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     set_source_files_properties(unit_test/header_warnings_test.cpp
+        unit_test/graph_reference_overload_test.cpp
         PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-Wmismatched-tags;-Werror")
 endif()
 # tests/support holds reference implementations shared by the tests
