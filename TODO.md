@@ -8,7 +8,7 @@
 
 ## Open Findings
 
-Found while fixing issue #25 (open list returned longer paths). None is fixed yet.
+Found while fixing issue #25 (open list returned longer paths). None of these is fixed yet.
 
 - [ ] **The queue-based open list is slower than lazy deletion for Dijkstra.** ADR 0001 has the figures. The queue writes a hash map on every sift step; a position stored with the vertex's search data would avoid that. Not investigated.
 - [ ] **`SearchContext::Reset` visits every vertex the context has ever held** (`include/graph/search/search_context.hpp`, `Reset`). Measured on 2026-12-25, `-O2`, g++ 13.3: a Dijkstra search that expands 157 vertices took 0.11 ms with a fresh context and 0.62 ms with a context that had earlier searched a 22,500-vertex grid. A search over the whole grid took 43 ms fresh and 46 ms reused. Two ways to make `Reset` cost only what the last search touched: a list of the entries handed out since the last `Reset`, or a generation number checked on access. Both lose a write made through a reference that the caller held across a `Reset`, so the choice needs an owner decision.
@@ -19,8 +19,11 @@ Found while reviewing the test suite after issue #25. [ADR 0003](docs/adr/0003-t
 - [ ] **`DfsStrategy` and `BfsStrategy` have no user in the library.** `DFS` and `BFS` run their own loops (`include/graph/search/dfs.hpp`, `bfs.hpp`); verified by reading both headers on 2026-12-25. Both strategies are public, so removing them is an API break for the next major release. [ADR 0004](docs/adr/0004-dfs-runs-on-its-own-stack.md) says why `DfsStrategy` was kept.
 - [ ] **A `Tree` changed through a `Graph` reference is not checked.** `Tree` derives publicly from `Graph`, whose member functions are not virtual, so `static_cast<Graph<...>&>(tree).AddEdge(...)` adds any edge (`include/graph/tree.hpp`, "Tree Invariants"). Known from the language rules; not probed. Closing it needs private inheritance or virtual functions, either of which is an API break.
 - [ ] **`Tree::GetVertexDepth` copies the parent list at every level and has no bound** (`include/graph/impl/tree_impl.hpp`, `GetVertexDepth`). Read in the code on 2026-12-25. It cannot loop on a tree built through `Tree`'s own functions, which now refuse cycles.
-- [ ] **The `mutation` job in `.github/workflows/ci.yml` has not run yet.** It runs on pushes to `main` only, so its first run is the merge of the branch that adds it. Check that run's duration against the job's `timeout-minutes`.
 - [ ] **`tests/devel_test` is not run.** Its `CMakeLists.txt` registers no test with CTest, and 5 of its 17 `add_executable` lines are commented out.
+- [ ] **A search stopped by a limit cannot be told from a search that found no path.** `SearchAlgorithm::SearchWithLimits` returns a `PathResult` whose only status is `found` (`include/graph/search/search_context.hpp`, `PathResult`). Read in the header on 2026-12-25. A caller on a deadline cannot tell "no path exists" from "ran out of time". Adding a field is an API addition.
+- [ ] **The headers warn under `-Wextra`.** Compiling a caller of `Dijkstra::SearchMultiGoal` with `g++ 13.3 -std=c++11 -Wall -Wextra` on 2026-12-25 gave seven unused-parameter warnings: `search/search_algorithm.hpp:528`, `search/dijkstra.hpp:54`, `:55`, `:67` (two), `search/search_strategy.hpp:114` (two). A user who builds with `-Werror` cannot include them. Other entry points were not checked.
+- [ ] **This file's sections below "Open Findings" describe finished work, and some of it is no longer true.** "Production Readiness Summary" credits lazy deletion, which ADR 0001 replaced. "Phase 5.2 Multi-Goal Search" is listed as open although `Dijkstra::SearchMultiGoal` exists. "35% SearchContext performance improvement" has no measurement on record. Read on 2026-12-25. The finished phases belong in git history, not here.
+- [ ] **The project `CLAUDE.md` names paths that do not exist.** It places the headers under `src/include/graph/`; they are under `include/graph/`. Its "Documentation Structure" lists `docs/getting_started.md`, `docs/api.md` and others at their paths before the docs were grouped into `design/`, `guides/` and `getting-started/`. Checked with `ls` on 2026-12-25.
 
 ---
 
