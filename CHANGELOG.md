@@ -7,7 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **`PathResult::limit_reached`** says that `SearchWithLimits` stopped at its expansion limit or its timeout. Before, a stopped search and a search that proved there is no path both returned `found == false`, and a caller on a deadline could not tell them apart.
+
 ### Fixed
+- **The comments on `SearchLimits` and `SearchWithLimits` promised "the best path found so far" when a limit is reached.** The search returns no path in that case, and the comments now say so.
 - **The search headers warned under `-Wextra`.** Seventeen unused parameters in `dijkstra.hpp`, `bfs.hpp`, `dfs.hpp`, `search_strategy.hpp` and `search_algorithm.hpp` stopped a caller from building with `-Werror`. One test file now calls every public entry point and builds with `-Wall -Wextra -Werror`.
 - **`Tree::GetVertexDepth` never returned when two vertices were each other's only parent**, which a change made through a `Graph` reference can create. It now returns -1. It also copied a vertex's parent list at every level; it now follows pointers.
 

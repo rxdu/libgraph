@@ -97,6 +97,11 @@ struct PathResult {
     size_t nodes_expanded{0};   ///< Number of vertices expanded during search
     bool found{false};          ///< True if a valid path was found
 
+    /// True if SearchWithLimits stopped at a limit before it reached the goal
+    /// or ran out of vertices. The search was not completed: a path may
+    /// exist although `found` is false.
+    bool limit_reached{false};
+
     /// Implicit conversion to bool for convenient checking
     explicit operator bool() const noexcept { return found; }
 
@@ -138,9 +143,10 @@ struct MultiGoalResult {
 /**
  * @brief Search termination limits for real-time systems
  *
- * Allows bounding search execution time or effort for predictable latency.
- * When a limit is reached, the search returns the best path found so far
- * (if any) or an empty result.
+ * Bounds the number of expansions or the duration of a search. A search that
+ * reaches a limit returns no path and sets PathResult::limit_reached. The
+ * duration is checked once every 100 expansions, so a search can run past
+ * its timeout by the time 100 expansions take.
  */
 struct SearchLimits {
     /// Maximum number of vertex expansions (0 = unlimited)

@@ -343,4 +343,95 @@ TEST_F(ProductionFeaturesTest, NodesExpandedInResult) {
     EXPECT_EQ(result.nodes_expanded, context.GetNodesExpanded());
 }
 
+// ============================================================================
+// A search stopped by a limit is told apart from a search that found no path
+// ============================================================================
+
+// A chain (0,0) -> (1,0) -> ... -> (length-1,0), and one vertex (0,9) that
+// no edge reaches. Dijkstra expands the chain in order, one vertex per
+// expansion, so the number of expansions a search needs is known exactly.
+class SearchLimitTest : public ::testing::Test {
+protected:
+    using StateIndexer = DefaultIndexer<Point>;
+    using GraphType = Graph<Point, double, StateIndexer>;
+    using ContextType = SearchContext<Point, double, StateIndexer>;
+    using StrategyType = DijkstraStrategy<Point, double, StateIndexer>;
+    using Algorithm = SearchAlgorithm<StrategyType, Point, double, StateIndexer>;
+
+    static GraphType MakeChain(int length) {
+        GraphType graph;
+        for (int x = 0; x + 1 < length; ++x) {
+            graph.AddEdge(Point{x, 0}, Point{x + 1, 0}, 1.0);
+        }
+        graph.AddVertex(Point{0, 9});
+        return graph;
+    }
+
+    static PathResult<Point, double> Run(const GraphType& graph, Point goal,
+                                         const SearchLimits& limits) {
+        ContextType context;
+        return Algorithm::SearchWithLimits(
+            &graph, context, graph.FindVertex(Point{0, 0}),
+            graph.FindVertex(goal), StrategyType(), limits);
+    }
+};
+
+TEST_F(SearchLimitTest, GoalReachedAtTheLimitIsFound) {
+    const GraphType graph = MakeChain(5);
+    const auto result = Run(graph, Point{4, 0}, SearchLimits::MaxExpansions(5));
+    EXPECT_TRUE(result.found);
+    EXPECT_FALSE(result.limit_reached);
+    EXPECT_EQ(result.path.size(), 5u);
+    EXPECT_EQ(result.nodes_expanded, 5u);
+}
+
+TEST_F(SearchLimitTest, LimitOneShortOfTheGoalIsReported) {
+    const GraphType graph = MakeChain(5);
+    const auto result = Run(graph, Point{4, 0}, SearchLimits::MaxExpansions(4));
+    EXPECT_FALSE(result.found);
+    EXPECT_TRUE(result.limit_reached);
+    EXPECT_TRUE(result.path.empty());
+    EXPECT_EQ(result.nodes_expanded, 4u);
+}
+
+// The search expands all five vertices it can reach and the limit is five:
+// it ended because nothing was left, so the answer "no path" is final.
+TEST_F(SearchLimitTest, UnreachableGoalWithinTheLimitIsNotALimitStop) {
+    const GraphType graph = MakeChain(5);
+    const auto result = Run(graph, Point{0, 9}, SearchLimits::MaxExpansions(5));
+    EXPECT_FALSE(result.found);
+    EXPECT_FALSE(result.limit_reached);
+    EXPECT_EQ(result.nodes_expanded, 5u);
+}
+
+TEST_F(SearchLimitTest, UnreachableGoalBeyondTheLimitIsALimitStop) {
+    const GraphType graph = MakeChain(5);
+    const auto result = Run(graph, Point{0, 9}, SearchLimits::MaxExpansions(4));
+    EXPECT_FALSE(result.found);
+    EXPECT_TRUE(result.limit_reached);
+    EXPECT_EQ(result.nodes_expanded, 4u);
+}
+
+TEST_F(SearchLimitTest, UnlimitedSearchNeverReportsALimit) {
+    const GraphType graph = MakeChain(5);
+    EXPECT_FALSE(Run(graph, Point{4, 0}, SearchLimits::Unlimited()).limit_reached);
+    EXPECT_FALSE(Run(graph, Point{0, 9}, SearchLimits::Unlimited()).limit_reached);
+}
+
+// Whether a 1 ms timeout stops this search depends on the machine, so the
+// test asserts only what holds either way: the goal can be reached, so the
+// search either finds it or reports that the limit stopped it.
+TEST_F(SearchLimitTest, TimeoutEitherFindsTheGoalOrReportsTheLimit) {
+    const int length = 20000;
+    const GraphType graph = MakeChain(length);
+    const auto result = Run(graph, Point{length - 1, 0}, SearchLimits::Timeout(1));
+    EXPECT_NE(result.found, result.limit_reached);
+    if (result.found) {
+        EXPECT_EQ(result.path.size(), static_cast<size_t>(length));
+    } else {
+        EXPECT_TRUE(result.path.empty());
+        EXPECT_LT(result.nodes_expanded, static_cast<size_t>(length));
+    }
+}
+
 }  // namespace

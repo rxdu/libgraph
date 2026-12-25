@@ -122,8 +122,10 @@ public:
     /**
      * @brief Search with termination limits for real-time systems
      *
-     * Allows bounding search by maximum expansions or timeout.
-     * When a limit is reached, returns the best path found so far (if any).
+     * Bounds the search by a number of expansions or a timeout. A search
+     * that reaches a limit before the goal returns no path, and its result
+     * has limit_reached set. With found and limit_reached both false, the
+     * goal cannot be reached from the start.
      *
      * @param graph Const pointer to the graph
      * @param context Reference to search context
@@ -152,7 +154,8 @@ public:
             return SearchWithResult(graph, context, start, goal, strategy);
         }
 
-        result.path = PerformSearchWithLimits(graph, context, start, goal, strategy, limits);
+        result.path = PerformSearchWithLimits(graph, context, start, goal, strategy, limits,
+                                              result.limit_reached);
         result.nodes_expanded = context.GetNodesExpanded();
         result.found = !result.path.empty();
 
@@ -349,7 +352,8 @@ private:
     /**
      * @brief Search with termination limits
      *
-     * Stops search when max_expansions or timeout is reached.
+     * Stops search when max_expansions or timeout is reached, and sets
+     * limit_reached if it stopped for that reason.
      */
     static Path<State> PerformSearchWithLimits(
         const GraphType* graph,
@@ -357,7 +361,10 @@ private:
         vertex_iterator start,
         vertex_iterator goal,
         const SearchStrategy& strategy,
-        const SearchLimits& limits) {
+        const SearchLimits& limits,
+        bool& limit_reached) {
+
+        limit_reached = false;
 
         // Clear previous search data but preserve allocated memory
         context.Reset();
@@ -379,19 +386,17 @@ private:
 
         // Main search loop with limit checking
         while (!openlist.Empty()) {
-            // Check expansion limit
-            if (limits.max_expansions > 0 &&
-                context.GetNodesExpanded() >= limits.max_expansions) {
-                break;  // Limit reached
-            }
-
-            // Check timeout (less frequently to reduce overhead)
-            if (limits.timeout_ms > 0 &&
-                (context.GetNodesExpanded() % 100 == 0)) {  // Check every 100 expansions
-                auto elapsed = Clock::now() - start_time;
-                if (elapsed >= timeout_duration) {
-                    break;  // Timeout reached
-                }
+            const bool out_of_expansions =
+                limits.max_expansions > 0 &&
+                context.GetNodesExpanded() >= limits.max_expansions;
+            // The clock is read once every 100 expansions to keep its cost low
+            const bool out_of_time =
+                !out_of_expansions && limits.timeout_ms > 0 &&
+                (context.GetNodesExpanded() % 100 == 0) &&
+                (Clock::now() - start_time >= timeout_duration);
+            if (out_of_expansions || out_of_time) {
+                limit_reached = true;
+                break;
             }
 
             vertex_iterator current = openlist.Pop().vertex;
@@ -415,7 +420,7 @@ private:
             ExpandNeighbors(graph, context, current, goal, strategy, openlist);
         }
 
-        // No path found (or limit reached before finding path)
+        // The open list ran empty, or a limit stopped the search
         return Path<State>();
     }
 
