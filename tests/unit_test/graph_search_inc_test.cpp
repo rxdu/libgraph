@@ -18,6 +18,8 @@
 
 using namespace xmotion;
 
+namespace {
+
 struct Index {
   int64_t x;
   int64_t y;
@@ -217,3 +219,5 @@ TEST_F(GraphIncSearchTest, IncAStar) {
   ASSERT_TRUE(path_ids == spath)
       << "Path found by incremental A* in value-type graph is not correct";
 }
+
+}  // namespace

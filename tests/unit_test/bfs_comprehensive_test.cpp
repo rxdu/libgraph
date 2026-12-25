@@ -9,7 +9,6 @@
 
 #include <gtest/gtest.h>
 #include <memory>
-#include <chrono>
 #include <vector>
 #include <algorithm>
 
@@ -18,6 +17,8 @@
 #include "graph/search/search_context.hpp"
 
 using namespace xmotion;
+
+namespace {
 
 // Test state for BFS comprehensive testing
 struct BFSTestState {
@@ -317,10 +318,9 @@ TEST_F(BFSComprehensiveTest, SelfLoopHandling) {
 }
 
 // Test BFS large graph performance
-TEST_F(BFSComprehensiveTest, LargeGraphPerformance) {
+TEST_F(BFSComprehensiveTest, LongChainReturnsWholePath) {
   SearchContext<BFSTestState, double, DefaultIndexer<BFSTestState>> context;
   
-  // Create larger graph for performance testing
   const int GRAPH_SIZE = 200;
   
   // Create linear chain
@@ -331,15 +331,9 @@ TEST_F(BFSComprehensiveTest, LargeGraphPerformance) {
     }
   }
   
-  auto start_time = std::chrono::high_resolution_clock::now();
-  
   auto path = BFS::Search(graph_.get(), context, BFSTestState(1), BFSTestState(GRAPH_SIZE));
-  
-  auto end_time = std::chrono::high_resolution_clock::now();
-  auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(end_time - start_time);
-  
+
   EXPECT_EQ(path.size(), GRAPH_SIZE);
-  EXPECT_LT(duration.count(), 100); // Should complete in less than 100ms
 }
 
 // Test BFS with multiple equally short paths
@@ -455,12 +449,17 @@ struct StringCost {
   StringCost operator+(const StringCost&) const { return StringCost("step"); }
 };
 
+}  // namespace
+
 namespace xmotion {
 template<>
 struct CostTraits<StringCost> {
   static StringCost infinity() { return StringCost("inf"); }
 };
-} // namespace xmotion
+
+}  // namespace xmotion
+
+namespace {
 
 TEST_F(BFSComprehensiveTest, NonArithmeticCostType) {
   Graph<BFSTestState, StringCost> string_graph;
@@ -481,49 +480,4 @@ TEST_F(BFSComprehensiveTest, NonArithmeticCostType) {
   EXPECT_EQ(path[2].id, 3);
 }
 
-// Test BFS performance scaling (should be linear O(V+E))
-TEST_F(BFSComprehensiveTest, LinearTimeComplexityVerification) {
-  // Test with increasing graph sizes
-  std::vector<int> sizes = {100, 500, 1000};
-  std::vector<double> times;
-  
-  for (int size : sizes) {
-    Graph<BFSTestState, double> test_graph;
-    SearchContext<BFSTestState, double, DefaultIndexer<BFSTestState>> context;
-    
-    // Create linear chain (V vertices, V-1 edges)
-    for (int i = 1; i <= size; ++i) {
-      test_graph.AddVertex(BFSTestState(i));
-      if (i > 1) {
-        test_graph.AddEdge(BFSTestState(i-1), BFSTestState(i), 1.0);
-      }
-    }
-    
-    auto start = std::chrono::high_resolution_clock::now();
-    
-    // Run multiple searches to get measurable time
-    for (int run = 0; run < 10; ++run) {
-      context.Reset();
-      auto path = BFS::Search(&test_graph, context, BFSTestState(1), BFSTestState(size));
-      EXPECT_EQ(path.size(), static_cast<size_t>(size));
-    }
-    
-    auto end = std::chrono::high_resolution_clock::now();
-    double duration_ms = std::chrono::duration<double, std::milli>(end - start).count();
-    times.push_back(duration_ms);
-  }
-  
-  // Verify roughly linear scaling (time should increase ~proportionally to size)
-  // Allow some variance due to system noise
-  // For linear scaling: time[1]/time[0] should be roughly sizes[1]/sizes[0]
-  if (times[0] > 0.01) { // Only check if times are measurable
-    double ratio_sizes = static_cast<double>(sizes[1]) / sizes[0];
-    double ratio_times = times[1] / times[0];
-    
-    // Linear scaling means ratio_times should be close to ratio_sizes
-    // Allow 3x variance for system noise
-    EXPECT_LT(ratio_times, ratio_sizes * 3.0)
-        << "BFS time does not scale linearly: size ratio=" << ratio_sizes
-        << ", time ratio=" << ratio_times;
-  }
-}
+}  // namespace

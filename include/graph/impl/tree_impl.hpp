@@ -23,8 +23,10 @@ typename Tree<State, Transition, StateIndexer>::vertex_iterator
 Tree<State, Transition, StateIndexer>::AddRoot(State state) {
   // only add root vertex if tree is empty
   if (!TreeType::vertex_map_.empty()) return TreeType::vertex_end();
-  root_ = TreeType::ObtainVertexFromVertexMap(state);
-  return root_;
+  auto root = TreeType::ObtainVertexFromVertexMap(state);
+  has_root_ = true;
+  root_id_ = root->vertex_id;
+  return root;
 }
 
 template <typename State, typename Transition, typename StateIndexer>
@@ -60,7 +62,7 @@ Tree<State, Transition, StateIndexer>::GetParentVertex(int64_t state_id) {
                                   " parents (expected at most 1)");
   }
 
-  if (vtx == root_)
+  if (&(*vtx) == RootVertexPtr())
     return TreeType::vertex_end();
   else {
     // vertices_from now stores Vertex*, convert back to iterator
@@ -122,11 +124,18 @@ void Tree<State, Transition, StateIndexer>::AddEdge(State sstate, State dstate,
                                                     Transition trans) {
   bool tree_empty = TreeType::vertex_map_.empty();
 
+  // The root may have been removed since it was set. Forget it before this
+  // call adds vertices, so that a new vertex with its id is not taken for it.
+  if (RootVertexPtr() == nullptr) has_root_ = false;
+
   auto src_vertex_it = TreeType::ObtainVertexFromVertexMap(sstate);
   auto dst_vertex_it = TreeType::ObtainVertexFromVertexMap(dstate);
 
-  // set root if tree is empty or a parent vertex is connected to root_
-  if (tree_empty || (dst_vertex_it == root_)) root_ = src_vertex_it;
+  // set root if tree is empty or a parent vertex is connected to the root
+  if (tree_empty || &(*dst_vertex_it) == RootVertexPtr()) {
+    has_root_ = true;
+    root_id_ = src_vertex_it->vertex_id;
+  }
 
   // update transition if edge already exists
   auto it = src_vertex_it->FindEdge(dstate);
@@ -146,7 +155,6 @@ void Tree<State, Transition, StateIndexer>::AddEdge(State sstate, State dstate,
 template <typename State, typename Transition, typename StateIndexer>
 void Tree<State, Transition, StateIndexer>::ClearAll() noexcept {
   TreeType::vertex_map_.clear();  // unique_ptr handles cleanup automatically
-  root_ = TreeType::vertex_end();
 }
 
 template <typename State, typename Transition, typename StateIndexer>
@@ -204,9 +212,9 @@ bool Tree<State, Transition, StateIndexer>::IsValidTree() const {
   if (TreeType::vertex_map_.empty()) return true;
 
   // Check that all vertices (except root) have exactly one parent
+  const Vertex* root = RootVertexPtr();
   for (auto it = this->vertex_begin(); it != this->vertex_end(); ++it) {
-    const_vertex_iterator const_root(root_.base());
-    if (it == const_root) {
+    if (&(*it) == root) {
       if (!it->vertices_from.empty()) return false; // Root should have no parents
     } else {
       if (it->vertices_from.size() != 1) return false; // Non-root should have exactly one parent
@@ -234,12 +242,8 @@ bool Tree<State, Transition, StateIndexer>::IsValidTree() const {
     return false;
   };
 
-  if (root_.base() != TreeType::vertex_map_.end()) {
-    // Use const access through const_vertex_iterator
-    const_vertex_iterator const_root(root_.base());
-    if (has_cycle(&(*const_root))) {
-      return false;
-    }
+  if (root != nullptr && has_cycle(root)) {
+    return false;
   }
 
   return true;
@@ -247,7 +251,8 @@ bool Tree<State, Transition, StateIndexer>::IsValidTree() const {
 
 template <typename State, typename Transition, typename StateIndexer>
 int32_t Tree<State, Transition, StateIndexer>::GetTreeHeight() const {
-  if (TreeType::vertex_map_.empty() || root_.base() == TreeType::vertex_map_.end()) return 0;
+  const Vertex* root = RootVertexPtr();
+  if (root == nullptr) return 0;
 
   // Use Vertex* pointers for recursion
   std::function<int32_t(const Vertex*)> get_height = [&](const Vertex* v) -> int32_t {
@@ -260,9 +265,7 @@ int32_t Tree<State, Transition, StateIndexer>::GetTreeHeight() const {
     return max_height + 1;
   };
 
-  // Use const access through const_vertex_iterator
-  const_vertex_iterator const_root(root_.base());
-  return get_height(&(*const_root));
+  return get_height(root);
 }
 
 template <typename State, typename Transition, typename StateIndexer>
@@ -327,10 +330,11 @@ size_t Tree<State, Transition, StateIndexer>::GetSubtreeSize(int64_t vertex_id) 
 template <typename State, typename Transition, typename StateIndexer>
 bool Tree<State, Transition, StateIndexer>::IsConnected() const {
   if (TreeType::vertex_map_.empty()) return true;
-  if (root_.base() == TreeType::vertex_map_.end()) return false;
-  
+  const Vertex* root = RootVertexPtr();
+  if (root == nullptr) return false;
+
   // Count reachable vertices from root
-  size_t reachable = GetSubtreeSize(root_->vertex_id);
+  size_t reachable = GetSubtreeSize(root->vertex_id);
   
   // Check if all vertices are reachable
   return reachable == TreeType::vertex_map_.size();

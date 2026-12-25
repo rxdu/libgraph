@@ -1,0 +1,76 @@
+# Testing
+
+This note says what each kind of test compares its result with, how to run the tests, and what a new test must do. [ADR 0003](../adr/0003-tests-compare-results-with-an-independent-reference.md) holds the decisions behind it.
+
+## Layers
+
+Each layer has one kind of oracle. A test with no oracle from this table is not a correctness test.
+
+| Layer | Subject | Oracle | Files in `tests/unit_test/` |
+|---|---|---|---|
+| Model-based | `DynamicPriorityQueue` | a linear scan over a plain map, after every random operation | `priority_queue_test.cpp` |
+| Model-based | `Graph` | a vertex set and an arc map, compared in full after every random operation | `graph_model_test.cpp` |
+| Model-based | `Tree` | parent links held as plain data; every query compared after each operation | `tree_model_test.cpp` |
+| Model-based | `SearchContext` | a plain map of per-vertex values | `search_context_model_test.cpp` |
+| Reference-checked | every search entry point, with `double` costs | Bellman-Ford distances and hop counts | `search_reference_test.cpp` |
+| Reference-checked | other cost types, a caller's comparator, pointer states, undirected edges, an edited graph | the same reference | `search_variants_test.cpp` |
+| Regression | one fixed case per reported defect | a hand-computed answer | `search_optimality_test.cpp` |
+| Contract | documented preconditions and error paths | the documented outcome | the other files, which `tests/CMakeLists.txt` lists by subject |
+| Concurrency | concurrent searches on one graph | ThreadSanitizer, and the counts each test expects | `thread_safety_test.cpp`, `threadsafe_search_test.cpp`, `concurrent_stress_test.cpp` |
+
+The references live in `tests/support/reference_graph.hpp`. They include no library header.
+
+A model-based test applies a seeded sequence of random operations to the library object and to the model, and compares the two after every operation. A reference-checked test generates graphs from a fixed seed, runs every search from one start to every goal, and compares cost, path and expansion count with the reference.
+
+`DFS` is checked for reachability and for a simple path only. `TODO.md` ("Open Findings") lists what no test covers yet.
+
+## Rules
+
+- A search result is compared with a reference that shares no code with the library, or with a hand-computed constant.
+- Generated inputs come from raw `std::mt19937` output with a fixed seed. `std::uniform_int_distribution` and `std::shuffle` give different sequences on different standard libraries.
+- A reference test's seed is one with which the defect it guards against fails the test. A seed chosen without that check can pass with the defect present.
+- The gating suite has no wall-clock assertion.
+- Every type a test file defines sits in an anonymous namespace. Two files that define one global name in two forms break the one-definition rule, and the linker keeps one silently.
+- Helpers used by more than one file live in `tests/support/`.
+- A new behaviour gets a planted bug in `tests/mutation/mutation_check.py`, and a test that fails with it planted.
+
+## Running the tests
+
+Run each command from the repository root. `tests/googletest` is a submodule; `git submodule update --init --recursive` fetches it.
+
+| Build | Configure | Run |
+|---|---|---|
+| Default | `cmake -S . -B build -DBUILD_TESTING=ON` | `./build/bin/utests` |
+| Coverage | `cmake -S . -B build -DBUILD_TESTING=ON -DCOVERAGE_CHECK=ON` | `make -C build test` |
+| ASan and UBSan | `cmake -S . -B build -DBUILD_TESTING=ON -DENABLE_ASAN=ON -DENABLE_UBSAN=ON -DCMAKE_BUILD_TYPE=Debug` | `ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1 ./build/bin/utests` |
+| TSan | `cmake -S . -B build -DBUILD_TESTING=ON -DENABLE_TSAN=ON -DCMAKE_BUILD_TYPE=Debug` | `TSAN_OPTIONS=halt_on_error=1:second_deadlock_stack=1 ./build/bin/utests` |
+
+Build with `cmake --build build` after each configure. `.github/workflows/ci.yml` runs all four on every push.
+
+On some hosts a ThreadSanitizer binary stops with a segmentation fault before any test runs. Building and running under `setarch "$(uname -m)" -R`, which turns address-space randomisation off, avoids it. Observed on Ubuntu with Linux 6.8.
+
+## Timing tests
+
+`tests/benchmark/` holds the tests that assert on wall-clock time. They build as `./build/bin/timing_tests`. CTest does not run them, and neither does CI. Run them by hand on an idle machine when a change may affect speed.
+
+## Mutation check
+
+`tests/mutation/mutation_check.py` copies the repository to a temporary folder, plants one bug at a time in a header, rebuilds `utests` and runs it. A planted bug is killed when a test fails, the run crashes, or it exceeds its time or memory limit.
+
+```bash
+python3 tests/mutation/mutation_check.py            # every planted bug
+python3 tests/mutation/mutation_check.py --list     # show them
+python3 tests/mutation/mutation_check.py --only s3 q2
+```
+
+| Exit status | Meaning |
+|---|---|
+| 0 | every planted bug was killed, or is listed as a known survivor |
+| 1 | a planted bug survived, or one no longer applies to the code |
+| 2 | the unchanged suite does not build or does not pass |
+
+The one known survivor is `s2`, which reverses the order among equal priorities. ADR 0003 says why that order is not a contract.
+
+A run of all 33 planted bugs took 8.5 minutes with 10 compile jobs on a 14-core machine that was also running another test loop. Run the check before pushing a change to a search, a container or the tests of either. CI runs it on pushes to `main`.
+
+To add a planted bug, add an entry to `MUTANTS` with the exact text to replace and its replacement. The text must occur once in the file, so that the check fails when the code moves away from it.

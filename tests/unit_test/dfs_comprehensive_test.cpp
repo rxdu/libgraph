@@ -9,7 +9,6 @@
 
 #include <gtest/gtest.h>
 #include <memory>
-#include <chrono>
 #include <thread>
 #include <vector>
 #include <atomic>
@@ -20,6 +19,8 @@
 #include "graph/search/search_algorithm.hpp"
 
 using namespace xmotion;
+
+namespace {
 
 // Test state for DFS comprehensive testing
 struct DFSTestState {
@@ -272,11 +273,10 @@ TEST_F(DFSComprehensiveTest, SelfLoopHandling) {
   EXPECT_EQ(path[1].id, 2);
 }
 
-// Test DFS context reuse and performance
-TEST_F(DFSComprehensiveTest, ContextReusePerformance) {
+// A reused context gives the same path on every search
+TEST_F(DFSComprehensiveTest, ContextReuseKeepsResult) {
   SearchContext<DFSTestState, double, DefaultIndexer<DFSTestState>> context;
 
-  // Create larger graph for performance testing
   const int GRAPH_SIZE = 100;
   for (int i = 1; i <= GRAPH_SIZE; ++i) {
     graph_->AddVertex(DFSTestState(i));
@@ -285,20 +285,11 @@ TEST_F(DFSComprehensiveTest, ContextReusePerformance) {
     }
   }
 
-  // Multiple searches with same context (should reuse allocated memory)
-  auto start_time = std::chrono::high_resolution_clock::now();
-
   for (int i = 0; i < 10; ++i) {
-    context.Reset(); // Reset but keep allocated memory
+    context.Reset();
     auto path = DFS::Search(graph_.get(), context, DFSTestState(1), DFSTestState(GRAPH_SIZE));
     EXPECT_EQ(path.size(), GRAPH_SIZE);
   }
-
-  auto end_time = std::chrono::high_resolution_clock::now();
-  auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(end_time - start_time);
-
-  // Performance should be reasonable for 10 searches on 100-node graph
-  EXPECT_LT(duration.count(), 1000); // Less than 1 second
 }
 
 // Test concurrent DFS searches with shared strategy instance
@@ -413,3 +404,5 @@ TEST_F(DFSComprehensiveTest, ContextAttributeResetBetweenSearches) {
   int64_t second_counter = context.GetContextAttributeOr<int64_t>("dfs_timestamp_counter", 0);
   EXPECT_GT(second_counter, 0);
 }
+
+}  // namespace

@@ -17,6 +17,8 @@
 
 using namespace xmotion;
 
+namespace {
+
 struct TestStateId {
   TestStateId(uint64_t id) : id(id){};
 
@@ -146,3 +148,5 @@ TEST_F(IndexerTest, HasGetId) {
         << "Failed to index state of shared_ptr-type with id_";
   }
 }
+
+}  // namespace

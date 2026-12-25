@@ -11,10 +11,17 @@
 Found while fixing issue #25 (open list returned longer paths). None is fixed yet.
 
 - [ ] **The queue-based open list is slower than lazy deletion for Dijkstra.** ADR 0001 has the figures. The queue writes a hash map on every sift step; a position stored with the vertex's search data would avoid that. Not investigated.
-- [ ] **`ThreadSafeSearchTest.ContextReusePerformance` is flaky** (`tests/unit_test/threadsafe_search_test.cpp:355`). It asserts that 100 searches on a reused context take under twice the wall-clock time of 100 on fresh contexts. Verified at v3.1.0: 3 failures in 900 runs on a loaded machine, median ratio about 1.8.
-- [ ] **A reused `SearchContext` may be slower than a fresh one.** The same test reports its reused-context loop at about 1.6 to 1.8 times its fresh-context loop. The reused loop runs first and resets the context twice per search, so the cause is not established. `search_context.hpp:387` calls the storage "optimized for reuse".
+- [ ] **A reused `SearchContext` may be slower than a fresh one.** `PerformanceScalingTest.SearchContextReuse` in `tests/benchmark/performance_scaling_test.cpp` times both. A test deleted on 2026-12-24 (`ThreadSafeSearchTest.ContextReusePerformance`) reported its reused-context loop at about 1.6 to 1.8 times its fresh-context loop. That loop ran first and reset the context twice per search, so the cause is not established. `search_context.hpp:387` calls the storage "optimized for reuse".
 - [ ] **Design docs sketch an API that does not exist.** `docs/design/architecture.md:236-303` shows a `SearchAlgorithmBase` and a `SearchContext` that owns a `DynamicPriorityQueue`. `docs/design/search_algorithms.md` from "Advanced Usage Patterns" on calls `queue.Push(state, cost)` and `context.distances`. Verified by reading the headers: none of these exist. The project rule is that code snippets compile.
-- [ ] **No search test compared results with an independent reference before `search_optimality_test.cpp`.** The tests named "reference" or "optimal" compare the library with itself (`tests/unit_test/determinism_test.cpp:296`). A* with a non-zero heuristic on grids, and custom comparators, still have no reference check.
+
+Found while reviewing the test suite after issue #25. [ADR 0003](docs/adr/0003-tests-compare-results-with-an-independent-reference.md) holds the review's results and [Testing](docs/design/testing.md) the test design that followed.
+
+- [ ] **`DFS` explores breadth-first, not depth-first** (`include/graph/search/dfs.hpp:61-65`, `:78-81`). The class comment says the strategy uses negative timestamps so that the open list behaves like a stack. The code gives each vertex an increasing timestamp when it is first reached, and the open list expands the smallest first, which is first-in-first-out. Verified at v3.1.0 and on this branch with two probes. Probe 1: edges 0→1, 0→2, 1→3, 3→5, 2→4, 4→6; after `DFS::TraverseAll` from 0 the timestamps of vertices 0 to 6 are 1 to 7, level by level, where a depth-first search reaches 3 and 5 before 2 or 4 and 6 before 1. Probe 2: with 0→1, 0→2, 1→3, 3→4, 2→4, and with its mirror image, `DFS::Search(0, 4)` returns the two-hop path in both, the same as `BFS`; a depth-first search returns the three-hop path in one of them. Reachability and the validity of the path are right, which is all the tests check. For a cost type that is not arithmetic every vertex gets the same priority, so the order is by vertex id. A fix changes which path `DFS::Search` returns, so it needs an owner decision. The agent's recommendation: give `DFS` its own stack and loop, as `BFS` has its own queue (`bfs.hpp`), because a timestamp squeezed into the cost type cannot work for unsigned or non-arithmetic costs.
+- [ ] **`BFS` does not count expanded vertices.** `context.GetNodesExpanded()` is 0 after `BFS::Search`, and `BFS` has no `SearchWithResult` or `SearchWithLimits` (`include/graph/search/bfs.hpp`). Observed in the same probe. `search_reference_test.cpp` therefore bounds expansions for Dijkstra and A\* only.
+- [ ] **`Tree` accepts edges that break the invariants its header says it maintains** (`include/graph/tree.hpp:77-81`, `include/graph/impl/tree_impl.hpp`, `Tree::AddEdge`). Verified on this branch: `AddEdge(1, 2)` then `AddEdge(3, 2)` gives vertex 2 two parents; `AddEdge(1, 2)`, `AddEdge(2, 3)`, `AddEdge(3, 1)` makes a cycle; the inherited `RemoveVertex(2)` on a chain leaves the tree disconnected, and on the root it leaves the other vertices with no root. `IsValidTree()` or `IsConnected()` reports each afterwards. The header's opening comment says `RemoveVertex()` invokes `RemoveSubtree()`; the override that would do so is commented out (`include/graph/tree.hpp:138`). Needs an owner decision: reject such calls, or change the header to say the caller keeps the invariants. `tests/unit_test/tree_model_test.cpp` covers only operations that keep the structure a tree.
+- [ ] **Path reconstruction does not stop when parent links form a cycle** (`include/graph/search/bfs.hpp:208`). Observed once: with a planted BFS bug that overwrites parents, the test process grew to 16 GB before it was stopped. That the loop at this line is the cause is inferred from the code, not traced. Only a library bug can create such a cycle; a bound of the vertex count would turn it into an error.
+- [ ] **The `mutation` job in `.github/workflows/ci.yml` has not run yet.** It runs on pushes to `main` only, so its first run is the merge of the branch that adds it. Check that run's duration against the job's `timeout-minutes`.
+- [ ] **`tests/devel_test` is not run.** Its `CMakeLists.txt` registers no test with CTest, and 5 of its 17 `add_executable` lines are commented out.
 
 ---
 
@@ -213,7 +220,7 @@ Found while fixing issue #25 (open list returned longer paths). None is fixed ye
 **Priority: REQUIRED for robotics deployment**
 
 ### 4.1 Performance Scaling Tests - COMPLETED
-**File:** `tests/unit_test/performance_scaling_test.cpp`
+**File:** `tests/benchmark/performance_scaling_test.cpp`
 
 **Tests Implemented:**
 - [x] `Construction_1K` - 32x32 grid (1024 vertices), < 100ms
@@ -229,7 +236,7 @@ Found while fixing issue #25 (open list returned longer paths). None is fixed ye
 ---
 
 ### 4.2 Timing Bounds Tests - COMPLETED
-**File:** `tests/unit_test/timing_bounds_test.cpp`
+**File:** `tests/benchmark/timing_bounds_test.cpp`
 
 **Tests Implemented:**
 - [x] `SearchLatency_Distribution` - P50, P90, P99 latency measurement

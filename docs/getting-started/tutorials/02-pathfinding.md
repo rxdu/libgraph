@@ -191,7 +191,7 @@ double EuclideanDistance(const Location& from, const Location& to) {
 ```
 
 **Heuristic Properties:**
-- Must be **admissible** (never overestimate true cost)
+- Must be **consistent** for the path to be optimal (see [Heuristic Requirements](../../design/search_algorithms.md#heuristic-requirements))
 - Better heuristics guide search more efficiently
 - Euclidean distance works well for geometric problems
 
@@ -212,7 +212,7 @@ auto path = AStar::Search(city_map, home, mall, EuclideanDistance);
 ```
 
 **A* Characteristics:**
-- **Optimal** if heuristic is admissible
+- **Optimal** if heuristic is consistent
 - **Faster than Dijkstra** with good heuristics
 - **Requires heuristic function** as third parameter
 - Best for problems with clear "goal direction"
@@ -240,7 +240,7 @@ if (!path.empty()) {
 | **Algorithm** | **Best For** | **Advantages** | **Disadvantages** |
 |---------------|--------------|----------------|-------------------|
 | **Dijkstra** | Guaranteed optimal paths, multiple destinations | Always finds shortest path, no heuristic needed | Slower, explores more nodes |
-| **A\*** | Single destination with good heuristic | Faster with good heuristic, still optimal | Requires admissible heuristic |
+| **A\*** | Single destination with good heuristic | Faster with good heuristic, still optimal | Requires consistent heuristic |
 | **BFS** | Unweighted graphs, shortest hop count | Simple, optimal for unweighted | Ignores edge weights |
 | **DFS** | Reachability testing, any path acceptable | Memory efficient | Not optimal, may find long paths |
 
@@ -458,7 +458,7 @@ auto path = Dijkstra::Search(graph, start, goal);
 
 ### **Heuristic Quality**
 - **Admissible**: Never overestimate true cost
-- **Consistent**: h(n) ≤ cost(n,n') + h(n') for neighbors
+- **Consistent**: h(n) ≤ cost(n,n') + h(n') for neighbors; required for optimal paths
 - **Better heuristics** → faster A* search
 
 ### **Path Representation**

@@ -11,13 +11,14 @@
 #include <memory>
 #include <string>
 #include <vector>
-#include <chrono>
 
 #include "graph/graph.hpp"
 #include "graph/search/search_context.hpp"
 #include "graph/exceptions.hpp"
 
 using namespace xmotion;
+
+namespace {
 
 // Test state for search context testing
 struct ContextTestState {
@@ -49,13 +50,17 @@ struct CustomCost {
   }
 };
 
+}  // namespace
+
 // Specialize CostTraits for CustomCost
 namespace xmotion {
 template<>
 struct CostTraits<CustomCost> {
     static CustomCost infinity() { return CustomCost::max(); }
 };
-}
+}  // namespace xmotion
+
+namespace {
 
 class SearchContextComprehensiveTest : public ::testing::Test {
 protected:
@@ -371,13 +376,10 @@ TEST_F(SearchContextComprehensiveTest, ReconstructPathFunctionality) {
   EXPECT_TRUE(empty_path.empty());
 }
 
-// Test SearchContext performance with large data
-TEST_F(SearchContextComprehensiveTest, LargeDataPerformance) {
+// A thousand vertices keep their own costs and attributes
+TEST_F(SearchContextComprehensiveTest, LargeData) {
   const int LARGE_N = 1000;
-  
-  auto start_time = std::chrono::high_resolution_clock::now();
-  
-  // Add many vertices with attributes
+
   for (int i = 1; i <= LARGE_N; ++i) {
     auto& info = context_->GetSearchInfo(i);
     info.SetGCost(static_cast<double>(i));
@@ -385,28 +387,17 @@ TEST_F(SearchContextComprehensiveTest, LargeDataPerformance) {
     info.SetAttribute("iteration", i);
     info.SetAttribute("name", "vertex_" + std::to_string(i));
   }
-  
-  auto mid_time = std::chrono::high_resolution_clock::now();
-  
-  // Access all vertices
+
   double sum = 0.0;
   for (int i = 1; i <= LARGE_N; ++i) {
     const auto& info = context_->GetSearchInfo(i);
     sum += info.GetGCost<double>();
     sum += info.GetAttribute<int>("iteration");
   }
-  
-  auto end_time = std::chrono::high_resolution_clock::now();
-  
-  auto insert_duration = std::chrono::duration_cast<std::chrono::milliseconds>(mid_time - start_time);
-  auto access_duration = std::chrono::duration_cast<std::chrono::milliseconds>(end_time - mid_time);
-  
+
   EXPECT_EQ(context_->Size(), LARGE_N);
-  EXPECT_GT(sum, 0); // Ensure computation happened
-  
-  // Performance should be reasonable
-  EXPECT_LT(insert_duration.count(), 100); // Less than 100ms for insertions
-  EXPECT_LT(access_duration.count(), 50);  // Less than 50ms for access
+  // each vertex adds its id twice: 2 * (1 + ... + N)
+  EXPECT_EQ(sum, static_cast<double>(LARGE_N) * (LARGE_N + 1));
 }
 
 // Test error conditions and edge cases
@@ -552,3 +543,5 @@ TEST_F(SearchContextComprehensiveTest, PathReconstructionWithStartVertex) {
   ASSERT_EQ(single_path.size(), 1);
   EXPECT_EQ(single_path[0].id, 1);
 }
+
+}  // namespace

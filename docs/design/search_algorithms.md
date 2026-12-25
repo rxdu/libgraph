@@ -152,7 +152,7 @@ A* is an extension of Dijkstra that uses a heuristic function to guide the searc
 - **Heuristic available** that estimates distance to goal
 - **Single-pair shortest path** (specific start and goal)
 - **Large search spaces** where heuristic can prune exploration
-- **Admissible heuristic** required for optimality guarantee
+- **Consistent heuristic** required for optimality guarantee (see [Heuristic Requirements](#heuristic-requirements))
 
 ### Basic Usage
 
@@ -205,9 +205,18 @@ double NetworkLatency(const NetworkNode& from, const NetworkNode& to) {
 }
 ```
 
-### Heuristic Admissibility
+### Heuristic Requirements
 
-For optimal paths, heuristics must be admissible (never overestimate true cost):
+A* returns a shortest path when the heuristic `h` is consistent:
+
+- `h(a) <= cost(a, b) + h(b)` for every edge from `a` to `b`
+- `h(goal) == 0`
+
+A consistent heuristic is also admissible: it never overestimates the remaining cost. Admissible alone is not enough. A* expands each vertex once, so it cannot use a cheaper route that reaches a vertex after that vertex was expanded. [ADR 0002](../adr/0002-astar-requires-a-consistent-heuristic.md) has an example and the reason for this design.
+
+Straight-line distance is consistent when every edge costs at least the straight-line distance between its two vertices. The library does not check the heuristic.
+
+The sketch below samples states to test the weaker property, admissibility:
 
 ```cpp
 class HeuristicValidator {
@@ -237,7 +246,7 @@ public:
 
 - **Time Complexity**: O((V + E) log V)* - can be much better with good heuristics
 - **Space Complexity**: O(V) for search state
-- **Optimal**: With admissible heuristic, always finds optimal path
+- **Optimal**: With a consistent heuristic, always finds the optimal path
 - **Efficiency**: Often explores fewer nodes than Dijkstra
 
 ### Advanced A* Techniques
@@ -573,7 +582,7 @@ private:
 | Algorithm | Time Complexity | Space Complexity | Optimality | Best Use Case |
 |-----------|----------------|------------------|------------|---------------|
 | **Dijkstra** | O((V+E) log V) | O(V) | Guaranteed | Weighted shortest paths |
-| **A*** | O((V+E) log V)* | O(V) | With admissible h | Heuristic-guided search |
+| **A*** | O((V+E) log V)* | O(V) | With consistent h | Heuristic-guided search |
 | **BFS** | O(V + E) | O(V) | Unweighted only | Minimum edge count |
 | **DFS** | O(V + E) | O(V) | No | Graph traversal |
 
@@ -636,7 +645,7 @@ auto recommendation = AlgorithmSelector<Location>::RecommendAlgorithm(
 Good heuristics should be:
 
 1. **Admissible**: Never overestimate the true cost
-2. **Consistent**: h(n) ≤ cost(n, n') + h(n') for all neighbors n'
+2. **Consistent**: required for optimal paths (see [Heuristic Requirements](#heuristic-requirements))
 3. **Efficient**: Fast to compute
 4. **Informative**: Provide good estimates to guide search
 

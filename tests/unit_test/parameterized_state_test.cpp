@@ -22,6 +22,8 @@
 
 using namespace xmotion;
 
+namespace {
+
 // Test state class for parameterized tests
 struct ParameterizedTestState {
   ParameterizedTestState(int64_t id) : id_(id) {}
@@ -566,3 +568,5 @@ TYPED_TEST(ParameterizedStateTest, StateTypeSpecificBehavior) {
   auto found_vertex = graph.FindVertex(this->states[0]);
   EXPECT_EQ(found_vertex, vertex_it) << "FindVertex should return the same iterator for " << type_name;
 }
+
+}  // namespace
