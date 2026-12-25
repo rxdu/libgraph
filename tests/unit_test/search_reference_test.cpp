@@ -10,7 +10,8 @@
  *   each vertex on it equals the reference shortest distance
  * - A* under three heuristics: zero, half the remaining distance, and the
  *   exact remaining distance (the largest admissible heuristic)
- * - BFS: the path has the reference hop count
+ * - BFS: the path has the reference hop count, and the search expands the
+ *   reference number of vertices
  * - DFS: the path is the one a recursive depth-first search returns when it
  *   takes a vertex's edges in the order they were added
  * - SearchAlgorithm with DfsStrategy: the same, with a vertex's edges taken
@@ -18,6 +19,8 @@
  * - the same searches again through one SearchContext that is never replaced
  * - Dijkstra::SearchAll: the distance it leaves for every vertex
  * - DFS::TraverseAll: the parent it leaves for every vertex
+ * - BFS::TraverseAll, through a context another search has used: the vertices
+ *   it marks, and a parent one hop nearer the start for each
  *
  * Copyright (c) 2025 Ruixiang Du (rdu)
  */
@@ -232,6 +235,13 @@ public:
             ContextType context;
             ExpectFewestHops("BFS::Search",
                              BFS::Search(&case_.graph, context, kStart, goal));
+            const std::size_t want = test_support::BreadthFirstExpansions(
+                case_.reference, kStart, goal);
+            if (context.GetNodesExpanded() != want) {
+                Add("BFS::Search: vertices expanded",
+                    static_cast<double>(context.GetNodesExpanded()),
+                    static_cast<double>(want));
+            }
         }
         {
             ContextType context;
@@ -442,6 +452,45 @@ TEST_P(SearchReferenceTest, EveryEntryPointMatchesReference) {
                         static_cast<double>(context.GetSearchInfo(v).GetParent()),
                         static_cast<double>(tree.parent[v]));
                 }
+            }
+        }
+
+        // BFS::TraverseAll through a context that holds another search's
+        // results: it marks exactly the vertices it can reach, counts them,
+        // and gives each a parent that is one hop nearer the start.
+        {
+            ContextType context;
+            Dijkstra::SearchAll(&c.graph, context,
+                                int64_t{c.reference.vertex_count - 1});
+            EXPECT_TRUE(BFS::TraverseAll(&c.graph, context, int64_t{0}));
+            ++searches;
+            const auto hops = test_support::ShortestDistances(
+                c.reference.WithUnitCosts(), 0);
+            std::size_t reachable = 0;
+            for (int64_t v = 0; v < c.reference.vertex_count; ++v) {
+                const bool want = hops[v] != test_support::Unreachable();
+                if (want) ++reachable;
+                const bool marked = context.HasSearchInfo(v) &&
+                                    context.GetSearchInfo(v).GetChecked();
+                if (marked != want) {
+                    mismatches.Add("BFS::TraverseAll reached", i, v, marked, want);
+                    continue;
+                }
+                if (!marked || v == 0) continue;
+                const int64_t parent = context.GetSearchInfo(v).GetParent();
+                const bool one_hop_nearer =
+                    parent >= 0 && parent < c.reference.vertex_count &&
+                    c.costs.count(std::make_pair(parent, v)) == 1 &&
+                    hops[parent] + 1.0 == hops[v];
+                if (!one_hop_nearer) {
+                    mismatches.Add("BFS::TraverseAll parent", i, v,
+                                   static_cast<double>(parent), hops[v] - 1.0);
+                }
+            }
+            if (context.GetNodesExpanded() != reachable) {
+                mismatches.Add("BFS::TraverseAll expansions", i, 0,
+                               static_cast<double>(context.GetNodesExpanded()),
+                               static_cast<double>(reachable));
             }
         }
 

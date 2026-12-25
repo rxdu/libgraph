@@ -20,7 +20,6 @@
 
 #include <limits>
 #include <queue>
-#include <unordered_set>
 #include "graph/search/search_algorithm.hpp"
 #include "graph/search/search_strategy.hpp"
 
@@ -117,6 +116,11 @@ private:
      * Uses std::queue for O(1) enqueue/dequeue operations.
      * This is more efficient than the priority_queue approach and works
      * correctly with any Transition type (not just arithmetic).
+     *
+     * Marks every vertex it reaches as checked and records the vertex it was
+     * first reached from as its parent. Counts as expanded each vertex it
+     * takes from the queue, and the goal when it reaches it. Stops as soon as
+     * it reaches goal_it; pass vertex_end() to reach every vertex it can.
      */
     template<typename State, typename Transition, typename StateIndexer>
     static Path<State> QueueBasedSearch(
@@ -135,6 +139,7 @@ private:
 
         // Check if start == goal
         if (start_it == goal_it) {
+            context.IncrementNodesExpanded();
             return Path<State>{start_it->state};
         }
 
@@ -153,6 +158,7 @@ private:
         while (!queue.empty()) {
             vertex_iterator current = queue.front();
             queue.pop();
+            context.IncrementNodesExpanded();
 
             // Explore neighbors
             for (const auto& edge : current->edges_to) {
@@ -178,8 +184,9 @@ private:
 
                 // Check if goal reached
                 if (neighbor == goal_it) {
-                    return ReconstructPath<State, Transition, StateIndexer>(
-                        graph, context, start_it->vertex_id, goal_it->vertex_id);
+                    context.IncrementNodesExpanded();
+                    return context.template ReconstructPath<State>(
+                        graph, goal_it->vertex_id);
                 }
 
                 queue.push(neighbor);
@@ -188,42 +195,6 @@ private:
 
         // No path found
         return Path<State>();
-    }
-
-    /**
-     * @brief Reconstruct path from BFS search results
-     */
-    template<typename State, typename Transition, typename StateIndexer>
-    static Path<State> ReconstructPath(
-        const Graph<State, Transition, StateIndexer>* graph,
-        const SearchContext<State, Transition, StateIndexer>& context,
-        int64_t start_id,
-        int64_t goal_id) {
-
-        Path<State> path;
-        std::vector<int64_t> vertex_ids;
-
-        // Trace back from goal to start
-        int64_t current_id = goal_id;
-        while (current_id != -1) {
-            vertex_ids.push_back(current_id);
-            if (current_id == start_id) break;
-
-            if (!context.HasSearchInfo(current_id)) break;
-            const auto& info = context.GetSearchInfo(current_id);
-            current_id = info.GetParent();
-        }
-
-        // Build path in forward order
-        path.reserve(vertex_ids.size());
-        for (auto it = vertex_ids.rbegin(); it != vertex_ids.rend(); ++it) {
-            auto vertex_it = graph->FindVertex(*it);
-            if (vertex_it != graph->vertex_end()) {
-                path.push_back(vertex_it->state);
-            }
-        }
-
-        return path;
     }
 
 public:
@@ -299,7 +270,10 @@ public:
      * @brief BFS traversal of all reachable vertices from start
      * 
      * Performs breadth-first traversal starting from the given vertex,
-     * visiting all vertices reachable from the start vertex.
+     * visiting all vertices reachable from the start vertex. Afterwards each
+     * of them is checked in the context and has the vertex it was first
+     * reached from as its parent. Results of an earlier search in the same
+     * context are cleared first.
      */
     template<typename State, typename Transition, typename StateIndexer,
              typename VertexIdentifier>
@@ -313,34 +287,9 @@ public:
         auto start_it = graph->FindVertex(start);
         if (start_it == graph->vertex_end()) return false;
         
-        // Manual BFS traversal
-        using VertexIteratorType = decltype(start_it);
-        std::queue<VertexIteratorType> q;
-        std::unordered_set<int64_t> visited;
-        
-        q.push(start_it);
-        visited.insert(start_it->vertex_id);
-        
-        while (!q.empty()) {
-            auto current = q.front();
-            q.pop();
+        QueueBasedSearch<State, Transition, StateIndexer>(
+            graph, context, start_it, graph->vertex_end());
 
-            // Mark as visited in context
-            auto& current_info = context.GetSearchInfo(current);
-            current_info.SetChecked(true);
-
-            for (const auto& edge : current->edges_to) {
-                int64_t neighbor_id = edge.dst->vertex_id;
-
-                if (visited.find(neighbor_id) == visited.end()) {
-                    // edge.dst is now Vertex* (stable pointer), convert to iterator
-                    auto neighbor_it = graph->FindVertex(neighbor_id);
-                    q.push(neighbor_it);
-                    visited.insert(neighbor_id);
-                }
-            }
-        }
-        
         return true;
     }
     
