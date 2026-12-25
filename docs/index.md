@@ -79,7 +79,7 @@ int main() {
     map.AddEdge(home, work, 12.0);
 
     // Find optimal path: Home -> Store -> Work (cost: 10.7)
-    auto path = Dijkstra::Search(map, home, work);
+    auto path = Dijkstra::Search(&map, home, work);
 
     return 0;
 }

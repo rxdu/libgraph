@@ -50,7 +50,9 @@ struct PathResult {
 
 **Usage:**
 ```cpp
-auto result = Dijkstra::SearchWithResult(graph, context, start, goal, strategy);
+auto strategy = MakeDijkstraStrategy<State, double, DefaultIndexer<State>>();
+auto result = SearchAlgorithm<decltype(strategy), State, double, DefaultIndexer<State>>
+    ::SearchWithResult(&graph, context, graph.FindVertex(start), graph.FindVertex(goal), strategy);
 if (result) {
     std::cout << "Found path with cost: " << result.total_cost << "\n";
     std::cout << "Nodes expanded: " << result.nodes_expanded << "\n";

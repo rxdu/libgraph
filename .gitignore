@@ -63,3 +63,6 @@ tags
 
 # Git worktrees for local checks
 /.worktree/
+
+# Python bytecode
+__pycache__/

@@ -167,31 +167,35 @@ cmake --build .
 ./bin/simple_graph_demo
 ./bin/thread_safe_search_demo
 
-# Run comprehensive tests (317 tests, 100% pass rate)
+# Run the unit tests
 ./bin/utests
 ```
 
 ### Your First Graph
 ```cpp
+#include <string>
+
 #include "graph/graph.hpp"
 #include "graph/search/dijkstra.hpp"
 
+using namespace xmotion;
+
 struct Location { int id; std::string name; };
 
-// Create graph and add vertices
-Graph<Location> map;
-map.AddVertex({0, "Home"});
-map.AddVertex({1, "Work"}); 
-map.AddVertex({2, "Store"});
+int main() {
+    Location home{0, "Home"}, work{1, "Work"}, store{2, "Store"};
 
-// Add weighted edges (distances)
-map.AddEdge({0, "Home"}, {1, "Work"}, 5.0);
-map.AddEdge({0, "Home"}, {2, "Store"}, 3.0);
-map.AddEdge({2, "Store"}, {1, "Work"}, 4.0);
+    // Create the graph and add weighted edges (distances in km)
+    Graph<Location> map;
+    map.AddEdge(home, work, 10.0);
+    map.AddEdge(home, store, 3.0);
+    map.AddEdge(store, work, 4.0);
 
-// Find optimal path
-auto path = Dijkstra::Search(map, {0, "Home"}, {1, "Work"});
-// Result: Home -> Store -> Work (7km total, shorter than direct 5km route)
+    // Find the shortest path
+    auto path = Dijkstra::Search(&map, home, work);
+    // Result: Home -> Store -> Work (7 km, shorter than the direct 10 km edge)
+    return path.size() == 3 ? 0 : 1;
+}
 ```
 
 **[Complete Getting Started Guide →](docs/getting-started/quick-start.md)**

@@ -13,6 +13,7 @@
 #include <cmath>
 #include <cstdint>
 #include <memory>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -37,6 +38,10 @@ struct Node {
 using Indexer = DefaultIndexer<Node>;
 using GraphType = Graph<Node, double>;
 using ContextType = SearchContext<Node, double, Indexer>;
+
+// SearchContext has the default template arguments of Graph
+static_assert(std::is_same<SearchContext<Node>, ContextType>::value,
+              "SearchContext<State> must be the context of Graph<State>");
 
 double ZeroHeuristic(Node, Node) { return 0.0; }
 

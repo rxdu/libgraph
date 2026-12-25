@@ -53,12 +53,12 @@ int main() {
     graph.AddVertex(store);
     
     // Step 4: Connect with weighted edges (distance in km)
-    graph.AddEdge(home, work, 5.0);    // Home -> Work: 5km
+    graph.AddEdge(home, work, 10.0);   // Home -> Work: 10km
     graph.AddEdge(home, store, 3.0);   // Home -> Store: 3km  
     graph.AddEdge(store, work, 4.0);   // Store -> Work: 4km
     
     // Step 5: Find shortest path from Home to Work
-    auto path = Dijkstra::Search(graph, home, work);
+    auto path = Dijkstra::Search(&graph, home, work);
     
     // Step 6: Print the result
     std::cout << "Shortest path from Home to Work:\n";
@@ -74,7 +74,7 @@ int main() {
 ```
 Shortest path from Home to Work:
   -> Home (ID: 0)
-  -> Store (ID: 2)  
+  -> Store (ID: 2)
   -> Work (ID: 1)
 ```
 
@@ -139,6 +139,9 @@ Perfect for game development or robotics:
 #include "graph/graph.hpp"
 #include "graph/search/astar.hpp"
 #include <cmath>
+#include <iostream>
+
+using namespace xmotion;
 
 struct GridCell {
     int x, y;
@@ -190,7 +193,7 @@ int main() {
     GridCell start(0, 0);
     GridCell goal(2, 2);
     
-    auto path = AStar::Search(grid, start, goal, ManhattanDistance);
+    auto path = AStar::Search(&grid, start, goal, ManhattanDistance);
     
     std::cout << "Path from (0,0) to (2,2):\n";
     for (const auto& cell : path) {
@@ -208,6 +211,10 @@ For multi-criteria optimization (transit planning, resource management):
 ```cpp
 #include "graph/graph.hpp"
 #include "graph/search/dijkstra.hpp"
+#include <iostream>
+#include <string>
+
+using namespace xmotion;
 
 // Multi-criteria cost: [time, money, comfort]
 struct TravelCost {
@@ -271,7 +278,7 @@ int main() {
     transport.AddEdge(home, downtown, TravelCost(15, 12.00, 9)); // Taxi: fast, expensive, comfy
     transport.AddEdge(downtown, work, TravelCost(20, 8.00, 8));  // Ride-share: medium all
     
-    auto path = Dijkstra::Search(transport, home, work);
+    auto path = Dijkstra::Search(&transport, home, work);
     
     std::cout << "Optimal multi-criteria path:\n";
     for (const auto& location : path) {
@@ -292,8 +299,12 @@ For high-performance applications needing multiple simultaneous pathfinding:
 #include "graph/graph.hpp"
 #include "graph/search/dijkstra.hpp"
 #include "graph/search/search_context.hpp"
+#include <functional>
+#include <iostream>
 #include <thread>
 #include <vector>
+
+using namespace xmotion;
 
 struct Node {
     int id;
@@ -308,7 +319,7 @@ void worker_search(const Graph<Node>& graph, int worker_id) {
     Node goal{worker_id * 10 + 5};   // Different goals
     
     // Thread-safe search using context
-    auto path = Dijkstra::Search(graph, context, start, goal);
+    auto path = Dijkstra::Search(&graph, context, start, goal);
     
     std::cout << "Worker " << worker_id << " found path length: " << path.size() << "\n";
 }
