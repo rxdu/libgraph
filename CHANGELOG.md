@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- **`total_cost` was not the cost of the path when a search ran with `BfsStrategy` or `DfsStrategy`.** `SearchAlgorithm::SearchWithResult`, `SearchWithLimits` and `SearchMultiGoal` reported the number of edges with `BfsStrategy` and a negative timestamp with `DfsStrategy`; the paths were correct. Both strategies now keep the path cost in a vertex's g cost and their ordering key in its f cost, as `AStarStrategy` does. A caller who read the depth or the timestamp from the g cost reads the f cost instead, and `DfsStrategy` needs `operator+` on a cost type that is not arithmetic ([ADR 0009](docs/adr/0009-the-g-cost-is-the-cost-of-the-path.md)).
+
 ## [3.4.0] - 2026-12-25
 
 Three entries under Changed can stop a caller's code from compiling or change its result: a cost type must be default-constructible and copy-assignable, the move operations of `SearchVertexInfo` are no longer `noexcept`, and `Reset` no longer clears a value written through a reference that was obtained before an earlier `Reset`. They ship in a minor release by the project owner's decision.

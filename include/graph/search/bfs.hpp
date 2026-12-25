@@ -28,9 +28,12 @@ namespace xmotion {
 /**
  * @brief Breadth-First Search strategy implementation
  * 
- * Implements BFS using a constant priority for all vertices, which effectively
- * makes the priority queue behave like a FIFO queue. BFS guarantees finding
- * the shortest path in terms of number of edges (unweighted graphs).
+ * Orders the open list by depth, the number of edges from the start, so the
+ * search finds a path with the fewest edges. The depth is held in the f cost.
+ * The g cost holds the cost of the path, as SearchStrategy requires.
+ *
+ * The cost type must be arithmetic for the order to be breadth-first. With
+ * any other cost type the open list is ordered by path cost.
  *
  * The BFS class does not use this strategy; it runs on its own queue.
  *
@@ -51,42 +54,46 @@ public:
     BfsStrategy() = default;
     explicit BfsStrategy(const TransitionComparator& comp) : Base(comp) {}
 
+    /// The priority of a vertex is its depth, which is held in its f cost
     Transition GetPriorityImpl(const SearchInfo& info) const noexcept {
-        return info.template GetGCost<Transition>(); // FIFO behavior based on depth
+        return info.template GetFCost<Transition>();
     }
 
     void InitializeVertexImpl(SearchInfo& info, vertex_iterator /*vertex*/,
                              vertex_iterator /*goal_vertex*/,
                              typename Base::SearchContextType& /*context*/) const {
-        info.SetGCost(Transition{});  // Start at depth 0
+        info.SetGCost(Transition{});  // The path to the start costs nothing
         info.SetHCost(Transition{});  // BFS doesn't use heuristic
-        info.SetFCost(Transition{});  // Same as g_cost for BFS
+        info.SetFCost(Transition{});  // Start at depth 0
         info.SetChecked(false);
         info.SetInOpenList(false);
         info.SetParent(-1);
     }
 
+    /**
+     * @brief Reach a successor for the first time
+     *
+     * SearchAlgorithm calls this only for a successor that has not been
+     * expanded. One that waits in the open list keeps the parent that reached
+     * it first, which is a parent of the smallest depth.
+     */
     bool RelaxVertexImpl(SearchInfo& current_info, SearchInfo& successor_info,
                         vertex_iterator /*successor_vertex*/, vertex_iterator /*goal_vertex*/,
                         const Transition& edge_cost,
                         typename Base::SearchContextType& /*context*/) const {
-        // In BFS, we only process each vertex once (first visit)
-        Transition successor_g_cost = successor_info.template GetGCost<Transition>();
-        Transition max_cost = CostTraits<Transition>::infinity();
-        
-        // Check if vertex hasn't been visited yet
-        if (successor_g_cost == max_cost || this->cost_comparator_(max_cost, successor_g_cost)) {
-            Transition current_g_cost = current_info.template GetGCost<Transition>();
-            Transition one_step = edge_cost; // In BFS, each step has unit cost
-            if (std::is_arithmetic<Transition>::value) {
-                one_step = Transition{1}; // Use 1 for arithmetic types to count steps
-            }
-            successor_info.SetGCost(current_g_cost + one_step);  // Increase depth
-            successor_info.SetHCost(Transition{});  // No heuristic in BFS
-            successor_info.SetFCost(current_g_cost + one_step);  // f = g for BFS
-            return true;
+        if (successor_info.GetInOpenList()) return false;
+
+        const Transition path_cost =
+            current_info.template GetGCost<Transition>() + edge_cost;
+        Transition order = path_cost;
+        if (std::is_arithmetic<Transition>::value) {
+            // One edge deeper than the vertex that reached it
+            order = current_info.template GetFCost<Transition>() + Transition{1};
         }
-        return false; // Already visited
+        successor_info.SetGCost(path_cost);
+        successor_info.SetHCost(Transition{});  // No heuristic in BFS
+        successor_info.SetFCost(order);
+        return true;
     }
     
     // Use default implementations for optional methods
