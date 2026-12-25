@@ -87,6 +87,6 @@ python3 tests/mutation/mutation_check.py --only s3 q2
 
 The one known survivor is `s2`, which reverses the order among equal priorities. ADR 0003 says why that order is not a contract.
 
-A run of all 44 planted bugs took 10.4 minutes with 6 compile jobs (`--jobs 6`) on a 14-core machine that was also building and running the sanitizer suites. Run the check before pushing a change to a search, a container or the tests of either. CI runs it on pushes to `main`.
+A run of all 51 planted bugs took 13.2 minutes with 6 compile jobs (`--jobs 6`) on a 14-core machine. Run the check before pushing a change to a search, a container or the tests of either. CI runs it on pushes to `main`.
 
-To add a planted bug, add an entry to `MUTANTS` with the exact text to replace and its replacement. The text must occur once in the file, so that the check fails when the code moves away from it.
+To add a planted bug, add an entry to `MUTANTS` with the exact text to replace and its replacement. The text must occur once in the file, so that the check fails when the code moves away from it. The replacement keeps every variable and parameter in use, for example with `&& false`: `header_warnings_test.cpp` builds with `-Werror`, and a planted bug that does not compile counts as one that no longer applies.

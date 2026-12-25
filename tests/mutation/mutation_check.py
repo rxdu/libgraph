@@ -197,7 +197,7 @@ MUTANTS = [
     dict(id="g1", what="graph: RemoveVertex leaves incoming edges",
          file="impl/graph_impl.hpp",
          old="return edge.dst->vertex_id == vtx_id;",
-         new="(void)vtx_id; return false;"),
+         new="return edge.dst->vertex_id == vtx_id && false;"),
     dict(id="g2", what="graph: RemoveEdge leaves the reverse link",
          file="impl/graph_impl.hpp",
          old="        dst_vertex_ptr->vertices_from.remove(src_vertex_ptr);\n",
@@ -254,7 +254,7 @@ MUTANTS = [
     dict(id="t4", what="tree: an edge into the root does not move the root",
          file="impl/tree_impl.hpp",
          old="if (tree_empty || dst_is_root) {",
-         new="if (tree_empty) {"),
+         new="if (tree_empty || (dst_is_root && false)) {"),
     dict(id="t5", what="tree: GetSubtreeSize leaves out the vertex itself",
          file="impl/tree_impl.hpp",
          old="  size_t size = 1; // Count the root of the subtree",
@@ -272,7 +272,8 @@ MUTANTS = [
          file="impl/tree_impl.hpp",
          old="root_id_ = (src_top != nullptr) ? src_top->vertex_id\n"
              "                                    : src_vertex_it->vertex_id;",
-         new="root_id_ = src_vertex_it->vertex_id;"),
+         new="root_id_ = (src_top != nullptr && false) ? src_top->vertex_id\n"
+             "                                    : src_vertex_it->vertex_id;"),
     dict(id="t9", what="tree: the batch form adds edges unchecked",
          file="impl/tree_impl.hpp",
          old="    AddEdge(std::get<0>(edge), std::get<1>(edge), std::get<2>(edge));",
