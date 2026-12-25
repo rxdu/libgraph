@@ -737,3 +737,45 @@ TEST(DynamicPriorityQueueCopyTest, AMovedQueueKeepsItsOrderAndTheSourceIsEmpty) 
   EXPECT_EQ(source.size(), model.size());
   EXPECT_EQ(WrongPops(source, model, -1), 0);
 }
+
+// The vector constructor takes the same id twice. The queue holds one
+// element per id, so the later one replaces the earlier, as with Push. Two
+// slots for one id would also share one position entry, and popping either
+// would leave the other pointing at freed memory.
+TEST(DynamicPriorityQueueCopyTest, VectorConstructorKeepsOneElementPerId) {
+  std::vector<KeyedElement> elements;
+  const int64_t ids[] = {1, 2, 1, 3, 2, 1};
+  const double keys[] = {9.0, 5.0, 7.0, 6.0, 1.0, 4.0};
+  for (int i = 0; i < 6; ++i) {
+    KeyedElement element;
+    element.id = ids[i];
+    element.key = keys[i];
+    elements.push_back(element);
+  }
+
+  struct ByKey {
+    bool operator()(const KeyedElement& x, const KeyedElement& y) const {
+      return x.key < y.key;
+    }
+  };
+  DynamicPriorityQueue<KeyedElement, ByKey, KeyedElementIndexer> queue(elements);
+
+  ASSERT_EQ(queue.size(), 3u);
+  // Raising and lowering priorities makes the queue use every position entry
+  KeyedElement raised;
+  raised.id = 2;
+  raised.key = 8.0;
+  queue.Push(raised);
+  EXPECT_EQ(queue.size(), 3u);
+
+  KeyedElement popped = queue.Pop();
+  EXPECT_EQ(popped.id, 1);
+  EXPECT_EQ(popped.key, 4.0);
+  popped = queue.Pop();
+  EXPECT_EQ(popped.id, 3);
+  EXPECT_EQ(popped.key, 6.0);
+  popped = queue.Pop();
+  EXPECT_EQ(popped.id, 2);
+  EXPECT_EQ(popped.key, 8.0);
+  EXPECT_TRUE(queue.Empty());
+}

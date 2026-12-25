@@ -51,19 +51,24 @@ class DynamicPriorityQueue {
     position_.resize(initial_capacity);
   }
 
-  /// Construct a queue with given elements
+  /// Construct a queue with given elements. Where two elements have the
+  /// same item index, the later one replaces the earlier, as with Push().
   DynamicPriorityQueue(const std::vector<T>& elements) {
     array_.resize(elements.size() * 2);
     position_.resize(elements.size() * 2);
-    for (std::size_t i = 0; i < elements.size(); ++i) {
-      array_[i + 1] = elements[i];
-      std::size_t& position = element_map_[GetItemIndex(elements[i])];
-      position = i + 1;
-      position_[i + 1] = &position;
+    for (const T& element : elements) {
+      auto inserted =
+          element_map_.emplace(GetItemIndex(element), element_num_ + 1);
+      if (inserted.second) {
+        ++element_num_;
+        array_[element_num_] = element;
+        position_[element_num_] = &inserted.first->second;
+      } else {
+        array_[inserted.first->second] = element;
+      }
     }
-    element_num_ = elements.size();
     // Build heap using Floyd's algorithm
-    for (int i = element_num_ / 2; i > 0; --i) {
+    for (std::size_t i = element_num_ / 2; i > 0; --i) {
       PercolateDown(i);
     }
   }
