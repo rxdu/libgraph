@@ -53,3 +53,14 @@ target_link_libraries(test_dfs graph)
 
 add_executable(test_unified_benchmarks test_unified_benchmarks.cpp)
 target_link_libraries(test_unified_benchmarks graph)
+
+# Smoke tests: each program must run to its end. The programs print their
+# results and compare them with nothing, so these tests catch a crash or an
+# uncaught exception, not a wrong answer. test_unified_benchmarks measures
+# time and is left out.
+foreach(program
+        test_default_indexer test_remove_vertex test_graph_creation test_tree
+        test_tree_creation test_id test_queue test_dijkstra test_astar
+        test_search_framework test_dfs)
+    add_test(NAME devel_${program} COMMAND ${program})
+endforeach()
