@@ -19,7 +19,7 @@ template <typename State, typename Transition, typename StateIndexer>
 class Graph;
 
 template <typename State, typename Transition, typename StateIndexer>
-class Vertex;
+struct Vertex;
 
 /// Edge class template - now independent from Graph
 ///
@@ -50,7 +50,7 @@ struct Edge {
   
   // Friend declaration for Graph to access private members if needed
   friend class Graph<State, Transition, StateIndexer>;
-  friend class Vertex<State, Transition, StateIndexer>;
+  friend struct Vertex<State, Transition, StateIndexer>;
 };
 
 }  // namespace xmotion
