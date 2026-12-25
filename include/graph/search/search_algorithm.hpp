@@ -293,7 +293,7 @@ private:
     static void PushToOpenList(OpenList& openlist, const SearchStrategy& strategy,
                                SearchInfo& info, vertex_iterator vertex) {
         openlist.Push(OpenListEntry{strategy.GetPriority(info), vertex});
-        info.is_in_openlist = true;
+        info.SetInOpenList(true);
     }
 
     /**
@@ -327,8 +327,8 @@ private:
             vertex_iterator current = openlist.Pop().vertex;
 
             auto& current_info = context.GetSearchInfo(current);
-            current_info.is_in_openlist = false;
-            current_info.is_checked = true;
+            current_info.SetInOpenList(false);
+            current_info.SetChecked(true);
 
             // Track node expansion for diagnostics
             context.IncrementNodesExpanded();
@@ -402,8 +402,8 @@ private:
             vertex_iterator current = openlist.Pop().vertex;
 
             auto& current_info = context.GetSearchInfo(current);
-            current_info.is_in_openlist = false;
-            current_info.is_checked = true;
+            current_info.SetInOpenList(false);
+            current_info.SetChecked(true);
 
             // Track node expansion for diagnostics
             context.IncrementNodesExpanded();
@@ -467,8 +467,8 @@ private:
             vertex_iterator current = openlist.Pop().vertex;
 
             auto& current_info = context.GetSearchInfo(current);
-            current_info.is_in_openlist = false;
-            current_info.is_checked = true;
+            current_info.SetInOpenList(false);
+            current_info.SetChecked(true);
 
             // Track node expansion for diagnostics
             context.IncrementNodesExpanded();
@@ -511,14 +511,14 @@ private:
             auto& successor_info = context.GetSearchInfo(successor);
 
             // Skip if already processed
-            if (successor_info.is_checked) {
+            if (successor_info.GetChecked()) {
                 continue;
             }
 
             // Attempt to relax the vertex
             if (strategy.RelaxVertex(current_info, successor_info,
                                    successor, goal, edge.cost, context)) {
-                successor_info.parent_id = current->vertex_id;
+                successor_info.SetParent(current->vertex_id);
                 PushToOpenList(openlist, strategy, successor_info, successor);
             }
         }

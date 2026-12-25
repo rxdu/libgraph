@@ -69,7 +69,7 @@ A code block that is meant to be copied and built includes the headers it needs,
 
 ## Timing tests
 
-`tests/benchmark/` holds the tests that assert on wall-clock time. They build as `./build/bin/timing_tests`. CTest does not run them, and neither does CI. Run them by hand on an idle machine when a change may affect speed.
+`tests/benchmark/` holds the tests that assert on wall-clock time. They build as `./build/bin/timing_tests`. `tests/benchmark/search_bench.cpp` is a program of its own that reports the time and the allocations of one search; its header gives the command that builds it for figures to quote. CTest does not run them, and neither does CI. Run them by hand on an idle machine when a change may affect speed.
 
 ## Mutation check
 
@@ -89,6 +89,6 @@ python3 tests/mutation/mutation_check.py --only s3 q2
 
 The one known survivor is `s2`, which reverses the order among equal priorities. ADR 0003 says why that order is not a contract.
 
-A run of all 57 planted bugs took 14.5 minutes with 6 compile jobs (`--jobs 6`) on a 14-core machine. Run the check before pushing a change to a search, a container or the tests of either. CI runs it on pushes to `main`.
+A run of all 66 planted bugs took 15.9 minutes with 6 compile jobs (`--jobs 6`) on a 14-core machine. Run the check before pushing a change to a search, a container or the tests of either. CI runs it on pushes to `main`.
 
 To add a planted bug, add an entry to `MUTANTS` with the exact text to replace and its replacement. The text must occur once in the file, so that the check fails when the code moves away from it. The replacement keeps every variable and parameter in use, for example with `&& false`: `header_warnings_test.cpp` builds with `-Werror`, and a planted bug that does not compile counts as one that no longer applies.

@@ -50,6 +50,7 @@ add_executable(utests
     # Search context
     unit_test/search_context_model_test.cpp
     unit_test/search_context_comprehensive_test.cpp
+    unit_test/search_vertex_info_test.cpp
     unit_test/simple_attributes_test.cpp
     # Concurrency
     unit_test/thread_safety_test.cpp
@@ -95,6 +96,12 @@ add_executable(timing_tests
     benchmark/performance_scaling_test.cpp
     benchmark/timing_bounds_test.cpp)
 target_link_libraries(timing_tests PRIVATE gtest gtest_main graph)
+
+# Time and allocations of one search. It replaces the global operator new,
+# so it is a program of its own. Run ./bin/search_bench by hand; for figures
+# to quote, build it with -O2 as its header says.
+add_executable(search_bench benchmark/search_bench.cpp)
+target_link_libraries(search_bench PRIVATE graph)
 
 # additional tests 
 add_subdirectory(devel_test)
