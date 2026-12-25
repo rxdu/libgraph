@@ -44,6 +44,7 @@
 #include <memory>
 #include <string>
 #include <type_traits>
+#include <utility>
 #include "graph/exceptions.hpp"
 #include "graph/attributes.hpp"
 
@@ -395,10 +396,22 @@ public:
   };
 
 private:
+  /// A vertex's search information, and whether touched_ lists it
+  struct Slot {
+    SearchVertexInfo info;
+    bool listed = false;
+  };
+
   /// Map from vertex ID to search information. Entries are kept across
   /// Reset(), so a reused context allocates no map nodes for vertices it has
   /// seen before.
-  std::unordered_map<VertexId, SearchVertexInfo> search_data_;
+  std::unordered_map<VertexId, Slot> search_data_;
+
+  /// The slots handed out for writing since the last Reset(). Reset() clears
+  /// these and no others, so its cost follows the last search and not the
+  /// largest one. A pointer to a map element stays valid when the map
+  /// rehashes. See docs/adr/0005-reset-clears-what-the-last-search-touched.md.
+  std::vector<Slot*> touched_;
 
   /// Context-level attributes for algorithm-specific state (e.g., DFS timestamp counter)
   /// This provides thread-safe storage for data that needs to be per-search, not per-vertex
@@ -419,6 +432,16 @@ private:
   /// Default reserve size for moderate-sized graphs
   static constexpr size_t DEFAULT_RESERVE_SIZE = 1000;
 
+  /// Leaves a moved-from context empty
+  void ClearAfterMove() noexcept {
+    search_data_.clear();
+    touched_.clear();
+    context_attributes_.reset();
+    start_vertex_id_ = -1;
+    nodes_expanded_ = 0;
+    is_multi_goal_search_ = false;
+  }
+
 public:
   /**
    * @brief Default constructor with default memory optimization
@@ -428,7 +451,7 @@ public:
    */
   SearchContext() {
     // Pre-allocate space to avoid frequent reallocations during search
-    search_data_.reserve(DEFAULT_RESERVE_SIZE);
+    Reserve(DEFAULT_RESERVE_SIZE);
   }
 
   /**
@@ -440,7 +463,34 @@ public:
    * @param reserve_size Number of vertices to pre-allocate space for
    */
   explicit SearchContext(size_t reserve_size) {
-    search_data_.reserve(reserve_size);
+    Reserve(reserve_size);
+  }
+
+  /// A moved-from context is empty and can be used again. The moves are
+  /// written out because the standard leaves a moved-from map unspecified,
+  /// and touched_ must never point into a map that still holds entries it
+  /// does not list.
+  SearchContext(SearchContext&& other) noexcept
+      : search_data_(std::move(other.search_data_)),
+        touched_(std::move(other.touched_)),
+        context_attributes_(std::move(other.context_attributes_)),
+        start_vertex_id_(other.start_vertex_id_),
+        nodes_expanded_(other.nodes_expanded_),
+        is_multi_goal_search_(other.is_multi_goal_search_) {
+    other.ClearAfterMove();
+  }
+
+  SearchContext& operator=(SearchContext&& other) noexcept {
+    if (this != &other) {
+      search_data_ = std::move(other.search_data_);
+      touched_ = std::move(other.touched_);
+      context_attributes_ = std::move(other.context_attributes_);
+      start_vertex_id_ = other.start_vertex_id_;
+      nodes_expanded_ = other.nodes_expanded_;
+      is_multi_goal_search_ = other.is_multi_goal_search_;
+      other.ClearAfterMove();
+    }
+    return *this;
   }
 
   /**
@@ -453,6 +503,7 @@ public:
    */
   void Reserve(size_t n) {
     search_data_.reserve(n);
+    touched_.reserve(n);
   }
 
   /**
@@ -525,7 +576,12 @@ public:
    * @return Reference to search information (creates if doesn't exist)
    */
   SearchVertexInfo& GetSearchInfo(VertexId vertex_id) {
-    return search_data_[vertex_id];
+    Slot& slot = search_data_[vertex_id];
+    if (!slot.listed) {
+      slot.listed = true;
+      touched_.push_back(&slot);
+    }
+    return slot.info;
   }
 
   /**
@@ -539,7 +595,7 @@ public:
     if (it == search_data_.end()) {
       throw ElementNotFoundError("Vertex", vertex_id);
     }
-    return it->second;
+    return it->second.info;
   }
 
   /**
@@ -592,20 +648,27 @@ public:
    */
   void Clear() {
     search_data_.clear();
+    touched_.clear();
   }
 
   /**
    * @brief Reset all search information to initial state
    *
    * This keeps the allocated memory but resets values. Its cost grows with
-   * the number of vertices the context has ever held, not with the size of
-   * the last search.
+   * the number of vertices handed out by the non-const GetSearchInfo() since
+   * the last Reset(), not with the number the context holds.
    * For complete clearing that removes all entries, use Clear() instead.
+   *
+   * A reference from GetSearchInfo() is for use until the next Reset() or
+   * Clear(). A value written through it after a Reset() is not cleared by
+   * later Reset() calls.
    */
   void Reset() {
-    for (auto& pair : search_data_) {
-      pair.second.Reset();
+    for (Slot* slot : touched_) {
+      slot->info.Reset();
+      slot->listed = false;
     }
+    touched_.clear();
     // Clear context-level attributes (e.g., DFS timestamp counter)
     if (context_attributes_) {
       context_attributes_->ClearAttributes();
@@ -616,10 +679,7 @@ public:
     nodes_expanded_ = 0;
     // Reset multi-goal flag
     is_multi_goal_search_ = false;
-    // Keep allocated memory in the map for next search
-    // This avoids reallocating hash table buckets. The loop above visits
-    // every vertex this context has ever held, also those the last search
-    // did not touch.
+    // The map keeps its entries and buckets for the next search
   }
 
   /**
@@ -901,7 +961,7 @@ public:
         // Fallback: check if there's another vertex with parent_id == -1
         // This is the legacy behavior for backward compatibility
         for (const auto& pair : search_data_) {
-          if (pair.second.parent_id == -1 && pair.first != goal_id) {
+          if (pair.second.info.parent_id == -1 && pair.first != goal_id) {
             return path; // No path found - there's a different start vertex
           }
         }

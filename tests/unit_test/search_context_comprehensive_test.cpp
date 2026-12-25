@@ -356,6 +356,111 @@ TEST_F(SearchContextComprehensiveTest, ResetVertexInfoReadsAsUnset) {
   EXPECT_EQ(static_cast<int64_t>(info.parent_id), -1);
 }
 
+// Reset() clears the entries handed out since the last Reset(), and the tests
+// below check that this is every entry that holds a value: over rounds that
+// write different vertices, after Clear(), and after a move.
+
+namespace {
+
+using PlainContext =
+    SearchContext<ContextTestState, double, DefaultIndexer<ContextTestState>>;
+
+// True if no entry of the context holds a cost, a parent or a checked mark
+::testing::AssertionResult EveryEntryIsUnset(const PlainContext& context,
+                                             int64_t first_id, int64_t last_id) {
+  for (int64_t id = first_id; id <= last_id; ++id) {
+    if (!context.HasSearchInfo(id)) continue;
+    const auto& info = context.GetSearchInfo(id);
+    if (info.GetChecked() || info.GetParent() != -1 ||
+        info.GetGCost<double>() != std::numeric_limits<double>::max()) {
+      return ::testing::AssertionFailure()
+             << "vertex " << id << " still holds a value";
+    }
+  }
+  return ::testing::AssertionSuccess();
+}
+
+void WriteEntries(PlainContext& context, int64_t first_id, int64_t last_id) {
+  for (int64_t id = first_id; id <= last_id; ++id) {
+    auto& info = context.GetSearchInfo(id);
+    info.SetChecked(true);
+    info.SetParent(id + 1);
+    info.SetGCost(static_cast<double>(id));
+  }
+}
+
+}  // namespace
+
+TEST_F(SearchContextComprehensiveTest, ResetClearsWhatEachRoundWrote) {
+  // A large round, then small rounds on other vertices, then the large one
+  // again: an entry written in any round must be clean after the next Reset
+  WriteEntries(*context_, 0, 199);
+  context_->Reset();
+  EXPECT_TRUE(EveryEntryIsUnset(*context_, 0, 299));
+
+  for (int round = 0; round < 3; ++round) {
+    WriteEntries(*context_, 200 + round * 10, 209 + round * 10);
+    WriteEntries(*context_, round, round + 4);
+    context_->Reset();
+    EXPECT_TRUE(EveryEntryIsUnset(*context_, 0, 299)) << "round " << round;
+  }
+
+  WriteEntries(*context_, 0, 199);
+  context_->Reset();
+  EXPECT_TRUE(EveryEntryIsUnset(*context_, 0, 299));
+  EXPECT_EQ(context_->Size(), 230u);
+}
+
+TEST_F(SearchContextComprehensiveTest, ResetWithoutAWriteInBetweenIsHarmless) {
+  WriteEntries(*context_, 0, 9);
+  context_->Reset();
+  context_->Reset();
+  WriteEntries(*context_, 5, 14);
+  context_->Reset();
+  EXPECT_TRUE(EveryEntryIsUnset(*context_, 0, 14));
+}
+
+TEST_F(SearchContextComprehensiveTest, ResetAfterClearTouchesNoRemovedEntry) {
+  WriteEntries(*context_, 0, 49);
+  context_->Clear();
+  EXPECT_EQ(context_->Size(), 0u);
+  context_->Reset();  // must not write to the entries Clear() removed
+
+  WriteEntries(*context_, 0, 9);
+  context_->Reset();
+  EXPECT_TRUE(EveryEntryIsUnset(*context_, 0, 49));
+  EXPECT_EQ(context_->Size(), 10u);
+}
+
+TEST_F(SearchContextComprehensiveTest, MovedContextResetsItsEntries) {
+  WriteEntries(*context_, 0, 49);
+  context_->SetStartVertexId(7);
+
+  PlainContext moved(std::move(*context_));
+  EXPECT_EQ(moved.Size(), 50u);
+  EXPECT_EQ(moved.GetStartVertexId(), 7);
+  EXPECT_DOUBLE_EQ(moved.GetSearchInfo(42).GetGCost<double>(), 42.0);
+  moved.Reset();
+  EXPECT_TRUE(EveryEntryIsUnset(moved, 0, 49));
+
+  // The source is empty and works as a new context
+  EXPECT_EQ(context_->Size(), 0u);
+  EXPECT_FALSE(context_->HasStartVertex());
+  WriteEntries(*context_, 0, 9);
+  context_->Reset();
+  EXPECT_TRUE(EveryEntryIsUnset(*context_, 0, 9));
+
+  // Move assignment, onto a context that holds entries of its own
+  WriteEntries(*context_, 100, 109);
+  WriteEntries(moved, 20, 29);
+  *context_ = std::move(moved);
+  EXPECT_EQ(context_->Size(), 50u);
+  EXPECT_FALSE(context_->HasSearchInfo(100));
+  context_->Reset();
+  EXPECT_TRUE(EveryEntryIsUnset(*context_, 0, 49));
+  EXPECT_EQ(moved.Size(), 0u);
+}
+
 // Parent links that form a cycle cannot come from a correct search. Following
 // them must end in an error, not run until memory is exhausted.
 TEST_F(SearchContextComprehensiveTest, ReconstructPathStopsOnAParentCycle) {

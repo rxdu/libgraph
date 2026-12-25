@@ -10,6 +10,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - **`PathResult::limit_reached`** says that `SearchWithLimits` stopped at its expansion limit or its timeout. Before, a stopped search and a search that proved there is no path both returned `found == false`, and a caller on a deadline could not tell them apart.
 
+### Changed
+- **`SearchContext::Reset` clears the entries handed out since the last `Reset`, not every entry the context holds.** A search that expands 145 vertices took 0.43 ms on a context that had earlier searched 22,500 vertices, and takes 0.08 ms now. A reference from `GetSearchInfo()` is for use until the next `Reset()` or `Clear()`: a value written through it after a `Reset()` is no longer cleared by later ones. See [ADR 0005](docs/adr/0005-reset-clears-what-the-last-search-touched.md).
+- `SearchContext` has explicit move operations, and a moved-from context is empty.
+
 ### Fixed
 - **The comments on `SearchLimits` and `SearchWithLimits` promised "the best path found so far" when a limit is reached.** The search returns no path in that case, and the comments now say so.
 - **The search headers warned under `-Wextra`.** Seventeen unused parameters in `dijkstra.hpp`, `bfs.hpp`, `dfs.hpp`, `search_strategy.hpp` and `search_algorithm.hpp` stopped a caller from building with `-Werror`. One test file now calls every public entry point and builds with `-Wall -Wextra -Werror`.
