@@ -5,7 +5,9 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [3.4.0] - 2026-12-25
+
+Three entries under Changed can stop a caller's code from compiling or change its result: a cost type must be default-constructible and copy-assignable, the move operations of `SearchVertexInfo` are no longer `noexcept`, and `Reset` no longer clears a value written through a reference that was obtained before an earlier `Reset`. They ship in a minor release by the project owner's decision.
 
 ### Added
 - **Every search entry point takes the graph by reference.** `Dijkstra::Search(graph, start, goal)` now compiles, as the documentation always wrote it; the pointer and `shared_ptr` forms stay ([ADR 0006](docs/adr/0006-search-entry-points-take-the-graph-by-reference.md)).
