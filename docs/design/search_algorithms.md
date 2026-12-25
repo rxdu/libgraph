@@ -53,17 +53,27 @@ Dijkstra's algorithm finds the shortest path between vertices in a weighted grap
 ### Basic Usage
 
 ```cpp
+#include "graph/graph.hpp"
 #include "graph/search/dijkstra.hpp"
 
-Graph<Location> city_map;
-// ... populate graph ...
+using namespace xmotion;
 
-// Find shortest path
-auto path = Dijkstra::Search(city_map, home, work);
+struct Location {
+    int64_t id;
+};
 
-// Thread-safe version
-SearchContext<Location> context;
-auto path = Dijkstra::Search(city_map, context, home, work);
+// The search makes a context of its own
+Path<Location> ShortestRoute(const Graph<Location>& city_map,
+                             const Location& home, const Location& work) {
+    return Dijkstra::Search(&city_map, home, work);
+}
+
+// With the caller's context: one per thread, reusable from search to search
+Path<Location> ShortestRoute(const Graph<Location>& city_map,
+                             SearchContext<Location>& context,
+                             const Location& home, const Location& work) {
+    return Dijkstra::Search(&city_map, context, home, work);
+}
 ```
 
 ### Advanced Usage
@@ -157,21 +167,38 @@ A* is an extension of Dijkstra that uses a heuristic function to guide the searc
 ### Basic Usage
 
 ```cpp
+#include <cmath>
+
+#include "graph/graph.hpp"
 #include "graph/search/astar.hpp"
 
-// Define heuristic function
+using namespace xmotion;
+
+struct Location {
+    int64_t id;
+    double x;
+    double y;
+};
+
+// Heuristic: the straight-line distance to the goal
 double EuclideanDistance(const Location& from, const Location& to) {
     double dx = from.x - to.x;
     double dy = from.y - to.y;
     return std::sqrt(dx * dx + dy * dy);
 }
 
-// Find path using A*
-auto path = AStar::Search(city_map, home, work, EuclideanDistance);
+// The search makes a context of its own
+Path<Location> ShortestRoute(const Graph<Location>& city_map,
+                             const Location& home, const Location& work) {
+    return AStar::Search(&city_map, home, work, EuclideanDistance);
+}
 
-// Thread-safe version
-SearchContext<Location> context;
-auto path = AStar::Search(city_map, context, home, work, EuclideanDistance);
+// With the caller's context: one per thread, reusable from search to search
+Path<Location> ShortestRoute(const Graph<Location>& city_map,
+                             SearchContext<Location>& context,
+                             const Location& home, const Location& work) {
+    return AStar::Search(&city_map, context, home, work, EuclideanDistance);
+}
 ```
 
 ### Heuristic Functions
@@ -317,17 +344,26 @@ BFS finds the shortest path by number of edges (unweighted shortest path) using 
 ### Basic Usage
 
 ```cpp
+#include "graph/graph.hpp"
 #include "graph/search/bfs.hpp"
 
-Graph<State> unweighted_graph;
-// ... populate graph ...
+using namespace xmotion;
 
-// Find path with minimum edge count
-auto path = BFS::Search(unweighted_graph, start, goal);
+struct State {
+    int64_t id;
+};
 
-// Thread-safe version
-SearchContext<State> context;
-auto path = BFS::Search(unweighted_graph, context, start, goal);
+// The path with the fewest edges. The search makes a context of its own.
+Path<State> FewestHops(const Graph<State>& graph, const State& start,
+                       const State& goal) {
+    return BFS::Search(&graph, start, goal);
+}
+
+// With the caller's context: one per thread, reusable from search to search
+Path<State> FewestHops(const Graph<State>& graph, SearchContext<State>& context,
+                       const State& start, const State& goal) {
+    return BFS::Search(&graph, context, start, goal);
+}
 ```
 
 ### Advanced BFS Applications
@@ -439,17 +475,26 @@ DFS explores as far as possible along each branch before backtracking, useful fo
 ### Basic Usage
 
 ```cpp
+#include "graph/graph.hpp"
 #include "graph/search/dfs.hpp"
 
-Graph<State> graph;
-// ... populate graph ...
+using namespace xmotion;
 
-// Find any path (not necessarily shortest)
-auto path = DFS::Search(graph, start, goal);
+struct State {
+    int64_t id;
+};
 
-// Thread-safe version
-SearchContext<State> context;
-auto path = DFS::Search(graph, context, start, goal);
+// A path, not necessarily a shortest one. The search makes a context of its own.
+Path<State> AnyPath(const Graph<State>& graph, const State& start,
+                    const State& goal) {
+    return DFS::Search(&graph, start, goal);
+}
+
+// With the caller's context: one per thread, reusable from search to search
+Path<State> AnyPath(const Graph<State>& graph, SearchContext<State>& context,
+                    const State& start, const State& goal) {
+    return DFS::Search(&graph, context, start, goal);
+}
 ```
 
 ### Advanced DFS Applications

@@ -82,7 +82,7 @@ int main() {
     // Step 3: Find path using Dijkstra (guaranteed optimal)
     std::cout << "\n=== Dijkstra's Algorithm (Optimal Path) ===" << std::endl;
     
-    auto dijkstra_path = Dijkstra::Search(city_map, home, mall);
+    auto dijkstra_path = Dijkstra::Search(&city_map, home, mall);
     
     if (!dijkstra_path.empty()) {
         std::cout << "Shortest path from " << home.name << " to " << mall.name << ":" << std::endl;
@@ -106,7 +106,7 @@ int main() {
     // Step 4: Find path using A* with Euclidean heuristic
     std::cout << "\n=== A* Algorithm (Heuristic-Guided) ===" << std::endl;
     
-    auto astar_path = AStar::Search(city_map, home, mall, EuclideanDistance);
+    auto astar_path = AStar::Search(&city_map, home, mall, EuclideanDistance);
     
     if (!astar_path.empty()) {
         std::cout << "A* path from " << home.name << " to " << mall.name << ":" << std::endl;
@@ -127,7 +127,7 @@ int main() {
     // Step 5: Compare different heuristics
     std::cout << "\n=== Comparing Heuristics ===" << std::endl;
     
-    auto astar_manhattan = AStar::Search(city_map, home, mall, ManhattanDistance);
+    auto astar_manhattan = AStar::Search(&city_map, home, mall, ManhattanDistance);
     
     std::cout << "Euclidean heuristic path length: " << astar_path.size() << " stops" << std::endl;
     std::cout << "Manhattan heuristic path length: " << astar_manhattan.size() << " stops" << std::endl;
@@ -138,7 +138,7 @@ int main() {
     
     std::vector<Location> destinations = {work, park, mall};
     for (const auto& destination : destinations) {
-        auto path = Dijkstra::Search(city_map, home, destination);
+        auto path = Dijkstra::Search(&city_map, home, destination);
         if (!path.empty()) {
             double total_cost = 0.0;
             for (size_t i = 0; i < path.size() - 1; ++i) {
@@ -156,7 +156,7 @@ int main() {
     Location island{99, "Island", 50.0, 50.0};
     city_map.AddVertex(island);  // No edges to/from island
     
-    auto no_path = Dijkstra::Search(city_map, home, island);
+    auto no_path = Dijkstra::Search(&city_map, home, island);
     if (no_path.empty()) {
         std::cout << "Cannot reach " << island.name << " from " << home.name << std::endl;
     }
@@ -197,7 +197,7 @@ double EuclideanDistance(const Location& from, const Location& to) {
 
 ### 3. Dijkstra Algorithm Usage
 ```cpp
-auto path = Dijkstra::Search(city_map, home, mall);
+auto path = Dijkstra::Search(&city_map, home, mall);
 ```
 
 **Dijkstra Characteristics:**
@@ -208,7 +208,7 @@ auto path = Dijkstra::Search(city_map, home, mall);
 
 ### 4. A* Algorithm Usage
 ```cpp
-auto path = AStar::Search(city_map, home, mall, EuclideanDistance);
+auto path = AStar::Search(&city_map, home, mall, EuclideanDistance);
 ```
 
 **A* Characteristics:**
@@ -267,7 +267,7 @@ std::vector<Location> destinations = {work, gym, mall};
 std::map<std::string, Path<Location>> all_paths;
 
 for (const auto& dest : destinations) {
-    all_paths[dest.name] = Dijkstra::Search(city_map, home, dest);
+    all_paths[dest.name] = Dijkstra::Search(&city_map, home, dest);
 }
 ```
 
@@ -309,19 +309,13 @@ Routes: 9
 
 === Dijkstra's Algorithm (Optimal Path) ===
 Shortest path from Home to Mall:
-  1. Home --(5.0 min)--> 
-  2. Store --(15.0 min)--> 
-  3. Work --(8.0 min)--> 
-  4. Mall
-Total travel time: 28.0 minutes
+  1. Home --(8 min)-->   2. Gym --(7 min)-->   3. Park --(10 min)-->   4. Mall
+Total travel time: 25 minutes
 
 === A* Algorithm (Heuristic-Guided) ===
 A* path from Home to Mall:
-  1. Home --(5.0 min)--> 
-  2. Store --(15.0 min)--> 
-  3. Work --(8.0 min)--> 
-  4. Mall
-Total travel time: 28.0 minutes
+  1. Home --(8 min)-->   2. Gym --(7 min)-->   3. Park --(10 min)-->   4. Mall
+Total travel time: 25 minutes
 ```
 
 ## Practice Exercises
@@ -339,7 +333,7 @@ double WeightedHeuristic(const Location& from, const Location& to) {
     return time_estimate;
 }
 
-auto path = AStar::Search(city_map, start, goal, WeightedHeuristic);
+auto path = AStar::Search(&city_map, start, goal, WeightedHeuristic);
 ```
 </details>
 

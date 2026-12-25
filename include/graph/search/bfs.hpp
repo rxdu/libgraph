@@ -50,8 +50,8 @@ public:
         return info.template GetGCost<Transition>(); // FIFO behavior based on depth
     }
 
-    void InitializeVertexImpl(SearchInfo& info, vertex_iterator vertex,
-                             vertex_iterator goal_vertex,
+    void InitializeVertexImpl(SearchInfo& info, vertex_iterator /*vertex*/,
+                             vertex_iterator /*goal_vertex*/,
                              typename Base::SearchContextType& /*context*/) const {
         info.SetGCost(Transition{});  // Start at depth 0
         info.SetHCost(Transition{});  // BFS doesn't use heuristic
@@ -62,7 +62,7 @@ public:
     }
 
     bool RelaxVertexImpl(SearchInfo& current_info, SearchInfo& successor_info,
-                        vertex_iterator successor_vertex, vertex_iterator goal_vertex,
+                        vertex_iterator /*successor_vertex*/, vertex_iterator /*goal_vertex*/,
                         const Transition& edge_cost,
                         typename Base::SearchContextType& /*context*/) const {
         // In BFS, we only process each vertex once (first visit)

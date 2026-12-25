@@ -64,24 +64,52 @@ MUTANTS = [
          file="impl/dynamic_priority_queue.hpp",
          old="while (index > 1 && Compare(element, array_[index / 2]))",
          new="while (index > 2 && Compare(element, array_[index / 2]))"),
+    dict(id="q6", what="queue: a sift does not record the slot an element "
+                       "moves to",
+         file="impl/dynamic_priority_queue.hpp",
+         old="      position_[index] = position_[index / 2];\n"
+             "      *position_[index] = index;\n",
+         new="      position_[index] = position_[index / 2];\n"),
+    dict(id="q8", what="queue: the vector constructor gives a repeated id "
+                       "a second slot",
+         file="impl/dynamic_priority_queue.hpp",
+         old="      if (inserted.second) {\n        ++element_num_;\n"
+             "        array_[element_num_] = element;\n"
+             "        position_[element_num_] = &inserted.first->second;\n"
+             "      } else {\n",
+         new="      if (true) {\n        ++element_num_;\n"
+             "        array_[element_num_] = element;\n"
+             "        position_[element_num_] = &inserted.first->second;\n"
+             "      } else {\n"),
+    dict(id="q7", what="queue: a copy keeps the source's position map",
+         file="impl/dynamic_priority_queue.hpp",
+         old="        Compare(other.Compare) {\n    RebindPositions();\n",
+         new="        Compare(other.Compare) {\n    position_ = other.position_;\n"),
     dict(id="q2", what="queue: Update never percolates down",
          file="impl/dynamic_priority_queue.hpp",
-         old="    PercolateDown(element_map_[GetItemIndex(element)]);\n", new=""),
+         old="    PercolateDown(PercolateUp(index));\n",
+         new="    PercolateUp(index);\n"),
     dict(id="q3", what="queue: Update never percolates up",
          file="impl/dynamic_priority_queue.hpp",
-         old="    PercolateUp(element, index);\n", new=""),
+         old="    PercolateDown(PercolateUp(index));\n",
+         new="    PercolateDown(index);\n"),
     dict(id="q4", what="queue: percolate-down picks the larger child",
          file="impl/dynamic_priority_queue.hpp",
          old="Compare(array_[child + 1], array_[child])",
          new="Compare(array_[child], array_[child + 1])"),
     dict(id="q5", what="queue: Pop leaves the element in the position map",
          file="impl/dynamic_priority_queue.hpp",
-         old="    element_map_.erase(min_index);\n", new=""),
+         old="    element_map_.erase(min_index);\n",
+         new="    (void)min_index;\n"),
     # --- search framework
     dict(id="s1", what="search: expansion limit off by one",
          file="search/search_algorithm.hpp",
          old="context.GetNodesExpanded() >= limits.max_expansions",
          new="context.GetNodesExpanded() > limits.max_expansions"),
+    dict(id="s4", what="search: a limit stop is not reported",
+         file="search/search_algorithm.hpp",
+         old="                limit_reached = true;\n",
+         new="                limit_reached = false;\n"),
     dict(id="s2", what="search: equal priorities ordered by higher vertex id",
          file="search/search_algorithm.hpp",
          old="return x.vertex->vertex_id < y.vertex->vertex_id;",
@@ -100,7 +128,16 @@ MUTANTS = [
          file="search/bfs.hpp", old="        context.Reset();\n", new=""),
     dict(id="c2", what="context: Reset leaves each vertex's search data",
          file="search/search_context.hpp",
-         old="      pair.second.Reset();\n", new="      (void)pair;\n"),
+         old="      slot->info.Reset();\n", new=""),
+    dict(id="c4", what="context: an entry handed out for writing is not listed "
+                       "for Reset",
+         file="search/search_context.hpp",
+         old="      touched_.push_back(&slot);\n",
+         new=""),
+    dict(id="c5", what="context: Reset leaves an entry marked as listed",
+         file="search/search_context.hpp",
+         old="      slot->listed = false;\n",
+         new=""),
     dict(id="c3", what="context: moved vertex info keeps the old owner",
          file="search/search_context.hpp",
          old="    SearchVertexInfo(SearchVertexInfo&& other) noexcept\n"
@@ -160,7 +197,7 @@ MUTANTS = [
     dict(id="g1", what="graph: RemoveVertex leaves incoming edges",
          file="impl/graph_impl.hpp",
          old="return edge.dst->vertex_id == vtx_id;",
-         new="(void)vtx_id; return false;"),
+         new="return edge.dst->vertex_id == vtx_id && false;"),
     dict(id="g2", what="graph: RemoveEdge leaves the reverse link",
          file="impl/graph_impl.hpp",
          old="        dst_vertex_ptr->vertices_from.remove(src_vertex_ptr);\n",
@@ -205,8 +242,8 @@ MUTANTS = [
     # --- Tree
     dict(id="t1", what="tree: GetVertexDepth off by one",
          file="impl/tree_impl.hpp",
-         old="    int32_t depth = 0;\n    auto parent = vtx->vertices_from;",
-         new="    int32_t depth = 1;\n    auto parent = vtx->vertices_from;"),
+         old="  int32_t depth = 0;\n  const Vertex* current = &(*vtx);",
+         new="  int32_t depth = 1;\n  const Vertex* current = &(*vtx);"),
     dict(id="t2", what="tree: GetTreeHeight does not count a level",
          file="impl/tree_impl.hpp",
          old="    return max_height + 1;\n", new="    return max_height;\n"),
@@ -217,7 +254,7 @@ MUTANTS = [
     dict(id="t4", what="tree: an edge into the root does not move the root",
          file="impl/tree_impl.hpp",
          old="if (tree_empty || dst_is_root) {",
-         new="if (tree_empty) {"),
+         new="if (tree_empty || (dst_is_root && false)) {"),
     dict(id="t5", what="tree: GetSubtreeSize leaves out the vertex itself",
          file="impl/tree_impl.hpp",
          old="  size_t size = 1; // Count the root of the subtree",
@@ -235,12 +272,17 @@ MUTANTS = [
          file="impl/tree_impl.hpp",
          old="root_id_ = (src_top != nullptr) ? src_top->vertex_id\n"
              "                                    : src_vertex_it->vertex_id;",
-         new="root_id_ = src_vertex_it->vertex_id;"),
+         new="root_id_ = (src_top != nullptr && false) ? src_top->vertex_id\n"
+             "                                    : src_vertex_it->vertex_id;"),
     dict(id="t9", what="tree: the batch form adds edges unchecked",
          file="impl/tree_impl.hpp",
          old="    AddEdge(std::get<0>(edge), std::get<1>(edge), std::get<2>(edge));",
          new="    TreeType::AddEdge(std::get<0>(edge), std::get<1>(edge), "
              "std::get<2>(edge));"),
+    dict(id="t10", what="tree: the depth query follows a parent cycle without end",
+         file="impl/tree_impl.hpp",
+         old="    if (depth >= vertex_count) return -1;",
+         new="    if (depth >= vertex_count && false) return -1;"),
 ]
 
 
