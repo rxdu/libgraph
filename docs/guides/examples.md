@@ -81,7 +81,7 @@ private:
     
 public:
     NPCPathfinder() {
-        context_.PreAllocate(50000);  // Pre-allocate for large game world
+        context_.Reserve(50000);  // Pre-allocate for large game world
     }
     
     std::vector<GamePosition> FindPath(const GamePosition& start, 
@@ -206,12 +206,12 @@ private:
         }
         
         // Connect quests based on prerequisites and logical progression
-        for (const auto& quest : graph.GetVertices()) {
-            for (const auto& other_quest : graph.GetVertices()) {
-                if (CanProgressTo(quest.GetState(), other_quest.GetState())) {
-                    float cost = CalculateQuestTransitionCost(quest.GetState(), 
-                                                            other_quest.GetState());
-                    graph.AddEdge(quest.GetState(), other_quest.GetState(), cost);
+        for (const auto& quest : graph.vertices()) {
+            for (const auto& other_quest : graph.vertices()) {
+                if (CanProgressTo(quest.state, other_quest.state)) {
+                    float cost = CalculateQuestTransitionCost(quest.state, 
+                                                            other_quest.state);
+                    graph.AddEdge(quest.state, other_quest.state, cost);
                 }
             }
         }
@@ -442,8 +442,8 @@ private:
         // Remove states that would cause collisions with already-planned robots
         std::vector<RobotPose> states_to_remove;
         
-        for (const auto& vertex : graph.GetVertices()) {
-            RobotPose current_pose = vertex.GetState();
+        for (const auto& vertex : graph.vertices()) {
+            RobotPose current_pose = vertex.state;
             
             // Check collision with all previously planned robots at all times
             for (size_t other_robot = 0; other_robot < current_robot; ++other_robot) {
@@ -554,14 +554,14 @@ public:
 private:
     void UpdateWithRealTimeData() {
         // Update edge costs with current traffic conditions
-        for (const auto& vertex : transportation_network_.GetVertices()) {
-            TransportationNode current = vertex.GetState();
+        for (const auto& vertex : transportation_network_.vertices()) {
+            TransportationNode current = vertex.state;
             
-            for (const auto& edge : vertex.GetEdges()) {
-                TransportationNode next = edge.GetDst()->GetState();
+            for (const auto& edge : vertex.edges_to) {
+                TransportationNode next = edge.dst->state;
                 
                 // Get real-time cost based on transportation mode
-                TravelCost updated_cost = edge.GetCost();
+                TravelCost updated_cost = edge.cost;
                 
                 if (current.mode == TransportMode::DRIVING) {
                     // Update with traffic data
@@ -661,8 +661,8 @@ private:
         
         for (auto time = start_time; time < start_time + max_duration; time += time_resolution) {
             // Add all geographical points at this time
-            for (const auto& vertex : road_network_.GetVertices()) {
-                GeoPoint geo_point = vertex.GetState();
+            for (const auto& vertex : road_network_.vertices()) {
+                GeoPoint geo_point = vertex.state;
                 TimedGeoPoint timed_point{geo_point, time};
                 graph.AddVertex(timed_point);
             }
@@ -772,11 +772,11 @@ public:
 private:
     void UpdateNetworkState() {
         // Update edge costs based on current network conditions
-        for (const auto& vertex : network_topology_.GetVertices()) {
-            NetworkNode current = vertex.GetState();
+        for (const auto& vertex : network_topology_.vertices()) {
+            NetworkNode current = vertex.state;
             
-            for (const auto& edge : vertex.GetEdges()) {
-                NetworkNode next = edge.GetDst()->GetState();
+            for (const auto& edge : vertex.edges_to) {
+                NetworkNode next = edge.dst->state;
                 
                 // Measure current link properties
                 auto link_stats = monitor_.GetLinkStatistics(current.ip_address, next.ip_address);
@@ -801,21 +801,21 @@ private:
         Graph<NetworkNode, NetworkCost> constrained_graph;
         
         // Copy vertices
-        for (const auto& vertex : original_graph.GetVertices()) {
-            constrained_graph.AddVertex(vertex.GetState());
+        for (const auto& vertex : original_graph.vertices()) {
+            constrained_graph.AddVertex(vertex.state);
         }
         
         // Copy edges that meet QoS requirements
-        for (const auto& vertex : original_graph.GetVertices()) {
-            for (const auto& edge : vertex.GetEdges()) {
-                NetworkCost cost = edge.GetCost();
+        for (const auto& vertex : original_graph.vertices()) {
+            for (const auto& edge : vertex.edges_to) {
+                NetworkCost cost = edge.cost;
                 
                 if (cost.latency_ms <= qos.max_latency_ms &&
                     cost.bandwidth_utilization <= qos.max_utilization &&
                     cost.reliability_score >= qos.min_reliability) {
                     
-                    constrained_graph.AddEdge(vertex.GetState(), 
-                                            edge.GetDst()->GetState(), 
+                    constrained_graph.AddEdge(vertex.state, 
+                                            edge.dst->state, 
                                             cost);
                 }
             }
@@ -911,8 +911,8 @@ public:
         std::unordered_map<std::string, UserState> user_states;
         
         // Initialize all users as susceptible except seed
-        for (const auto& vertex : social_graph_.GetVertices()) {
-            SocialUser user = vertex.GetState();
+        for (const auto& vertex : social_graph_.vertices()) {
+            SocialUser user = vertex.state;
             user_states[user.user_id] = (user == seed_user) ? UserState::INFECTED : UserState::SUSCEPTIBLE;
         }
         
@@ -951,9 +951,9 @@ private:
             reachable.push_back(current_user);
             
             if (depth < max_depth) {
-                auto* vertex = social_graph_.GetVertexPtr(current_user);
-                for (const auto& edge : vertex->GetEdges()) {
-                    SocialUser neighbor = edge.GetDst()->GetState();
+                auto* vertex = social_graph_.GetVertex(current_user);
+                for (const auto& edge : vertex->edges_to) {
+                    SocialUser neighbor = edge.dst->state;
                     
                     if (visited.find(neighbor.user_id) == visited.end()) {
                         visited.insert(neighbor.user_id);

@@ -125,6 +125,20 @@ MUTANTS = [
          new="successor_info.SetFCost(h_cost);"),
     dict(id="b1", what="BFS: parent overwritten by later discoverers",
          file="search/bfs.hpp", old=BFS_VISIT_OLD, new=BFS_VISIT_NEW),
+    dict(id="b2", what="BFS: a vertex taken from the queue is not counted",
+         file="search/bfs.hpp",
+         old="            queue.pop();\n            context.IncrementNodesExpanded();\n",
+         new="            queue.pop();\n"),
+    dict(id="b3", what="BFS: the goal is not counted as expanded",
+         file="search/bfs.hpp",
+         old="                if (neighbor == goal_it) {\n"
+             "                    context.IncrementNodesExpanded();\n",
+         new="                if (neighbor == goal_it) {\n"),
+    dict(id="r3", what="context: path reconstruction follows a parent cycle "
+                       "without end",
+         file="search/search_context.hpp",
+         old="if (vertex_path.size() >= search_data_.size()) {",
+         new="if (false) {"),
     dict(id="f1", what="DFS: a new vertex waits behind the branch that reached it",
          file="search/dfs.hpp",
          old="stack.emplace_back(next, next->edges_to.begin());",
@@ -202,12 +216,31 @@ MUTANTS = [
          new=""),
     dict(id="t4", what="tree: an edge into the root does not move the root",
          file="impl/tree_impl.hpp",
-         old="if (tree_empty || &(*dst_vertex_it) == RootVertexPtr()) {",
+         old="if (tree_empty || dst_is_root) {",
          new="if (tree_empty) {"),
     dict(id="t5", what="tree: GetSubtreeSize leaves out the vertex itself",
          file="impl/tree_impl.hpp",
          old="  size_t size = 1; // Count the root of the subtree",
          new="  size_t size = 0; // Count the root of the subtree"),
+    dict(id="t6", what="tree: a second parent is accepted",
+         file="impl/tree_impl.hpp",
+         old="    if (!dst->vertices_from.empty()) {",
+         new="    if (false) {"),
+    dict(id="t7", what="tree: an edge that closes a cycle is accepted",
+         file="impl/tree_impl.hpp",
+         old="if (v == dst || ++steps > TreeType::vertex_map_.size()) {",
+         new="if (++steps > TreeType::vertex_map_.size()) {"),
+    dict(id="t8", what="tree: the root moves to the edge's source, not the top "
+                       "of its branch",
+         file="impl/tree_impl.hpp",
+         old="root_id_ = (src_top != nullptr) ? src_top->vertex_id\n"
+             "                                    : src_vertex_it->vertex_id;",
+         new="root_id_ = src_vertex_it->vertex_id;"),
+    dict(id="t9", what="tree: the batch form adds edges unchecked",
+         file="impl/tree_impl.hpp",
+         old="    AddEdge(std::get<0>(edge), std::get<1>(edge), std::get<2>(edge));",
+         new="    TreeType::AddEdge(std::get<0>(edge), std::get<1>(edge), "
+             "std::get<2>(edge));"),
 ]
 
 

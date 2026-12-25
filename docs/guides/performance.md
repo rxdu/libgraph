@@ -251,7 +251,7 @@ Avoid allocations during search:
 
 ```cpp
 // Reserve graph capacity before bulk inserts
-graph.ReserveVertices(expected_vertices);
+graph.reserve(expected_vertices);
 
 // Reserve context before search
 context.Reserve(graph.GetVertexCount());

@@ -225,7 +225,7 @@ public:
     
     size_t GetVertexNumber() const {
         std::shared_lock<std::shared_mutex> lock(mutex_);
-        return graph_.GetVertexNumber();
+        return graph_.GetVertexCount();
     }
     
     // Read-only access to internal graph (for complex operations)
@@ -338,7 +338,7 @@ public:
         game_world_.reserve(expected_world_size);
         
         // Pre-allocate search context memory
-        reusable_context_.PreAllocate(expected_world_size);
+        reusable_context_.Reserve(expected_world_size);
     }
     
     std::vector<GameState> FindPath(const GameState& start, const GameState& goal) {
@@ -370,7 +370,7 @@ public:
     ContextPool(size_t pool_size, size_t estimated_graph_size) {
         for (size_t i = 0; i < pool_size; ++i) {
             auto context = std::make_unique<SearchContext<State>>();
-            context->PreAllocate(estimated_graph_size);
+            context->Reserve(estimated_graph_size);
             
             available_.push(context.get());
             contexts_.push_back(std::move(context));
@@ -572,10 +572,10 @@ std::vector<State> SafeSearch(const Graph<State>& graph,
                              const State& goal) {
     try {
         // Validate inputs
-        if (!graph.GetVertexPtr(start)) {
+        if (!graph.GetVertex(start)) {
             throw PathfindingException("Start vertex not found in graph");
         }
-        if (!graph.GetVertexPtr(goal)) {
+        if (!graph.GetVertex(goal)) {
             throw PathfindingException("Goal vertex not found in graph");
         }
         
@@ -899,9 +899,9 @@ auto result = SearchAlgorithm<...>::SearchWithLimits(graph, context, start, goal
 auto limits = SearchLimits::Timeout(50);  // 50ms max
 auto result = SearchAlgorithm<...>::SearchWithLimits(graph, context, start, goal, strategy, limits);
 
-// Check if search was truncated
-if (result.truncated) {
-    std::cout << "Search stopped early after " << result.nodes_expanded << " expansions\n";
+// A search that reaches a limit before the goal reports no path
+if (!result.found) {
+    std::cout << "No path within the limits after " << result.nodes_expanded << " expansions\n";
 }
 ```
 

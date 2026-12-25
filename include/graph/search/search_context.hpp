@@ -389,7 +389,9 @@ public:
   };
 
 private:
-  /// Map from vertex ID to search information - optimized for reuse
+  /// Map from vertex ID to search information. Entries are kept across
+  /// Reset(), so a reused context allocates no map nodes for vertices it has
+  /// seen before.
   std::unordered_map<VertexId, SearchVertexInfo> search_data_;
 
   /// Context-level attributes for algorithm-specific state (e.g., DFS timestamp counter)
@@ -589,9 +591,9 @@ public:
   /**
    * @brief Reset all search information to initial state
    *
-   * This keeps the allocated memory but resets values,
-   * which can be more efficient for repeated searches.
-   * This is the key optimization for 36% improvement shown in benchmarks.
+   * This keeps the allocated memory but resets values. Its cost grows with
+   * the number of vertices the context has ever held, not with the size of
+   * the last search.
    * For complete clearing that removes all entries, use Clear() instead.
    */
   void Reset() {
@@ -609,7 +611,9 @@ public:
     // Reset multi-goal flag
     is_multi_goal_search_ = false;
     // Keep allocated memory in the map for next search
-    // This avoids reallocating hash table buckets
+    // This avoids reallocating hash table buckets. The loop above visits
+    // every vertex this context has ever held, also those the last search
+    // did not touch.
   }
 
   /**
@@ -866,6 +870,8 @@ public:
    * @param graph Pointer to the graph
    * @param goal_id ID of the goal vertex
    * @return Vector of states representing the path from start to goal
+   * @throws ElementNotFoundError if the context holds nothing for goal_id
+   * @throws DataCorruptionError if the parent links form a cycle
    */
   template<typename PathState = State>
   std::vector<PathState> ReconstructPath(const GraphType* graph, VertexId goal_id) const {
@@ -904,6 +910,14 @@ public:
     VertexId termination_id = HasStartVertex() ? start_vertex_id_ : -1;
 
     while (current_id != -1) {
+      // A path visits a vertex once, so it is no longer than the number of
+      // vertices this context holds. A longer walk is going round a cycle.
+      if (vertex_path.size() >= search_data_.size()) {
+        throw DataCorruptionError(
+            "parent cycle",
+            "the parent links from vertex " + std::to_string(goal_id) +
+                " do not lead back to a start vertex");
+      }
       vertex_path.push_back(current_id);
 
       // Stop if we've reached the start vertex (explicit termination)

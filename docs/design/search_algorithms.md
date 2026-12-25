@@ -141,7 +141,7 @@ while (!open_list.Empty()) {
 }
 ```
 
-Each vertex is expanded once, so `nodes_expanded` and `SearchLimits::max_expansions` count vertices.
+Each vertex is expanded once, so `nodes_expanded` and `SearchLimits::max_expansions` count vertices. `BFS` counts each vertex it takes from its queue and `DFS` each vertex it reaches; both count the goal. `SearchContext::GetNodesExpanded()` returns the count.
 
 ## A* Algorithm
 
@@ -357,9 +357,9 @@ std::vector<State> FindVerticesAtDistance(const Graph<State>& graph,
         }
         
         if (current_distance < distance) {
-            auto* vertex = graph.GetVertexPtr(current_state);
-            for (const auto& edge : vertex->GetEdges()) {
-                State neighbor = edge.GetDst()->GetState();
+            auto* vertex = graph.GetVertex(current_state);
+            for (const auto& edge : vertex->edges_to) {
+                State neighbor = edge.dst->state;
                 int64_t neighbor_id = indexer(neighbor);
                 
                 if (visited.find(neighbor_id) == visited.end()) {
@@ -393,9 +393,9 @@ std::unordered_map<int64_t, State> FindNearestFacilities(
         auto [current_state, facility] = queue.front();
         queue.pop();
         
-        auto* vertex = graph.GetVertexPtr(current_state);
-        for (const auto& edge : vertex->GetEdges()) {
-            State neighbor = edge.GetDst()->GetState();
+        auto* vertex = graph.GetVertex(current_state);
+        for (const auto& edge : vertex->edges_to) {
+            State neighbor = edge.dst->state;
             int64_t neighbor_id = indexer(neighbor);
             
             if (nearest_facility.find(neighbor_id) == nearest_facility.end()) {
@@ -477,9 +477,9 @@ std::vector<State> TopologicalSort(const Graph<State>& graph) {
         visited.insert(state_id);
         recursion_stack.insert(state_id);
         
-        auto* vertex = graph.GetVertexPtr(state);
-        for (const auto& edge : vertex->GetEdges()) {
-            if (!dfs_visit(edge.GetDst()->GetState())) {
+        auto* vertex = graph.GetVertex(state);
+        for (const auto& edge : vertex->edges_to) {
+            if (!dfs_visit(edge.dst->state)) {
                 return false;  // Cycle found in subtree
             }
         }
@@ -490,9 +490,9 @@ std::vector<State> TopologicalSort(const Graph<State>& graph) {
     };
     
     // Visit all vertices
-    for (const auto& vertex : graph.GetVertices()) {
-        if (visited.find(indexer(vertex.GetState())) == visited.end()) {
-            if (!dfs_visit(vertex.GetState())) {
+    for (const auto& vertex : graph.vertices()) {
+        if (visited.find(indexer(vertex.state)) == visited.end()) {
+            if (!dfs_visit(vertex.state)) {
                 throw std::runtime_error("Graph contains cycle - topological sort impossible");
             }
         }
@@ -524,8 +524,8 @@ public:
         components_.clear();
         index_counter_ = 0;
         
-        for (const auto& vertex : graph.GetVertices()) {
-            State state = vertex.GetState();
+        for (const auto& vertex : graph.vertices()) {
+            State state = vertex.state;
             int64_t state_id = indexer_(state);
             
             if (vertex_info_[state_id].index == SIZE_MAX) {
@@ -545,9 +545,9 @@ private:
         stack_.push(state);
         info.on_stack = true;
         
-        auto* vertex = graph.GetVertexPtr(state);
-        for (const auto& edge : vertex->GetEdges()) {
-            State neighbor = edge.GetDst()->GetState();
+        auto* vertex = graph.GetVertex(state);
+        for (const auto& edge : vertex->edges_to) {
+            State neighbor = edge.dst->state;
             int64_t neighbor_id = indexer_(neighbor);
             VertexInfo& neighbor_info = vertex_info_[neighbor_id];
             
@@ -738,7 +738,7 @@ private:
     
 public:
     OptimizedPathfinder(size_t estimated_graph_size) {
-        reusable_context_.PreAllocate(estimated_graph_size);
+        reusable_context_.Reserve(estimated_graph_size);
     }
     
     std::vector<Location> FindPath(const Graph<Location>& graph,
@@ -778,7 +778,7 @@ public:
                                      const State& goal) {
         
         // Analyze graph properties
-        size_t vertex_count = graph.GetVertexNumber();
+        size_t vertex_count = graph.GetVertexCount();
         double edge_density = CalculateEdgeDensity(graph);
         bool has_negative_weights = HasNegativeWeights(graph);
         
@@ -818,138 +818,113 @@ public:
 
 ## Advanced Usage Patterns
 
-### Early Termination
+### Nearest State That Satisfies a Predicate
+
+To find the closest state of a kind, such as the nearest hospital, collect the states that qualify and pass them to `Dijkstra::SearchMultiGoal`. One search stops at the nearest of them.
 
 ```cpp
-template<typename State, typename Predicate>
-std::vector<State> SearchWithEarlyTermination(const Graph<State>& graph,
-                                            const State& start,
-                                            Predicate goal_predicate) {
-    SearchContext<State> context;
-    DynamicPriorityQueue<State, double> queue;
-    std::unordered_map<int64_t, State> predecessors;
-    std::unordered_set<int64_t> visited;
-    DefaultIndexer<State> indexer;
-    
-    queue.Push(start, 0.0);
-    context.distances[indexer(start)] = 0.0;
-    
-    while (!queue.Empty()) {
-        State current = queue.Pop();
-        int64_t current_id = indexer(current);
-        
-        if (visited.find(current_id) != visited.end()) continue;
-        visited.insert(current_id);
-        
-        // Early termination check
-        if (goal_predicate(current)) {
-            return ReconstructPath(predecessors, start, current);
-        }
-        
-        auto* vertex = graph.GetVertexPtr(current);
-        for (const auto& edge : vertex->GetEdges()) {
-            State neighbor = edge.GetDst()->GetState();
-            int64_t neighbor_id = indexer(neighbor);
-            
-            if (visited.find(neighbor_id) != visited.end()) continue;
-            
-            double new_distance = context.distances[current_id] + edge.GetCost();
-            
-            if (context.distances.find(neighbor_id) == context.distances.end() ||
-                new_distance < context.distances[neighbor_id]) {
-                
-                context.distances[neighbor_id] = new_distance;
-                predecessors[neighbor_id] = current;
-                queue.UpdatePriority(neighbor, new_distance);
-            }
-        }
+#include <vector>
+
+#include "graph/graph.hpp"
+#include "graph/search/dijkstra.hpp"
+
+using namespace xmotion;
+
+template <typename State, typename Predicate>
+MultiGoalResult<State, double> SearchNearestMatching(
+    const Graph<State, double>& graph, const State& start, Predicate matches) {
+    std::vector<State> goals;
+    for (const auto& vertex : graph.vertices()) {
+        if (matches(vertex.state)) goals.push_back(vertex.state);
     }
-    
-    return {};  // No goal found
+
+    SearchContext<State, double, DefaultIndexer<State>> context;
+    return Dijkstra::SearchMultiGoal(&graph, context, start, goals);
 }
 
 // Usage example
-auto path = SearchWithEarlyTermination(graph, start, [](const Location& loc) {
-    return loc.type == LocationType::HOSPITAL;  // Find any hospital
-});
+enum class LocationType { HOME, HOSPITAL };
+
+struct Location {
+    int64_t id;
+    LocationType type;
+};
+
+MultiGoalResult<Location, double> NearestHospital(
+    const Graph<Location, double>& graph, const Location& start) {
+    return SearchNearestMatching(graph, start, [](const Location& loc) {
+        return loc.type == LocationType::HOSPITAL;
+    });
+}
 ```
+
+`result.found` says whether any matching state can be reached. `result.path` runs from the start to it, and `result.total_cost` is its cost.
 
 ### Path Post-processing
 
 ```cpp
-template<typename State>
+#include <stdexcept>
+#include <vector>
+
+#include "graph/graph.hpp"
+
+using namespace xmotion;
+
+template <typename State>
 class PathOptimizer {
 public:
-    // Smooth path by removing unnecessary waypoints
-    static std::vector<State> SmoothPath(const Graph<State>& graph,
-                                       const std::vector<State>& original_path) {
+    // Remove waypoints that a direct edge makes unnecessary
+    static std::vector<State> SmoothPath(const Graph<State, double>& graph,
+                                         const std::vector<State>& original_path) {
         if (original_path.size() <= 2) return original_path;
-        
+
         std::vector<State> smoothed_path;
         smoothed_path.push_back(original_path.front());
-        
+
         size_t current = 0;
         while (current < original_path.size() - 1) {
             size_t farthest = current + 1;
-            
-            // Find the farthest reachable waypoint
+
+            // Find the farthest waypoint a single edge reaches
             for (size_t test = current + 2; test < original_path.size(); ++test) {
-                if (HasDirectPath(graph, original_path[current], original_path[test])) {
+                if (graph.HasEdge(original_path[current], original_path[test])) {
                     farthest = test;
-                } else {
-                    break;  // Can't reach further
                 }
             }
-            
+
             smoothed_path.push_back(original_path[farthest]);
             current = farthest;
         }
-        
+
         return smoothed_path;
     }
-    
-    // Validate path integrity
-    static bool ValidatePath(const Graph<State>& graph,
-                           const std::vector<State>& path) {
-        if (path.empty()) return true;
-        
-        for (size_t i = 0; i < path.size() - 1; ++i) {
+
+    // Check that every step of the path is an edge of the graph
+    static bool ValidatePath(const Graph<State, double>& graph,
+                             const std::vector<State>& path) {
+        for (size_t i = 0; i + 1 < path.size(); ++i) {
             if (!graph.HasEdge(path[i], path[i + 1])) {
                 return false;  // Gap in path
             }
         }
-        
         return true;
     }
-    
-    // Calculate total path cost
-    template<typename Transition>
-    static Transition CalculatePathCost(const Graph<State, Transition>& graph,
-                                      const std::vector<State>& path) {
-        if (path.empty()) return Transition{};
-        
-        Transition total_cost{};
-        
-        for (size_t i = 0; i < path.size() - 1; ++i) {
-            auto* vertex = graph.GetVertexPtr(path[i]);
-            bool found = false;
-            
-            for (const auto& edge : vertex->GetEdges()) {
-                if (edge.GetDst()->GetState() == path[i + 1]) {
-                    total_cost += edge.GetCost();
-                    found = true;
-                    break;
-                }
-            }
-            
-            if (!found) {
+
+    // Sum the edge costs along the path
+    static double CalculatePathCost(const Graph<State, double>& graph,
+                                    const std::vector<State>& path) {
+        double total_cost = 0.0;
+        for (size_t i = 0; i + 1 < path.size(); ++i) {
+            if (!graph.HasEdge(path[i], path[i + 1])) {
                 throw std::runtime_error("Invalid path - missing edge");
             }
+            total_cost += graph.GetEdgeWeight(path[i], path[i + 1]);
         }
-        
         return total_cost;
     }
 };
 ```
+
+`SmoothPath` lowers the number of waypoints. The smoothed path can cost more than the original, because a direct edge can cost more than the steps it replaces.
 
 This comprehensive guide provides the foundation for effectively using all search algorithms in libgraph, from basic pathfinding to advanced optimization techniques.
