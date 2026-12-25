@@ -64,7 +64,7 @@ target_link_libraries(utests PRIVATE gtest gmock gtest_main graph)
 # purpose and are not held to it.
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     set_source_files_properties(unit_test/header_warnings_test.cpp
-        PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-Werror")
+        PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-Wmismatched-tags;-Werror")
 endif()
 # tests/support holds reference implementations shared by the tests
 target_include_directories(utests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
