@@ -525,7 +525,7 @@ private:
     static Path<State> ReconstructPath(
         const GraphType* graph,
         const SearchContextType& context,
-        int64_t start_id,
+        int64_t /*start_id*/,
         int64_t goal_id) {
         
         try {

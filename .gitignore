@@ -60,3 +60,6 @@ tags
 # CLion
 .idea
 /cmake-build-debug/
+
+# Git worktrees for local checks
+/.worktree/

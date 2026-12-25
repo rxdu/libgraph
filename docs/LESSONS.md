@@ -31,3 +31,8 @@ Operational lessons from work on this repository. A lesson that a rule, a check 
 - **Pattern:** Six docs called ten members that no header defines, 70 times in all, and `docs/design/architecture.md` described classes that do not exist. No test or build step reads the docs, so nothing reported it.
 - **Correction:** Compile each block that is written or changed against `include/`, and run it where it prints a result. `TODO.md` holds the item that would make this a test target.
 - **Context:** Every markdown file with a `cpp` block.
+
+### A worktree folder is ignored before `git add -A` is used
+- **Pattern:** `git add -A` staged `.worktree/red`, a checkout made for a failing run, as an embedded repository.
+- **Correction:** `.gitignore` now lists `/.worktree/`.
+- **Context:** Any commit made while a worktree exists.

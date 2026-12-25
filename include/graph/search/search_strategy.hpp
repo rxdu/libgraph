@@ -111,7 +111,7 @@ public:
 
 protected:
     // Default implementations for optional methods
-    void ProcessVertexImpl(SearchInfo& info, vertex_iterator vertex) const {
+    void ProcessVertexImpl(SearchInfo& /*info*/, vertex_iterator /*vertex*/) const {
         // Default: no special processing
     }
     
