@@ -15,7 +15,6 @@ Found while reviewing the test suite after issue #25. [ADR 0003](docs/adr/0003-t
 
 - [ ] **`DfsStrategy` and `BfsStrategy` have no user in the library.** `DFS` and `BFS` run their own loops (`include/graph/search/dfs.hpp`, `bfs.hpp`); verified by reading both headers on 2026-12-25. Both strategies are public, so removing them is an API break for the next major release. [ADR 0004](docs/adr/0004-dfs-runs-on-its-own-stack.md) says why `DfsStrategy` was kept.
 - [ ] **A `Tree` changed through a `Graph` reference is not checked.** `Tree` derives publicly from `Graph`, whose member functions are not virtual, so `static_cast<Graph<...>&>(tree).AddEdge(...)` adds any edge (`include/graph/tree.hpp`, "Tree Invariants"). Known from the language rules; not probed. Closing it needs private inheritance or virtual functions, either of which is an API break.
-- [ ] **The headers are built with Clang by no check.** `tests/unit_test/header_warnings_test.cpp` holds them warning-free under g++ only; CI has no Clang job and this machine has no Clang (checked 2026-12-25).
 
 ## Planned Features
 

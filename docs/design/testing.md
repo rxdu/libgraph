@@ -16,7 +16,7 @@ Each layer has one kind of oracle. A test with no oracle from this table is not 
 | Reference-checked | other cost types, a caller's comparator, pointer states, undirected edges, an edited graph | the same reference | `search_variants_test.cpp` |
 | Regression | one fixed case per reported defect | a hand-computed answer | `search_optimality_test.cpp` |
 | Contract | documented preconditions and error paths | the documented outcome | the other files, which `tests/CMakeLists.txt` lists by subject |
-| Warnings | every public entry point, called once | the compiler: the file builds with `-Wall -Wextra -Werror` | `header_warnings_test.cpp` |
+| Warnings | every public entry point, called once | the compiler: the file builds with `-Wall -Wextra -Wmismatched-tags -Werror`, under g++ and under Clang | `header_warnings_test.cpp` |
 | Smoke | the programs in `tests/devel_test/`, except `test_unified_benchmarks`, which measures time | none: each must run to its end | CTest runs them as `devel_*` |
 | Concurrency | concurrent searches on one graph | ThreadSanitizer, and the counts each test expects | `thread_safety_test.cpp`, `threadsafe_search_test.cpp`, `concurrent_stress_test.cpp` |
 
@@ -48,7 +48,7 @@ Run each command from the repository root. `tests/googletest` is a submodule; `g
 | ASan and UBSan | `cmake -S . -B build -DBUILD_TESTING=ON -DENABLE_ASAN=ON -DENABLE_UBSAN=ON -DCMAKE_BUILD_TYPE=Debug` | `ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1 ./build/bin/utests` |
 | TSan | `cmake -S . -B build -DBUILD_TESTING=ON -DENABLE_TSAN=ON -DCMAKE_BUILD_TYPE=Debug` | `TSAN_OPTIONS=halt_on_error=1:second_deadlock_stack=1 ./build/bin/utests` |
 
-Build with `cmake --build build` after each configure. `.github/workflows/ci.yml` runs all four on every push.
+Build with `cmake --build build` after each configure. `.github/workflows/ci.yml` runs all four on every push. Its `test-clang` job also builds the default configuration with Clang and runs `ctest`.
 
 On some hosts a ThreadSanitizer binary stops with a segmentation fault before any test runs. Building and running under `setarch "$(uname -m)" -R`, which turns address-space randomisation off, avoids it. Observed on Ubuntu with Linux 6.8.
 
