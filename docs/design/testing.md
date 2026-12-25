@@ -16,6 +16,7 @@ Each layer has one kind of oracle. A test with no oracle from this table is not 
 | Reference-checked | other cost types, a caller's comparator, pointer states, undirected edges, an edited graph | the same reference | `search_variants_test.cpp` |
 | Regression | one fixed case per reported defect | a hand-computed answer | `search_optimality_test.cpp` |
 | Contract | documented preconditions and error paths | the documented outcome | the other files, which `tests/CMakeLists.txt` lists by subject |
+| Warnings | every public entry point, called once | the compiler: the file builds with `-Wall -Wextra -Werror` | `header_warnings_test.cpp` |
 | Concurrency | concurrent searches on one graph | ThreadSanitizer, and the counts each test expects | `thread_safety_test.cpp`, `threadsafe_search_test.cpp`, `concurrent_stress_test.cpp` |
 
 The references live in `tests/support/reference_graph.hpp`. They include no library header.
