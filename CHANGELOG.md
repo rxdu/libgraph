@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The docs promised an optimal A\* path for any admissible heuristic.** A\* expands each vertex once and needs a consistent heuristic. The docs now say so; the search is unchanged. See [ADR 0002](docs/adr/0002-astar-requires-a-consistent-heuristic.md).
 
 ### Changed
+- **The docs no longer call functions that do not exist.** `GetVertexPtr`, `GetEdges`, `GetDst`, `GetCost`, `GetState`, `GetVertices`, `PreAllocate`, `GetVertexNumber`, `ReserveVertices` and `PathResult::truncated` appeared in examples and are replaced with the real members. `docs/design/architecture.md` is rewritten from the headers. The README's links to the docs point at files that exist.
 - **A `Tree` no longer offers `AddVertices` and `AddVertexWithResult`**, as it never offered `AddVertex`. A vertex added without an edge had no parent and no path from the root. `AddRoot` adds the first vertex and `AddEdge` every other one.
 - `Tree`'s header now says what the class enforces: at most one parent per vertex, no cycles, and a root without a parent. It no longer claims that every vertex stays reachable from the root, or that `RemoveVertex` removes a subtree. `RemoveVertex` and `RemoveEdge` detach what was below; `IsConnected()` reports it.
 - `DFS` leaves no costs in the `SearchContext` and no `dfs_timestamp_counter` attribute. It works with every cost type, including one that has no ordering.

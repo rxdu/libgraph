@@ -1,561 +1,304 @@
 # Architecture Overview
 
-This document provides an in-depth look at the libgraph library architecture, design patterns, and implementation details for contributors and advanced users.
+This document describes how libgraph is built: its template parameters, its data structures, its search framework and the points where a caller extends it. It is for contributors and for users who need more than the [API reference](api.md).
+
+Every code block on this page compiles against the headers under `include/graph/`.
 
 ## Table of Contents
 
-- [Design Philosophy](#design-philosophy)
-- [Template System Architecture](#template-system-architecture)
+- [Design Principles](#design-principles)
+- [Template Parameters](#template-parameters)
 - [Core Components](#core-components)
 - [Memory Management](#memory-management)
 - [Search Framework](#search-framework)
-- [Thread Safety Design](#thread-safety-design)
-- [Performance Characteristics](#performance-characteristics)
-cd - [Design Patterns](#design-patterns)
+- [Thread Safety](#thread-safety)
+- [Complexity](#complexity)
 - [Extension Points](#extension-points)
 
-## Design Philosophy
+## Design Principles
 
-libgraph is built on several core principles:
+- **Header-only.** A user adds `include/` to the include path. There is nothing to link.
+- **C++11.** The project builds with `CMAKE_CXX_STANDARD 11`.
+- **Templates, not virtual functions.** The state type, the cost type and the search strategy are template parameters, so calls between them are resolved at compile time.
+- **Search state lives outside the graph.** A search writes only to a `SearchContext`, so several searches can read one graph at once.
 
-### Header-Only Design
-- **Zero compilation overhead** for users
-- **Template specialization** resolved at compile time
-- **Easy integration** - just include headers
-- **No ABI compatibility issues** across different compilers/versions
-
-### Generic Programming
-- **Compile-time polymorphism** using templates
-- **Type safety** with static assertions and SFINAE
-- **Zero-cost abstractions** - no runtime overhead
-- **Customizable behavior** through template parameters and traits
-
-### Modern C++ Practices
-- **RAII memory management** with smart pointers
-- **Exception safety** with strong guarantees
-- **Move semantics** for performance
-- **STL compatibility** with standard algorithms and containers
-
-## Template System Architecture
-
-### Primary Template Parameters
+## Template Parameters
 
 ```cpp
-template<typename State, typename Transition = double, typename StateIndexer = DefaultIndexer<State>>
+template <typename State, typename Transition = double,
+          typename StateIndexer = DefaultIndexer<State>>
 class Graph;
 ```
 
-#### State Template Parameter
-The `State` type represents vertex data and must satisfy:
+`Tree`, `SearchContext` and the search classes take the same three parameters.
+
+### State
+
+`State` is the data a vertex holds. The graph stores a copy of it. A state can be a value, a raw pointer or a `std::shared_ptr`.
+
+### StateIndexer
+
+The indexer maps a state to an `int64_t` that identifies its vertex. Two states with the same index are the same vertex.
+
+`DefaultIndexer` (`include/graph/impl/default_indexer.hpp`) works for a state that has a member `id`, a member `id_` or a member function `GetId()`, and for a pointer or `std::shared_ptr` to such a state. Any other state needs its own indexer:
 
 ```cpp
-// Option 1: Has public id field
-struct MyState {
-    int64_t id;  // Used by DefaultIndexer
+#include <cstdint>
+
+#include "graph/graph.hpp"
+
+using namespace xmotion;
+
+struct Cell {
+    int row;
+    int col;
 };
 
-// Option 2: Has GetId() method
-struct MyState {
-    int64_t GetId() const { return unique_id; }
-};
-
-// Option 3: Custom indexer
-struct CustomIndexer {
-    int64_t operator()(const MyState& state) const {
-        return state.custom_field;
+struct CellIndexer {
+    int64_t operator()(const Cell& cell) const {
+        return static_cast<int64_t>(cell.row) * 1000 + cell.col;
     }
 };
+
+using CellGraph = Graph<Cell, double, CellIndexer>;
 ```
 
-#### Transition Template Parameter
-The `Transition` type represents edge weights/costs and must support:
+### Transition
 
-```cpp
-// Required operations for search algorithms
-bool operator<(const Transition& other) const;
-bool operator>(const Transition& other) const; 
-Transition operator+(const Transition& other) const;
+`Transition` is the cost an edge holds. What it must support depends on the search:
 
-// Required for initialization
-template<> struct CostTraits<MyTransition> {
-    static MyTransition infinity() { /* return max value */ }
-};
-```
+| Search | Requirements on `Transition` |
+|---|---|
+| `Dijkstra`, `AStar` | `operator+`, an ordering, and `CostTraits<Transition>::infinity()` |
+| `BFS`, `DFS` | none: neither reads an edge cost |
 
-#### StateIndexer Template Parameter
-Generates unique int64_t IDs for states:
+The ordering is `operator<` by default. A caller can pass another comparator to the strategy; see [Custom search strategy](#custom-search-strategy).
 
-```cpp
-struct StateIndexer {
-    int64_t operator()(const State& state) const {
-        // Generate unique ID from state
-    }
-};
-```
-
-### Template Specialization Strategy
-
-The library uses partial specialization and SFINAE for customization:
-
-```cpp
-// Automatic detection of indexing method
-template<typename T>
-auto GetStateId(const T& state) -> decltype(state.id) {
-    return state.id;
-}
-
-template<typename T>
-auto GetStateId(const T& state) -> decltype(state.GetId()) {
-    return state.GetId();
-}
-
-template<typename T>
-auto GetStateId(const T& state) -> decltype(state.id_) {
-    return state.id_;
-}
-```
+`CostTraits` (`include/graph/search/search_context.hpp`) gives the cost that stands for "not reached yet". Its primary template covers arithmetic types with `std::numeric_limits<T>::max()`. Any other cost type needs a specialization; see [Custom cost type](#custom-cost-type).
 
 ## Core Components
 
-### Graph Container
+### Graph
+
+`Graph` (`include/graph/graph.hpp`) is an adjacency list. It owns its vertices in one map:
 
 ```cpp
-class Graph {
-private:
-    std::unordered_map<int64_t, std::unique_ptr<Vertex<State, Transition>>> vertices_;
-    StateIndexer state_indexer_;
-    
-public:
-    // Vertex management
-    void AddVertex(const State& state);
-    bool RemoveVertex(const State& state);
-    Vertex<State, Transition>* GetVertexPtr(const State& state);
-    
-    // Edge management  
-    void AddEdge(const State& from, const State& to, const Transition& cost);
-    bool RemoveEdge(const State& from, const State& to);
-};
+using VertexMapType = std::unordered_map<int64_t, std::unique_ptr<Vertex>>;
 ```
 
-#### Design Rationale
-- **Hash map for vertices**: O(1) average access time vs O(log n) for ordered containers
-- **Unique pointers**: Automatic memory management, exception safety
-- **StateIndexer composition**: Flexible ID generation strategy
+The key is the state's index. A vertex is found, added or removed through this map, and `vertex_iterator` wraps the map's iterator.
 
-### Vertex Structure
+### Vertex
 
-```cpp
-template<typename State, typename Transition>
-class Vertex {
-    State state_;                              // User data
-    std::list<Edge<State, Transition>> edges_; // Outgoing edges
-    int64_t id_;                               // Unique identifier
-    
-public:
-    using EdgeIterator = typename std::list<Edge<State, Transition>>::iterator;
-    using ConstEdgeIterator = typename std::list<Edge<State, Transition>>::const_iterator;
-};
-```
+`Vertex` (`include/graph/vertex.hpp`) is a struct with public members:
 
-#### Edge List Implementation
-- **Linked list vs vector**: O(1) insertion/deletion vs O(n) for vectors
-- **Iterator stability**: Iterators remain valid during modifications
-- **Memory efficiency**: No wasted capacity like vectors
+| Member | Type | Meaning |
+|---|---|---|
+| `state` | `State` | the caller's data |
+| `vertex_id` | `const int64_t` | the state's index |
+| `edges_to` | `std::list<Edge>` | outgoing edges, in the order they were added |
+| `vertices_from` | `std::list<Vertex*>` | the vertices that have an edge to this one |
 
-### Edge Structure
+A vertex cannot be copied or moved.
 
-```cpp
-template<typename State, typename Transition>
-class Edge {
-    Vertex<State, Transition>* dst_;  // Destination vertex pointer
-    Transition cost_;                 // Edge weight/cost
-    int64_t id_;                      // Unique edge identifier
-    
-public:
-    const Transition& GetCost() const { return cost_; }
-    Vertex<State, Transition>* GetDst() const { return dst_; }
-};
-```
+### Edge
+
+`Edge` (`include/graph/edge.hpp`) is a struct with public members:
+
+| Member | Type | Meaning |
+|---|---|---|
+| `src` | `Vertex*` | source vertex |
+| `dst` | `Vertex*` | destination vertex |
+| `cost` | `Transition` | the cost of the edge |
+
+An undirected edge is two edges, one in each direction.
+
+### Tree
+
+`Tree` (`include/graph/tree.hpp`) derives from `Graph` and keeps track of a root. Its header states which structural invariants it enforces.
 
 ## Memory Management
 
-### RAII Principles
-
-The library follows strict RAII (Resource Acquisition Is Initialization) principles:
-
-```cpp
-class Graph {
-private:
-    // Automatic cleanup through smart pointers
-    std::unordered_map<int64_t, std::unique_ptr<Vertex<State, Transition>>> vertices_;
-    
-public:
-    // Exception-safe vertex addition
-    void AddVertex(const State& state) {
-        auto vertex = std::make_unique<Vertex<State, Transition>>(state, state_indexer_(state));
-        
-        // Strong exception safety: either succeeds completely or has no effect
-        auto result = vertices_.emplace(vertex->GetId(), std::move(vertex));
-        if (!result.second) {
-            throw std::invalid_argument("Vertex with this ID already exists");
-        }
-    }
-};
-```
-
-### Memory Layout Optimization
-
-```cpp
-// Vertex memory layout optimized for cache efficiency
-class Vertex {
-    State state_;        // Hot data: accessed frequently during searches
-    int64_t id_;        // Hot data: used for indexing
-    std::list<Edge> edges_; // Cold data: only accessed when exploring edges
-};
-```
-
-### Smart Pointer Usage
-
-```cpp
-// Graph owns vertices exclusively
-std::unique_ptr<Vertex<State, Transition>> vertex_ptr;
-
-// Edges hold raw pointers to vertices (non-owning references)
-class Edge {
-    Vertex<State, Transition>* dst_;  // Raw pointer - graph manages lifetime
-};
-```
+- The graph owns each vertex through a `std::unique_ptr` in the vertex map. Removing a vertex or destroying the graph frees it.
+- A vertex owns its outgoing edges by value, in `edges_to`.
+- An edge and a `vertices_from` entry hold raw `Vertex*` that own nothing. A `Vertex*` stays valid when the map rehashes, because the map holds the pointer and the vertex itself does not move. A `vertex_iterator` does not stay valid across a rehash.
+- Removing a vertex removes the edges into it from its neighbours' `edges_to`, and removes it from the `vertices_from` of the vertices it pointed at.
+- Copying a graph copies every vertex and edge. The copy shares nothing with the original.
 
 ## Search Framework
 
-### Unified Algorithm Interface
+All four searches keep their working state in a `SearchContext` and return a `Path<State>`, which is a `std::vector<State>`.
 
-All search algorithms implement a common interface using CRTP (Curiously Recurring Template Pattern):
+| Class | Runs on | Header |
+|---|---|---|
+| `Dijkstra` | `SearchAlgorithm` with `DijkstraStrategy` | `search/dijkstra.hpp` |
+| `AStar` | `SearchAlgorithm` with `AStarStrategy` | `search/astar.hpp` |
+| `BFS` | its own loop on a `std::queue` | `search/bfs.hpp` |
+| `DFS` | its own loop on a stack | `search/dfs.hpp` |
 
-```cpp
-template<typename Derived>
-class SearchAlgorithmBase {
-public:
-    template<typename Graph, typename State>
-    static std::vector<State> Search(const Graph& graph, 
-                                   const State& start, 
-                                   const State& goal) {
-        return static_cast<Derived*>(nullptr)->SearchImpl(graph, start, goal);
-    }
-};
+[Search Algorithms](search_algorithms.md) says when to use each one and what each guarantees.
 
-class Dijkstra : public SearchAlgorithmBase<Dijkstra> {
-public:
-    template<typename Graph, typename State>
-    std::vector<State> SearchImpl(const Graph& graph, 
-                                const State& start, 
-                                const State& goal) {
-        // Dijkstra-specific implementation
-    }
-};
-```
+### SearchAlgorithm and SearchStrategy
 
-### Search Context Architecture
+`SearchAlgorithm<Strategy, State, Transition, StateIndexer>` (`search/search_algorithm.hpp`) holds the loop that Dijkstra and A* share: take the vertex with the smallest priority from the open list, stop if it is the goal, otherwise relax its successors. It expands each vertex at most once.
 
-```cpp
-template<typename State, typename Transition = double>
-class SearchContext {
-private:
-    // Search state storage
-    std::unordered_map<int64_t, double> distances_;
-    std::unordered_map<int64_t, int64_t> predecessors_;
-    DynamicPriorityQueue<State, Transition> priority_queue_;
-    
-public:
-    // Thread-safe state management
-    void Reset() { /* Clear all state for reuse */ }
-    void PreAllocate(size_t estimated_vertices) { /* Reserve memory */ }
-};
-```
+The strategy supplies the parts that differ. `SearchStrategy` (`search/search_strategy.hpp`) is a CRTP base class: it forwards each call to a member function of the derived strategy, so the loop calls the strategy without a virtual call.
 
-#### Thread Safety Strategy
-- **External search context**: Each thread maintains separate search state
-- **Immutable graph during search**: Graph is not modified during read-only operations
-- **No shared mutable state**: Eliminates need for synchronization primitives
+| The loop calls | The derived strategy implements | Purpose |
+|---|---|---|
+| `GetPriority` | `GetPriorityImpl` | the priority of a vertex in the open list |
+| `InitializeVertex` | `InitializeVertexImpl` | set the costs of the start vertex |
+| `RelaxVertex` | `RelaxVertexImpl` | update a successor's costs; return whether they improved |
+| `ProcessVertex` | `ProcessVertexImpl` (optional) | a hook run when a vertex is expanded |
+| `IsGoalReached` | `IsGoalReachedImpl` (optional) | the stop condition; the default compares with the goal |
 
-### Priority Queue Implementation
+The open list is a `DynamicPriorityQueue` with one entry per vertex. [Priority Queue](priority-queue.md) describes it, and [ADR 0001](../adr/0001-open-list-is-a-dynamic-priority-queue.md) records why.
+
+`BFS` and `DFS` need no priority, so they do not use `SearchAlgorithm`. [ADR 0004](../adr/0004-dfs-runs-on-its-own-stack.md) records why for `DFS`.
+
+### SearchContext
+
+`SearchContext` (`search/search_context.hpp`) maps a vertex id to a `SearchVertexInfo`. The info holds what a search knows about that vertex: whether it was expanded, its parent on the path, and its costs. It stores them as named attributes in an `AttributeMap` (`attributes.hpp`), so a strategy can add attributes of its own.
+
+The context also holds the start vertex id and the number of vertices expanded. `Reset()` clears the values and keeps the entries; every search calls it first.
+
+After a search, `ReconstructPath` follows the parent links from the goal back to the start.
+
+## Thread Safety
+
+Searches that each use their own `SearchContext` can run at the same time on one graph, as long as no thread changes the graph. Changing a graph needs exclusive access. [Thread Safety](thread-safety.md) gives the rules in full.
 
 ```cpp
-template<typename State, typename Transition, typename Compare>
-class DynamicPriorityQueue {
-private:
-    std::vector<std::pair<Transition, int64_t>> heap_;      // Binary heap
-    std::unordered_map<int64_t, size_t> position_map_;     // State ID -> heap position
-    Compare comparator_;
-    
-public:
-    void Push(const State& state, const Transition& priority);
-    State Pop();
-    void UpdatePriority(const State& state, const Transition& new_priority);
-    bool Empty() const;
+#include <cstdint>
+#include <thread>
+#include <vector>
+
+#include "graph/graph.hpp"
+#include "graph/search/dijkstra.hpp"
+
+using namespace xmotion;
+
+struct Location {
+    int64_t id;
 };
-```
 
-#### Heap Operations Complexity
-- **Push**: O(log n) - standard heap insertion
-- **Pop**: O(log n) - extract minimum with heap property maintenance  
-- **UpdatePriority**: O(log n) - position tracking enables efficient updates
-- **Space**: O(n) - heap storage plus position mapping
-
-## Thread Safety Design
-
-### Read-Only Concurrent Access
-
-```cpp
-// Multiple threads can safely perform concurrent searches
-void MultiThreadedSearch() {
-    const Graph<Location> map = BuildGraph();  // Immutable after construction
-    
+// Runs one search per goal, each on its own thread and its own context.
+std::vector<Path<Location>> SearchAllGoals(const Graph<Location, double>& map,
+                                           const Location& start,
+                                           const std::vector<Location>& goals) {
+    std::vector<Path<Location>> paths(goals.size());
     std::vector<std::thread> workers;
-    for (int i = 0; i < num_threads; ++i) {
-        workers.emplace_back([&map, i]() {
-            SearchContext<Location> context;  // Thread-local state
-            auto path = Dijkstra::Search(map, context, starts[i], goals[i]);
-            ProcessPath(path);
+    for (std::size_t i = 0; i < goals.size(); ++i) {
+        workers.emplace_back([&map, &start, &goals, &paths, i]() {
+            SearchContext<Location, double, DefaultIndexer<Location>> context;
+            paths[i] = Dijkstra::Search(&map, context, start, goals[i]);
         });
     }
-    
-    for (auto& t : workers) t.join();
+    for (auto& worker : workers) worker.join();
+    return paths;
 }
 ```
 
-### Graph Modification Safety
+## Complexity
 
-Graph modifications require external synchronization:
+`V` is the number of vertices and `E` the number of edges. Hash map operations are counted at their average cost.
 
-```cpp
-class ThreadSafeGraph {
-private:
-    Graph<State, Transition> graph_;
-    mutable std::shared_mutex mutex_;
-    
-public:
-    // Exclusive write access
-    void AddVertex(const State& state) {
-        std::lock_guard<std::shared_mutex> lock(mutex_);
-        graph_.AddVertex(state);
-    }
-    
-    // Concurrent read access
-    template<typename... Args>
-    auto Search(Args&&... args) const {
-        std::shared_lock<std::shared_mutex> lock(mutex_);
-        return Dijkstra::Search(graph_, std::forward<Args>(args)...);
-    }
-};
-```
+| Operation | Time | Why |
+|---|---|---|
+| `AddVertex`, `FindVertex` | O(1) | one hash map operation |
+| `AddEdge` | O(out-degree of the source) | it first looks for the edge in the source's list |
+| `RemoveEdge` | O(out-degree of the source + in-degree of the destination) | one scan of each list |
+| `RemoveVertex` | the sum of the edge lists it has to scan | each neighbour's list is scanned for the vertex |
+| `Dijkstra`, `AStar` | O((V + E) log V) | one open-list operation per vertex and per relaxed edge |
+| `BFS`, `DFS` | O(V + E) | each vertex and edge is handled once |
 
-## Performance Characteristics
-
-### Time Complexity Analysis
-
-| Operation | Average Case | Worst Case | Notes |
-|-----------|--------------|------------|-------|
-| AddVertex | O(1) | O(1) | Hash table insertion |
-| RemoveVertex | O(d) | O(d) | d = vertex degree |
-| AddEdge | O(1) | O(1) | List insertion |
-| RemoveEdge | O(d) | O(d) | Linear search in edge list |
-| Search | O((m+n) log n) | O((m+n) log n) | Priority queue operations |
-
-### Space Complexity Analysis
-
-```cpp
-// Memory usage breakdown for Graph<State, Transition>
-// Vertices: n * (sizeof(State) + sizeof(Vertex) + hash_table_overhead)
-// Edges: m * (sizeof(Transition) + sizeof(Edge) + list_node_overhead)
-// Total: O(n * sizeof(State) + m * sizeof(Transition))
-```
-
-### Cache Performance Considerations
-
-```cpp
-// Edge list traversal pattern optimized for cache efficiency
-for (const auto& edge : vertex->GetEdges()) {
-    // Sequential memory access through linked list
-    ProcessEdge(edge);
-}
-
-// Hash table access pattern for vertex lookup
-auto* vertex = graph.GetVertexPtr(state);  // Single hash lookup
-```
-
-## Design Patterns
-
-### CRTP (Curiously Recurring Template Pattern)
-
-Used for static polymorphism in search algorithms:
-
-```cpp
-template<typename Derived>
-class SearchAlgorithm {
-public:
-    template<typename... Args>
-    auto Search(Args&&... args) -> decltype(static_cast<Derived*>(this)->SearchImpl(std::forward<Args>(args)...)) {
-        return static_cast<Derived*>(this)->SearchImpl(std::forward<Args>(args)...);
-    }
-};
-```
-
-Benefits:
-- **Zero runtime overhead** compared to virtual functions
-- **Type safety** at compile time
-- **Interface consistency** across algorithm implementations
-
-### Strategy Pattern
-
-Cost comparison and heuristic functions:
-
-```cpp
-template<typename State, typename Transition, typename Compare = std::less<Transition>>
-class Dijkstra {
-private:
-    Compare comparator_;  // Strategy for cost comparison
-    
-public:
-    Dijkstra(Compare comp = Compare{}) : comparator_(comp) {}
-};
-```
-
-### Template Traits
-
-Customization points for user types:
-
-```cpp
-// Primary template
-template<typename T>
-struct CostTraits {
-    static T infinity() { return std::numeric_limits<T>::max(); }
-};
-
-// User specialization
-template<>
-struct CostTraits<MyCustomCost> {
-    static MyCustomCost infinity() { return MyCustomCost::MaxValue(); }
-};
-```
-
-### RAII Wrappers
-
-Exception-safe resource management:
-
-```cpp
-class SearchContext {
-private:
-    std::unique_ptr<ContextImpl> impl_;  // RAII for internal state
-    
-public:
-    SearchContext() : impl_(std::make_unique<ContextImpl>()) {}
-    ~SearchContext() = default;  // Automatic cleanup
-    
-    // Non-copyable, movable
-    SearchContext(const SearchContext&) = delete;
-    SearchContext(SearchContext&&) = default;
-};
-```
+A graph takes O(V + E) memory. A `SearchContext` takes O(V) for the vertices its searches have reached.
 
 ## Extension Points
 
-### Custom State Types
+### Custom state type
 
-Requirements and best practices:
+A state needs an index. Give it an `id`, an `id_` or a `GetId()`, or pass an indexer as shown under [StateIndexer](#stateindexer).
+
+### Custom cost type
 
 ```cpp
-struct CustomState {
-    // Required: Unique identification
-    int64_t GetId() const { return id_; }
-    
-    // Recommended: Equality comparison  
-    bool operator==(const CustomState& other) const {
-        return id_ == other.id_;
+#include <cstdint>
+#include <limits>
+
+#include "graph/graph.hpp"
+#include "graph/search/dijkstra.hpp"
+
+// Cost compared by risk first, then by distance
+struct RiskCost {
+    int risk;
+    double distance;
+
+    RiskCost(int r = 0, double d = 0.0) : risk(r), distance(d) {}
+
+    bool operator<(const RiskCost& other) const {
+        if (risk != other.risk) return risk < other.risk;
+        return distance < other.distance;
     }
-    
-    // Optional: Hash function for unordered containers
-    struct Hash {
-        size_t operator()(const CustomState& state) const {
-            return std::hash<int64_t>{}(state.GetId());
-        }
-    };
-    
-private:
-    int64_t id_;
-    // User data...
-};
-```
-
-### Custom Cost Types
-
-Implementation requirements:
-
-```cpp
-struct CustomCost {
-    // Required for search algorithms
-    bool operator<(const CustomCost& other) const;
-    bool operator>(const CustomCost& other) const;  
-    bool operator<=(const CustomCost& other) const;
-    bool operator>=(const CustomCost& other) const;
-    bool operator==(const CustomCost& other) const;
-    bool operator!=(const CustomCost& other) const;
-    
-    // Required for path cost accumulation
-    CustomCost operator+(const CustomCost& other) const;
-    CustomCost& operator+=(const CustomCost& other);
-    
-    // Required for A* (optional for other algorithms)
-    CustomCost operator-(const CustomCost& other) const;
+    RiskCost operator+(const RiskCost& other) const {
+        return RiskCost(risk + other.risk, distance + other.distance);
+    }
 };
 
-// Required: CostTraits specialization
 namespace xmotion {
-    template<>
-    struct CostTraits<CustomCost> {
-        static CustomCost infinity() { return CustomCost::Max(); }
-    };
+template <>
+struct CostTraits<RiskCost> {
+    static RiskCost infinity() {
+        return RiskCost(std::numeric_limits<int>::max(),
+                        std::numeric_limits<double>::max());
+    }
+};
+}  // namespace xmotion
+
+struct Waypoint {
+    int64_t id;
+};
+
+xmotion::Path<Waypoint> SafestRoute(
+    const xmotion::Graph<Waypoint, RiskCost>& graph, const Waypoint& start,
+    const Waypoint& goal) {
+    return xmotion::Dijkstra::Search(&graph, start, goal);
 }
 ```
 
-### Custom Heuristic Functions
+Addition must keep the order: if `a < b`, then `b + c < a + c` must not hold. Dijkstra and A* also need every edge cost to be at least the zero cost `Transition{}`.
 
-For A* algorithm:
+### Custom heuristic
 
-```cpp
-// Function object approach
-struct ManhattanDistance {
-    double operator()(const GridPoint& from, const GridPoint& to) const {
-        return std::abs(from.x - to.x) + std::abs(from.y - to.y);
-    }
-};
-
-// Lambda approach
-auto euclidean = [](const Point& from, const Point& to) -> double {
-    double dx = from.x - to.x;
-    double dy = from.y - to.y;
-    return std::sqrt(dx * dx + dy * dy);
-};
-
-// Usage
-auto path = AStar::Search(graph, start, goal, ManhattanDistance{});
-auto path2 = AStar::Search(graph, start, goal, euclidean);
-```
-
-### Custom Priority Queue
-
-For specialized use cases:
+A* takes any callable that returns the estimated cost from one state to another. [Heuristic Requirements](search_algorithms.md#heuristic-requirements) says what the estimate must satisfy for the path to be a shortest one.
 
 ```cpp
-template<typename State, typename Transition, typename Compare>
-class CustomPriorityQueue {
-public:
-    void Push(const State& state, const Transition& priority);
-    State Pop();
-    void UpdatePriority(const State& state, const Transition& new_priority);
-    bool Empty() const;
-    size_t Size() const;
+#include <cmath>
+#include <cstdint>
+
+#include "graph/graph.hpp"
+#include "graph/search/astar.hpp"
+
+using namespace xmotion;
+
+struct GridPoint {
+    int64_t id;
+    int x;
+    int y;
 };
+
+double ManhattanDistance(GridPoint from, GridPoint to) {
+    return std::abs(from.x - to.x) + std::abs(from.y - to.y);
+}
+
+Path<GridPoint> ShortestRoute(const Graph<GridPoint, double>& graph,
+                              const GridPoint& start, const GridPoint& goal) {
+    return AStar::Search(&graph, start, goal, ManhattanDistance);
+}
 ```
 
-This architecture provides a solid foundation for high-performance graph operations while maintaining flexibility and type safety through modern C++ template techniques.
+### Custom search strategy
+
+A new best-first search is a class derived from `SearchStrategy` that implements `GetPriorityImpl`, `InitializeVertexImpl` and `RelaxVertexImpl`, passed to `SearchAlgorithm::Search`. `DijkstraStrategy` in `include/graph/search/dijkstra.hpp` is the shortest complete example.
+
+A strategy also carries the cost comparator. `MakeDijkstraStrategy` takes one, which lets a caller order a cost type that has no `operator<`.
