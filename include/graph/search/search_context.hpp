@@ -491,7 +491,10 @@ public:
     void MarkSet(unsigned char field) {
       set_ |= field;
       if ((in_map_ & field) != 0) {
-        attributes->RemoveAttribute(NameOf(field));
+        // `attributes` is public, so a caller may have reset it
+        if (attributes) {
+          attributes->RemoveAttribute(NameOf(field));
+        }
         in_map_ &= static_cast<unsigned char>(~field);
       }
     }

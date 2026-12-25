@@ -257,8 +257,8 @@ MUTANTS = [
     dict(id="i7", what="vertex info: setting a field keeps the value of "
                        "another type under its name",
          file="search/search_context.hpp",
-         old="        attributes->RemoveAttribute(NameOf(field));\n",
-         new=""),
+         old="          attributes->RemoveAttribute(NameOf(field));\n",
+         new="          (void)0;\n"),
     dict(id="i8", what="vertex info: writing the parent creates an "
                        "attribute map",
          file="search/search_context.hpp",
