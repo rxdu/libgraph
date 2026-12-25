@@ -1,295 +1,107 @@
-# DynamicPriorityQueue Implementation and Design
+# DynamicPriorityQueue Design
 
-## Overview
+`DynamicPriorityQueue` (`include/graph/impl/dynamic_priority_queue.hpp`) is a binary heap in which an element's priority can change after it is inserted.
 
-The `DynamicPriorityQueue` is a binary heap that supports **dynamic priority updates**: the ability to change an element's priority after insertion.
+Dijkstra and A* use it as their open list, as does `DfsStrategy`. Each open-list entry holds a vertex and a copy of its priority; see `OpenList` in `include/graph/search/search_algorithm.hpp`. [ADR 0001](../adr/0001-open-list-is-a-dynamic-priority-queue.md) records why the open list is this queue.
 
-Dijkstra and A* use it as their open list, as does `DfsStrategy`. Each open-list entry holds a vertex and a copy of its priority; see [Search Algorithms](search_algorithms.md#implementation-details) and `OpenList` in `include/graph/search/search_algorithm.hpp`. [ADR 0001](../adr/0001-open-list-is-a-dynamic-priority-queue.md) records why.
+## Why priorities change
 
-## Why Dynamic Priority Updates Matter
+When Dijkstra or A* finds a shorter path to a vertex that is already in the open list, the vertex's priority drops. A queue with updates holds each vertex once. A queue without updates must hold a vertex once per priority it has had, and skip the older entries when they are popped.
 
-In graph search algorithms:
-- **Dijkstra**: When we find a shorter path to a vertex, we need to update its distance (priority)
-- **A***: When we discover a better path, we need to update the f-cost (g + h)
-- A queue with updates holds each vertex once. A queue without updates must hold a vertex once per priority it has had, and skip the older entries when they are popped.
-
-## Implementation Design
-
-### Core Data Structure
+## Data structure
 
 ```cpp
-template <typename T, typename Comparator, typename ItemIndexer>
+template <typename T, typename Comparator = std::less<T>,
+          typename ItemIndexer = DefaultIndexer<T>>
 class DynamicPriorityQueue {
-private:
-    std::vector<T> array_;                              // Binary heap array (index 0 unused)
-    std::unordered_map<int64_t, std::size_t> element_map_;  // Maps element ID to heap position
-    std::size_t element_num_;                           // Current number of elements
+  std::size_t element_num_;                                // number of elements
+  std::vector<T> array_;                                   // the heap; slot 0 is unused
+  std::vector<std::size_t*> position_;                     // per slot: where the map keeps this element's slot number
+  std::unordered_map<int64_t, std::size_t> element_map_;   // slot number of each element, by item index
 };
 ```
 
-### Binary Heap Layout
+The element in slot `i` has its parent in slot `i / 2` and its children in slots `2i` and `2i + 1`. Slot 1 is the root, which `Pop()` returns.
 
-```
-Position 0: Sentinel (unused, simplifies parent comparison)
-Position 1: Root (min/max element)
-For element at position i:
-  - Parent: i/2
-  - Left child: 2*i
-  - Right child: 2*i + 1
-```
+`ItemIndexer` gives each element an `int64_t` that identifies it. Two elements with the same index are the same element; pushing the second replaces the first.
 
-**Example Min-Heap:**
-```
-Array indices: [0] [1] [2] [3] [4] [5] [6]
-Array values:  [-] [2] [5] [8] [9] [7] [10]
+## Invariants
 
-Tree structure:
-        2 (1)
-       /     \
-     5 (2)   8 (3)
-    /   \    /
-   9(4) 7(5) 10(6)
-```
+1. For every slot `i` from 1 to `element_num_`, `element_map_` maps the index of `array_[i]` to `i`.
+2. For every such slot, `position_[i]` points at that map value.
+3. `element_map_` has no entry for an element that is not in the heap.
+4. No element is ordered before its parent.
 
-## Key Operations
+A sift moves elements between slots. For each element it moves, it writes the new slot number through `position_`, which keeps invariant 1 without a map lookup. A pointer to a value of a `std::unordered_map` stays valid when the map rehashes, so invariant 2 holds as the map grows.
 
-### 1. Push (Insert)
-```cpp
-void Push(const T& element)
-```
-- **If new element**: Add to end, percolate up, update map
-- **If exists**: Call Update() instead
-- **Complexity**: O(log n) for new, O(log n) for update
+A member-wise copy would break invariant 2: the copy's pointers would point into the source's map. The copy operations therefore rebuild `position_` for the copy. A move keeps the map's elements where they are, and leaves the source empty.
 
-### 2. Pop (Extract Min/Max)
-```cpp
-T Pop()
-```
-1. Save root element (min/max)
-2. Remove from element_map_
-3. Move last element to root
-4. Percolate down to restore heap property
-5. Return saved element
-- **Complexity**: O(log n)
+## Operations
 
-### 3. Update (Change Priority)
-```cpp
-void Update(const T& element)
-```
-1. Find element position via element_map_
-2. Store the element at that position
-3. Percolate up
-4. Percolate down from where the element landed; at most one of steps 3 and 4 moves it
-- **Complexity**: O(log n) instead of O(n) linear search
-- **Where the priority lives**: the comparator may read the priority from the element or from outside it. If it reads from outside, call `Push()` or `Update()` for an element after every change to its priority, before any other queue operation. The queue cannot see a change it is not told about.
+| Operation | What it does | Time | Map lookups |
+|---|---|---|---|
+| `Push(element)` | inserts the element, or replaces the one with the same index and restores the order | O(log n) | 1 |
+| `Update(element)` | replaces the element with the same index and restores the order; does nothing if there is none | O(log n) | 1 |
+| `Pop()` | removes and returns the root | O(log n) | 1 |
+| `Peek()` | returns the root | O(1) | 0 |
+| `Contains(element)` | says whether an element with this index is in the queue | O(1) average | 1 |
+| `Clear()` | removes every element | O(n) | 0 |
 
-### 4. Contains (Check Existence)
-```cpp
-bool Contains(const T& element)
-```
-- Direct lookup in element_map_
-- **Complexity**: O(1) average case
+`Pop()` and `Peek()` on an empty queue return a default-constructed `T`.
 
-## Critical Bug Fixes (Aug 2025)
+`Update` sifts the element up and then down from where it landed; at most one of the two moves it. It does not choose a direction by comparing the new element with the stored one, because a comparator that reads the priority from outside the element sees the same priority on both.
 
-### Bug 1: Memory Leak in DeleteMin()
+The comparator may read the priority from the element or from outside it. If it reads from outside, call `Push()` or `Update()` for an element after every change to its priority, before any other queue operation.
 
-**Before (Buggy):**
-```cpp
-void DeleteMin() {
-    if (Empty()) return;
-    array_[1] = std::move(array_[element_num_--]);
-    PercolateDown(1);
-    // BUG: Never removed array_[1] from element_map_!
-}
-```
+The queue uses O(n) memory: the heap, one pointer per slot, and the position map.
 
-**After (Fixed):**
-```cpp
-void DeleteMin() {
-    if (Empty()) return;
-    
-    // Remove the min element from map
-    element_map_.erase(GetItemIndex(array_[1]));
-    
-    if (element_num_ > 1) {
-        array_[1] = std::move(array_[element_num_]);
-        element_map_[GetItemIndex(array_[1])] = 1;
-    }
-    element_num_--;
-    
-    if (element_num_ > 0) {
-        PercolateDown(1);
-    }
-}
-```
+## Cost in a search
 
-**Impact:**
-- **Memory**: Prevented unbounded growth of element_map_
-- **Correctness**: Contains() now correctly returns false for popped elements
-- **Performance**: Avoided map bloat that would slow down lookups
+Measured on 2026-12-25 with g++ 13.3 at `-O2 -DNDEBUG` on one x86-64 Linux machine. The queue operations of one Dijkstra search were recorded (28,334 pushes and 22,500 pops, corner to corner on a 150 by 150 8-connected grid with random cell weights) and replayed on a queue alone. Each figure is the median of 31 replays; three repetitions agreed within 0.1 ms.
 
-### Bug 2: Missing Map Updates in PercolateUp()
+| Queue | Time for the recorded operations |
+|---|---|
+| `DynamicPriorityQueue` through v3.3.0, which looked up the position map for every element a sift moved | 2.9 ms |
+| `DynamicPriorityQueue` now | 1.5 ms |
+| `std::priority_queue` with lazy deletion | 1.1 ms |
 
-**Before (Buggy):**
-```cpp
-void PercolateUp(const T& element, std::size_t index) {
-    for (; Compare(element, array_[index / 2]); index /= 2) {
-        array_[index] = std::move(array_[index / 2]);
-        // BUG: Never updated element_map_ for moved elements!
-    }
-    array_[index] = element;
-    element_map_[GetItemIndex(element)] = index;  // Only final position
-}
-```
+The whole search took 28 ms before the change and 27 ms after it, so the queue is about a tenth of a search. The benchmark programs are not in the repository.
 
-**After (Fixed):**
-```cpp
-void PercolateUp(const T& element, std::size_t index) {
-    array_[0] = element;  // Sentinel for cleaner loop
-    
-    while (index > 1 && Compare(element, array_[index / 2])) {
-        array_[index] = std::move(array_[index / 2]);
-        element_map_[GetItemIndex(array_[index])] = index;  // Update each move
-        index /= 2;
-    }
-    
-    array_[index] = element;
-    element_map_[GetItemIndex(element)] = index;
-}
-```
-
-**Impact:**
-- **Correctness**: Update() now finds elements at correct positions
-- **Search Algorithms**: A* and Dijkstra can properly update vertex priorities
-
-### Bug 3: Missing Map Updates in PercolateDown()
-
-**Before (Buggy):**
-```cpp
-void PercolateDown(std::size_t index) {
-    // ... moving elements down
-    array_[index] = std::move(array_[child]);
-    // BUG: element_map_ not updated for moved elements
-}
-```
-
-**After (Fixed):**
-```cpp
-void PercolateDown(std::size_t index) {
-    T tmp = std::move(array_[index]);
-    
-    while (index * 2 <= element_num_) {
-        // ... find smaller child
-        if (Compare(array_[child], tmp)) {
-            array_[index] = std::move(array_[child]);
-            element_map_[GetItemIndex(array_[index])] = index;  // Update map
-            index = child;
-        } else {
-            break;
-        }
-    }
-    
-    array_[index] = std::move(tmp);
-    element_map_[GetItemIndex(array_[index])] = index;  // Final position
-}
-```
-
-## Impact of These Fixes
-
-Without them:
-
-1. `Update()` could move the wrong element, because the map pointed at a stale position.
-2. `Contains()` returned true for elements that had already been popped.
-3. The map grew for as long as the queue was in use.
-
-With them, every operation keeps `element_map_` in step with `array_`, and the costs in [Performance Characteristics](#performance-characteristics) hold.
-
-## Usage Example
+## Example
 
 ```cpp
-// Custom element with ID for indexing
-struct Vertex {
+#include <cstdint>
+#include <iostream>
+
+#include "graph/impl/dynamic_priority_queue.hpp"
+
+using namespace xmotion;
+
+struct Task {
     int64_t id;
     double cost;
-    
-    int64_t GetId() const { return id; }
 };
 
-// Comparator for min-heap based on cost
-struct VertexCompare {
-    bool operator()(const Vertex& a, const Vertex& b) const {
-        return a.cost < b.cost;  // Min-heap
-    }
+struct CheaperFirst {
+    bool operator()(const Task& a, const Task& b) const { return a.cost < b.cost; }
 };
 
-// Usage in Dijkstra-like algorithm
-DynamicPriorityQueue<Vertex, VertexCompare> pq;
+int main() {
+    DynamicPriorityQueue<Task, CheaperFirst> queue;
+    queue.Push(Task{1, 5.0});
+    queue.Push(Task{2, 3.0});
+    queue.Push(Task{3, 8.0});
 
-// Initial vertices
-pq.Push(Vertex{1, 0.0});    // Start vertex
-pq.Push(Vertex{2, INF});
-pq.Push(Vertex{3, INF});
+    queue.Push(Task{3, 1.0});  // task 3 is in the queue: its cost drops to 1.0
 
-// Process vertices
-while (!pq.Empty()) {
-    Vertex current = pq.Pop();
-    
-    // Process neighbors
-    for (auto& neighbor : GetNeighbors(current)) {
-        double new_cost = current.cost + edge_weight;
-        
-        if (new_cost < neighbor.cost) {
-            neighbor.cost = new_cost;
-            pq.Update(neighbor);  // Dynamic update!
-        }
+    while (!queue.Empty()) {
+        const Task task = queue.Pop();
+        std::cout << task.id << " " << task.cost << "\n";  // 3 1, then 2 3, then 1 5
     }
+    return 0;
 }
 ```
 
-## Performance Characteristics
+## Tests
 
-| Operation | Time Complexity | Space Complexity |
-|-----------|----------------|------------------|
-| Push (new) | O(log n) | O(1) amortized |
-| Push (update) | O(log n) | O(1) |
-| Pop | O(log n) | O(1) |
-| Update | O(log n) | O(1) |
-| Contains | O(1) average | O(1) |
-| Peek | O(1) | O(1) |
-
-**Space Usage**: O(n) for heap array + O(n) for element map = O(n) total
-
-## Testing and Validation
-
-The implementation includes comprehensive tests:
-
-1. **Basic Operations**: Push, Pop, Peek, Contains
-2. **Heap Property**: Maintains min/max ordering
-3. **Update Correctness**: Elements move to correct positions
-4. **Map Consistency**: element_map_ always synchronized with array_
-5. **Stress Testing**: 1000+ operations with random priorities
-6. **Reference Checks**: random pushes, priority changes and pops compared with a linear scan for the minimum, with the priority inside and outside the element
-
-These tests cover the queue alone. The search algorithms have their own reference tests in `tests/unit_test/search_optimality_test.cpp`.
-
-## Design Trade-offs
-
-### Why Not std::priority_queue?
-- No update operation
-- No contains check
-- Would require delete + re-insert (inefficient)
-
-### Why Maintain element_map_?
-- **Pro**: O(1) contains check, O(log n) updates
-- **Con**: Extra O(n) memory
-- **Verdict**: Essential for graph algorithms
-
-### Why Index 0 Sentinel?
-- Simplifies parent comparison: `Compare(element, array_[index/2])`
-- No special case for root
-- Minor memory waste (1 element)
-
-## Conclusion
-
-The DynamicPriorityQueue keeps a position map beside a binary heap so that an element's priority can change in O(log n). The search algorithms rely on it for decrease-key.
+`tests/unit_test/priority_queue_test.cpp` compares every pop with a linear scan over a plain map, under random pushes, priority changes in both directions and pops. It does so with the priority inside the element and outside it, and for a copied and a moved queue. [Testing](testing.md) describes the approach, and `tests/mutation/mutation_check.py` plants seven bugs in the queue (`q1` to `q7`).
