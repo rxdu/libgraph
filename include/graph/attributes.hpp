@@ -130,11 +130,15 @@ public:
      */
     template<typename T>
     T GetAttributeOr(const std::string& key, const T& default_value) const {
-        try {
-            return GetAttribute<T>(key);
-        } catch (...) {
+        // No exception on this path. A search reads attributes that are not
+        // set yet for every vertex it meets, and a throw per read dominated
+        // the search time.
+        auto it = attributes_.find(key);
+        if (it == attributes_.end()) {
             return default_value;
         }
+        auto* holder = dynamic_cast<const AttributeHolder<T>*>(it->second.get());
+        return holder ? holder->value : default_value;
     }
     
     /**
