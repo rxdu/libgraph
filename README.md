@@ -35,7 +35,7 @@ Graph<Location, TravelCost> multi_criteria_graph;
 ### Performance Optimization
 ```cpp
 graph.reserve(10000);           // Pre-allocate vertices
-context.PreAllocate(10000);     // Pre-allocate search state
+context.Reserve(10000);     // Pre-allocate search state
 graph.AddVertices(state_list);  // Batch operations
 ```
 
@@ -194,27 +194,26 @@ auto path = Dijkstra::Search(map, {0, "Home"}, {1, "Work"});
 // Result: Home -> Store -> Work (7km total, shorter than direct 5km route)
 ```
 
-**[Complete Getting Started Guide →](docs/getting_started.md)**
+**[Complete Getting Started Guide →](docs/getting-started/quick-start.md)**
 
 ---
 
 ## Documentation
 
 ### **For New Users**
-- **[Getting Started Guide](docs/getting_started.md)** - From zero to working graph in 20 minutes
-- **[Complete API Reference](docs/api.md)** - All classes, methods, and examples
-- **[Tutorial Series](docs/tutorials/)** - Progressive learning path
+- **[Getting Started Guide](docs/getting-started/quick-start.md)** - From zero to working graph in 20 minutes
+- **[Complete API Reference](docs/design/api.md)** - All classes, methods, and examples
+- **[Tutorial Series](docs/getting-started/tutorials/)** - Progressive learning path
 
 ### **For Advanced Users**
-- **[Architecture Overview](docs/architecture.md)** - System design and template patterns
-- **[Advanced Features](docs/advanced_features.md)** - Custom costs, validation, thread safety
-- **[Search Algorithms Guide](docs/search_algorithms.md)** - Deep dive into A*, Dijkstra, BFS, DFS
-- **[Production Readiness](docs/PRODUCTION_READINESS.md)** - Robotics deployment guide
+- **[Architecture Overview](docs/design/architecture.md)** - System design and template patterns
+- **[Advanced Features](docs/guides/advanced_features.md)** - Custom costs, validation, thread safety
+- **[Search Algorithms Guide](docs/design/search_algorithms.md)** - Deep dive into A*, Dijkstra, BFS, DFS
 
 ### **For Contributors**
-- **[Performance Testing](docs/performance_testing.md)** - Benchmarking and optimization
-- **[Thread Safety Design](docs/thread_safety_design.md)** - Concurrent search architecture
-- **[Search Framework](docs/search_framework.md)** - Modern strategy pattern implementation
+- **[Performance Testing](docs/guides/performance.md)** - Benchmarking and optimization
+- **[Thread Safety Design](docs/design/thread-safety.md)** - Concurrent search architecture
+- **[Search Framework](docs/design/architecture.md#search-framework)** - Modern strategy pattern implementation
 
 ---
 
