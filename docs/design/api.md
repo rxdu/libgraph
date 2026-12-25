@@ -562,7 +562,7 @@ using BreadthFirstSearch = BFS;
 
 ### DFS (Depth-First Search)
 
-Graph traversal algorithm for reachability testing and path finding (not necessarily optimal).
+Graph traversal algorithm for reachability testing and path finding (not necessarily optimal). It takes a vertex's edges in the order they were added; see [Order of Exploration](search_algorithms.md#order-of-exploration).
 
 ```cpp
 class DFS {
@@ -603,7 +603,7 @@ using DepthFirstSearch = DFS;
 
 ### SearchAlgorithm (Base Template)
 
-Unified search algorithm template used internally by Dijkstra, AStar, BFS, DFS. Can be used directly for advanced scenarios.
+Unified search algorithm template used internally by Dijkstra and AStar. Can be used directly for advanced scenarios.
 
 ```cpp
 template<typename SearchStrategy, typename State, typename Transition, typename StateIndexer>
