@@ -57,11 +57,13 @@ On some hosts a ThreadSanitizer binary stops with a segmentation fault before an
 `tests/docs/check_doc_snippets.py` compiles each C++ code block in `README.md` and under `docs/` that includes a library header. CTest runs it as `doc_snippets`, so `make -C build test` and the CI test jobs run it.
 
 ```bash
-python3 tests/docs/check_doc_snippets.py            # compile every complete block
+python3 tests/docs/check_doc_snippets.py            # compile every complete block, compare claimed outputs
 python3 tests/docs/check_doc_snippets.py --list     # show each block and its result
 ```
 
-The check does not compile a block that has no library include: such a block is a fragment, and the script prints how many there are. It skips `docs/adr/`, whose code shows the library as it was, and `docs/guides/examples.md`, whose sketches use types they do not define. A block's output is not compared with what the page claims.
+The check does not compile a block that has no library include: such a block is a fragment, and the script prints how many there are. It skips `docs/adr/`, whose code shows the library as it was, and `docs/guides/examples.md`, whose sketches use types they do not define.
+
+A page claims a program's output with a line that starts with `**Expected Output` and a fenced block after it. The check builds and runs the last complete block before that line, and what the program prints must equal the claim. With `**Expected Output (excerpt)` the output must begin with the claim. A claim covers only output that does not depend on the order of vertices in the graph's hash table.
 
 A code block that is meant to be copied and built includes the headers it needs, so that the check covers it.
 

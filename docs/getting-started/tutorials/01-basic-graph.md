@@ -209,7 +209,7 @@ g++ -std=c++11 -I/path/to/libgraph/include basic_graph_tutorial.cpp -o basic_gra
 ./basic_graph_tutorial
 ```
 
-**Expected Output:**
+**Expected Output (excerpt):**
 ```
 === City Transportation Network ===
 Total locations: 5
@@ -224,21 +224,9 @@ Places reachable from Home:
   -> Work (ID: 1)
   -> Gym (ID: 2)
   -> Store (ID: 3)
-
-=== All Locations ===
-Home (ID: 0, outgoing connections: 3)
-Work (ID: 1, outgoing connections: 1)
-Gym (ID: 2, outgoing connections: 1)
-Store (ID: 3, outgoing connections: 1)
-Park (ID: 4, outgoing connections: 0)
-
-=== Using Range-Based For Loop ===
-Location: Home
-Location: Work
-Location: Gym
-Location: Store
-Location: Park
 ```
+
+The program then lists every location twice, under `=== All Locations ===` and `=== Using Range-Based For Loop ===`. The graph keeps its vertices in a hash table, so the order of those lines is not specified and can differ between standard libraries. A vertex's edges are listed in the order they were added.
 
 ## Practice Exercises
 

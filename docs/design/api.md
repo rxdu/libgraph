@@ -270,6 +270,8 @@ void ValidateEdgeWeight(Transition weight) const; // Throws for invalid weights
 
 ### Iterator Support
 
+The vertices are kept in a `std::unordered_map`, so the order in which the vertex iterators visit them is not specified. A vertex's edges are visited in the order they were added.
+
 ```cpp
 // Vertex iterators
 vertex_iterator vertex_begin();
