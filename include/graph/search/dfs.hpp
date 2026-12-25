@@ -44,6 +44,9 @@ namespace xmotion {
  * The DFS class does not use this strategy. It needs no priority, so it works
  * with every cost type, and it takes a vertex's edges in the order they were
  * added.
+ *
+ * @deprecated Nothing in the library uses this strategy. The next major
+ * release removes it and MakeDfsStrategy. See docs/adr/0007.
  */
 template<typename State, typename Transition, typename StateIndexer,
          typename TransitionComparator = std::less<Transition>>

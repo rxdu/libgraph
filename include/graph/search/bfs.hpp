@@ -31,6 +31,11 @@ namespace xmotion {
  * Implements BFS using a constant priority for all vertices, which effectively
  * makes the priority queue behave like a FIFO queue. BFS guarantees finding
  * the shortest path in terms of number of edges (unweighted graphs).
+ *
+ * The BFS class does not use this strategy; it runs on its own queue.
+ *
+ * @deprecated Nothing in the library uses this strategy. The next major
+ * release removes it and MakeBfsStrategy. See docs/adr/0007.
  */
 template<typename State, typename Transition, typename StateIndexer,
          typename TransitionComparator = std::less<Transition>>
