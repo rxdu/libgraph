@@ -162,6 +162,30 @@ inline double WalkedCost(const std::vector<int64_t>& ids,
     return total;
 }
 
+/// The number of vertices a breadth-first search from `source` expands on its
+/// way to `goal`: every vertex it takes from its queue up to the one whose arc
+/// reaches the goal, plus the goal itself. A vertex's arcs are taken in the
+/// order `graph.arcs` lists them. For a goal that cannot be reached, the
+/// number of vertices that can.
+inline std::size_t BreadthFirstExpansions(const ReferenceGraph& graph,
+                                          int64_t source, int64_t goal) {
+    if (source == goal) return 1;
+    std::vector<std::vector<int64_t>> successors(graph.vertex_count);
+    for (const auto& arc : graph.arcs) successors[arc.src].push_back(arc.dst);
+    std::vector<bool> seen(graph.vertex_count, false);
+    std::vector<int64_t> queue{source};  // read from `head`, never shrinks
+    seen[source] = true;
+    for (std::size_t head = 0; head < queue.size(); ++head) {
+        for (int64_t next : successors[queue[head]]) {
+            if (seen[next]) continue;
+            if (next == goal) return head + 2;
+            seen[next] = true;
+            queue.push_back(next);
+        }
+    }
+    return queue.size();
+}
+
 /// The tree a depth-first search from one vertex leaves behind
 struct DepthFirstTree {
     /// Vertices in the order the search first reached them

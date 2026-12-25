@@ -10,9 +10,12 @@
 #ifndef TREE_IMPL_HPP
 #define TREE_IMPL_HPP
 
+#include <string>
+#include <tuple>
 #include <type_traits>
 #include <queue>
 #include <unordered_set>
+#include <vector>
 #include <functional>
 #include <algorithm>
 #include "graph/exceptions.hpp"
@@ -122,26 +125,72 @@ void Tree<State, Transition, StateIndexer>::RemoveSubtree(int64_t state_id) {
 template <typename State, typename Transition, typename StateIndexer>
 void Tree<State, Transition, StateIndexer>::AddEdge(State sstate, State dstate,
                                                     Transition trans) {
-  bool tree_empty = TreeType::vertex_map_.empty();
-
   // The root may have been removed since it was set. Forget it before this
   // call adds vertices, so that a new vertex with its id is not taken for it.
   if (RootVertexPtr() == nullptr) has_root_ = false;
 
+  const int64_t src_id = TreeType::GetStateIndex(sstate);
+  const int64_t dst_id = TreeType::GetStateIndex(dstate);
+  Vertex* src = GetVertex(src_id);  // nullptr: the edge adds this vertex
+  Vertex* dst = GetVertex(dst_id);
+
+  // update transition if edge already exists
+  if (src != nullptr && dst != nullptr) {
+    auto it = src->FindEdge(dstate);
+    if (it != src->edge_end()) {
+      it->cost = trans;
+      return;
+    }
+  }
+
+  // Every check comes before the first change, so a refused edge leaves the
+  // tree as it was.
+  if (src_id == dst_id) {
+    throw StructureViolationError(
+        "no-cycle", "An edge from vertex " + std::to_string(src_id) +
+                        " to itself would close a cycle");
+  }
+
+  // The vertex at the top of src's branch. If dst has no parent and src is
+  // below it, the new edge would close a cycle.
+  const Vertex* src_top = src;
+  if (dst != nullptr) {
+    if (!dst->vertices_from.empty()) {
+      throw StructureViolationError(
+          "single-parent",
+          "Vertex " + std::to_string(dst_id) + " already has parent " +
+              std::to_string(dst->vertices_from.front()->vertex_id) +
+              "; an edge from " + std::to_string(src_id) +
+              " would give it a second one");
+    }
+    // The walk ends at a vertex without a parent. The step count is bounded
+    // in case the structure was changed through the Graph base class.
+    std::size_t steps = 0;
+    for (const Vertex* v = src; v != nullptr;
+         v = v->vertices_from.empty() ? nullptr : v->vertices_from.front()) {
+      if (v == dst || ++steps > TreeType::vertex_map_.size()) {
+        throw StructureViolationError(
+            "no-cycle", "An edge from vertex " + std::to_string(src_id) +
+                            " to vertex " + std::to_string(dst_id) +
+                            " would close a cycle");
+      }
+      src_top = v;
+    }
+  }
+
+  const bool tree_empty = TreeType::vertex_map_.empty();
+  const bool dst_is_root = dst != nullptr && dst == RootVertexPtr();
+
   auto src_vertex_it = TreeType::ObtainVertexFromVertexMap(sstate);
   auto dst_vertex_it = TreeType::ObtainVertexFromVertexMap(dstate);
 
-  // set root if tree is empty or a parent vertex is connected to the root
-  if (tree_empty || &(*dst_vertex_it) == RootVertexPtr()) {
+  // The first edge makes its source the root. An edge into the root moves
+  // the root to the top of the source's branch, which is the source itself
+  // when the edge adds it.
+  if (tree_empty || dst_is_root) {
     has_root_ = true;
-    root_id_ = src_vertex_it->vertex_id;
-  }
-
-  // update transition if edge already exists
-  auto it = src_vertex_it->FindEdge(dstate);
-  if (it != src_vertex_it->edge_end()) {
-    it->cost = trans;
-    return;
+    root_id_ = (src_top != nullptr) ? src_top->vertex_id
+                                    : src_vertex_it->vertex_id;
   }
 
   // Use stable Vertex* pointers instead of iterators
@@ -150,6 +199,29 @@ void Tree<State, Transition, StateIndexer>::AddEdge(State sstate, State dstate,
 
   dst_vertex_ptr->vertices_from.push_back(src_vertex_ptr);
   src_vertex_ptr->edges_to.emplace_back(src_vertex_ptr, dst_vertex_ptr, trans);
+}
+
+template <typename State, typename Transition, typename StateIndexer>
+void Tree<State, Transition, StateIndexer>::AddEdges(
+    const std::vector<std::tuple<State, State, Transition>>& edges) {
+  for (const auto& edge : edges) {
+    AddEdge(std::get<0>(edge), std::get<1>(edge), std::get<2>(edge));
+  }
+}
+
+template <typename State, typename Transition, typename StateIndexer>
+bool Tree<State, Transition, StateIndexer>::AddEdgeWithResult(
+    State from, State to, Transition trans) {
+  if (TreeType::FindVertex(from) == TreeType::vertex_end() ||
+      TreeType::FindVertex(to) == TreeType::vertex_end()) {
+    return false;
+  }
+  try {
+    AddEdge(from, to, trans);
+    return true;
+  } catch (...) {
+    return false;
+  }
 }
 
 template <typename State, typename Transition, typename StateIndexer>

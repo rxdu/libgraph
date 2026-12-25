@@ -530,13 +530,12 @@ private:
         
         try {
             return context.template ReconstructPath<State>(graph, goal_id);
-        } catch (const ElementNotFoundError& e) {
+        } catch (const ElementNotFoundError&) {
             // Goal vertex not reached - return empty path
             return Path<State>();
-        } catch (const std::exception& e) {
-            // Other path reconstruction errors - return empty path
-            return Path<State>();
         }
+        // Any other error propagates: it reports corrupted search data, and
+        // an empty path would report it as "no path".
     }
 };
 
