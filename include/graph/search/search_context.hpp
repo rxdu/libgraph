@@ -866,6 +866,8 @@ public:
    * @param graph Pointer to the graph
    * @param goal_id ID of the goal vertex
    * @return Vector of states representing the path from start to goal
+   * @throws ElementNotFoundError if the context holds nothing for goal_id
+   * @throws DataCorruptionError if the parent links form a cycle
    */
   template<typename PathState = State>
   std::vector<PathState> ReconstructPath(const GraphType* graph, VertexId goal_id) const {
@@ -904,6 +906,14 @@ public:
     VertexId termination_id = HasStartVertex() ? start_vertex_id_ : -1;
 
     while (current_id != -1) {
+      // A path visits a vertex once, so it is no longer than the number of
+      // vertices this context holds. A longer walk is going round a cycle.
+      if (vertex_path.size() >= search_data_.size()) {
+        throw DataCorruptionError(
+            "parent cycle",
+            "the parent links from vertex " + std::to_string(goal_id) +
+                " do not lead back to a start vertex");
+      }
       vertex_path.push_back(current_id);
 
       // Stop if we've reached the start vertex (explicit termination)

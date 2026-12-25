@@ -332,6 +332,30 @@ TEST_F(SearchContextComprehensiveTest, ResetFunctionality) {
   EXPECT_TRUE(context_->Empty());
 }
 
+// Parent links that form a cycle cannot come from a correct search. Following
+// them must end in an error, not run until memory is exhausted.
+TEST_F(SearchContextComprehensiveTest, ReconstructPathStopsOnAParentCycle) {
+  for (int i = 1; i <= 4; ++i) {
+    graph_->AddVertex(ContextTestState(i));
+  }
+
+  // 1 is the start; 2, 3 and 4 point at each other in a ring.
+  context_->SetStartVertexId(1);
+  context_->GetSearchInfo(1).parent_id = -1;
+  context_->GetSearchInfo(2).parent_id = 4;
+  context_->GetSearchInfo(3).parent_id = 2;
+  context_->GetSearchInfo(4).parent_id = 3;
+
+  EXPECT_THROW(context_->ReconstructPath(graph_.get(), 4), DataCorruptionError);
+
+  // The same ring when no start vertex was recorded
+  SearchContext<ContextTestState, double, DefaultIndexer<ContextTestState>> legacy;
+  legacy.GetSearchInfo(2).parent_id = 4;
+  legacy.GetSearchInfo(3).parent_id = 2;
+  legacy.GetSearchInfo(4).parent_id = 3;
+  EXPECT_THROW(legacy.ReconstructPath(graph_.get(), 4), DataCorruptionError);
+}
+
 // Test ReconstructPath functionality
 TEST_F(SearchContextComprehensiveTest, ReconstructPathFunctionality) {
   // Set up graph
