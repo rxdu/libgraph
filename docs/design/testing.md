@@ -83,7 +83,7 @@ python3 tests/mutation/mutation_check.py --only s3 q2
 |---|---|
 | 0 | every planted bug was killed, or is listed as a known survivor |
 | 1 | a planted bug survived, or one no longer applies to the code |
-| 2 | the unchanged suite does not build or does not pass |
+| 2 | the unchanged suite does not build or does not pass, or two planted bugs have one id |
 
 The one known survivor is `s2`, which reverses the order among equal priorities. ADR 0003 says why that order is not a contract.
 

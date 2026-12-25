@@ -276,6 +276,48 @@ public:
         return SearchAlgorithm<decltype(strategy), State, Transition, StateIndexer>
             ::SearchMultiGoal(graph, context, start_it, goal_iters, strategy);
     }
+
+    // ------------------------------------------------------------------
+    // The entry points above, with the graph passed by reference. A
+    // reference cannot be null. Each forwards to the pointer form.
+    // ------------------------------------------------------------------
+    template<typename State, typename Transition, typename StateIndexer,
+             typename VertexIdentifier, typename HeuristicFunc,
+             typename TransitionComparator = std::less<Transition>>
+    static Path<State> Search(
+        const Graph<State, Transition, StateIndexer>& graph,
+        SearchContext<State, Transition, StateIndexer>& context,
+        VertexIdentifier start,
+        VertexIdentifier goal,
+        HeuristicFunc heuristic,
+        const TransitionComparator& comp = TransitionComparator{}) {
+        return Search(&graph, context, start, goal, std::move(heuristic), comp);
+    }
+
+    template<typename State, typename Transition, typename StateIndexer,
+             typename VertexIdentifier, typename HeuristicFunc,
+             typename TransitionComparator = std::less<Transition>>
+    static Path<State> Search(
+        const Graph<State, Transition, StateIndexer>& graph,
+        VertexIdentifier start,
+        VertexIdentifier goal,
+        HeuristicFunc heuristic,
+        const TransitionComparator& comp = TransitionComparator{}) {
+        return Search(&graph, start, goal, std::move(heuristic), comp);
+    }
+
+    template<typename State, typename Transition, typename StateIndexer,
+             typename VertexIdentifier, typename HeuristicFunc,
+             typename TransitionComparator = std::less<Transition>>
+    static MultiGoalResult<State, Transition> SearchMultiGoal(
+        const Graph<State, Transition, StateIndexer>& graph,
+        SearchContext<State, Transition, StateIndexer>& context,
+        VertexIdentifier start,
+        const std::vector<VertexIdentifier>& goals,
+        HeuristicFunc heuristic,
+        const TransitionComparator& comp = TransitionComparator{}) {
+        return SearchMultiGoal(&graph, context, start, goals, std::move(heuristic), comp);
+    }
 };
 
 } // namespace xmotion
