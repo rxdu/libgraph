@@ -35,7 +35,9 @@ namespace xmotion {
  * gets a negative timestamp as its priority when it is reached, so the vertex
  * reached last is expanded first. A vertex reached again before it is
  * expanded moves to the top of the stack under its new parent. The search
- * therefore takes a vertex's edges last added first.
+ * therefore takes a vertex's edges last added first. The timestamp is held
+ * in the f cost. The g cost holds the cost of the path, as SearchStrategy
+ * requires.
  *
  * The cost type must be arithmetic and ordered by the default comparator.
  * With any other cost type or comparator the search still returns a valid
@@ -66,15 +68,16 @@ public:
     DfsStrategy() = default;
     explicit DfsStrategy(const TransitionComparator& comp) : Base(comp) {}
     
-    /// The priority of a vertex is its timestamp, which is held in its g cost
+    /// The priority of a vertex is its timestamp, which is held in its f cost
     Transition GetPriorityImpl(const SearchInfo& info) const noexcept {
-        return info.template GetGCost<Transition>();
+        return info.template GetFCost<Transition>();
     }
 
     /// Gives the start vertex the first timestamp
     void InitializeVertexImpl(SearchInfo& info, vertex_iterator /*vertex*/,
                              vertex_iterator /*goal_vertex*/,
                              typename Base::SearchContextType& context) const {
+        info.SetGCost(Transition{});  // The path to the start costs nothing
         SetTimestamp(info, context);
         info.SetChecked(false);
         info.SetInOpenList(false);
@@ -89,25 +92,24 @@ public:
      * timestamp, also when it is in the open list already: the edge reached
      * last is the one a depth-first search follows. With any other cost type
      * there is no timestamp, and a successor keeps the parent that reached it
-     * first.
+     * first. The g cost is the cost of the path through the parent the
+     * successor has after this call.
      */
-    bool RelaxVertexImpl(SearchInfo& /*current_info*/, SearchInfo& successor_info,
+    bool RelaxVertexImpl(SearchInfo& current_info, SearchInfo& successor_info,
                         vertex_iterator /*successor_vertex*/, vertex_iterator /*goal_vertex*/,
-                        const Transition& /*edge_cost*/,
+                        const Transition& edge_cost,
                         typename Base::SearchContextType& context) const {
         if (!std::is_arithmetic<Transition>::value) {
-            Transition successor_g_cost = successor_info.template GetGCost<Transition>();
-            Transition max_cost = CostTraits<Transition>::infinity();
-            const bool unvisited = successor_g_cost == max_cost ||
-                                   this->cost_comparator_(max_cost, successor_g_cost);
-            if (!unvisited) return false;
+            if (successor_info.GetInOpenList()) return false;
         }
+        successor_info.SetGCost(
+            current_info.template GetGCost<Transition>() + edge_cost);
         SetTimestamp(successor_info, context);
         return true;
     }
 
 private:
-    /// Stores the next timestamp in the vertex's costs. Timestamps decrease,
+    /// Stores the next timestamp in the vertex's f cost. Timestamps decrease,
     /// so the open list, which expands the smallest priority first, expands
     /// the vertex reached last. The counter lives in the SearchContext so
     /// that one strategy can serve concurrent searches.
@@ -118,9 +120,8 @@ private:
             int64_t timestamp = context.IncrementContextCounter(TIMESTAMP_COUNTER_KEY);
             timestamp_cost = static_cast<Transition>(-timestamp);
         }
-        info.SetGCost(timestamp_cost);
         info.SetHCost(Transition{});  // DFS doesn't use heuristic
-        info.SetFCost(timestamp_cost);  // f = g for DFS
+        info.SetFCost(timestamp_cost);
     }
 
 public:
