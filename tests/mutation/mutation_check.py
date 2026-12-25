@@ -119,9 +119,9 @@ MUTANTS = [
                   "contract; either order gives a shortest path"),
     dict(id="s3", what="search: parent kept from first discovery, not best",
          file="search/search_algorithm.hpp",
-         old="successor_info.parent_id = current->vertex_id;",
-         new="if (successor_info.parent_id == -1) "
-             "successor_info.parent_id = current->vertex_id;"),
+         old="successor_info.SetParent(current->vertex_id);",
+         new="if (successor_info.GetParent() == -1) "
+             "successor_info.SetParent(current->vertex_id);"),
     dict(id="r1", what="search: context not reset before a search",
          file="search/search_algorithm.hpp",
          old="        context.Reset();\n", new="", count=3),
@@ -141,8 +141,7 @@ MUTANTS = [
          new=""),
     dict(id="c3", what="context: moved vertex info keeps the old owner",
          file="search/search_context.hpp",
-         old="    SearchVertexInfo(SearchVertexInfo&& other) noexcept\n"
-             "        : attributes(std::move(other.attributes)) {}\n",
+         old="    SearchVertexInfo(SearchVertexInfo&& other) { MoveFrom(other); }\n",
          new="    SearchVertexInfo(SearchVertexInfo&& other) = default;\n"),
     dict(id="c1", what="context: Reset keeps nodes_expanded",
          file="search/search_context.hpp",
@@ -228,6 +227,49 @@ MUTANTS = [
          file="search/dfs.hpp",
          old="return Search(&graph, start, goal);",
          new="return Search(&graph, goal, start);"),
+    dict(id="i1", what="vertex info: Reset leaves a vertex checked",
+         file="search/search_context.hpp",
+         old="      in_map_ = 0;\n      checked_ = false;\n",
+         new="      in_map_ = 0;\n"),
+    dict(id="i2", what="vertex info: Reset leaves the fields set",
+         file="search/search_context.hpp",
+         old="      set_ = 0;\n      in_map_ = 0;\n",
+         new="      in_map_ = 0;\n"),
+    dict(id="i3", what="vertex info: a copy leaves out the g cost",
+         file="search/search_context.hpp",
+         old="      g_cost_ = other.g_cost_;\n",
+         new=""),
+    dict(id="i4", what="vertex info: an unset cost reads as its stored value",
+         file="search/search_context.hpp",
+         old="return (set_ & field) != 0 ? member : CostTraits<T>::infinity();",
+         new="return ((set_ & field) != 0 || true) ? member "
+             ": CostTraits<T>::infinity();"),
+    dict(id="i5", what="vertex info: HasAttribute does not see a set field",
+         file="search/search_context.hpp",
+         old="      if ((set_ & FieldOf(key)) != 0) {\n        return true;",
+         new="      if ((set_ & FieldOf(key)) != 0 && false) {\n"
+             "        return true;"),
+    dict(id="i6", what="vertex info: another type under a field's name "
+                       "leaves the field set",
+         file="search/search_context.hpp",
+         old="        Unset(field);\n        in_map_ |= field;\n",
+         new="        in_map_ |= field;\n"),
+    dict(id="i7", what="vertex info: setting a field keeps the value of "
+                       "another type under its name",
+         file="search/search_context.hpp",
+         old="        attributes->RemoveAttribute(NameOf(field));\n",
+         new=""),
+    dict(id="i8", what="vertex info: writing the parent creates an "
+                       "attribute map",
+         file="search/search_context.hpp",
+         old="      parent_ = parent;\n      MarkSet(kParent);\n",
+         new="      parent_ = parent;\n      MarkSet(kParent);\n"
+             "      if (!attributes) attributes.reset(new AttributeMap());\n"),
+    dict(id="i9", what="vertex info: a moved-from info keeps its fields",
+         file="search/search_context.hpp",
+         old="      attributes = std::move(other.attributes);\n"
+             "      other.Reset();\n",
+         new="      attributes = std::move(other.attributes);\n"),
     dict(id="g1", what="graph: RemoveVertex leaves incoming edges",
          file="impl/graph_impl.hpp",
          old="return edge.dst->vertex_id == vtx_id;",
@@ -271,8 +313,9 @@ MUTANTS = [
     # --- cost traits
     dict(id="k1", what="context: an unvisited vertex's cost ignores CostTraits",
          file="search/search_context.hpp",
-         old='return GetAttributeOr<T>("g_cost", CostTraits<T>::infinity());',
-         new='return GetAttributeOr<T>("g_cost", std::numeric_limits<T>::max());'),
+         old="return (set_ & field) != 0 ? member : CostTraits<T>::infinity();",
+         new="return (set_ & field) != 0 ? member "
+             ": std::numeric_limits<T>::max();"),
     # --- Tree
     dict(id="t1", what="tree: GetVertexDepth off by one",
          file="impl/tree_impl.hpp",

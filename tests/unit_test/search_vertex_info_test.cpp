@@ -1,0 +1,335 @@
+/*
+ * search_vertex_info_test.cpp
+ *
+ * SearchVertexInfo keeps the six fields every search writes (checked, in
+ * open list, parent, g, h and f cost) in place. The attribute map is for a
+ * caller's own data. The six fields stay reachable by their names through
+ * the attribute functions, as they were when the map held them.
+ */
+
+#include <algorithm>
+#include <cstdint>
+#include <limits>
+#include <stdexcept>
+#include <string>
+#include <typeinfo>
+#include <utility>
+#include <vector>
+
+#include "gtest/gtest.h"
+
+#include "graph/graph.hpp"
+#include "graph/search/astar.hpp"
+#include "graph/search/bfs.hpp"
+#include "graph/search/dfs.hpp"
+#include "graph/search/dijkstra.hpp"
+
+using namespace xmotion;
+
+namespace {
+
+struct Node {
+  int64_t id;
+};
+
+// A cost type that is not arithmetic
+struct StepCost {
+  int steps;
+  StepCost() : steps(0) {}
+  explicit StepCost(int s) : steps(s) {}
+  bool operator<(const StepCost& other) const { return steps < other.steps; }
+  bool operator>(const StepCost& other) const { return steps > other.steps; }
+  bool operator==(const StepCost& other) const { return steps == other.steps; }
+  StepCost operator+(const StepCost& other) const {
+    return StepCost(steps + other.steps);
+  }
+};
+
+using Info = SearchContext<Node>::SearchVertexInfo;
+using StepInfo = SearchContext<Node, StepCost>::SearchVertexInfo;
+
+const double kUnset = std::numeric_limits<double>::max();
+
+double ZeroHeuristic(Node, Node) { return 0.0; }
+
+bool Has(const std::vector<std::string>& keys, const std::string& key) {
+  return std::find(keys.begin(), keys.end(), key) != keys.end();
+}
+
+void SetAllSix(Info& info) {
+  info.SetChecked(true);
+  info.SetInOpenList(true);
+  info.SetParent(42);
+  info.SetGCost(1.5);
+  info.SetHCost(2.5);
+  info.SetFCost(4.0);
+}
+
+Graph<Node, double> MakeGraph() {
+  Graph<Node, double> graph;
+  graph.AddEdge(Node{0}, Node{1}, 1.0);
+  graph.AddEdge(Node{1}, Node{2}, 1.0);
+  graph.AddEdge(Node{2}, Node{3}, 1.0);
+  graph.AddEdge(Node{0}, Node{3}, 5.0);
+  graph.AddEdge(Node{3}, Node{4}, 1.0);
+  return graph;
+}
+
+}  // namespace
+
+namespace xmotion {
+template <>
+struct CostTraits<StepCost> {
+  static StepCost infinity() {
+    return StepCost(std::numeric_limits<int>::max());
+  }
+};
+}  // namespace xmotion
+
+// ---- The six fields are kept in place ------------------------------------
+
+TEST(SearchVertexInfoTest, TheSixFieldsNeedNoAttributeMap) {
+  Info info;
+  SetAllSix(info);
+
+  EXPECT_EQ(info.attributes, nullptr);
+  EXPECT_TRUE(info.GetChecked());
+  EXPECT_TRUE(info.GetInOpenList());
+  EXPECT_EQ(info.GetParent(), 42);
+  EXPECT_DOUBLE_EQ(info.GetGCost<double>(), 1.5);
+  EXPECT_DOUBLE_EQ(info.GetHCost<double>(), 2.5);
+  EXPECT_DOUBLE_EQ(info.GetFCost<double>(), 4.0);
+}
+
+TEST(SearchVertexInfoTest, ASearchCreatesNoAttributeMap) {
+  const Graph<Node, double> graph = MakeGraph();
+  SearchContext<Node> context;
+
+  ASSERT_EQ(Dijkstra::Search(graph, context, Node{0}, Node{4}).size(), 5u);
+  for (int64_t id = 0; id <= 4; ++id) {
+    EXPECT_EQ(context.GetSearchInfo(id).attributes, nullptr) << "Dijkstra " << id;
+  }
+  ASSERT_EQ(AStar::Search(graph, context, Node{0}, Node{4}, ZeroHeuristic).size(),
+            5u);
+  for (int64_t id = 0; id <= 4; ++id) {
+    EXPECT_EQ(context.GetSearchInfo(id).attributes, nullptr) << "A* " << id;
+  }
+  ASSERT_EQ(BFS::Search(graph, context, Node{0}, Node{4}).size(), 3u);
+  for (int64_t id = 0; id <= 4; ++id) {
+    EXPECT_EQ(context.GetSearchInfo(id).attributes, nullptr) << "BFS " << id;
+  }
+  ASSERT_FALSE(DFS::Search(graph, context, Node{0}, Node{4}).empty());
+  for (int64_t id = 0; id <= 4; ++id) {
+    EXPECT_EQ(context.GetSearchInfo(id).attributes, nullptr) << "DFS " << id;
+  }
+}
+
+TEST(SearchVertexInfoTest, AnUnsetFieldReadsAsItsDefault) {
+  Info info;
+
+  EXPECT_FALSE(info.GetChecked());
+  EXPECT_FALSE(info.GetInOpenList());
+  EXPECT_EQ(info.GetParent(), -1);
+  EXPECT_DOUBLE_EQ(info.GetGCost<double>(), kUnset);
+  EXPECT_DOUBLE_EQ(info.GetHCost<double>(), kUnset);
+  EXPECT_DOUBLE_EQ(info.GetFCost<double>(), kUnset);
+}
+
+TEST(SearchVertexInfoTest, ACostTypeThatIsNotArithmeticIsKept) {
+  StepInfo info;
+  EXPECT_EQ(info.GetGCost<StepCost>().steps, std::numeric_limits<int>::max());
+
+  info.SetGCost(StepCost(3));
+  info.SetHCost(StepCost(4));
+  info.SetFCost(StepCost(7));
+
+  EXPECT_EQ(info.GetGCost<StepCost>().steps, 3);
+  EXPECT_EQ(info.GetHCost<StepCost>().steps, 4);
+  EXPECT_EQ(info.GetFCost<StepCost>().steps, 7);
+  EXPECT_EQ(info.GetAttribute<StepCost>("g_cost").steps, 3);
+  EXPECT_EQ(info.attributes, nullptr);
+}
+
+TEST(SearchVertexInfoTest, ResetUnsetsTheFieldsAndTheCustomAttributes) {
+  Info info;
+  SetAllSix(info);
+  info.SetAttribute("mine", 7);
+
+  info.Reset();
+
+  EXPECT_FALSE(info.GetChecked());
+  EXPECT_FALSE(info.GetInOpenList());
+  EXPECT_EQ(info.GetParent(), -1);
+  EXPECT_DOUBLE_EQ(info.GetGCost<double>(), kUnset);
+  EXPECT_DOUBLE_EQ(info.GetHCost<double>(), kUnset);
+  EXPECT_DOUBLE_EQ(info.GetFCost<double>(), kUnset);
+  EXPECT_FALSE(info.HasAttribute("mine"));
+  EXPECT_TRUE(info.GetAttributeKeys().empty());
+}
+
+TEST(SearchVertexInfoTest, CopiesAndMovesCarryEveryField) {
+  Info info;
+  SetAllSix(info);
+  info.SetAttribute("mine", 7);
+
+  Info copied(info);
+  Info assigned;
+  assigned = info;
+  for (const Info* each : {&copied, &assigned}) {
+    EXPECT_TRUE(each->GetChecked());
+    EXPECT_TRUE(each->GetInOpenList());
+    EXPECT_EQ(each->GetParent(), 42);
+    EXPECT_DOUBLE_EQ(each->GetGCost<double>(), 1.5);
+    EXPECT_DOUBLE_EQ(each->GetHCost<double>(), 2.5);
+    EXPECT_DOUBLE_EQ(each->GetFCost<double>(), 4.0);
+    EXPECT_EQ(each->GetAttribute<int>("mine"), 7);
+  }
+
+  // A copy has fields of its own
+  copied.SetGCost(9.0);
+  copied.is_checked = false;
+  EXPECT_DOUBLE_EQ(info.GetGCost<double>(), 1.5);
+  EXPECT_TRUE(info.GetChecked());
+
+  Info moved(std::move(info));
+  EXPECT_TRUE(moved.GetChecked());
+  // The object moved from has every field unset
+  EXPECT_FALSE(info.GetChecked());
+  EXPECT_EQ(info.GetParent(), -1);
+  EXPECT_DOUBLE_EQ(info.GetGCost<double>(), kUnset);
+  EXPECT_TRUE(info.GetAttributeKeys().empty());
+  EXPECT_EQ(moved.GetParent(), 42);
+  EXPECT_DOUBLE_EQ(moved.GetFCost<double>(), 4.0);
+  EXPECT_EQ(moved.GetAttribute<int>("mine"), 7);
+
+  Info move_assigned;
+  move_assigned = std::move(moved);
+  EXPECT_TRUE(move_assigned.GetInOpenList());
+  EXPECT_DOUBLE_EQ(move_assigned.GetGCost<double>(), 1.5);
+  EXPECT_DOUBLE_EQ(move_assigned.GetHCost<double>(), 2.5);
+  EXPECT_EQ(move_assigned.GetAttribute<int>("mine"), 7);
+
+  // The legacy accessors of the new object write to the new object
+  move_assigned.g_cost = 8.0;
+  move_assigned.parent_id = 3;
+  EXPECT_DOUBLE_EQ(move_assigned.GetGCost<double>(), 8.0);
+  EXPECT_EQ(move_assigned.GetParent(), 3);
+}
+
+// ---- The six fields by name ------------------------------------------------
+
+TEST(SearchVertexInfoTest, ASetFieldIsReadByItsName) {
+  Info info;
+  SetAllSix(info);
+
+  EXPECT_TRUE(info.GetAttribute<bool>("is_checked"));
+  EXPECT_TRUE(info.GetAttribute<bool>("is_in_openlist"));
+  EXPECT_EQ(info.GetAttribute<int64_t>("parent_id"), 42);
+  EXPECT_DOUBLE_EQ(info.GetAttribute<double>("g_cost"), 1.5);
+  EXPECT_DOUBLE_EQ(info.GetAttribute<double>("h_cost"), 2.5);
+  EXPECT_DOUBLE_EQ(info.GetAttribute<double>("f_cost"), 4.0);
+  EXPECT_DOUBLE_EQ(info.GetAttributeOr<double>("g_cost", 0.0), 1.5);
+  EXPECT_EQ(info.GetAttributeOr<int64_t>("parent_id", -7), 42);
+
+  for (const char* key : {"is_checked", "is_in_openlist", "parent_id",
+                          "g_cost", "h_cost", "f_cost"}) {
+    EXPECT_TRUE(info.HasAttribute(key)) << key;
+  }
+}
+
+TEST(SearchVertexInfoTest, AnUnsetFieldIsAbsentByItsName) {
+  Info info;
+  info.SetGCost(1.5);
+
+  EXPECT_TRUE(info.HasAttribute("g_cost"));
+  EXPECT_FALSE(info.HasAttribute("f_cost"));
+  EXPECT_FALSE(info.HasAttribute("is_checked"));
+  EXPECT_THROW(info.GetAttribute<double>("f_cost"), std::out_of_range);
+  EXPECT_DOUBLE_EQ(info.GetAttributeOr<double>("f_cost", 3.0), 3.0);
+  EXPECT_TRUE(info.GetAttributeOr<bool>("is_checked", true));
+
+  const std::vector<std::string> keys = info.GetAttributeKeys();
+  EXPECT_EQ(keys.size(), 1u);
+  EXPECT_TRUE(Has(keys, "g_cost"));
+}
+
+TEST(SearchVertexInfoTest, TheKeysHoldTheSetFieldsAndTheCustomAttributes) {
+  Info info;
+  SetAllSix(info);
+  info.SetAttribute("mine", 7);
+
+  const std::vector<std::string> keys = info.GetAttributeKeys();
+  EXPECT_EQ(keys.size(), 7u);
+  for (const char* key : {"is_checked", "is_in_openlist", "parent_id",
+                          "g_cost", "h_cost", "f_cost", "mine"}) {
+    EXPECT_TRUE(Has(keys, key)) << key;
+  }
+}
+
+TEST(SearchVertexInfoTest, AFieldIsWrittenByItsName) {
+  Info info;
+  info.SetAttribute("is_checked", true);
+  info.SetAttribute("is_in_openlist", true);
+  info.SetAttribute("parent_id", int64_t{9});
+  info.SetAttribute("g_cost", 2.0);
+  info.SetAttribute("h_cost", 3.0);
+  info.SetAttribute("f_cost", 5.0);
+
+  EXPECT_TRUE(info.GetChecked());
+  EXPECT_TRUE(info.GetInOpenList());
+  EXPECT_EQ(info.GetParent(), 9);
+  EXPECT_DOUBLE_EQ(info.GetGCost<double>(), 2.0);
+  EXPECT_DOUBLE_EQ(info.GetHCost<double>(), 3.0);
+  EXPECT_DOUBLE_EQ(info.GetFCost<double>(), 5.0);
+  EXPECT_TRUE(static_cast<bool>(info.is_checked));
+  EXPECT_DOUBLE_EQ(static_cast<double>(info.g_cost), 2.0);
+}
+
+TEST(SearchVertexInfoTest, AFieldIsRemovedByItsName) {
+  Info info;
+  SetAllSix(info);
+
+  EXPECT_TRUE(info.RemoveAttribute("g_cost"));
+  EXPECT_FALSE(info.RemoveAttribute("g_cost"));
+  EXPECT_TRUE(info.RemoveAttribute("is_checked"));
+  EXPECT_TRUE(info.RemoveAttribute("parent_id"));
+
+  EXPECT_DOUBLE_EQ(info.GetGCost<double>(), kUnset);
+  EXPECT_FALSE(info.GetChecked());
+  EXPECT_EQ(info.GetParent(), -1);
+  EXPECT_FALSE(info.HasAttribute("g_cost"));
+  EXPECT_DOUBLE_EQ(info.GetHCost<double>(), 2.5);
+  EXPECT_EQ(info.GetAttributeKeys().size(), 3u);
+}
+
+// A value of another type under a field's name is an attribute like any
+// other, and the field itself reads as unset. The last write decides.
+TEST(SearchVertexInfoTest, AnotherTypeUnderAFieldNameIsAnAttribute) {
+  Info info;
+  info.SetGCost(1.5);
+  info.SetAttribute("g_cost", std::string("text"));
+
+  EXPECT_EQ(info.GetAttribute<std::string>("g_cost"), "text");
+  EXPECT_THROW(info.GetAttribute<double>("g_cost"), std::bad_cast);
+  EXPECT_DOUBLE_EQ(info.GetGCost<double>(), kUnset);
+  EXPECT_DOUBLE_EQ(info.GetAttributeOr<double>("g_cost", 6.0), 6.0);
+  EXPECT_EQ(info.GetAttributeKeys().size(), 1u);
+
+  info.SetGCost(2.5);
+
+  EXPECT_DOUBLE_EQ(info.GetAttribute<double>("g_cost"), 2.5);
+  EXPECT_THROW(info.GetAttribute<std::string>("g_cost"), std::bad_cast);
+  EXPECT_EQ(info.GetAttributeOr<std::string>("g_cost", "none"), "none");
+  EXPECT_EQ(info.GetAttributeKeys().size(), 1u);
+}
+
+TEST(SearchVertexInfoTest, TheContextReadsAFieldByItsName) {
+  const Graph<Node, double> graph = MakeGraph();
+  SearchContext<Node> context;
+  ASSERT_EQ(Dijkstra::Search(graph, context, Node{0}, Node{4}).size(), 5u);
+
+  EXPECT_DOUBLE_EQ(context.GetVertexAttribute<double>(4, "g_cost"), 4.0);
+  EXPECT_EQ(context.GetVertexAttribute<int64_t>(4, "parent_id"), 3);
+  EXPECT_TRUE(context.HasVertexAttribute(4, "is_checked"));
+  EXPECT_TRUE(Has(context.GetVertexAttributeKeys(4), "f_cost"));
+}

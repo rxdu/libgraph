@@ -158,7 +158,7 @@ The open list is a `DynamicPriorityQueue` with one entry per vertex. [Priority Q
 
 ### SearchContext
 
-`SearchContext` (`search/search_context.hpp`) maps a vertex id to a `SearchVertexInfo`. The info holds what a search knows about that vertex: whether it was expanded, its parent on the path, and its costs. It stores them as named attributes in an `AttributeMap` (`attributes.hpp`), so a strategy can add attributes of its own.
+`SearchContext` (`search/search_context.hpp`) maps a vertex id to a `SearchVertexInfo`. The info holds what a search knows about that vertex: whether it was expanded, its parent on the path, and its costs. It keeps these fields in place, so a search reads and writes them without an allocation or a lookup; [ADR 0008](../adr/0008-search-fields-are-stored-in-place.md) records why. A caller can add attributes of its own under a name, which the info keeps in an `AttributeMap` (`attributes.hpp`).
 
 The context also holds the start vertex id and the number of vertices expanded. `Reset()` clears the values and keeps the entries; every search calls it first. It clears only the entries handed out since the last `Reset()`; [ADR 0005](../adr/0005-reset-clears-what-the-last-search-touched.md) records why.
 
