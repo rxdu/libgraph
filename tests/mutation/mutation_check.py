@@ -70,6 +70,17 @@ MUTANTS = [
          old="      position_[index] = position_[index / 2];\n"
              "      *position_[index] = index;\n",
          new="      position_[index] = position_[index / 2];\n"),
+    dict(id="q8", what="queue: the vector constructor gives a repeated id "
+                       "a second slot",
+         file="impl/dynamic_priority_queue.hpp",
+         old="      if (inserted.second) {\n        ++element_num_;\n"
+             "        array_[element_num_] = element;\n"
+             "        position_[element_num_] = &inserted.first->second;\n"
+             "      } else {\n",
+         new="      if (true) {\n        ++element_num_;\n"
+             "        array_[element_num_] = element;\n"
+             "        position_[element_num_] = &inserted.first->second;\n"
+             "      } else {\n"),
     dict(id="q7", what="queue: a copy keeps the source's position map",
          file="impl/dynamic_priority_queue.hpp",
          old="        Compare(other.Compare) {\n    RebindPositions();\n",

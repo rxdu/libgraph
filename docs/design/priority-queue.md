@@ -49,6 +49,8 @@ A member-wise copy would break invariant 2: the copy's pointers would point into
 
 `Pop()` and `Peek()` on an empty queue return a default-constructed `T`.
 
+The constructor that takes a vector builds the heap in O(n). Where two elements of the vector have the same index, the later one replaces the earlier, as with `Push()`.
+
 `Update` sifts the element up and then down from where it landed; at most one of the two moves it. It does not choose a direction by comparing the new element with the stored one, because a comparator that reads the priority from outside the element sees the same priority on both.
 
 The comparator may read the priority from the element or from outside it. If it reads from outside, call `Push()` or `Update()` for an element after every change to its priority, before any other queue operation.
@@ -104,4 +106,4 @@ int main() {
 
 ## Tests
 
-`tests/unit_test/priority_queue_test.cpp` compares every pop with a linear scan over a plain map, under random pushes, priority changes in both directions and pops. It does so with the priority inside the element and outside it, and for a copied and a moved queue. [Testing](testing.md) describes the approach, and `tests/mutation/mutation_check.py` plants seven bugs in the queue (`q1` to `q7`).
+`tests/unit_test/priority_queue_test.cpp` compares every pop with a linear scan over a plain map, under random pushes, priority changes in both directions and pops. It does so with the priority inside the element and outside it, and for a copied and a moved queue. [Testing](testing.md) describes the approach, and `tests/mutation/mutation_check.py` plants eight bugs in the queue (`q1` to `q8`).
