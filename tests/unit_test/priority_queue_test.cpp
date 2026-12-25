@@ -615,3 +615,125 @@ TEST(DynamicPriorityQueueStorageTest, PopRemovesTheElementFromThePositionMap) {
   EXPECT_EQ(queue.Pop().id[0], 2);
   EXPECT_EQ(queue.Pop().id[0], 3);
 }
+
+// The queue keeps, for each heap slot, a pointer into its own position map.
+// A copy must point into the copy's map, and a move must leave the source
+// empty. Each test changes priorities after the copy or move, which makes
+// the queue look positions up, and compares every pop with a linear scan.
+
+namespace {
+
+using KeyedQueue =
+    DynamicPriorityQueue<KeyedElement, DirectedComparator, KeyedElementIndexer>;
+using KeyedModel = std::map<int64_t, double>;
+
+// Pushes `count` elements with ids from 1 to 40 and new priorities, in the
+// queue and in the model
+void PushRandom(KeyedQueue& queue, KeyedModel& model, std::mt19937& rng,
+                int count) {
+  for (int i = 0; i < count; ++i) {
+    KeyedElement element;
+    element.id = 1 + static_cast<int64_t>(rng() % 40);
+    element.key = static_cast<double>(rng() % 1000);
+    queue.Push(element);
+    model[element.id] = element.key;
+  }
+}
+
+// Pops `count` elements, or all of them if `count` is negative. Returns how
+// many differ from what a scan of the model finds.
+long WrongPops(KeyedQueue& queue, KeyedModel& model, int count) {
+  const DirectedComparator ascending(false);
+  long wrong = 0;
+  while (count != 0 && !model.empty()) {
+    KeyedElement expected;
+    expected.id = model.begin()->first;
+    expected.key = model.begin()->second;
+    for (const auto& entry : model) {
+      KeyedElement candidate;
+      candidate.id = entry.first;
+      candidate.key = entry.second;
+      if (ascending(candidate, expected)) expected = candidate;
+    }
+    const KeyedElement popped = queue.Pop();
+    if (popped.id != expected.id || popped.key != expected.key) ++wrong;
+    model.erase(expected.id);
+    --count;
+  }
+  return wrong;
+}
+
+}  // namespace
+
+TEST(DynamicPriorityQueueCopyTest, ACopyAndItsSourceChangeIndependently) {
+  const DirectedComparator ascending(false);
+  for (unsigned seed = 1; seed <= 20; ++seed) {
+    std::mt19937 rng(seed);
+    KeyedQueue source(8, ascending);
+    KeyedModel source_model;
+    PushRandom(source, source_model, rng, 60);
+
+    KeyedQueue copy(source);
+    KeyedModel copy_model = source_model;
+
+    // Each queue is changed while the other one is watched
+    PushRandom(source, source_model, rng, 60);
+    EXPECT_EQ(WrongPops(source, source_model, 10), 0) << "seed " << seed;
+    PushRandom(copy, copy_model, rng, 60);
+    EXPECT_EQ(WrongPops(copy, copy_model, 10), 0) << "seed " << seed;
+    PushRandom(source, source_model, rng, 20);
+
+    EXPECT_EQ(copy.size(), copy_model.size());
+    EXPECT_EQ(source.size(), source_model.size());
+    EXPECT_EQ(WrongPops(copy, copy_model, -1), 0) << "seed " << seed;
+    EXPECT_EQ(WrongPops(source, source_model, -1), 0) << "seed " << seed;
+    EXPECT_TRUE(copy.Empty());
+    EXPECT_TRUE(source.Empty());
+  }
+}
+
+TEST(DynamicPriorityQueueCopyTest, CopyAssignmentReplacesTheContents) {
+  const DirectedComparator ascending(false);
+  std::mt19937 rng(7u);
+  KeyedQueue source(8, ascending);
+  KeyedModel source_model;
+  PushRandom(source, source_model, rng, 60);
+
+  KeyedQueue target(8, ascending);
+  KeyedModel target_model;
+  PushRandom(target, target_model, rng, 30);
+
+  target = source;
+  target_model = source_model;
+  source.Clear();  // the target must not depend on the source any more
+
+  PushRandom(target, target_model, rng, 60);
+  EXPECT_EQ(target.size(), target_model.size());
+  EXPECT_EQ(WrongPops(target, target_model, -1), 0);
+}
+
+TEST(DynamicPriorityQueueCopyTest, AMovedQueueKeepsItsOrderAndTheSourceIsEmpty) {
+  const DirectedComparator ascending(false);
+  std::mt19937 rng(11u);
+  KeyedQueue source(8, ascending);
+  KeyedModel model;
+  PushRandom(source, model, rng, 60);
+
+  KeyedQueue moved(std::move(source));
+  EXPECT_TRUE(source.Empty());
+  EXPECT_EQ(source.size(), 0u);
+  PushRandom(moved, model, rng, 60);
+  EXPECT_EQ(WrongPops(moved, model, 10), 0);
+
+  // The source works as a new queue
+  KeyedModel source_model;
+  PushRandom(source, source_model, rng, 40);
+  EXPECT_EQ(WrongPops(source, source_model, 5), 0);
+
+  // Move assignment, onto a queue that holds elements
+  source = std::move(moved);
+  EXPECT_TRUE(moved.Empty());
+  PushRandom(source, model, rng, 40);
+  EXPECT_EQ(source.size(), model.size());
+  EXPECT_EQ(WrongPops(source, model, -1), 0);
+}
