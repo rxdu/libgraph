@@ -29,10 +29,15 @@ Operational lessons from work on this repository. A lesson that a rule, a check 
 
 ### A code block in a doc is compiled before it is committed
 - **Pattern:** Six docs called ten members that no header defines, 70 times in all, and `docs/design/architecture.md` described classes that do not exist. No test or build step reads the docs, so nothing reported it.
-- **Correction:** Compile each block that is written or changed against `include/`, and run it where it prints a result. `TODO.md` holds the item that would make this a test target.
+- **Correction:** `tests/docs/check_doc_snippets.py` compiles each block that includes a library header. Compile a fragment by hand, and run a program where its page claims an output; `TODO.md` holds the items for both gaps.
 - **Context:** Every markdown file with a `cpp` block.
 
-### A worktree folder is ignored before `git add -A` is used
-- **Pattern:** `git add -A` staged `.worktree/red`, a checkout made for a failing run, as an embedded repository.
-- **Correction:** `.gitignore` now lists `/.worktree/`.
-- **Context:** Any commit made while a worktree exists.
+### `git status --short` is read before `git add -A`
+- **Pattern:** `git add -A` staged a file that did not belong in the commit twice: `.worktree/red`, a checkout made for a failing run, and a `__pycache__` folder that importing a test script had made.
+- **Correction:** Read `git status --short` first and stage what the commit is about. `.gitignore` now lists `/.worktree/` and `__pycache__/`.
+- **Context:** Every commit.
+
+### A new compile-time gate is followed by a full mutation run
+- **Pattern:** `header_warnings_test.cpp` builds with `-Werror`. Three planted bugs that left a name unused stopped compiling, and the mutation check reported them as "no longer apply" and failed. Only the planted bugs near each fix had been run, so the failure showed up at the full run before the push; CI runs the check on `main` only and would have failed there.
+- **Correction:** After a change to compile flags or to a file every test build includes, run `python3 tests/mutation/mutation_check.py` in full. A planted bug keeps every name in use, for example with `&& false`.
+- **Context:** `tests/mutation/mutation_check.py` and the build flags of `utests`.
