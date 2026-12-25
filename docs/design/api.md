@@ -40,6 +40,7 @@ struct PathResult {
     Cost total_cost{};          // Total accumulated cost of the path
     size_t nodes_expanded{0};   // Number of vertices expanded during search
     bool found{false};          // True if a valid path was found
+    bool limit_reached{false};  // True if SearchWithLimits stopped at a limit
 
     explicit operator bool() const noexcept;  // Implicit conversion to bool
     bool empty() const noexcept;              // Check if path is empty
@@ -117,6 +118,8 @@ auto limits = SearchLimits::Timeout(50);  // 50ms max
 // Combine limits
 auto limits = SearchLimits(1000, 50);  // 1000 expansions OR 50ms
 ```
+
+A search that reaches a limit before the goal returns no path and sets `limit_reached` in its `PathResult`. With `found` and `limit_reached` both false, the goal cannot be reached. The timeout is checked once every 100 expansions.
 
 ### CostTraits
 
