@@ -74,6 +74,18 @@ target_include_directories(utests PRIVATE ${PRIVATE_HEADERS})
 gtest_discover_tests(utests)
 add_test(NAME gtest_all COMMAND utests)
 
+# Compiles each code block in README.md and docs/ that includes a library
+# header. docs/design/testing.md says what the check covers.
+find_program(PYTHON3_EXECUTABLE python3)
+if(PYTHON3_EXECUTABLE)
+    add_test(NAME doc_snippets
+        COMMAND ${PYTHON3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/docs/check_doc_snippets.py
+            --compiler ${CMAKE_CXX_COMPILER})
+else()
+    message(WARNING "python3 not found: the doc_snippets test is not registered")
+endif()
+
 # Timing and scaling measurements. They assert on wall-clock time, so they
 # are built with the tests and registered with CTest under no name: a loaded
 # machine must not fail a build. Run ./bin/timing_tests by hand.

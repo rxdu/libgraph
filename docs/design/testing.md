@@ -34,6 +34,7 @@ A model-based test applies a seeded sequence of random operations to the library
 - Every type a test file defines sits in an anonymous namespace. Two files that define one global name in two forms break the one-definition rule, and the linker keeps one silently.
 - Helpers used by more than one file live in `tests/support/`.
 - A new behaviour gets a planted bug in `tests/mutation/mutation_check.py`, and a test that fails with it planted.
+- A header builds without warnings: an entry point added to the library is called in `header_warnings_test.cpp`.
 
 ## Running the tests
 
@@ -49,6 +50,19 @@ Run each command from the repository root. `tests/googletest` is a submodule; `g
 Build with `cmake --build build` after each configure. `.github/workflows/ci.yml` runs all four on every push.
 
 On some hosts a ThreadSanitizer binary stops with a segmentation fault before any test runs. Building and running under `setarch "$(uname -m)" -R`, which turns address-space randomisation off, avoids it. Observed on Ubuntu with Linux 6.8.
+
+## Documentation check
+
+`tests/docs/check_doc_snippets.py` compiles each C++ code block in `README.md` and under `docs/` that includes a library header. CTest runs it as `doc_snippets`, so `make -C build test` and the CI test jobs run it.
+
+```bash
+python3 tests/docs/check_doc_snippets.py            # compile every complete block
+python3 tests/docs/check_doc_snippets.py --list     # show each block and its result
+```
+
+The check does not compile a block that has no library include: such a block is a fragment, and the script prints how many there are. It skips `docs/adr/`, whose code shows the library as it was, and `docs/guides/examples.md`, whose sketches use types they do not define. A block's output is not compared with what the page claims.
+
+A code block that is meant to be copied and built includes the headers it needs, so that the check covers it.
 
 ## Timing tests
 

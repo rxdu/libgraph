@@ -1,6 +1,8 @@
 # Real-World Examples and Use Cases
 
-This document provides comprehensive real-world examples demonstrating how to apply libgraph in various domains and industries.
+This document sketches how libgraph applies in various domains and industries.
+
+The examples are sketches, not programs. They use application types and helper functions that this page does not define, such as `TerrainType` and `CalculateMovementCost`, so they do not compile as shown. The library calls in them are real. For complete programs, see the [Quick Start](../getting-started/quick-start.md) and the `sample/` folder.
 
 ## Table of Contents
 

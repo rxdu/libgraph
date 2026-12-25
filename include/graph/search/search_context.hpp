@@ -47,6 +47,7 @@
 #include <utility>
 #include "graph/exceptions.hpp"
 #include "graph/attributes.hpp"
+#include "graph/impl/default_indexer.hpp"
 
 namespace xmotion {
 
@@ -196,10 +197,13 @@ class Graph;
  * on the same graph.
  * 
  * @tparam State The state type used in the graph
- * @tparam Transition The transition/cost type used in edges
- * @tparam StateIndexer The indexer functor for state types
+ * @tparam Transition The transition/cost type used in edges (default double)
+ * @tparam StateIndexer The indexer functor for state types (default
+ *         DefaultIndexer<State>). The defaults are those of Graph, so
+ *         SearchContext<State> is the context of a Graph<State>.
  */
-template <typename State, typename Transition, typename StateIndexer>
+template <typename State, typename Transition = double,
+          typename StateIndexer = DefaultIndexer<State>>
 class SearchContext {
 public:
   using GraphType = Graph<State, Transition, StateIndexer>;
