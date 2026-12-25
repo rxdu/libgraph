@@ -474,7 +474,7 @@ if (result.found) {
 
 ### AStar
 
-Optimal shortest path algorithm using heuristic guidance for faster search.
+Shortest path algorithm guided by a heuristic. The path is optimal when the heuristic is consistent.
 
 ```cpp
 class AStar {
@@ -765,7 +765,7 @@ try {
 | Algorithm | Time Complexity | Space Complexity | Optimality |
 |-----------|----------------|------------------|------------|
 | **Dijkstra** | O((m+n) log n) | O(n) | Optimal |
-| **A\*** | O((m+n) log n)* | O(n) | Optimal with admissible heuristic |
+| **A\*** | O((m+n) log n)* | O(n) | Optimal with consistent heuristic |
 | **BFS** | O(m+n) | O(n) | Optimal for unweighted |
 | **DFS** | O(m+n) | O(n) | Not optimal |
 

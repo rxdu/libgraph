@@ -17,6 +17,8 @@
 
 using namespace xmotion;
 
+namespace {
+
 struct TestState {
   TestState(uint64_t id) : id_(id){};
 
@@ -145,3 +147,5 @@ TEST_F(TreeBigFiveTest, MoveAssignConstructor) {
   ASSERT_EQ(move_tree.GetTotalEdgeNumber(), 6)
       << "Failed to add vertices to move assigned tree ";
 }
+
+}  // namespace

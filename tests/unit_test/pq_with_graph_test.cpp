@@ -17,6 +17,8 @@
 
 using namespace xmotion;
 
+namespace {
+
 struct TestElement {
   TestElement() = default;
   TestElement(uint64_t _id, double _value) : id(_id), value(_value){};
@@ -37,8 +39,8 @@ struct TEComparator {
   }
 };
 
-struct DynamicPriorityQueueTest : testing::Test {
-  DynamicPriorityQueueTest() {
+struct QueueWithGraphTest : testing::Test {
+  QueueWithGraphTest() {
     std::size_t i = 0;
     elements.push_back(TestElement(i++, 10));
     elements.push_back(TestElement(i++, 5));
@@ -53,7 +55,7 @@ struct DynamicPriorityQueueTest : testing::Test {
   std::vector<TestElement> elements;
 };
 
-TEST_F(DynamicPriorityQueueTest, QueueForGraph) {
+TEST_F(QueueWithGraphTest, QueueForGraph) {
   // Use TestElement's value field for priority (instead of deprecated vertex g_cost)
   // Set values for priority ordering: elements[0]=10, elements[1]=5, elements[2]=20
   // After sorting by value: elements[1](5) < elements[0](10) < elements[2](20)
@@ -92,3 +94,5 @@ TEST_F(DynamicPriorityQueueTest, QueueForGraph) {
   ASSERT_EQ(queue.Pop()->state->value, 10.0);  // elements[0]
   ASSERT_EQ(queue.Pop()->state->value, 20.0);  // elements[2]
 }
+
+}  // namespace

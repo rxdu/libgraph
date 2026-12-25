@@ -132,6 +132,10 @@ MakeAStarStrategy(const HeuristicFunc& heuristic, const TransitionComparator& co
  * This implementation uses the template-based search framework with strategy pattern,
  * eliminating code duplication and providing thread-safety through SearchContext.
  * It maintains backward compatibility with the original AStar API.
+ *
+ * The returned path is a shortest path when the heuristic h is consistent:
+ * h(a) <= cost(a, b) + h(b) for every edge from a to b, and h(goal) == 0.
+ * The heuristic is not checked. See docs/adr/0002.
  */
 class AStar final {
 public:

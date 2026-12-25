@@ -87,12 +87,17 @@ Dijkstra, A* and DFS keep their open list in a priority queue with decrease-key:
 
 ## Testing Structure
 
+`docs/design/testing.md` says what each kind of test compares its result with, and how to run the tests.
+
 - **Unit Tests** (`tests/unit_test/`): Core functionality tests using Google Test
   - Graph construction, modification, iteration
   - Search algorithm correctness
   - Priority queue operations
   - Tree operations
 - **Development Tests** (`tests/devel_test/`): Performance and specialized tests
+- **Timing Tests** (`tests/benchmark/`): Wall-clock and scaling measurements, built as `timing_tests` and run by hand; CTest does not run them
+- **Test Support** (`tests/support/`): Graph generators and reference algorithms that share no code with the library, used to check search results
+- **Mutation Check** (`tests/mutation/mutation_check.py`): Plants known bugs one at a time and reports any that no test notices
 
 ## Important Implementation Details
 

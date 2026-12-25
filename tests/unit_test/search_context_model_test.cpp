@@ -1,0 +1,298 @@
+/*
+ * search_context_model_test.cpp
+ *
+ * Model-based test of SearchContext: random writes, Reset and Clear are
+ * applied to a SearchContext and to a plain-data model, and every vertex's
+ * search data is read back through both of its interfaces after each one.
+ *
+ * Copyright (c) 2025 Ruixiang Du (rdu)
+ */
+
+#include <gtest/gtest.h>
+
+#include <cstdint>
+#include <map>
+#include <memory>
+#include <random>
+#include <sstream>
+#include <string>
+#include <utility>
+
+#include "graph/graph.hpp"
+#include "graph/search/search_context.hpp"
+
+using namespace xmotion;
+
+namespace {
+
+struct ContextNode {
+    int64_t id;
+};
+
+using ContextType = SearchContext<ContextNode, double, DefaultIndexer<ContextNode>>;
+using InfoType = ContextType::SearchVertexInfo;
+
+const double kUnsetCost = CostTraits<double>::infinity();
+
+// What one vertex's search data should read as.
+struct InfoModel {
+    bool checked = false;
+    bool in_openlist = false;
+    double g = kUnsetCost;
+    double h = kUnsetCost;
+    double f = kUnsetCost;
+    int64_t parent = -1;
+    bool has_tag = false;
+    int tag = 0;
+};
+
+struct ContextModel {
+    std::map<int64_t, InfoModel> infos;
+    std::size_t nodes_expanded = 0;
+    int64_t start = -1;
+    bool has_note = false;
+    int note = 0;
+
+    // Reset keeps the entries and returns each to its unset state.
+    void Reset() {
+        for (auto& entry : infos) entry.second = InfoModel();
+        nodes_expanded = 0;
+        start = -1;
+        has_note = false;
+    }
+};
+
+const int kIdRange = 16;
+
+// Reads one vertex's data through the accessor functions and through the
+// field-like members, and compares both with the model.
+::testing::AssertionResult InfoMatches(const InfoType& info,
+                                       const InfoModel& want, int64_t id) {
+    // The field-like members convert on read; they are not const-callable
+    // through a const reference to their owner's data, so read by value.
+    const bool checked_field = info.is_checked;
+    const bool in_openlist_field = info.is_in_openlist;
+    const double g_field = info.g_cost;
+    const double h_field = info.h_cost;
+    const double f_field = info.f_cost;
+    const int64_t parent_field = info.parent_id;
+
+    if (info.GetChecked() != want.checked || checked_field != want.checked) {
+        return ::testing::AssertionFailure() << "vertex " << id << ": is_checked";
+    }
+    if (info.GetInOpenList() != want.in_openlist ||
+        in_openlist_field != want.in_openlist) {
+        return ::testing::AssertionFailure() << "vertex " << id << ": is_in_openlist";
+    }
+    if (info.GetGCost<double>() != want.g || g_field != want.g) {
+        return ::testing::AssertionFailure()
+               << "vertex " << id << ": g cost " << info.GetGCost<double>()
+               << " / " << g_field << ", model has " << want.g;
+    }
+    if (info.GetHCost<double>() != want.h || h_field != want.h) {
+        return ::testing::AssertionFailure() << "vertex " << id << ": h cost";
+    }
+    if (info.GetFCost<double>() != want.f || f_field != want.f) {
+        return ::testing::AssertionFailure() << "vertex " << id << ": f cost";
+    }
+    if (info.GetParent() != want.parent || parent_field != want.parent) {
+        return ::testing::AssertionFailure() << "vertex " << id << ": parent";
+    }
+    if (info.HasAttribute("tag") != want.has_tag ||
+        info.GetAttributeOr<int>("tag", -7) != (want.has_tag ? want.tag : -7)) {
+        return ::testing::AssertionFailure() << "vertex " << id << ": tag attribute";
+    }
+    return ::testing::AssertionSuccess();
+}
+
+::testing::AssertionResult MatchesModel(const ContextType& context,
+                                        const ContextModel& model) {
+    if (context.Size() != model.infos.size() ||
+        context.Empty() != model.infos.empty()) {
+        return ::testing::AssertionFailure()
+               << "size " << context.Size() << ", model has " << model.infos.size();
+    }
+    for (int64_t id = 0; id < kIdRange; ++id) {
+        auto want = model.infos.find(id);
+        if (context.HasSearchInfo(id) != (want != model.infos.end())) {
+            return ::testing::AssertionFailure()
+                   << "vertex " << id << ": HasSearchInfo is "
+                   << context.HasSearchInfo(id);
+        }
+        if (want == model.infos.end()) continue;
+        auto result = InfoMatches(context.GetSearchInfo(id), want->second, id);
+        if (!result) return result;
+        if (context.GetGCost<double>(id) != want->second.g) {
+            return ::testing::AssertionFailure()
+                   << "vertex " << id << ": SearchContext::GetGCost";
+        }
+    }
+    if (context.GetNodesExpanded() != model.nodes_expanded) {
+        return ::testing::AssertionFailure()
+               << "nodes expanded " << context.GetNodesExpanded() << ", model has "
+               << model.nodes_expanded;
+    }
+    if (context.GetStartVertexId() != model.start ||
+        context.HasStartVertex() != (model.start != -1)) {
+        return ::testing::AssertionFailure() << "start vertex id";
+    }
+    if (context.HasContextAttribute("note") != model.has_note ||
+        context.GetContextAttributeOr<int>("note", -7) !=
+            (model.has_note ? model.note : -7)) {
+        return ::testing::AssertionFailure() << "context attribute";
+    }
+    return ::testing::AssertionSuccess();
+}
+
+// Applies one random operation to both and returns a description of it.
+std::string ApplyRandomOperation(std::mt19937& rng, ContextType& context,
+                                 ContextModel& model) {
+    const int64_t id = rng() % kIdRange;
+    const double cost = static_cast<double>(rng() % 1000);
+    const int number = static_cast<int>(rng() % 1000);
+    const bool flag = rng() % 2 == 0;
+    const bool through_field = rng() % 2 == 0;
+    const unsigned choice = rng() % 100;
+    std::ostringstream what;
+    what << (through_field ? "field: " : "function: ");
+
+    if (choice < 12) {
+        what << "g cost of " << id << " = " << cost;
+        if (through_field) context.GetSearchInfo(id).g_cost = cost;
+        else context.GetSearchInfo(id).SetGCost(cost);
+        model.infos[id].g = cost;
+    } else if (choice < 22) {
+        what << "h cost of " << id << " = " << cost;
+        if (through_field) context.GetSearchInfo(id).h_cost = cost;
+        else context.GetSearchInfo(id).SetHCost(cost);
+        model.infos[id].h = cost;
+    } else if (choice < 32) {
+        what << "f cost of " << id << " = " << cost;
+        if (through_field) context.GetSearchInfo(id).f_cost = cost;
+        else context.GetSearchInfo(id).SetFCost(cost);
+        model.infos[id].f = cost;
+    } else if (choice < 44) {
+        what << "parent of " << id << " = " << number;
+        if (through_field) context.GetSearchInfo(id).parent_id = number;
+        else context.GetSearchInfo(id).SetParent(number);
+        model.infos[id].parent = number;
+    } else if (choice < 56) {
+        what << "is_checked of " << id << " = " << flag;
+        if (through_field) context.GetSearchInfo(id).is_checked = flag;
+        else context.GetSearchInfo(id).SetChecked(flag);
+        model.infos[id].checked = flag;
+    } else if (choice < 66) {
+        what << "is_in_openlist of " << id << " = " << flag;
+        if (through_field) context.GetSearchInfo(id).is_in_openlist = flag;
+        else context.GetSearchInfo(id).SetInOpenList(flag);
+        model.infos[id].in_openlist = flag;
+    } else if (choice < 74) {
+        what << "SetVertexAttribute(" << id << ", tag, " << number << ")";
+        context.SetVertexAttribute(id, "tag", number);
+        model.infos[id].has_tag = true;
+        model.infos[id].tag = number;
+    } else if (choice < 80) {
+        what << "SearchContext::SetGCost(" << id << ", " << cost << ")";
+        context.SetGCost(id, cost);
+        model.infos[id].g = cost;
+    } else if (choice < 85) {
+        what << "IncrementNodesExpanded";
+        context.IncrementNodesExpanded();
+        ++model.nodes_expanded;
+    } else if (choice < 89) {
+        what << "SetStartVertexId(" << id << ")";
+        context.SetStartVertexId(id);
+        model.start = id;
+    } else if (choice < 93) {
+        what << "SetContextAttribute(note, " << number << ")";
+        context.SetContextAttribute("note", number);
+        model.has_note = true;
+        model.note = number;
+    } else if (choice < 98) {
+        what << "Reset";
+        context.Reset();
+        model.Reset();
+    } else {
+        what << "Clear";
+        context.Clear();
+        model.infos.clear();
+    }
+    return what.str();
+}
+
+class SearchContextModelTest : public ::testing::TestWithParam<unsigned> {};
+
+TEST_P(SearchContextModelTest, RandomOperationsMatchModel) {
+    std::mt19937 rng(GetParam());
+    ContextType context;
+    ContextModel model;
+
+    for (int step = 0; step < 1000; ++step) {
+        const std::string what = ApplyRandomOperation(rng, context, model);
+        ASSERT_TRUE(MatchesModel(context, model))
+            << "after step " << step << ": " << what;
+    }
+}
+
+// SearchContext is move-only. A context made by a move reads its own data: it
+// still matches the model after the object it came from is destroyed.
+TEST_P(SearchContextModelTest, MovedContextKeepsItsData) {
+    std::mt19937 rng(GetParam());
+    ContextModel model;
+    std::unique_ptr<ContextType> original(new ContextType());
+    for (int step = 0; step < 200; ++step) {
+        ApplyRandomOperation(rng, *original, model);
+    }
+    ASSERT_TRUE(MatchesModel(*original, model));
+
+    ContextType moved(std::move(*original));
+    original.reset();
+    EXPECT_TRUE(MatchesModel(moved, model));
+
+    ContextType move_assigned;
+    move_assigned = std::move(moved);
+    EXPECT_TRUE(MatchesModel(move_assigned, model));
+}
+
+INSTANTIATE_TEST_SUITE_P(Seeds, SearchContextModelTest,
+                         ::testing::Values(1u, 2u, 3u));
+
+// The field-like members of a moved or copied SearchVertexInfo read the new
+// object's data, not the data of the object it was made from.
+TEST(SearchVertexInfoTest, MovedAndCopiedInfoReadTheirOwnData) {
+    InfoModel want;
+    want.checked = true;
+    want.g = 4.0;
+    want.parent = 9;
+
+    std::unique_ptr<InfoType> source(new InfoType());
+    source->SetChecked(true);
+    source->SetGCost(4.0);
+    source->SetParent(9);
+
+    InfoType copied(*source);
+    InfoType moved(std::move(*source));
+    source.reset();
+    EXPECT_TRUE(InfoMatches(copied, want, 0));
+    EXPECT_TRUE(InfoMatches(moved, want, 0));
+
+    InfoType copy_assigned;
+    copy_assigned = copied;
+    InfoType move_assigned;
+    {
+        InfoType temporary(copied);
+        move_assigned = std::move(temporary);
+    }
+    EXPECT_TRUE(InfoMatches(copy_assigned, want, 0));
+    EXPECT_TRUE(InfoMatches(move_assigned, want, 0));
+
+    // Writing through a field of the new object changes the new object.
+    moved.is_checked = false;
+    move_assigned.parent_id = 3;
+    EXPECT_FALSE(moved.GetChecked());
+    EXPECT_EQ(move_assigned.GetParent(), 3);
+    EXPECT_TRUE(copied.GetChecked());
+    EXPECT_EQ(copied.GetParent(), 9);
+}
+
+}  // namespace

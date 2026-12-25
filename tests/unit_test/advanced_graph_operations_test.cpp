@@ -17,6 +17,8 @@
 
 using namespace xmotion;
 
+namespace {
+
 // Test state for advanced operations
 struct AdvancedTestState {
   int id;
@@ -403,3 +405,5 @@ TEST_F(AdvancedGraphOperationsTest, MassiveGraphOperations) {
     EXPECT_EQ(graph_->FindVertex(AdvancedTestState(i)), graph_->vertex_end());
   }
 }
+
+}  // namespace
