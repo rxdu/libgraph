@@ -205,8 +205,8 @@ MUTANTS = [
     # --- Tree
     dict(id="t1", what="tree: GetVertexDepth off by one",
          file="impl/tree_impl.hpp",
-         old="    int32_t depth = 0;\n    auto parent = vtx->vertices_from;",
-         new="    int32_t depth = 1;\n    auto parent = vtx->vertices_from;"),
+         old="  int32_t depth = 0;\n  const Vertex* current = &(*vtx);",
+         new="  int32_t depth = 1;\n  const Vertex* current = &(*vtx);"),
     dict(id="t2", what="tree: GetTreeHeight does not count a level",
          file="impl/tree_impl.hpp",
          old="    return max_height + 1;\n", new="    return max_height;\n"),
@@ -241,6 +241,10 @@ MUTANTS = [
          old="    AddEdge(std::get<0>(edge), std::get<1>(edge), std::get<2>(edge));",
          new="    TreeType::AddEdge(std::get<0>(edge), std::get<1>(edge), "
              "std::get<2>(edge));"),
+    dict(id="t10", what="tree: the depth query follows a parent cycle without end",
+         file="impl/tree_impl.hpp",
+         old="    if (depth >= vertex_count) return -1;",
+         new="    if (depth >= vertex_count && false) return -1;"),
 ]
 
 
