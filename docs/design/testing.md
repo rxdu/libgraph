@@ -16,6 +16,8 @@ Each layer has one kind of oracle. A test with no oracle from this table is not 
 | Reference-checked | other cost types, a caller's comparator, pointer states, undirected edges, an edited graph | the same reference | `search_variants_test.cpp` |
 | Regression | one fixed case per reported defect | a hand-computed answer | `search_optimality_test.cpp` |
 | Contract | documented preconditions and error paths | the documented outcome | the other files, which `tests/CMakeLists.txt` lists by subject |
+| Warnings | every public entry point, called once | the compiler: the file builds with `-Wall -Wextra -Werror` | `header_warnings_test.cpp` |
+| Smoke | the programs in `tests/devel_test/`, except `test_unified_benchmarks`, which measures time | none: each must run to its end | CTest runs them as `devel_*` |
 | Concurrency | concurrent searches on one graph | ThreadSanitizer, and the counts each test expects | `thread_safety_test.cpp`, `threadsafe_search_test.cpp`, `concurrent_stress_test.cpp` |
 
 The references live in `tests/support/reference_graph.hpp`. They include no library header.
@@ -33,6 +35,7 @@ A model-based test applies a seeded sequence of random operations to the library
 - Every type a test file defines sits in an anonymous namespace. Two files that define one global name in two forms break the one-definition rule, and the linker keeps one silently.
 - Helpers used by more than one file live in `tests/support/`.
 - A new behaviour gets a planted bug in `tests/mutation/mutation_check.py`, and a test that fails with it planted.
+- A header builds without warnings: an entry point added to the library is called in `header_warnings_test.cpp`.
 
 ## Running the tests
 
@@ -48,6 +51,19 @@ Run each command from the repository root. `tests/googletest` is a submodule; `g
 Build with `cmake --build build` after each configure. `.github/workflows/ci.yml` runs all four on every push.
 
 On some hosts a ThreadSanitizer binary stops with a segmentation fault before any test runs. Building and running under `setarch "$(uname -m)" -R`, which turns address-space randomisation off, avoids it. Observed on Ubuntu with Linux 6.8.
+
+## Documentation check
+
+`tests/docs/check_doc_snippets.py` compiles each C++ code block in `README.md` and under `docs/` that includes a library header. CTest runs it as `doc_snippets`, so `make -C build test` and the CI test jobs run it.
+
+```bash
+python3 tests/docs/check_doc_snippets.py            # compile every complete block
+python3 tests/docs/check_doc_snippets.py --list     # show each block and its result
+```
+
+The check does not compile a block that has no library include: such a block is a fragment, and the script prints how many there are. It skips `docs/adr/`, whose code shows the library as it was, and `docs/guides/examples.md`, whose sketches use types they do not define. A block's output is not compared with what the page claims.
+
+A code block that is meant to be copied and built includes the headers it needs, so that the check covers it.
 
 ## Timing tests
 
@@ -71,6 +87,6 @@ python3 tests/mutation/mutation_check.py --only s3 q2
 
 The one known survivor is `s2`, which reverses the order among equal priorities. ADR 0003 says why that order is not a contract.
 
-A run of all 44 planted bugs took 10.4 minutes with 6 compile jobs (`--jobs 6`) on a 14-core machine that was also building and running the sanitizer suites. Run the check before pushing a change to a search, a container or the tests of either. CI runs it on pushes to `main`.
+A run of all 51 planted bugs took 13.2 minutes with 6 compile jobs (`--jobs 6`) on a 14-core machine. Run the check before pushing a change to a search, a container or the tests of either. CI runs it on pushes to `main`.
 
-To add a planted bug, add an entry to `MUTANTS` with the exact text to replace and its replacement. The text must occur once in the file, so that the check fails when the code moves away from it.
+To add a planted bug, add an entry to `MUTANTS` with the exact text to replace and its replacement. The text must occur once in the file, so that the check fails when the code moves away from it. The replacement keeps every variable and parameter in use, for example with `&& false`: `header_warnings_test.cpp` builds with `-Werror`, and a planted bug that does not compile counts as one that no longer applies.

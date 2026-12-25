@@ -37,17 +37,20 @@ int32_t Tree<State, Transition, StateIndexer>::GetVertexDepth(
     int64_t state_id) {
   auto vtx = TreeType::FindVertex(state_id);
 
-  if (vtx != TreeType::vertex_end()) {
-    int32_t depth = 0;
-    auto parent = vtx->vertices_from;
-    while (!parent.empty()) {
-      ++depth;
-      parent = parent.front()->vertices_from;
-    }
-    return depth;
-  }
+  if (vtx == TreeType::vertex_end()) return -1;
 
-  return -1;
+  // A path to the root has fewer edges than the tree has vertices. More
+  // steps than that mean the parent links form a cycle, which only a change
+  // made through a Graph reference can create.
+  const int64_t vertex_count = static_cast<int64_t>(TreeType::GetVertexCount());
+  int32_t depth = 0;
+  const Vertex* current = &(*vtx);
+  while (!current->vertices_from.empty()) {
+    if (depth >= vertex_count) return -1;
+    ++depth;
+    current = current->vertices_from.front();
+  }
+  return depth;
 }
 
 template <typename State, typename Transition, typename StateIndexer>

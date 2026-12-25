@@ -666,4 +666,18 @@ TEST(TreeInvariantTest, RootMovesToTheTopOfTheSubtreeItIsPutUnder) {
     EXPECT_EQ(tree.GetTreeHeight(), 2);
 }
 
+// Tree's own functions refuse a cycle, so this one is made through the Graph
+// base class, which checks nothing. Each vertex is the other's only parent,
+// so a walk towards the root never arrives. The depth query must still end.
+TEST(TreeInvariantTest, DepthQueryEndsOnACycleMadeThroughTheGraph) {
+    TreeType tree;
+    using GraphBase = Graph<TreeNode, double>;
+    static_cast<GraphBase&>(tree).AddEdge(TreeNode{1}, TreeNode{2}, 1.0);
+    static_cast<GraphBase&>(tree).AddEdge(TreeNode{2}, TreeNode{1}, 1.0);
+
+    EXPECT_EQ(tree.GetVertexDepth(1), -1);
+    EXPECT_EQ(tree.GetVertexDepth(2), -1);
+    EXPECT_EQ(tree.GetVertexDepth(99), -1);
+}
+
 }  // namespace

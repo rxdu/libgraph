@@ -76,7 +76,8 @@ namespace xmotion {
  * 
  * **Tree Query Operations (No-throw Guarantee)**
  * - GetRootVertex(): No-throw - returns end() if no root
- * - GetVertexDepth(): No-throw - returns -1 if vertex not found
+ * - GetVertexDepth(): No-throw - returns -1 if vertex not found, or if its
+ *   parent links form a cycle
  * - ClearAll(): No-throw - RAII cleanup via unique_ptr
  * 
  * @section tree_invariants Tree Invariants
@@ -177,8 +178,8 @@ class Tree : public Graph<State, Transition, StateIndexer> {
     return GetParentVertex(TreeType::GetStateIndex(state));
   }
 
-  /// This function checks depth of the specified node in the three, assuming
-  /// each node only has one parent
+  /// Number of edges from the root to the vertex. Returns -1 if the vertex is
+  /// not in the tree, or if its parent links form a cycle.
   int32_t GetVertexDepth(int64_t state_id);
 
   template <class T = State, typename std::enable_if<

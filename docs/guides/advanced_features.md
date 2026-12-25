@@ -899,9 +899,11 @@ auto result = SearchAlgorithm<...>::SearchWithLimits(graph, context, start, goal
 auto limits = SearchLimits::Timeout(50);  // 50ms max
 auto result = SearchAlgorithm<...>::SearchWithLimits(graph, context, start, goal, strategy, limits);
 
-// A search that reaches a limit before the goal reports no path
-if (!result.found) {
-    std::cout << "No path within the limits after " << result.nodes_expanded << " expansions\n";
+// A search that reaches a limit before the goal returns no path
+if (result.limit_reached) {
+    std::cout << "Stopped at the limit after " << result.nodes_expanded << " expansions\n";
+} else if (!result.found) {
+    std::cout << "The goal cannot be reached\n";
 }
 ```
 

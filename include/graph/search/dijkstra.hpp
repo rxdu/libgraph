@@ -51,8 +51,8 @@ public:
         return info.template GetGCost<Transition>();
     }
     
-    void InitializeVertexImpl(SearchInfo& info, vertex_iterator vertex,
-                             vertex_iterator goal_vertex,
+    void InitializeVertexImpl(SearchInfo& info, vertex_iterator /*vertex*/,
+                             vertex_iterator /*goal_vertex*/,
                              typename Base::SearchContextType& /*context*/) const {
         // Initialize with zero cost (works for both double and custom cost types)
         info.SetGCost(Transition{});
@@ -64,7 +64,7 @@ public:
     }
 
     bool RelaxVertexImpl(SearchInfo& current_info, SearchInfo& successor_info,
-                        vertex_iterator successor_vertex, vertex_iterator goal_vertex,
+                        vertex_iterator /*successor_vertex*/, vertex_iterator /*goal_vertex*/,
                         const Transition& edge_cost,
                         typename Base::SearchContextType& /*context*/) const {
 

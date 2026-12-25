@@ -69,8 +69,8 @@ public:
     }
 
     /// Gives the start vertex the first timestamp
-    void InitializeVertexImpl(SearchInfo& info, vertex_iterator vertex,
-                             vertex_iterator goal_vertex,
+    void InitializeVertexImpl(SearchInfo& info, vertex_iterator /*vertex*/,
+                             vertex_iterator /*goal_vertex*/,
                              typename Base::SearchContextType& context) const {
         SetTimestamp(info, context);
         info.SetChecked(false);
@@ -88,9 +88,9 @@ public:
      * there is no timestamp, and a successor keeps the parent that reached it
      * first.
      */
-    bool RelaxVertexImpl(SearchInfo& current_info, SearchInfo& successor_info,
-                        vertex_iterator successor_vertex, vertex_iterator goal_vertex,
-                        const Transition& edge_cost,
+    bool RelaxVertexImpl(SearchInfo& /*current_info*/, SearchInfo& successor_info,
+                        vertex_iterator /*successor_vertex*/, vertex_iterator /*goal_vertex*/,
+                        const Transition& /*edge_cost*/,
                         typename Base::SearchContextType& context) const {
         if (!std::is_arithmetic<Transition>::value) {
             Transition successor_g_cost = successor_info.template GetGCost<Transition>();

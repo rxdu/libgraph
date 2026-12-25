@@ -25,6 +25,7 @@
 #include <vector>
 #include <unordered_map>
 #include <algorithm>
+#include <utility>
 #include <iostream>
 
 #include "graph/impl/default_indexer.hpp"
@@ -38,6 +39,7 @@ class DynamicPriorityQueue {
   /// Construct a queue with initial capacity
   DynamicPriorityQueue(std::size_t initial_capacity = 100) {
     array_.resize(initial_capacity);
+    position_.resize(initial_capacity);
   }
 
   /// Construct a queue that orders with the given comparator and indexes with
@@ -46,20 +48,80 @@ class DynamicPriorityQueue {
                        const ItemIndexer& indexer = ItemIndexer())
       : GetItemIndex(indexer), Compare(compare) {
     array_.resize(initial_capacity);
+    position_.resize(initial_capacity);
   }
 
-  /// Construct a queue with given elements
+  /// Construct a queue with given elements. Where two elements have the
+  /// same item index, the later one replaces the earlier, as with Push().
   DynamicPriorityQueue(const std::vector<T>& elements) {
     array_.resize(elements.size() * 2);
-    for (std::size_t i = 0; i < elements.size(); ++i) {
-      array_[i + 1] = elements[i];
-      element_map_[GetItemIndex(elements[i])] = i + 1;
+    position_.resize(elements.size() * 2);
+    for (const T& element : elements) {
+      auto inserted =
+          element_map_.emplace(GetItemIndex(element), element_num_ + 1);
+      if (inserted.second) {
+        ++element_num_;
+        array_[element_num_] = element;
+        position_[element_num_] = &inserted.first->second;
+      } else {
+        array_[inserted.first->second] = element;
+      }
     }
-    element_num_ = elements.size();
     // Build heap using Floyd's algorithm
-    for (int i = element_num_ / 2; i > 0; --i) {
+    for (std::size_t i = element_num_ / 2; i > 0; --i) {
       PercolateDown(i);
     }
+  }
+
+  /// A copy gets a position map of its own. The copy operations are written
+  /// out because position_ holds pointers into element_map_, which a
+  /// member-wise copy would leave pointing into the source.
+  DynamicPriorityQueue(const DynamicPriorityQueue& other)
+      : element_num_(other.element_num_),
+        array_(other.array_),
+        position_(other.position_.size()),
+        element_map_(other.element_map_),
+        GetItemIndex(other.GetItemIndex),
+        Compare(other.Compare) {
+    RebindPositions();
+  }
+
+  DynamicPriorityQueue& operator=(const DynamicPriorityQueue& other) {
+    if (this != &other) {
+      element_num_ = other.element_num_;
+      array_ = other.array_;
+      position_.assign(other.position_.size(), nullptr);
+      element_map_ = other.element_map_;
+      GetItemIndex = other.GetItemIndex;
+      Compare = other.Compare;
+      RebindPositions();
+    }
+    return *this;
+  }
+
+  /// A moved-from queue is empty. A moved map keeps its elements where they
+  /// are, so the pointers in position_ stay valid.
+  DynamicPriorityQueue(DynamicPriorityQueue&& other)
+      : element_num_(other.element_num_),
+        array_(std::move(other.array_)),
+        position_(std::move(other.position_)),
+        element_map_(std::move(other.element_map_)),
+        GetItemIndex(std::move(other.GetItemIndex)),
+        Compare(std::move(other.Compare)) {
+    other.Clear();
+  }
+
+  DynamicPriorityQueue& operator=(DynamicPriorityQueue&& other) {
+    if (this != &other) {
+      element_num_ = other.element_num_;
+      array_ = std::move(other.array_);
+      position_ = std::move(other.position_);
+      element_map_ = std::move(other.element_map_);
+      GetItemIndex = std::move(other.GetItemIndex);
+      Compare = std::move(other.Compare);
+      other.Clear();
+    }
+    return *this;
   }
 
   /// Push new element to queue, update value if element already exists
@@ -68,14 +130,21 @@ class DynamicPriorityQueue {
     // not an element slot, and the array is empty after Clear() or when the
     // queue was built with no capacity.
     if (element_num_ + 1 >= array_.size()) {
-      array_.resize(std::max<std::size_t>(array_.size() * 2, element_num_ + 2));
+      const std::size_t size =
+          std::max<std::size_t>(array_.size() * 2, element_num_ + 2);
+      array_.resize(size);
+      position_.resize(size);
     }
 
-    // check whether element is already in queue
-    if (!Contains(element)) {
-      PercolateUp(element, ++element_num_);
+    // One lookup finds the element's position or makes room for it
+    auto inserted = element_map_.emplace(GetItemIndex(element), 0);
+    if (inserted.second) {
+      ++element_num_;
+      array_[element_num_] = element;
+      position_[element_num_] = &inserted.first->second;
+      PercolateUp(element_num_);
     } else {
-      Update(element);
+      UpdateAt(inserted.first->second, element);
     }
   }
 
@@ -103,20 +172,14 @@ class DynamicPriorityQueue {
     // do nothing if element is not in queue
     auto index_entry = element_map_.find(GetItemIndex(element));
     if (index_entry == element_map_.end()) return;
-    auto index = index_entry->second;
-    array_[index] = element;
-    // Restore order in both directions; at most one of the two moves the
-    // element. The direction is not taken from comparing `element` with the
-    // stored copy: a comparator that reads the priority from outside the
-    // element sees the same priority on both.
-    PercolateUp(element, index);
-    PercolateDown(element_map_[GetItemIndex(element)]);
+    UpdateAt(index_entry->second, element);
   }
 
   /// Empty all elements in queue
   void Clear() {
     element_num_ = 0;
     array_.clear();
+    position_.clear();
     element_map_.clear();
   }
 
@@ -144,11 +207,34 @@ class DynamicPriorityQueue {
 
  private:
   std::size_t element_num_ = 0;
+  /// The heap. Element i has its children at 2i and 2i + 1; slot 0 is unused.
   std::vector<T> array_;
+  /// For each heap slot, where the position map keeps that element's slot
+  /// number. A sift writes through this pointer and does no lookup. A pointer
+  /// to a map value stays valid when the map rehashes.
+  std::vector<std::size_t*> position_;
+  /// Slot number of each element, by item index
   std::unordered_map<int64_t, std::size_t> element_map_;
 
   ItemIndexer GetItemIndex;
   Comparator Compare;
+
+  /// Point each occupied slot at its entry in this queue's position map
+  void RebindPositions() {
+    for (std::size_t i = 1; i <= element_num_; ++i) {
+      position_[i] = &element_map_[GetItemIndex(array_[i])];
+    }
+  }
+
+  /// Replace the element in a slot and restore the heap order
+  void UpdateAt(std::size_t index, const T& element) {
+    array_[index] = element;
+    // Restore order in both directions; at most one of the two moves the
+    // element. The direction is not taken from comparing `element` with the
+    // stored copy: a comparator that reads the priority from outside the
+    // element sees the same priority on both.
+    PercolateDown(PercolateUp(index));
+  }
 
   /// Remove the root, whose item index is `min_index`
   void DeleteMin(int64_t min_index) {
@@ -156,62 +242,68 @@ class DynamicPriorityQueue {
 
     // Remove the min element from map
     element_map_.erase(min_index);
-    
+
     if (element_num_ > 1) {
       // Move last element to root
       array_[1] = std::move(array_[element_num_]);
-      element_map_[GetItemIndex(array_[1])] = 1;
+      position_[1] = position_[element_num_];
+      *position_[1] = 1;
     }
     element_num_--;
-    
+
     if (element_num_ > 0) {
       PercolateDown(1);
     }
   }
 
-  void PercolateUp(const T& element, std::size_t index) {
-    // Use sentinel at position 0 for cleaner loop
-    array_[0] = element;
-    
-    // Bubble up, updating map for each moved element
+  /// Move the element in a slot towards the root until its parent is not
+  /// worse. Returns the slot it ends in.
+  std::size_t PercolateUp(std::size_t index) {
+    T element = std::move(array_[index]);
+    std::size_t* position = position_[index];
+
     while (index > 1 && Compare(element, array_[index / 2])) {
       array_[index] = std::move(array_[index / 2]);
-      element_map_[GetItemIndex(array_[index])] = index;
+      position_[index] = position_[index / 2];
+      *position_[index] = index;
       index /= 2;
     }
-    
-    // Place element at final position
-    array_[index] = element;
-    element_map_[GetItemIndex(element)] = index;
+
+    array_[index] = std::move(element);
+    position_[index] = position;
+    *position = index;
+    return index;
   }
 
+  /// Move the element in a slot away from the root until no child is better
   void PercolateDown(std::size_t index) {
     T tmp = std::move(array_[index]);
+    std::size_t* position = position_[index];
     std::size_t child;
-    
-    // Sink down, updating map for each moved element
+
     while (index * 2 <= element_num_) {
       child = index * 2;
-      
+
       // Find smaller child
-      if (child != element_num_ && 
+      if (child != element_num_ &&
           Compare(array_[child + 1], array_[child])) {
         ++child;
       }
-      
+
       // Check if we need to continue sinking
       if (Compare(array_[child], tmp)) {
         array_[index] = std::move(array_[child]);
-        element_map_[GetItemIndex(array_[index])] = index;
+        position_[index] = position_[child];
+        *position_[index] = index;
         index = child;
       } else {
         break;
       }
     }
-    
-    // Place element at final position
+
     array_[index] = std::move(tmp);
-    element_map_[GetItemIndex(array_[index])] = index;
+    position_[index] = position;
+    *position = index;
   }
 };
 }  // namespace xmotion
