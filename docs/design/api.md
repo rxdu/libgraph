@@ -418,9 +418,23 @@ struct SearchVertexInfo {
     int64_t GetParent() const;
     void SetParent(int64_t parent);
 
-    void Reset();  // Reset to initial state
+    // Attributes by name: a caller's own data, and the six fields above
+    template<typename T> void SetAttribute(const std::string& key, const T& value);
+    template<typename T> const T& GetAttribute(const std::string& key) const;
+    template<typename T> T GetAttributeOr(const std::string& key, const T& default_value) const;
+    bool HasAttribute(const std::string& key) const;
+    bool RemoveAttribute(const std::string& key);
+    std::vector<std::string> GetAttributeKeys() const;
+
+    void Reset();  // Unset every field and remove every attribute
 };
 ```
+
+The six fields are stored in place. A field that was never set is unset: it reads as `false`, `-1` or `CostTraits<T>::infinity()`. The cost functions take the context's `Transition` type as `T`.
+
+The attribute functions also reach the six fields, under the names `is_checked`, `is_in_openlist`, `parent_id`, `g_cost`, `h_cost` and `f_cost`. [ADR 0008](../adr/0008-search-fields-are-stored-in-place.md) gives the rule for a value of another type under one of these names.
+
+`Transition` must be default-constructible and copy-assignable.
 
 ---
 

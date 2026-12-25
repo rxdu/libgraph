@@ -69,7 +69,7 @@ A code block that is meant to be copied and built includes the headers it needs,
 
 ## Timing tests
 
-`tests/benchmark/` holds the tests that assert on wall-clock time. They build as `./build/bin/timing_tests`. CTest does not run them, and neither does CI. Run them by hand on an idle machine when a change may affect speed.
+`tests/benchmark/` holds the tests that assert on wall-clock time. They build as `./build/bin/timing_tests`. `tests/benchmark/search_bench.cpp` is a program of its own that reports the time and the allocations of one search; its header gives the command that builds it for figures to quote. CTest does not run them, and neither does CI. Run them by hand on an idle machine when a change may affect speed.
 
 ## Mutation check
 

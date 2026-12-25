@@ -42,7 +42,9 @@
 #include <limits>
 #include <vector>
 #include <memory>
+#include <stdexcept>
 #include <string>
+#include <typeinfo>
 #include <type_traits>
 #include <utility>
 #include "graph/exceptions.hpp"
@@ -213,118 +215,121 @@ public:
 
   /**
    * @brief Search information for a single vertex
-   * 
-   * Contains all the temporary data needed during search algorithms,
-   * using flexible attributes for all algorithm-specific data.
-   * This provides maximum flexibility and extensibility for future algorithms.
+   *
+   * Holds what a search writes for a vertex. The six fields every search
+   * uses (checked, in open list, parent, and the g, h and f cost) are kept
+   * in place, so reading or writing one neither allocates nor looks anything
+   * up. `attributes` holds what a caller sets under a name of its own.
+   *
+   * A field that was never set is "unset": it reads as false, -1 or
+   * CostTraits<T>::infinity(), and the attribute functions do not list it.
+   *
+   * The six fields are also reachable by name through the attribute
+   * functions, under "is_checked", "is_in_openlist", "parent_id", "g_cost",
+   * "h_cost" and "f_cost". A value of another type set under one of these
+   * names is kept as an attribute, and the field then reads as unset.
+   *
+   * Transition must be default-constructible and copy-assignable.
+   * See docs/adr/0008.
    */
   struct SearchVertexInfo {
-    // Flexible attributes for all algorithm data
+    // Attributes set by name. Null until the first one is set.
     std::unique_ptr<AttributeMap> attributes;
 
-    // Default constructor
     SearchVertexInfo() = default;
 
-    // Copy constructor - deep copy attributes if present
-    SearchVertexInfo(const SearchVertexInfo& other) {
-      if (other.attributes) {
-        attributes.reset(new AttributeMap(*other.attributes));
-      }
-    }
+    SearchVertexInfo(const SearchVertexInfo& other) { CopyFrom(other); }
 
-    // Copy assignment - deep copy attributes if present
     SearchVertexInfo& operator=(const SearchVertexInfo& other) {
       if (this != &other) {
-        if (other.attributes) {
-          attributes.reset(new AttributeMap(*other.attributes));
-        } else {
-          attributes.reset();
-        }
+        CopyFrom(other);
       }
       return *this;
     }
 
-    // Move constructor and move assignment take the attributes only. The
-    // field-like members below (is_checked, g_cost, ...) hold a pointer to
-    // their owner, so each object keeps its own.
-    SearchVertexInfo(SearchVertexInfo&& other) noexcept
-        : attributes(std::move(other.attributes)) {}
+    // A move takes the fields and the attributes and leaves the source with
+    // every field unset. The field-like members below (is_checked, g_cost,
+    // ...) hold a pointer to their owner, so each object keeps its own.
+    SearchVertexInfo(SearchVertexInfo&& other) { MoveFrom(other); }
 
-    SearchVertexInfo& operator=(SearchVertexInfo&& other) noexcept {
-      attributes = std::move(other.attributes);
+    SearchVertexInfo& operator=(SearchVertexInfo&& other) {
+      if (this != &other) {
+        MoveFrom(other);
+      }
       return *this;
     }
 
-    /// Reset all search information to initial state
+    /// Unsets every field and removes every attribute. The attribute map, if
+    /// there is one, stays allocated for reuse.
     void Reset() {
-      // Clear attributes but keep the allocated AttributeMap for reuse
+      set_ = 0;
+      in_map_ = 0;
+      checked_ = false;
+      in_openlist_ = false;
+      parent_ = -1;
       if (attributes) {
         attributes->ClearAttributes();
       }
     }
 
-    // === CONVENIENCE METHODS FOR COMMON ALGORITHM DATA ===
+    // === THE SIX SEARCH FIELDS ===
 
-    // Boolean flags
-    bool GetChecked() const {
-      return GetAttributeOr<bool>("is_checked", false);
-    }
-    
+    bool GetChecked() const { return checked_; }
+
     void SetChecked(bool checked) {
-      SetAttribute("is_checked", checked);
-    }
-    
-    bool GetInOpenList() const {
-      return GetAttributeOr<bool>("is_in_openlist", false);
-    }
-    
-    void SetInOpenList(bool in_list) {
-      SetAttribute("is_in_openlist", in_list);
+      checked_ = checked;
+      MarkSet(kChecked);
     }
 
-    // Cost values (flexible types via attributes)
+    bool GetInOpenList() const { return in_openlist_; }
+
+    void SetInOpenList(bool in_list) {
+      in_openlist_ = in_list;
+      MarkSet(kInOpenList);
+    }
+
+    // Cost values. T is the context's Transition type; with another T the
+    // value is read or written as an attribute of that type.
     template<typename T = double>
     T GetGCost() const {
-      return GetAttributeOr<T>("g_cost", CostTraits<T>::infinity());
-    }
-    
-    template<typename T>
-    void SetGCost(const T& cost) {
-      SetAttribute("g_cost", cost);
-    }
-    
-    template<typename T = double>
-    T GetHCost() const {
-      return GetAttributeOr<T>("h_cost", CostTraits<T>::infinity());
-    }
-    
-    template<typename T>
-    void SetHCost(const T& cost) {
-      SetAttribute("h_cost", cost);
-    }
-    
-    template<typename T = double>
-    T GetFCost() const {
-      return GetAttributeOr<T>("f_cost", CostTraits<T>::infinity());
-    }
-    
-    template<typename T>
-    void SetFCost(const T& cost) {
-      SetAttribute("f_cost", cost);
+      return GetCost<T>(kGCost, g_cost_, std::is_same<T, Transition>());
     }
 
-    // Parent tracking
-    VertexId GetParent() const {
-      return GetAttributeOr<VertexId>("parent_id", -1);
+    template<typename T>
+    void SetGCost(const T& cost) {
+      SetCost(kGCost, g_cost_, cost, std::is_same<T, Transition>());
     }
-    
+
+    template<typename T = double>
+    T GetHCost() const {
+      return GetCost<T>(kHCost, h_cost_, std::is_same<T, Transition>());
+    }
+
+    template<typename T>
+    void SetHCost(const T& cost) {
+      SetCost(kHCost, h_cost_, cost, std::is_same<T, Transition>());
+    }
+
+    template<typename T = double>
+    T GetFCost() const {
+      return GetCost<T>(kFCost, f_cost_, std::is_same<T, Transition>());
+    }
+
+    template<typename T>
+    void SetFCost(const T& cost) {
+      SetCost(kFCost, f_cost_, cost, std::is_same<T, Transition>());
+    }
+
+    VertexId GetParent() const { return parent_; }
+
     void SetParent(VertexId parent) {
-      SetAttribute("parent_id", parent);
+      parent_ = parent;
+      MarkSet(kParent);
     }
 
     // === LEGACY COMPATIBILITY PROPERTIES ===
     // These provide backward compatibility for existing code that accesses fields directly
-    
+
     // Property-like accessors that can be used as lvalues for assignment
     struct BoolProperty {
       SearchVertexInfo* info;
@@ -332,7 +337,7 @@ public:
       operator bool() const { return info->GetAttributeOr<bool>(key, false); }
       BoolProperty& operator=(bool value) { info->SetAttribute(key, value); return *this; }
     };
-    
+
     template<typename T = double>
     struct CostProperty {
       SearchVertexInfo* info;
@@ -340,7 +345,7 @@ public:
       operator T() const { return info->GetAttributeOr<T>(key, CostTraits<T>::infinity()); }
       CostProperty& operator=(const T& value) { info->SetAttribute(key, value); return *this; }
     };
-    
+
     struct ParentProperty {
       SearchVertexInfo* info;
       const char* key;
@@ -348,19 +353,32 @@ public:
       ParentProperty& operator=(VertexId value) { info->SetAttribute(key, value); return *this; }
     };
 
-    // Legacy field accessors that behave like the old direct field access
+    // Legacy field accessors that behave like the old direct field access.
+    // They go through the attribute functions; the Get and Set functions
+    // above are faster.
     BoolProperty is_checked{this, "is_checked"};
     BoolProperty is_in_openlist{this, "is_in_openlist"};
     ParentProperty parent_id{this, "parent_id"};
-    
+
     // Cost properties for backward compatibility (default to double for legacy code)
     CostProperty<double> g_cost{this, "g_cost"};
     CostProperty<double> h_cost{this, "h_cost"};
     CostProperty<double> f_cost{this, "f_cost"};
 
-    // Flexible attribute methods
+    // === ATTRIBUTES BY NAME ===
+
     template<typename T>
     void SetAttribute(const std::string& key, const T& value) {
+      const unsigned char field = FieldOf(key);
+      if (field != 0) {
+        if (AssignField(field, value)) {
+          MarkSet(field);
+          return;
+        }
+        // Another type under a field's name: the map holds it
+        Unset(field);
+        in_map_ |= field;
+      }
       if (!attributes) {
         attributes.reset(new AttributeMap());
       }
@@ -369,6 +387,14 @@ public:
 
     template<typename T>
     const T& GetAttribute(const std::string& key) const {
+      const unsigned char field = FieldOf(key);
+      if ((set_ & field) != 0) {
+        const T* value = FieldAs<T>(field);
+        if (value == nullptr) {
+          throw std::bad_cast();
+        }
+        return *value;
+      }
       if (!attributes) {
         throw std::out_of_range("No attributes set on this vertex");
       }
@@ -377,6 +403,11 @@ public:
 
     template<typename T>
     T GetAttributeOr(const std::string& key, const T& default_value) const {
+      const unsigned char field = FieldOf(key);
+      if ((set_ & field) != 0) {
+        const T* value = FieldAs<T>(field);
+        return value != nullptr ? *value : default_value;
+      }
       if (!attributes) {
         return default_value;
       }
@@ -384,19 +415,211 @@ public:
     }
 
     bool HasAttribute(const std::string& key) const {
+      if ((set_ & FieldOf(key)) != 0) {
+        return true;
+      }
       return attributes && attributes->HasAttribute(key);
     }
 
     bool RemoveAttribute(const std::string& key) {
+      const unsigned char field = FieldOf(key);
+      if ((set_ & field) != 0) {
+        Unset(field);
+        return true;
+      }
+      in_map_ &= static_cast<unsigned char>(~field);
       return attributes && attributes->RemoveAttribute(key);
     }
 
     std::vector<std::string> GetAttributeKeys() const {
-      if (!attributes) {
-        return std::vector<std::string>();
+      std::vector<std::string> keys;
+      if (attributes) {
+        keys = attributes->GetAttributeKeys();
       }
-      return attributes->GetAttributeKeys();
+      for (unsigned char field = 1; field <= kFCost;
+           field = static_cast<unsigned char>(field << 1)) {
+        if ((set_ & field) != 0) {
+          keys.push_back(NameOf(field));
+        }
+      }
+      return keys;
     }
+
+   private:
+    // One bit per field, in `set_` and `in_map_`
+    enum : unsigned char {
+      kChecked = 1,
+      kInOpenList = 2,
+      kParent = 4,
+      kGCost = 8,
+      kHCost = 16,
+      kFCost = 32
+    };
+
+    /// The bit of the field with this name, or 0 for any other name
+    static unsigned char FieldOf(const std::string& key) {
+      switch (key.size()) {
+        case 6:
+          if (key == "g_cost") return kGCost;
+          if (key == "h_cost") return kHCost;
+          if (key == "f_cost") return kFCost;
+          return 0;
+        case 9:
+          return key == "parent_id" ? kParent : 0;
+        case 10:
+          return key == "is_checked" ? kChecked : 0;
+        case 14:
+          return key == "is_in_openlist" ? kInOpenList : 0;
+        default:
+          return 0;
+      }
+    }
+
+    static const char* NameOf(unsigned char field) {
+      switch (field) {
+        case kChecked: return "is_checked";
+        case kInOpenList: return "is_in_openlist";
+        case kParent: return "parent_id";
+        case kGCost: return "g_cost";
+        case kHCost: return "h_cost";
+        default: return "f_cost";
+      }
+    }
+
+    /// Marks a field as set. A value of another type that the map held
+    /// under the field's name goes, so that a name has one value.
+    void MarkSet(unsigned char field) {
+      set_ |= field;
+      if ((in_map_ & field) != 0) {
+        attributes->RemoveAttribute(NameOf(field));
+        in_map_ &= static_cast<unsigned char>(~field);
+      }
+    }
+
+    void Unset(unsigned char field) {
+      set_ &= static_cast<unsigned char>(~field);
+      if (field == kChecked) checked_ = false;
+      if (field == kInOpenList) in_openlist_ = false;
+      if (field == kParent) parent_ = -1;
+    }
+
+    template<typename T>
+    T GetCost(unsigned char field, const Transition& member,
+              std::true_type) const {
+      return (set_ & field) != 0 ? member : CostTraits<T>::infinity();
+    }
+
+    template<typename T>
+    T GetCost(unsigned char field, const Transition&, std::false_type) const {
+      return GetAttributeOr<T>(NameOf(field), CostTraits<T>::infinity());
+    }
+
+    template<typename T>
+    void SetCost(unsigned char field, Transition& member, const T& cost,
+                 std::true_type) {
+      member = cost;
+      MarkSet(field);
+    }
+
+    template<typename T>
+    void SetCost(unsigned char field, Transition&, const T& cost,
+                 std::false_type) {
+      SetAttribute(NameOf(field), cost);
+    }
+
+    template<typename Member, typename T>
+    static bool Assign(Member& member, const T& value, std::true_type) {
+      member = value;
+      return true;
+    }
+
+    template<typename Member, typename T>
+    static bool Assign(Member&, const T&, std::false_type) {
+      return false;
+    }
+
+    /// Writes `value` to the field if T is the field's type
+    template<typename T>
+    bool AssignField(unsigned char field, const T& value) {
+      switch (field) {
+        case kChecked:
+          return Assign(checked_, value, std::is_same<T, bool>());
+        case kInOpenList:
+          return Assign(in_openlist_, value, std::is_same<T, bool>());
+        case kParent:
+          return Assign(parent_, value, std::is_same<T, VertexId>());
+        case kGCost:
+          return Assign(g_cost_, value, std::is_same<T, Transition>());
+        case kHCost:
+          return Assign(h_cost_, value, std::is_same<T, Transition>());
+        default:
+          return Assign(f_cost_, value, std::is_same<T, Transition>());
+      }
+    }
+
+    template<typename T, typename Member>
+    static const T* Pointer(const Member& member, std::true_type) {
+      return &member;
+    }
+
+    template<typename T, typename Member>
+    static const T* Pointer(const Member&, std::false_type) {
+      return nullptr;
+    }
+
+    /// The field as a T, or null if T is not the field's type
+    template<typename T>
+    const T* FieldAs(unsigned char field) const {
+      switch (field) {
+        case kChecked:
+          return Pointer<T>(checked_, std::is_same<T, bool>());
+        case kInOpenList:
+          return Pointer<T>(in_openlist_, std::is_same<T, bool>());
+        case kParent:
+          return Pointer<T>(parent_, std::is_same<T, VertexId>());
+        case kGCost:
+          return Pointer<T>(g_cost_, std::is_same<T, Transition>());
+        case kHCost:
+          return Pointer<T>(h_cost_, std::is_same<T, Transition>());
+        default:
+          return Pointer<T>(f_cost_, std::is_same<T, Transition>());
+      }
+    }
+
+    void CopyFieldsFrom(const SearchVertexInfo& other) {
+      set_ = other.set_;
+      in_map_ = other.in_map_;
+      checked_ = other.checked_;
+      in_openlist_ = other.in_openlist_;
+      parent_ = other.parent_;
+      g_cost_ = other.g_cost_;
+      h_cost_ = other.h_cost_;
+      f_cost_ = other.f_cost_;
+    }
+
+    void CopyFrom(const SearchVertexInfo& other) {
+      CopyFieldsFrom(other);
+      if (other.attributes) {
+        attributes.reset(new AttributeMap(*other.attributes));
+      } else {
+        attributes.reset();
+      }
+    }
+
+    void MoveFrom(SearchVertexInfo& other) {
+      CopyFieldsFrom(other);
+      attributes = std::move(other.attributes);
+      other.Reset();
+    }
+
+    unsigned char set_ = 0;     ///< fields that hold a value
+    unsigned char in_map_ = 0;  ///< field names the map holds as another type
+    bool checked_ = false;
+    bool in_openlist_ = false;
+    VertexId parent_ = -1;
+    Transition g_cost_{};
+    Transition h_cost_{};
+    Transition f_cost_{};
   };
 
 private:
@@ -918,7 +1141,7 @@ public:
    */
   void SetParent(VertexId vertex_id, VertexId parent_id, bool use_legacy = true) {
     if (use_legacy) {
-      GetSearchInfo(vertex_id).parent_id = parent_id;
+      GetSearchInfo(vertex_id).SetParent(parent_id);
     } else {
       SetVertexAttribute(vertex_id, "parent", parent_id);
     }
@@ -929,7 +1152,7 @@ public:
    */
   VertexId GetParent(VertexId vertex_id, bool use_legacy = true) const {
     if (use_legacy) {
-      return HasSearchInfo(vertex_id) ? GetSearchInfo(vertex_id).parent_id : -1;
+      return HasSearchInfo(vertex_id) ? GetSearchInfo(vertex_id).GetParent() : -1;
     } else {
       return GetVertexAttributeOr<VertexId>(vertex_id, "parent", -1);
     }
@@ -953,7 +1176,7 @@ public:
 
     // Check if goal was reached
     const auto& goal_info = GetSearchInfo(goal_id);
-    if (goal_info.parent_id == -1) {
+    if (goal_info.GetParent() == -1) {
       // Goal has no parent - check if it's the start vertex (single node path)
       // Use explicit start vertex tracking if available (more reliable)
       if (HasStartVertex()) {
@@ -965,7 +1188,7 @@ public:
         // Fallback: check if there's another vertex with parent_id == -1
         // This is the legacy behavior for backward compatibility
         for (const auto& pair : search_data_) {
-          if (pair.second.info.parent_id == -1 && pair.first != goal_id) {
+          if (pair.second.info.GetParent() == -1 && pair.first != goal_id) {
             return path; // No path found - there's a different start vertex
           }
         }
@@ -999,7 +1222,7 @@ public:
         break; // Safety check
       }
       const auto& info = GetSearchInfo(current_id);
-      current_id = info.parent_id;
+      current_id = info.GetParent();
     }
 
     // Convert vertex IDs to states and reverse

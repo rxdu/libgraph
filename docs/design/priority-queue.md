@@ -67,7 +67,7 @@ Measured on 2026-12-25 with g++ 13.3 at `-O2 -DNDEBUG` on one x86-64 Linux machi
 | `DynamicPriorityQueue` now | 1.5 ms |
 | `std::priority_queue` with lazy deletion | 1.1 ms |
 
-The whole search took 28 ms before the change and 27 ms after it, so the queue is about a tenth of a search. The benchmark programs are not in the repository.
+The whole search took 28 ms before the change and 27 ms after it. Most of the rest was the per-vertex search state, which [ADR 0008](../adr/0008-search-fields-are-stored-in-place.md) has since moved in place; it gives the times of a whole search now. The programs that recorded and replayed the queue operations are not in the repository.
 
 ## Example
 
