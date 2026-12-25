@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Every search entry point takes the graph by reference.** `Dijkstra::Search(graph, start, goal)` now compiles, as the documentation always wrote it; the pointer and `shared_ptr` forms stay ([ADR 0006](docs/adr/0006-search-entry-points-take-the-graph-by-reference.md)).
 - **`PathResult::limit_reached`** says that `SearchWithLimits` stopped at its expansion limit or its timeout. Before, a stopped search and a search that proved there is no path both returned `found == false`, and a caller on a deadline could not tell them apart.
 
 ### Changed
@@ -16,7 +17,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `SearchContext` has explicit move operations, and a moved-from context is empty.
 - **`DynamicPriorityQueue` no longer looks up its position map for every element a sift moves.** The queue operations of one Dijkstra search on a 150 by 150 grid took 2.9 ms and take 1.5 ms now; the whole search went from 28 ms to 27 ms. The queue has explicit copy and move operations, and a moved-from queue is empty.
 
+### Deprecated
+- **`DfsStrategy` and `BfsStrategy`**, with `MakeDfsStrategy` and `MakeBfsStrategy`. Nothing in the library uses them, and the next major release removes them. They carry no `[[deprecated]]` attribute, so no build warns ([ADR 0007](docs/adr/0007-the-unused-search-strategies-are-deprecated.md)).
+
 ### Fixed
+- **Tutorial 01 claimed that the program lists the vertices in the order they were added.** The graph keeps them in a hash table and promises no order. The page now claims only the output that is determined, and `doc_snippets` runs each program whose page claims an output and compares the two.
 - **The first examples in the README, the quick start, the docs index and tutorial 02 did not compile**, and three of them claimed a path the program does not return. Twelve code blocks are corrected, and each program was run. `tests/docs/check_doc_snippets.py` compiles every code block that includes a library header; CTest runs it as `doc_snippets`.
 - **A `DynamicPriorityQueue` built from a vector kept two elements for an id that the vector held twice**, although the queue holds one element per id everywhere else. The later element now replaces the earlier, as with `Push`.
 - **The comments on `SearchLimits` and `SearchWithLimits` promised "the best path found so far" when a limit is reached.** The search returns no path in that case, and the comments now say so.

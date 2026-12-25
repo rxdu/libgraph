@@ -57,11 +57,13 @@ On some hosts a ThreadSanitizer binary stops with a segmentation fault before an
 `tests/docs/check_doc_snippets.py` compiles each C++ code block in `README.md` and under `docs/` that includes a library header. CTest runs it as `doc_snippets`, so `make -C build test` and the CI test jobs run it.
 
 ```bash
-python3 tests/docs/check_doc_snippets.py            # compile every complete block
+python3 tests/docs/check_doc_snippets.py            # compile every complete block, compare claimed outputs
 python3 tests/docs/check_doc_snippets.py --list     # show each block and its result
 ```
 
-The check does not compile a block that has no library include: such a block is a fragment, and the script prints how many there are. It skips `docs/adr/`, whose code shows the library as it was, and `docs/guides/examples.md`, whose sketches use types they do not define. A block's output is not compared with what the page claims.
+The check does not compile a block that has no library include: such a block is a fragment, and the script prints how many there are. It skips `docs/adr/`, whose code shows the library as it was, and `docs/guides/examples.md`, whose sketches use types they do not define.
+
+A page claims a program's output with a line that starts with `**Expected Output` and a fenced block after it. The check builds and runs the last complete block before that line, and what the program prints must equal the claim. With `**Expected Output (excerpt)` the output must begin with the claim. A claim covers only output that does not depend on the order of vertices in the graph's hash table.
 
 A code block that is meant to be copied and built includes the headers it needs, so that the check covers it.
 
@@ -83,10 +85,10 @@ python3 tests/mutation/mutation_check.py --only s3 q2
 |---|---|
 | 0 | every planted bug was killed, or is listed as a known survivor |
 | 1 | a planted bug survived, or one no longer applies to the code |
-| 2 | the unchanged suite does not build or does not pass |
+| 2 | the unchanged suite does not build or does not pass, or two planted bugs have one id |
 
 The one known survivor is `s2`, which reverses the order among equal priorities. ADR 0003 says why that order is not a contract.
 
-A run of all 51 planted bugs took 13.2 minutes with 6 compile jobs (`--jobs 6`) on a 14-core machine. Run the check before pushing a change to a search, a container or the tests of either. CI runs it on pushes to `main`.
+A run of all 57 planted bugs took 14.5 minutes with 6 compile jobs (`--jobs 6`) on a 14-core machine. Run the check before pushing a change to a search, a container or the tests of either. CI runs it on pushes to `main`.
 
 To add a planted bug, add an entry to `MUTANTS` with the exact text to replace and its replacement. The text must occur once in the file, so that the check fails when the code moves away from it. The replacement keeps every variable and parameter in use, for example with `&& false`: `header_warnings_test.cpp` builds with `-Werror`, and a planted bug that does not compile counts as one that no longer applies.

@@ -31,6 +31,11 @@ namespace xmotion {
  * Implements BFS using a constant priority for all vertices, which effectively
  * makes the priority queue behave like a FIFO queue. BFS guarantees finding
  * the shortest path in terms of number of edges (unweighted graphs).
+ *
+ * The BFS class does not use this strategy; it runs on its own queue.
+ *
+ * @deprecated Nothing in the library uses this strategy. The next major
+ * release removes it and MakeBfsStrategy. See docs/adr/0007.
  */
 template<typename State, typename Transition, typename StateIndexer,
          typename TransitionComparator = std::less<Transition>>
@@ -351,6 +356,47 @@ public:
         VertexIdentifier target) {
         
         return IsReachable(graph.get(), start, target);
+    }
+
+    // ------------------------------------------------------------------
+    // The entry points above, with the graph passed by reference. A
+    // reference cannot be null. Each forwards to the pointer form.
+    // ------------------------------------------------------------------
+    template<typename State, typename Transition, typename StateIndexer,
+             typename VertexIdentifier>
+    static Path<State> Search(
+        const Graph<State, Transition, StateIndexer>& graph,
+        SearchContext<State, Transition, StateIndexer>& context,
+        VertexIdentifier start,
+        VertexIdentifier goal) {
+        return Search(&graph, context, start, goal);
+    }
+
+    template<typename State, typename Transition, typename StateIndexer,
+             typename VertexIdentifier>
+    static Path<State> Search(
+        const Graph<State, Transition, StateIndexer>& graph,
+        VertexIdentifier start,
+        VertexIdentifier goal) {
+        return Search(&graph, start, goal);
+    }
+
+    template<typename State, typename Transition, typename StateIndexer,
+             typename VertexIdentifier>
+    static bool TraverseAll(
+        const Graph<State, Transition, StateIndexer>& graph,
+        SearchContext<State, Transition, StateIndexer>& context,
+        VertexIdentifier start) {
+        return TraverseAll(&graph, context, start);
+    }
+
+    template<typename State, typename Transition, typename StateIndexer,
+             typename VertexIdentifier>
+    static bool IsReachable(
+        const Graph<State, Transition, StateIndexer>& graph,
+        VertexIdentifier start,
+        VertexIdentifier target) {
+        return IsReachable(&graph, start, target);
     }
 };
 

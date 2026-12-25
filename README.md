@@ -192,7 +192,7 @@ int main() {
     map.AddEdge(store, work, 4.0);
 
     // Find the shortest path
-    auto path = Dijkstra::Search(&map, home, work);
+    auto path = Dijkstra::Search(map, home, work);
     // Result: Home -> Store -> Work (7 km, shorter than the direct 10 km edge)
     return path.size() == 3 ? 0 : 1;
 }

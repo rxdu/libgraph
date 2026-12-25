@@ -65,14 +65,14 @@ struct Location {
 // The search makes a context of its own
 Path<Location> ShortestRoute(const Graph<Location>& city_map,
                              const Location& home, const Location& work) {
-    return Dijkstra::Search(&city_map, home, work);
+    return Dijkstra::Search(city_map, home, work);
 }
 
 // With the caller's context: one per thread, reusable from search to search
 Path<Location> ShortestRoute(const Graph<Location>& city_map,
                              SearchContext<Location>& context,
                              const Location& home, const Location& work) {
-    return Dijkstra::Search(&city_map, context, home, work);
+    return Dijkstra::Search(city_map, context, home, work);
 }
 ```
 
@@ -190,14 +190,14 @@ double EuclideanDistance(const Location& from, const Location& to) {
 // The search makes a context of its own
 Path<Location> ShortestRoute(const Graph<Location>& city_map,
                              const Location& home, const Location& work) {
-    return AStar::Search(&city_map, home, work, EuclideanDistance);
+    return AStar::Search(city_map, home, work, EuclideanDistance);
 }
 
 // With the caller's context: one per thread, reusable from search to search
 Path<Location> ShortestRoute(const Graph<Location>& city_map,
                              SearchContext<Location>& context,
                              const Location& home, const Location& work) {
-    return AStar::Search(&city_map, context, home, work, EuclideanDistance);
+    return AStar::Search(city_map, context, home, work, EuclideanDistance);
 }
 ```
 
@@ -356,13 +356,13 @@ struct State {
 // The path with the fewest edges. The search makes a context of its own.
 Path<State> FewestHops(const Graph<State>& graph, const State& start,
                        const State& goal) {
-    return BFS::Search(&graph, start, goal);
+    return BFS::Search(graph, start, goal);
 }
 
 // With the caller's context: one per thread, reusable from search to search
 Path<State> FewestHops(const Graph<State>& graph, SearchContext<State>& context,
                        const State& start, const State& goal) {
-    return BFS::Search(&graph, context, start, goal);
+    return BFS::Search(graph, context, start, goal);
 }
 ```
 
@@ -487,13 +487,13 @@ struct State {
 // A path, not necessarily a shortest one. The search makes a context of its own.
 Path<State> AnyPath(const Graph<State>& graph, const State& start,
                     const State& goal) {
-    return DFS::Search(&graph, start, goal);
+    return DFS::Search(graph, start, goal);
 }
 
 // With the caller's context: one per thread, reusable from search to search
 Path<State> AnyPath(const Graph<State>& graph, SearchContext<State>& context,
                     const State& start, const State& goal) {
-    return DFS::Search(&graph, context, start, goal);
+    return DFS::Search(graph, context, start, goal);
 }
 ```
 
@@ -884,7 +884,7 @@ MultiGoalResult<State, double> SearchNearestMatching(
     }
 
     SearchContext<State, double, DefaultIndexer<State>> context;
-    return Dijkstra::SearchMultiGoal(&graph, context, start, goals);
+    return Dijkstra::SearchMultiGoal(graph, context, start, goals);
 }
 
 // Usage example
