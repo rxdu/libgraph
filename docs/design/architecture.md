@@ -191,7 +191,7 @@ std::vector<Path<Location>> SearchAllGoals(const Graph<Location, double>& map,
     for (std::size_t i = 0; i < goals.size(); ++i) {
         workers.emplace_back([&map, &start, &goals, &paths, i]() {
             SearchContext<Location, double, DefaultIndexer<Location>> context;
-            paths[i] = Dijkstra::Search(&map, context, start, goals[i]);
+            paths[i] = Dijkstra::Search(map, context, start, goals[i]);
         });
     }
     for (auto& worker : workers) worker.join();
@@ -262,7 +262,7 @@ struct Waypoint {
 xmotion::Path<Waypoint> SafestRoute(
     const xmotion::Graph<Waypoint, RiskCost>& graph, const Waypoint& start,
     const Waypoint& goal) {
-    return xmotion::Dijkstra::Search(&graph, start, goal);
+    return xmotion::Dijkstra::Search(graph, start, goal);
 }
 ```
 
@@ -293,7 +293,7 @@ double ManhattanDistance(GridPoint from, GridPoint to) {
 
 Path<GridPoint> ShortestRoute(const Graph<GridPoint, double>& graph,
                               const GridPoint& start, const GridPoint& goal) {
-    return AStar::Search(&graph, start, goal, ManhattanDistance);
+    return AStar::Search(graph, start, goal, ManhattanDistance);
 }
 ```
 

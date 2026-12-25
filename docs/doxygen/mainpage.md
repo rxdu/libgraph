@@ -36,7 +36,7 @@ int main() {
     map.AddEdge(c, b, 2.0);
     map.AddEdge(a, b, 5.0);
 
-    auto path = Dijkstra::Search(&map, a, b);
+    auto path = Dijkstra::Search(map, a, b);
     // Returns: a -> c -> b (cost 4.0, shorter than direct route of 5.0)
 }
 ~~~
@@ -46,7 +46,7 @@ int main() {
 ~~~cpp
 void worker(const Graph<Location>& map, Location start, Location goal) {
     SearchContext<Location> context;  // Each thread gets its own
-    auto path = Dijkstra::Search(&map, context, start, goal);
+    auto path = Dijkstra::Search(map, context, start, goal);
 }
 ~~~
 
@@ -55,7 +55,7 @@ void worker(const Graph<Location>& map, Location start, Location goal) {
 ### Rich Results
 
 ~~~cpp
-auto result = Dijkstra::SearchMultiGoal(&graph, context, start, goals);
+auto result = Dijkstra::SearchMultiGoal(graph, context, start, goals);
 if (result.found) {
     // result.path        - the path to nearest goal
     // result.total_cost  - accumulated cost
@@ -79,7 +79,7 @@ auto result = SearchAlgorithm<...>::SearchWithLimits(
 
 ~~~cpp
 std::vector<Location> charging_stations = {s1, s2, s3};
-auto result = Dijkstra::SearchMultiGoal(&graph, context, robot_pos, charging_stations);
+auto result = Dijkstra::SearchMultiGoal(graph, context, robot_pos, charging_stations);
 // Finds path to nearest charging station
 ~~~
 
@@ -95,7 +95,7 @@ auto result = Dijkstra::SearchMultiGoal(&graph, context, robot_pos, charging_sta
 ### Dijkstra
 
 ~~~cpp
-auto path = Dijkstra::Search(&graph, start, goal);
+auto path = Dijkstra::Search(graph, start, goal);
 ~~~
 
 ### A*
@@ -104,17 +104,17 @@ auto path = Dijkstra::Search(&graph, start, goal);
 auto heuristic = [](const Location& a, const Location& b) {
     return std::hypot(a.x - b.x, a.y - b.y);
 };
-auto path = AStar::Search(&graph, context, start, goal, heuristic);
+auto path = AStar::Search(graph, context, start, goal, heuristic);
 ~~~
 
 ### BFS / DFS
 
 ~~~cpp
-auto path = BFS::Search(&graph, start, goal);
-bool reachable = BFS::IsReachable(&graph, start, target);
+auto path = BFS::Search(graph, start, goal);
+bool reachable = BFS::IsReachable(graph, start, target);
 
-auto path = DFS::Search(&graph, start, goal);
-DFS::TraverseAll(&graph, context, start);  // Visit all reachable
+auto path = DFS::Search(graph, start, goal);
+DFS::TraverseAll(graph, context, start);  // Visit all reachable
 ~~~
 
 ## Custom Cost Types
@@ -199,10 +199,10 @@ graph.FindVertex(state);
 graph.GetNeighbors(state);
 
 // Search
-Dijkstra::Search(&graph, start, goal);
-Dijkstra::SearchMultiGoal(&graph, context, start, goals);
-AStar::Search(&graph, context, start, goal, heuristic);
-BFS::IsReachable(&graph, start, target);
+Dijkstra::Search(graph, start, goal);
+Dijkstra::SearchMultiGoal(graph, context, start, goals);
+AStar::Search(graph, context, start, goal, heuristic);
+BFS::IsReachable(graph, start, target);
 
 // Context
 context.Reset();

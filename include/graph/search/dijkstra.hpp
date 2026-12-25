@@ -251,6 +251,48 @@ public:
         return SearchAlgorithm<decltype(strategy), State, Transition, StateIndexer>
             ::SearchMultiGoal(graph, context, start_it, goal_iters, strategy);
     }
+
+    // ------------------------------------------------------------------
+    // The entry points above, with the graph passed by reference. A
+    // reference cannot be null. Each forwards to the pointer form.
+    // ------------------------------------------------------------------
+    template<typename State, typename Transition, typename StateIndexer,
+             typename VertexIdentifier>
+    static Path<State> Search(
+        const Graph<State, Transition, StateIndexer>& graph,
+        SearchContext<State, Transition, StateIndexer>& context,
+        VertexIdentifier start,
+        VertexIdentifier goal) {
+        return Search(&graph, context, start, goal);
+    }
+
+    template<typename State, typename Transition, typename StateIndexer,
+             typename VertexIdentifier>
+    static Path<State> Search(
+        const Graph<State, Transition, StateIndexer>& graph,
+        VertexIdentifier start,
+        VertexIdentifier goal) {
+        return Search(&graph, start, goal);
+    }
+
+    template<typename State, typename Transition, typename StateIndexer,
+             typename VertexIdentifier>
+    static bool SearchAll(
+        const Graph<State, Transition, StateIndexer>& graph,
+        SearchContext<State, Transition, StateIndexer>& context,
+        VertexIdentifier start) {
+        return SearchAll(&graph, context, start);
+    }
+
+    template<typename State, typename Transition, typename StateIndexer,
+             typename VertexIdentifier>
+    static MultiGoalResult<State, Transition> SearchMultiGoal(
+        const Graph<State, Transition, StateIndexer>& graph,
+        SearchContext<State, Transition, StateIndexer>& context,
+        VertexIdentifier start,
+        const std::vector<VertexIdentifier>& goals) {
+        return SearchMultiGoal(&graph, context, start, goals);
+    }
 };
 
 } // namespace xmotion

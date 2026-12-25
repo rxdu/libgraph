@@ -270,6 +270,8 @@ void ValidateEdgeWeight(Transition weight) const; // Throws for invalid weights
 
 ### Iterator Support
 
+The vertices are kept in a `std::unordered_map`, so the order in which the vertex iterators visit them is not specified. A vertex's edges are visited in the order they were added.
+
 ```cpp
 // Vertex iterators
 vertex_iterator vertex_begin();
@@ -293,9 +295,12 @@ Thread-local search context that externalizes search state from vertices, enabli
 ### Template Declaration
 
 ```cpp
-template <typename State, typename Transition, typename StateIndexer>
+template <typename State, typename Transition = double,
+          typename StateIndexer = DefaultIndexer<State>>
 class SearchContext;
 ```
+
+The defaults are those of `Graph`, so `SearchContext<State>` is the context of a `Graph<State>`.
 
 ### Constructors
 
@@ -420,6 +425,18 @@ struct SearchVertexInfo {
 ---
 
 ## Search Algorithms
+
+### Passing the Graph
+
+Every entry point of `Dijkstra`, `AStar`, `BFS` and `DFS` takes the graph in one of these forms. The listings below show the pointer form only.
+
+| Form | Entry points | A null graph |
+|---|---|---|
+| `const Graph<...>&` | all | cannot occur |
+| `const Graph<...>*` | all | an empty path, `false`, or a result with `found == false` |
+| `std::shared_ptr<Graph<...>>` | `Search` of all four, and `TraverseAll` and `IsReachable` of `BFS` | as the pointer form |
+
+The reference form forwards to the pointer form. A `Tree` is passed the same way. [ADR 0006](../adr/0006-search-entry-points-take-the-graph-by-reference.md) records why the reference form exists.
 
 ### Dijkstra
 
@@ -802,7 +819,7 @@ Graph<State> graph;
 // Multiple concurrent searches (thread-safe)
 void worker_thread(int thread_id) {
     SearchContext<State> context;  // Each thread gets own context
-    auto path = Dijkstra::Search(&graph, context, start, goal);
+    auto path = Dijkstra::Search(graph, context, start, goal);
 }
 ```
 
