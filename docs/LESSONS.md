@@ -21,3 +21,13 @@ Operational lessons from work on this repository. A lesson that a rule, a check 
 - **Pattern:** Four `sanitize-asan` runs failed on two tests that also fail at v3.1.0: one asserted on wall-clock time and one raced on purpose.
 - **Correction:** Read the failed job's log, reproduce the failure rate on the base version, and remove the cause. [ADR 0003](adr/0003-tests-compare-results-with-an-independent-reference.md) keeps such tests out of the gating suite.
 - **Context:** GitHub Actions for this repository.
+
+### Do not use `git stash` to get the failing run of a new test
+- **Pattern:** To show a new test failing without its fix, one file was stashed with `git stash -- <path>`. Twice this set aside other uncommitted work as well, and the tree no longer held the change under test.
+- **Correction:** Take the failing run from a copy: `git worktree add .worktree/<name> <base commit>`, copy the new test into it, build there. The mutation check does the same in a temporary folder.
+- **Context:** Any bug fix here, since each fix needs a run that fails without it and passes with it.
+
+### A code block in a doc is compiled before it is committed
+- **Pattern:** Six docs called ten members that no header defines, 70 times in all, and `docs/design/architecture.md` described classes that do not exist. No test or build step reads the docs, so nothing reported it.
+- **Correction:** Compile each block that is written or changed against `include/`, and run it where it prints a result. `TODO.md` holds the item that would make this a test target.
+- **Context:** Every markdown file with a `cpp` block.
