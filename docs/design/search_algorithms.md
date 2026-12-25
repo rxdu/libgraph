@@ -113,7 +113,7 @@ auto optimal_travel = Dijkstra::Search(travel_map, context, start, goal);
 
 ### Implementation Details
 
-Dijkstra, A* and DFS all run on `SearchAlgorithm` in `include/graph/search/search_algorithm.hpp`. Its open list is a [`DynamicPriorityQueue`](priority-queue.md), a binary heap with decrease-key. [ADR 0001](../adr/0001-open-list-is-a-dynamic-priority-queue.md) records why.
+Dijkstra and A* run on `SearchAlgorithm` in `include/graph/search/search_algorithm.hpp`. `BFS` and `DFS` run their own loops, on a queue and on a stack. Its open list is a [`DynamicPriorityQueue`](priority-queue.md), a binary heap with decrease-key. [ADR 0001](../adr/0001-open-list-is-a-dynamic-priority-queue.md) records why.
 
 Each open-list entry holds a vertex and a copy of its priority, and the queue holds at most one entry per vertex. When a vertex in the open list is relaxed, pushing it again replaces its priority and moves the entry to its new position.
 
@@ -419,6 +419,14 @@ std::unordered_map<int64_t, State> FindNearestFacilities(
 ## Depth-First Search (DFS)
 
 DFS explores as far as possible along each branch before backtracking, useful for graph traversal and structural analysis.
+
+### Order of Exploration
+
+`DFS` takes a vertex's edges in the order they were added to the graph, so it reaches vertices in the order a recursive depth-first search does. `DFS::Search` returns the first path found in that order, which is not the shortest in general. For the fewest edges, use `BFS::Search`.
+
+`DFS` runs on its own stack and never reads an edge cost, so it works with every cost type. After `DFS::TraverseAll`, each vertex reached is checked in the `SearchContext` and has the vertex it was first reached from as its parent. [ADR 0004](../adr/0004-dfs-runs-on-its-own-stack.md) records why.
+
+`DfsStrategy` is a separate, strategy-based form for callers who drive `SearchAlgorithm` themselves. It needs an arithmetic cost type and takes a vertex's edges last added first.
 
 ### When to Use DFS
 
