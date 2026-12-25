@@ -55,18 +55,18 @@ cpack  # Creates .deb package
 
 The library is organized around three main template classes in the `xmotion` namespace:
 
-1. **Graph<State, Transition, StateIndexer>** (`src/include/graph/graph.hpp`)
+1. **Graph<State, Transition, StateIndexer>** (`include/graph/graph.hpp`)
    - Main graph class using adjacency list representation
-   - Uses `std::unordered_map<int64_t, Vertex*>` for vertex storage
+   - Uses `std::unordered_map<int64_t, std::unique_ptr<Vertex>>` for vertex storage
    - Each vertex contains `std::list<Edge>` for edges
    - Supports directed and undirected graphs
    - Provides vertex/edge iterators for traversal
 
-2. **Tree<State, Transition, StateIndexer>** (`src/include/graph/tree.hpp`)
+2. **Tree<State, Transition, StateIndexer>** (`include/graph/tree.hpp`)
    - Specialized graph structure for tree representations
    - Enforces tree properties (single parent, no cycles)
 
-3. **Search Algorithms** (`src/include/graph/search/`)
+3. **Search Algorithms** (`include/graph/search/`)
    - `AStar`: A* pathfinding with custom heuristics
    - `Dijkstra`: Shortest path algorithm for weighted graphs
    - `BFS`: Breadth-first search for unweighted shortest paths
@@ -77,13 +77,13 @@ The library is organized around three main template classes in the `xmotion` nam
 ### State Indexing System
 
 The library uses a StateIndexer functor to generate unique indices for graph vertices:
-- **DefaultIndexer** (`src/include/graph/impl/default_indexer.hpp`): Automatically works with states that have `GetId()`, `id_`, or `id`
+- **DefaultIndexer** (`include/graph/impl/default_indexer.hpp`): Automatically works with states that have `GetId()`, `id_`, or `id`
 - Custom indexers can be defined by implementing `operator()(State)` returning `int64_t`
 
 ### Priority Queue Implementation
 
 Dijkstra and A* keep their open list in a priority queue with decrease-key; BFS and DFS run on their own queue and stack:
-- **DynamicPriorityQueue** (`src/include/graph/impl/dynamic_priority_queue.hpp`): Supports priority updates, crucial for efficient graph searches
+- **DynamicPriorityQueue** (`include/graph/impl/dynamic_priority_queue.hpp`): Supports priority updates, crucial for efficient graph searches
 
 ## Testing Structure
 
@@ -94,9 +94,10 @@ Dijkstra and A* keep their open list in a priority queue with decrease-key; BFS 
   - Search algorithm correctness
   - Priority queue operations
   - Tree operations
-- **Development Tests** (`tests/devel_test/`): Performance and specialized tests
 - **Timing Tests** (`tests/benchmark/`): Wall-clock and scaling measurements, built as `timing_tests` and run by hand; CTest does not run them
 - **Test Support** (`tests/support/`): Graph generators and reference algorithms that share no code with the library, used to check search results
+- **Development Programs** (`tests/devel_test/`): Programs that print their results; CTest runs the ones that build as smoke tests
+- **Documentation Check** (`tests/docs/check_doc_snippets.py`): Compiles the docs' code blocks that include a library header
 - **Mutation Check** (`tests/mutation/mutation_check.py`): Plants known bugs one at a time and reports any that no test notices
 
 ## Important Implementation Details
@@ -113,35 +114,42 @@ Dijkstra and A* keep their open list in a priority queue with decrease-key; BFS 
 
 ## Documentation Structure
 
-### Core Documentation (docs/)
-- **getting_started.md**: 20-minute tutorial from installation to first working graph
-- **api.md**: Complete API reference covering all 20 header files
-- **architecture.md**: In-depth system design, template patterns, and implementation details
-- **advanced_features.md**: Custom costs, thread safety, performance optimization
-- **search_algorithms.md**: Comprehensive guide to A*, Dijkstra, BFS, DFS with examples
-- **real_world_examples.md**: Industry applications across gaming, robotics, GPS, networks
+### Design (docs/design/)
+- **api.md**: API reference covering the header files
+- **architecture.md**: System design, template patterns, and implementation details
+- **search_algorithms.md**: Guide to A*, Dijkstra, BFS, DFS with examples
+- **priority-queue.md**: The open list's data structure and its cost in a search
+- **thread-safety.md**: What may run concurrently and what may not
+- **testing.md**: What each kind of test compares its result with, and how to run the tests
 
-### Tutorial Series (docs/tutorials/)
-- Progressive learning path from basic to advanced usage
-- Hands-on examples with complete working code
-- **01-basic-graph.md**: Fundamental operations
-- **02-pathfinding.md**: Search algorithms
-- **03-state-types.md**: Custom states and indexing
+### Guides (docs/guides/)
+- **advanced_features.md**: Custom costs, thread safety, performance optimization
+- **performance.md**: Performance guidance
+- **examples.md**: Application sketches across gaming, robotics, GPS, networks; they are not complete programs
+
+### Getting Started (docs/getting-started/)
+- **quick-start.md**: From installation to a first working graph
+- **tutorials/01-basic-graph.md**: Fundamental operations
+- **tutorials/02-pathfinding.md**: Search algorithms
+
+### Decisions and Lessons
+- **docs/adr/**: One record per design decision, with the alternatives it rejected
+- **docs/LESSONS.md**: Lessons from past mistakes in this project
 
 ### Supporting Documentation
-- **README.md**: Professional project overview with quick start
-- **index.md**: Documentation homepage for Doxygen integration
-- **doxygen/mainpage.md**: Main page for API documentation
+- **README.md**: Project overview with quick start
+- **docs/index.md**: Documentation homepage
+- **docs/doxygen/mainpage.md**: Main page for the Doxygen API documentation
 
 ## Documentation Standards
 
 ### File Naming Convention
-- Use **underscores** for documentation files (e.g., `getting_started.md`, `advanced_features.md`)
+- Use **underscores** for documentation files (e.g., `search_algorithms.md`, `advanced_features.md`)
 - Maintain consistency across all documentation links
 
 ### Content Guidelines
 - **Professional tone**: No emojis or casual language in technical documentation
-- **Complete code examples**: All code snippets must be compilable and working
+- **Complete code examples**: All code snippets must be compilable and working. A block that includes a library header is compiled by `tests/docs/check_doc_snippets.py`
 - **Progressive complexity**: Start simple, build to advanced concepts
 - **Real-world focus**: Emphasize practical applications and use cases
 - **Performance awareness**: Include complexity analysis and optimization guidance
