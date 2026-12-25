@@ -323,6 +323,19 @@ TEST(SearchVertexInfoTest, AnotherTypeUnderAFieldNameIsAnAttribute) {
   EXPECT_EQ(info.GetAttributeKeys().size(), 1u);
 }
 
+// `attributes` is a public member. A caller that resets it while it holds a
+// value under a field's name must not break a later write of the field.
+TEST(SearchVertexInfoTest, AFieldIsWrittenAfterTheMapWasResetByTheCaller) {
+  Info info;
+  info.SetAttribute("g_cost", std::string("text"));
+  info.attributes.reset();
+
+  info.SetGCost(2.5);
+
+  EXPECT_DOUBLE_EQ(info.GetGCost<double>(), 2.5);
+  EXPECT_EQ(info.GetAttributeKeys().size(), 1u);
+}
+
 TEST(SearchVertexInfoTest, TheContextReadsAFieldByItsName) {
   const Graph<Node, double> graph = MakeGraph();
   SearchContext<Node> context;

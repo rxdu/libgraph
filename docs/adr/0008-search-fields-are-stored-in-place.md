@@ -64,4 +64,4 @@ A prototype was measured before the design was written: it gave 4.9 ms for Dijks
 
 ## Verification
 
-`tests/unit_test/search_vertex_info_test.cpp` has 13 tests. Three failed before the change: writing the six fields, and each of the four searches, must leave `attributes` null. Ten pin the behaviour of the fields by name and passed before and after. The search reference tests compare every search with an independent reference and pass unchanged. Planted bugs `i1` to `i9` are killed, and `s3`, `c3` and `k1` were moved to the new code and are killed.
+`tests/unit_test/search_vertex_info_test.cpp` has 14 tests. Three failed before the change: writing the six fields, and each of the four searches, must leave `attributes` null. Ten pin the behaviour of the fields by name and passed before and after. One covers a caller that resets the public `attributes` member. The search reference tests compare every search with an independent reference and pass unchanged. Planted bugs `i1` to `i9` are killed, and `s3`, `c3` and `k1` were moved to the new code and are killed.
