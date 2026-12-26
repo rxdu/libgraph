@@ -1,7 +1,7 @@
 # ADR 0011: `BFS` and `DFS` leave no costs in the context
 
-- **Status:** Proposed
-- **Raised:** 2026-12-26. The project owner approved fixing what `BFS` leaves in a vertex's g cost. The owner approved "both keep the path cost there" on the agent's recommendation, which the agent made before reading ADR 0004. The agent now recommends the decision below, and the branch implements it. The owner has not decided between it and the alternative under "The alternative the owner approved".
+- **Status:** Accepted
+- **Decided:** 2026-12-26. The project owner decided that `BFS` and `DFS` leave no costs, on the agent's recommendation. The owner had first approved keeping the path cost in the g cost after both searches, on a recommendation the agent made before reading ADR 0004. The agent then set out both options, and the owner chose this one.
 
 ## Decision
 
@@ -26,20 +26,9 @@ The same lines made a cost from a number, `Transition{1}`, inside a run-time tes
 - A field holds one kind of value. A hop count in the g cost gave that field a second meaning, and only for some cost types.
 - The cost of the path is still available, from the function that owns that meaning.
 
-## The alternative the owner approved
-
-**`BFS` and `DFS` both keep the path cost in the g cost.** After a traversal a caller could read the path cost of every vertex reached, without rebuilding a path for each.
-
-It costs the following:
-
-- Both searches would read edge costs and add them. That needs `operator+` of the cost type, or a compile-time test for it that leaves the g cost unset for a type that cannot be added.
-- It reverses two recorded properties of `DFS` in ADR 0004: "never reads an edge cost" and "leaves no costs".
-- It adds a read and a write of the g cost for every vertex reached.
-
-The agent recommends against it because nothing in the library or its docs reads a per-vertex path cost after a traversal. A caller who needs one would change that.
-
 ## Alternatives rejected
 
+- **`BFS` and `DFS` both keep the path cost in the g cost.** After a traversal a caller could read the path cost of every vertex reached, without rebuilding a path for each. Both searches would read edge costs and add them, which needs `operator+` of the cost type, or a compile-time test for it that leaves the g cost unset for a type that cannot be added. It reverses two properties ADR 0004 records for `DFS`: "never reads an edge cost" and "leaves no costs". It adds a read and a write of the g cost for every vertex reached. Nothing in the library, its docs or its samples reads a per-vertex path cost after a traversal.
 - **Keep the hop count, in the f cost, as `BfsStrategy` does.** `BfsStrategy` orders its open list by it; `BFS` has a queue and needs no key. The count for a goal is the number of vertices on its path minus one. It would again be a value held only for an arithmetic cost type.
 - **Leave the hop count in the g cost and document it.** The g cost would mean a path cost after four searches and a hop count after a fifth.
 
