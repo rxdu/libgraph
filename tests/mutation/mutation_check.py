@@ -283,6 +283,17 @@ MUTANTS = [
              "        if (false) {\n"
              "          throw DataCorruptionError(\n"
              "              \"path without an edge\","),
+    # --- BFS and DFS leave no costs
+    dict(id="z1", what="BFS: leaves a g cost on a vertex it reaches",
+         file="search/bfs.hpp",
+         old="                neighbor_info.SetParent(current->vertex_id);\n",
+         new="                neighbor_info.SetParent(current->vertex_id);\n"
+             "                neighbor_info.SetGCost(Transition{});\n"),
+    dict(id="z2", what="DFS: leaves a g cost on a vertex it reaches",
+         file="search/dfs.hpp",
+         old="            next_info.SetParent(frame.first->vertex_id);\n",
+         new="            next_info.SetParent(frame.first->vertex_id);\n"
+             "            next_info.SetGCost(Transition{});\n"),
     # --- Graph
     dict(id="e1", what="reference form: Dijkstra with a context searches "
                        "from the goal to the start",

@@ -20,6 +20,7 @@
 #ifndef DFS_HPP
 #define DFS_HPP
 
+#include <type_traits>
 #include <limits>
 #include <utility>
 #include <vector>
@@ -115,13 +116,26 @@ private:
     /// that one strategy can serve concurrent searches.
     void SetTimestamp(SearchInfo& info,
                       typename Base::SearchContextType& context) const {
-        Transition timestamp_cost{};
-        if (std::is_arithmetic<Transition>::value) {
-            int64_t timestamp = context.IncrementContextCounter(TIMESTAMP_COUNTER_KEY);
-            timestamp_cost = static_cast<Transition>(-timestamp);
-        }
+        const Transition timestamp_cost =
+            NextTimestamp(context, std::is_arithmetic<Transition>());
         info.SetHCost(Transition{});  // DFS doesn't use heuristic
         info.SetFCost(timestamp_cost);
+    }
+
+    // The two forms are chosen by overload, so that the one that converts a
+    // number is compiled only for a cost type that can hold one.
+
+    /// Arithmetic cost type: the next timestamp, negated
+    Transition NextTimestamp(typename Base::SearchContextType& context,
+                             std::true_type) const {
+        int64_t timestamp = context.IncrementContextCounter(TIMESTAMP_COUNTER_KEY);
+        return static_cast<Transition>(-timestamp);
+    }
+
+    /// Any other cost type has no timestamp
+    Transition NextTimestamp(typename Base::SearchContextType&,
+                             std::false_type) const {
+        return Transition{};
     }
 
 public:

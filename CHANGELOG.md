@@ -12,8 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - **`total_cost` is summed from the edges of the returned path.** `SearchAlgorithm::SearchWithResult`, `SearchWithLimits` and `SearchMultiGoal` no longer copy the goal's g cost, so the value does not depend on what a strategy keeps there. For Dijkstra and A* the value is unchanged. The three functions throw `DataCorruptionError` for a path that is not a walk over edges of the graph, which a strategy that rewrites parent links can produce ([ADR 0010](docs/adr/0010-total-cost-is-summed-from-the-edges-of-the-path.md)).
+- **`BFS` leaves no costs in the `SearchContext`.** It wrote the number of edges from the start into a vertex's g cost, for an arithmetic cost type only. The g cost now holds a path cost after every search that sets it, and `BFS`, like `DFS`, sets none. A caller who read the count takes the number of vertices of the path minus one ([ADR 0011](docs/adr/0011-bfs-and-dfs-leave-no-costs-in-the-context.md)).
 
 ### Fixed
+- **`BFS::Search`, `BfsStrategy` and `DfsStrategy` did not compile for a cost type without a constructor from a number.** Each made a cost from a number in code the compiler checks for every type.
+- **`BFS::Search` from a vertex to itself recorded nothing in the `SearchContext`.** The context now holds the vertex, checked, as after `DFS::Search`, and `ReconstructPath` returns the path of one vertex.
 - **`total_cost` was not the cost of the path when a search ran with `BfsStrategy` or `DfsStrategy`.** `SearchAlgorithm::SearchWithResult`, `SearchWithLimits` and `SearchMultiGoal` reported the number of edges with `BfsStrategy` and a negative timestamp with `DfsStrategy`; the paths were correct. Both strategies now keep the path cost in a vertex's g cost and their ordering key in its f cost, as `AStarStrategy` does. A caller who read the depth or the timestamp from the g cost reads the f cost instead, and `DfsStrategy` needs `operator+` on a cost type that is not arithmetic ([ADR 0009](docs/adr/0009-the-g-cost-is-the-cost-of-the-path.md)).
 
 ## [3.4.0] - 2026-12-25
