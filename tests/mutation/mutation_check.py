@@ -235,50 +235,54 @@ MUTANTS = [
              "costs nothing\n        SetTimestamp(info, context);",
          new="        SetTimestamp(info, context);"),
     # --- total_cost
-    dict(id="y1", what="SearchWithResult reports the goal's f cost",
+    dict(id="y1", what="SearchWithResult reports no cost",
          file="search/search_algorithm.hpp",
-         old="if path was found\n"
-             "        if (result.found && goal != graph->vertex_end()) {\n"
-             "            const auto& goal_info = context.GetSearchInfo(goal);\n"
-             "            result.total_cost = "
-             "goal_info.template GetGCost<Transition>();",
-         new="if path was found\n"
-             "        if (result.found && goal != graph->vertex_end()) {\n"
-             "            const auto& goal_info = context.GetSearchInfo(goal);\n"
-             "            result.total_cost = "
-             "goal_info.template GetFCost<Transition>();"),
-    dict(id="y2", what="SearchWithLimits reports the goal's f cost",
+         old="start, goal, strategy)) {\n"
+             "            result.path = ReconstructPath(graph, context, "
+             "start->vertex_id,\n"
+             "                                          goal->vertex_id, "
+             "result.total_cost);",
+         new="start, goal, strategy)) {\n"
+             "            result.path = ReconstructPath(graph, context, "
+             "start->vertex_id,\n"
+             "                                          goal->vertex_id);"),
+    dict(id="y2", what="SearchWithLimits reports no cost",
          file="search/search_algorithm.hpp",
-         old="result.path.empty();\n\n"
-             "        if (result.found && goal != graph->vertex_end()) {\n"
-             "            const auto& goal_info = context.GetSearchInfo(goal);\n"
-             "            result.total_cost = "
-             "goal_info.template GetGCost<Transition>();",
-         new="result.path.empty();\n\n"
-             "        if (result.found && goal != graph->vertex_end()) {\n"
-             "            const auto& goal_info = context.GetSearchInfo(goal);\n"
-             "            result.total_cost = "
-             "goal_info.template GetFCost<Transition>();"),
-    dict(id="y3", what="SearchMultiGoal reports the goal's f cost",
+         old="result.limit_reached)) {\n"
+             "            result.path = ReconstructPath(graph, context, "
+             "start->vertex_id,\n"
+             "                                          goal->vertex_id, "
+             "result.total_cost);",
+         new="result.limit_reached)) {\n"
+             "            result.path = ReconstructPath(graph, context, "
+             "start->vertex_id,\n"
+             "                                          goal->vertex_id);"),
+    dict(id="y3", what="SearchMultiGoal reports no cost",
          file="search/search_algorithm.hpp",
-         old="context.GetSearchInfo(reached);\n"
-             "            result.total_cost = "
-             "goal_info.template GetGCost<Transition>();",
-         new="context.GetSearchInfo(reached);\n"
-             "            result.total_cost = "
-             "goal_info.template GetFCost<Transition>();"),
-    dict(id="y4", what="SearchWithResult reports a cost without a path",
-         file="search/search_algorithm.hpp",
-         old="if path was found\n"
-             "        if (result.found && goal != graph->vertex_end()) {",
-         new="if path was found\n"
-             "        if (goal != graph->vertex_end()) {"),
-    dict(id="y5", what="SearchWithLimits reports a cost without a path",
-         file="search/search_algorithm.hpp",
-         old="result.path.empty();\n\n"
-             "        if (result.found && goal != graph->vertex_end()) {",
-         new="result.path.empty();\n\n"
-             "        if (goal != graph->vertex_end()) {"),
+         old="reached->vertex_id, result.total_cost);",
+         new="reached->vertex_id);"),
+    dict(id="y4", what="path cost: adds the cost of a vertex's first edge",
+         file="search/search_context.hpp",
+         old="const auto edge = previous->FindEdge(*it);",
+         new="const auto edge = previous->edge_begin();"),
+    dict(id="y5", what="path cost: is the cost of the path's last edge",
+         file="search/search_context.hpp",
+         old="        total = total + edge->cost;",
+         new="        total = edge->cost;"),
+    dict(id="y6", what="path cost: adds nothing for a pair of vertices that "
+                       "no edge joins",
+         file="search/search_context.hpp",
+         old="        if (edge == previous->edge_end()) {\n"
+             "          throw DataCorruptionError(\n"
+             "              \"path without an edge\",",
+         new="        if (edge == previous->edge_end()) {\n"
+             "          path.push_back(vertex_it->state);\n"
+             "          previous = vertex_it;\n"
+             "          continue;\n"
+             "        }\n"
+             "        if (false) {\n"
+             "          throw DataCorruptionError(\n"
+             "              \"path without an edge\","),
     # --- Graph
     dict(id="e1", what="reference form: Dijkstra with a context searches "
                        "from the goal to the start",
