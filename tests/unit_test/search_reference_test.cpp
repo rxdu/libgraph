@@ -23,6 +23,8 @@
  *   path to it, and a result without a path reports a cost of zero. A* runs
  *   here with a heuristic that is not consistent, so the path it returns
  *   need not be the cheapest one
+ * - the same three entry points with a strategy that keeps no path cost in
+ *   the g cost: total_cost is still the cost of the path returned
  * - the same searches again through one SearchContext that is never replaced
  * - Dijkstra::SearchAll: the distance it leaves for every vertex
  * - DFS::TraverseAll: the parent it leaves for every vertex
@@ -86,6 +88,48 @@ double ZeroHeuristic(RefNode, RefNode) { return 0.0; }
 double UnevenHeuristic(RefNode from, RefNode) {
     return 40.0 * static_cast<double>((from.id * 7919) % 13);
 }
+
+// A strategy that keeps no path cost: a vertex's g cost is the number of
+// edges from the start, as BfsStrategy kept it through v3.4.0, and the
+// search expands the vertex with the fewest. With `break_parent` set, it
+// also replaces the parent of vertex 2 by vertex 3 when it expands vertex 2.
+class DepthStrategy
+    : public SearchStrategy<DepthStrategy, RefNode, double, Indexer> {
+public:
+    using Base = SearchStrategy<DepthStrategy, RefNode, double, Indexer>;
+    using SearchInfo = Base::SearchInfo;
+    using vertex_iterator = Base::vertex_iterator;
+
+    explicit DepthStrategy(bool break_parent = false)
+        : break_parent_(break_parent) {}
+
+    double GetPriorityImpl(const SearchInfo& info) const noexcept {
+        return info.GetGCost<double>();
+    }
+
+    void InitializeVertexImpl(SearchInfo& info, vertex_iterator,
+                              vertex_iterator, Base::SearchContextType&) const {
+        info.SetGCost(0.0);
+        info.SetParent(-1);
+    }
+
+    bool RelaxVertexImpl(SearchInfo& current, SearchInfo& successor,
+                         vertex_iterator, vertex_iterator, const double&,
+                         Base::SearchContextType&) const {
+        if (successor.GetInOpenList()) return false;
+        successor.SetGCost(current.GetGCost<double>() + 1.0);
+        return true;
+    }
+
+    void ProcessVertexImpl(SearchInfo& info, vertex_iterator vertex) const {
+        if (break_parent_ && vertex->vertex_id == 2) info.SetParent(3);
+    }
+
+    using Base::IsGoalReachedImpl;
+
+private:
+    bool break_parent_;
+};
 
 // Collects mismatches so that one broken search does not print thousands of
 // lines; the test reports a count per kind and the first of each kind.
@@ -286,6 +330,8 @@ public:
             MakeAStarStrategy<RefNode, double, Indexer>(UnevenHeuristic));
         ExpectCostOfReturnedPath("BfsStrategy", BfsStrategyType());
         ExpectCostOfReturnedPath("DfsStrategy", DfsStrategyType());
+        ExpectCostOfReturnedPath("a strategy that keeps no path cost",
+                                 DepthStrategy(), kNoPathCostInGCost);
 
         // The same context for every algorithm and every goal of this graph
         ExpectShortest("Dijkstra::Search, reused context",
@@ -320,14 +366,18 @@ private:
                 1 + (goal_ * 13 + 5) % (n - 1)};
     }
 
+    // Whether the strategy under test keeps the path cost in the g cost
+    static const bool kPathCostInGCost = true;
+    static const bool kNoPathCostInGCost = false;
+
     // A result that carries a path reports the cost of that path, summed
-    // here from the reference's arc costs, and the context holds for each
-    // vertex on the path the cost of the path to it. A result without a path
-    // reports a cost of zero.
+    // here from the reference's arc costs. With `g_cost_is_path_cost`, the
+    // context also holds for each vertex on the path the cost of the path to
+    // it. A result without a path reports a cost of zero.
     template <typename Result>
     void ExpectCostOfPath(const std::string& entry, const Result& result,
                           const ContextType& context, bool expect_found,
-                          int64_t reached) {
+                          int64_t reached, bool g_cost_is_path_cost) {
         ++searches_;
         if (result.found != expect_found) {
             Add(entry + ": found flag", result.found, expect_found);
@@ -351,6 +401,7 @@ private:
             Add(entry + ": total_cost is not the cost of the path returned",
                 result.total_cost, cost);
         }
+        if (!g_cost_is_path_cost) return;
         double so_far = 0.0;
         for (std::size_t i = 0; i < ids.size(); ++i) {
             if (i > 0) {
@@ -369,7 +420,8 @@ private:
     // `strategy`.
     template <typename Strategy>
     void ExpectCostOfReturnedPath(const std::string& name,
-                                  const Strategy& strategy) {
+                                  const Strategy& strategy,
+                                  bool g_cost_is_path_cost = kPathCostInGCost) {
         using Algorithm = SearchAlgorithm<Strategy, RefNode, double, Indexer>;
         const auto start = case_.graph.FindVertex(kStart);
         const auto goal = case_.graph.FindVertex(goal_);
@@ -379,7 +431,8 @@ private:
             const auto result = Algorithm::SearchWithResult(
                 &case_.graph, context, start, goal, strategy);
             ExpectCostOfPath(name + ", SearchWithResult", result, context,
-                             reachable, goal_);
+                             reachable, goal_,
+                             g_cost_is_path_cost);
         }
         {
             ContextType context;
@@ -387,7 +440,8 @@ private:
                 &case_.graph, context, start, goal, strategy,
                 SearchLimits::MaxExpansions(1000000));
             ExpectCostOfPath(name + ", SearchWithLimits", result, context,
-                             reachable, goal_);
+                             reachable, goal_,
+                             g_cost_is_path_cost);
         }
         {
             // One expansion: the search stops after it has expanded the
@@ -397,7 +451,8 @@ private:
                 &case_.graph, context, start, goal, strategy,
                 SearchLimits::MaxExpansions(1));
             ExpectCostOfPath(name + ", SearchWithLimits, one expansion", result,
-                             context, goal_ == kStart, goal_);
+                             context, goal_ == kStart, goal_,
+                             g_cost_is_path_cost);
         }
         {
             bool any_reachable = false;
@@ -412,7 +467,8 @@ private:
             const auto result = Algorithm::SearchMultiGoal(
                 &case_.graph, context, start, goals, strategy);
             ExpectCostOfPath(name + ", SearchMultiGoal", result, context,
-                             any_reachable, result.goal_vertex_id);
+                             any_reachable, result.goal_vertex_id,
+                             g_cost_is_path_cost);
         }
     }
 
@@ -681,6 +737,16 @@ struct StepCost {
     }
 };
 
+// A cost type that can be ordered but not added. A search that returns a
+// path without a cost must compile for it.
+struct Rank {
+    int value = 0;
+    Rank() = default;
+    explicit Rank(int v) : value(v) {}
+    friend bool operator<(Rank a, Rank b) { return a.value < b.value; }
+    friend bool operator==(Rank a, Rank b) { return a.value == b.value; }
+};
+
 }  // namespace strategy_cost_test
 
 namespace xmotion {
@@ -688,6 +754,12 @@ template <>
 struct CostTraits<strategy_cost_test::StepCost> {
     static strategy_cost_test::StepCost infinity() {
         return strategy_cost_test::StepCost(std::numeric_limits<double>::max());
+    }
+};
+template <>
+struct CostTraits<strategy_cost_test::Rank> {
+    static strategy_cost_test::Rank infinity() {
+        return strategy_cost_test::Rank(std::numeric_limits<int>::max());
     }
 };
 }  // namespace xmotion
@@ -749,6 +821,102 @@ TEST(StrategyCostTest, DfsStrategyReportsThePathCostOfANonArithmeticCost) {
     ASSERT_TRUE(result.found);
     EXPECT_EQ(Ids(result.path), (std::vector<int64_t>{0, 4}));
     EXPECT_EQ(result.total_cost.value, 10.0);
+}
+
+// Expands next the vertex whose incoming edge ranks lowest, and adds no
+// costs.
+class LowestEdgeStrategy
+    : public SearchStrategy<LowestEdgeStrategy, RefNode, strategy_cost_test::Rank,
+                            Indexer> {
+public:
+    using Rank = strategy_cost_test::Rank;
+    using Base = SearchStrategy<LowestEdgeStrategy, RefNode, Rank, Indexer>;
+    using SearchInfo = Base::SearchInfo;
+    using vertex_iterator = Base::vertex_iterator;
+
+    Rank GetPriorityImpl(const SearchInfo& info) const noexcept {
+        return info.GetFCost<Rank>();
+    }
+
+    void InitializeVertexImpl(SearchInfo& info, vertex_iterator,
+                              vertex_iterator, Base::SearchContextType&) const {
+        info.SetFCost(Rank());
+        info.SetParent(-1);
+    }
+
+    bool RelaxVertexImpl(SearchInfo&, SearchInfo& successor, vertex_iterator,
+                         vertex_iterator, const Rank& edge,
+                         Base::SearchContextType&) const {
+        if (successor.GetInOpenList()) return false;
+        successor.SetFCost(edge);
+        return true;
+    }
+
+    using Base::IsGoalReachedImpl;
+    using Base::ProcessVertexImpl;
+};
+
+// Only an entry point that reports a cost adds costs. DFS::Search and
+// SearchAlgorithm::Search return a path alone, and compile and run for a
+// cost type that has no operator+.
+TEST(TotalCostTest, ASearchThatReportsNoCostNeedsNoAddition) {
+    using Rank = strategy_cost_test::Rank;
+    Graph<RefNode, Rank, Indexer> graph;
+    graph.AddEdge(RefNode{0}, RefNode{1}, Rank(3));
+    graph.AddEdge(RefNode{1}, RefNode{2}, Rank(1));
+
+    {
+        SearchContext<RefNode, Rank, Indexer> context;
+        EXPECT_EQ(Ids(DFS::Search(&graph, context, int64_t{0}, int64_t{2})),
+                  (std::vector<int64_t>{0, 1, 2}));
+    }
+    {
+        SearchContext<RefNode, Rank, Indexer> context;
+        using Algorithm =
+            SearchAlgorithm<LowestEdgeStrategy, RefNode, Rank, Indexer>;
+        EXPECT_EQ(Ids(Algorithm::Search(&graph, context, graph.FindVertex(0),
+                                        graph.FindVertex(2),
+                                        LowestEdgeStrategy())),
+                  (std::vector<int64_t>{0, 1, 2}));
+    }
+}
+
+// total_cost is summed over the edges of the path. A path whose consecutive
+// vertices no edge joins has no cost to report: the search data is corrupt,
+// here because the strategy replaced a parent.
+TEST(TotalCostTest, ThrowsWhenNoEdgeJoinsTwoVerticesOfThePath) {
+    using Algorithm = SearchAlgorithm<DepthStrategy, RefNode, double, Indexer>;
+    GraphType graph;
+    graph.AddEdge(RefNode{0}, RefNode{1}, 1.0);
+    graph.AddEdge(RefNode{1}, RefNode{2}, 1.0);
+    graph.AddEdge(RefNode{0}, RefNode{3}, 1.0);
+    const auto start = graph.FindVertex(0);
+    const auto goal = graph.FindVertex(2);
+
+    {
+        ContextType context;
+        const auto result = Algorithm::SearchWithResult(
+            &graph, context, start, goal, DepthStrategy());
+        ASSERT_TRUE(result.found);
+        EXPECT_EQ(Ids(result.path), (std::vector<int64_t>{0, 1, 2}));
+        EXPECT_EQ(result.total_cost, 2.0);
+    }
+
+    const DepthStrategy broken(true);
+    ContextType context;
+    EXPECT_EQ(Ids(Algorithm::Search(&graph, context, start, goal, broken)),
+              (std::vector<int64_t>{0, 3, 2}));
+    EXPECT_THROW(
+        Algorithm::SearchWithResult(&graph, context, start, goal, broken),
+        DataCorruptionError);
+    EXPECT_THROW(Algorithm::SearchWithLimits(&graph, context, start, goal, broken,
+                                             SearchLimits::MaxExpansions(100)),
+                 DataCorruptionError);
+    EXPECT_THROW(
+        Algorithm::SearchMultiGoal(
+            &graph, context, start,
+            std::vector<GraphType::const_vertex_iterator>{goal}, broken),
+        DataCorruptionError);
 }
 
 }  // namespace

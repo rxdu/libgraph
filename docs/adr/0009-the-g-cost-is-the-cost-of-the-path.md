@@ -1,6 +1,6 @@
 # ADR 0009: A vertex's g cost is the cost of the path to it
 
-- **Status:** Accepted
+- **Status:** Accepted. [ADR 0010](0010-total-cost-is-summed-from-the-edges-of-the-path.md) supersedes the sentence that makes `total_cost` the goal's g cost, and the rejection of summing the edge costs.
 - **Decided:** 2026-12-25. The project owner asked for `total_cost` to be fixed at its cause. The agent chose the design below.
 
 ## Decision

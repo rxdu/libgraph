@@ -77,7 +77,10 @@ public:
 
         // Allow goal to be vertex_end() for complete traversals like DFS::TraverseAll
 
-        return PerformSearch(graph, context, start, goal, strategy);
+        if (!PerformSearch(graph, context, start, goal, strategy)) {
+            return Path<State>();
+        }
+        return ReconstructPath(graph, context, start->vertex_id, goal->vertex_id);
     }
 
     /**
@@ -85,6 +88,8 @@ public:
      *
      * Returns a PathResult containing the path, total cost, and number of
      * nodes expanded. Useful for comparing paths or tuning heuristics.
+     * The total cost is the sum of the costs of the path's edges, whichever
+     * strategy ran.
      *
      * @param graph Const pointer to the graph
      * @param context Reference to search context
@@ -106,15 +111,12 @@ public:
             return result;
         }
 
-        result.path = PerformSearch(graph, context, start, goal, strategy);
+        if (PerformSearch(graph, context, start, goal, strategy)) {
+            result.path = ReconstructPath(graph, context, start->vertex_id,
+                                          goal->vertex_id, result.total_cost);
+        }
         result.nodes_expanded = context.GetNodesExpanded();
         result.found = !result.path.empty();
-
-        // Extract total cost from goal vertex if path was found
-        if (result.found && goal != graph->vertex_end()) {
-            const auto& goal_info = context.GetSearchInfo(goal);
-            result.total_cost = goal_info.template GetGCost<Transition>();
-        }
 
         return result;
     }
@@ -154,15 +156,13 @@ public:
             return SearchWithResult(graph, context, start, goal, strategy);
         }
 
-        result.path = PerformSearchWithLimits(graph, context, start, goal, strategy, limits,
-                                              result.limit_reached);
+        if (PerformSearchWithLimits(graph, context, start, goal, strategy, limits,
+                                    result.limit_reached)) {
+            result.path = ReconstructPath(graph, context, start->vertex_id,
+                                          goal->vertex_id, result.total_cost);
+        }
         result.nodes_expanded = context.GetNodesExpanded();
         result.found = !result.path.empty();
-
-        if (result.found && goal != graph->vertex_end()) {
-            const auto& goal_info = context.GetSearchInfo(goal);
-            result.total_cost = goal_info.template GetGCost<Transition>();
-        }
 
         return result;
     }
@@ -213,10 +213,8 @@ public:
         if (reached != graph->vertex_end()) {
             result.found = true;
             result.goal_vertex_id = reached->vertex_id;
-            result.path = ReconstructPath(graph, context, start->vertex_id, reached->vertex_id);
-
-            const auto& goal_info = context.GetSearchInfo(reached);
-            result.total_cost = goal_info.template GetGCost<Transition>();
+            result.path = ReconstructPath(graph, context, start->vertex_id,
+                                          reached->vertex_id, result.total_cost);
 
             // Find the index in the original goals vector
             for (size_t i = 0; i < goals.size(); ++i) {
@@ -298,8 +296,11 @@ private:
 
     /**
      * @brief Main search algorithm implementation
+     *
+     * @return True if the search expanded the goal. The parent links in the
+     *         context then lead from the goal back to the start.
      */
-    static Path<State> PerformSearch(
+    static bool PerformSearch(
         const GraphType* graph,
         SearchContextType& context, 
         vertex_iterator start,
@@ -338,7 +339,7 @@ private:
 
             // Check termination condition
             if (strategy.IsGoalReached(current, goal)) {
-                return ReconstructPath(graph, context, start->vertex_id, goal->vertex_id);
+                return true;
             }
 
             // Expand neighbors
@@ -346,7 +347,7 @@ private:
         }
         
         // No path found
-        return Path<State>();
+        return false;
     }
 
     /**
@@ -354,8 +355,10 @@ private:
      *
      * Stops search when max_expansions or timeout is reached, and sets
      * limit_reached if it stopped for that reason.
+     *
+     * @return True if the search expanded the goal
      */
-    static Path<State> PerformSearchWithLimits(
+    static bool PerformSearchWithLimits(
         const GraphType* graph,
         SearchContextType& context,
         vertex_iterator start,
@@ -413,7 +416,7 @@ private:
 
             // Check termination condition
             if (strategy.IsGoalReached(current, goal)) {
-                return ReconstructPath(graph, context, start->vertex_id, goal->vertex_id);
+                return true;
             }
 
             // Expand neighbors
@@ -421,7 +424,7 @@ private:
         }
 
         // The open list ran empty, or a limit stopped the search
-        return Path<State>();
+        return false;
     }
 
     /**
@@ -541,6 +544,31 @@ private:
         }
         // Any other error propagates: it reports corrupted search data, and
         // an empty path would report it as "no path".
+    }
+
+    /**
+     * @brief Reconstruct path from search results, with the cost of its edges
+     *
+     * Stores in `path_cost` the sum of the costs of the edges of the path it
+     * returns, read from the graph. The sum does not depend on what the
+     * strategy keeps in a vertex's costs. Only the entry points that report
+     * a cost call this form, so only they need operator+ of the cost type.
+     * See docs/adr/0010.
+     */
+    static Path<State> ReconstructPath(
+        const GraphType* graph,
+        const SearchContextType& context,
+        int64_t /*start_id*/,
+        int64_t goal_id,
+        Transition& path_cost) {
+
+        try {
+            return context.template ReconstructPath<State>(graph, goal_id,
+                                                           path_cost);
+        } catch (const ElementNotFoundError&) {
+            // Goal vertex not reached - return empty path
+            return Path<State>();
+        }
     }
 };
 
