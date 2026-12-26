@@ -19,10 +19,13 @@ Each layer has one kind of oracle. A test with no oracle from this table is not 
 | Warnings | every public entry point, called once | the compiler: the file builds with `-Wall -Wextra -Wmismatched-tags -Werror`, under g++ and under Clang | `header_warnings_test.cpp` |
 | Smoke | the programs in `tests/devel_test/`, except `test_unified_benchmarks`, which measures time | none: each must run to its end | CTest runs them as `devel_*` |
 | Concurrency | concurrent searches on one graph | ThreadSanitizer, and the counts each test expects | `thread_safety_test.cpp`, `threadsafe_search_test.cpp`, `concurrent_stress_test.cpp` |
+| Allocation | a search on a context that an earlier search has filled | a count of the calls to `operator new`, against a limit that does not grow with the graph | `search_allocation_test.cpp`, built as `allocation_tests` |
 
 The references live in `tests/support/reference_graph.hpp`. They include no library header.
 
 A model-based test applies a seeded sequence of random operations to the library object and to the model, and compares the two after every operation. A reference-checked test generates graphs from a fixed seed, runs every search from one start to every goal, and compares cost, path and expansion count with the reference.
+
+`allocation_tests` replaces the global `operator new` to count, so it is a program of its own. CTest runs it; the mutation check, which runs `utests`, does not.
 
 `DFS` is compared with a recursive depth-first reference: the path `DFS::Search` returns, and the parent `DFS::TraverseAll` leaves for every vertex. `TODO.md` ("Open Findings") lists what no test covers yet.
 

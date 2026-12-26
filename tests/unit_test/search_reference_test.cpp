@@ -206,6 +206,7 @@ public:
             ExpectShortest("Dijkstra::Search",
                            Dijkstra::Search(&case_.graph, context, kStart, goal));
             ExpectExpansionsWithinVertexCount("Dijkstra::Search", context);
+            ExpectNoOpenListSlots("Dijkstra::Search", context);
         }
 
         // A* with no heuristic
@@ -214,6 +215,7 @@ public:
             ExpectShortest("AStar::Search, zero heuristic",
                            AStar::Search(&case_.graph, context, kStart, goal,
                                          ZeroHeuristic));
+            ExpectNoOpenListSlots("AStar::Search, zero heuristic", context);
         }
 
         // A* with consistent heuristics. A vertex that cannot reach the goal
@@ -339,11 +341,13 @@ public:
         // The same context for every algorithm and every goal of this graph
         ExpectShortest("Dijkstra::Search, reused context",
                        Dijkstra::Search(&case_.graph, reused, kStart, goal));
+        ExpectNoOpenListSlots("Dijkstra::Search, reused context", reused);
         ExpectFewestHops("BFS::Search, reused context",
                          BFS::Search(&case_.graph, reused, kStart, goal));
         ExpectShortest("AStar::Search, reused context",
                        AStar::Search(&case_.graph, reused, kStart, goal,
                                      ZeroHeuristic));
+        ExpectNoOpenListSlots("AStar::Search, reused context", reused);
         ExpectDepthFirstPath("DFS::Search, reused context", depth_first_,
                              DFS::Search(&case_.graph, reused, kStart, goal));
     }
@@ -367,6 +371,23 @@ private:
         const int n = case_.reference.vertex_count;
         return {1 + goal_ % (n - 1), 1 + (goal_ * 7 + 3) % (n - 1),
                 1 + (goal_ * 13 + 5) % (n - 1)};
+    }
+
+    // A search's open list keeps a vertex's slot number in its search info.
+    // A search that has returned has no open list, so no vertex has one:
+    // neither a vertex the search expanded, nor one that was still waiting
+    // when the search stopped at its goal or at a limit.
+    void ExpectNoOpenListSlots(const std::string& entry,
+                               const ContextType& context) {
+        for (int64_t id = 0; id < case_.reference.vertex_count; ++id) {
+            if (!context.HasSearchInfo(id)) continue;
+            const std::size_t slot = *context.GetSearchInfo(id).OpenListSlot();
+            if (slot != 0) {
+                Add(entry + ": a vertex keeps an open-list slot number",
+                    static_cast<double>(slot), 0);
+                return;
+            }
+        }
     }
 
     // BFS and DFS read no edge cost. They leave no cost on a vertex of the
@@ -416,6 +437,7 @@ private:
                           const ContextType& context, bool expect_found,
                           int64_t reached, bool g_cost_is_path_cost) {
         ++searches_;
+        ExpectNoOpenListSlots(entry, context);
         if (result.found != expect_found) {
             Add(entry + ": found flag", result.found, expect_found);
             return;

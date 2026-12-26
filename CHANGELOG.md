@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- **`DynamicPriorityQueue` takes a position store as a fourth template parameter.** The store keeps the slot number of each element. The default, `MapPositions`, is the hash map the queue had, so a queue declared with three arguments or fewer is unchanged. A store of another kind can keep the numbers outside the queue ([Priority Queue](docs/design/priority-queue.md#position-store)).
+- **`SearchVertexInfo::OpenListSlot()`**, where a search's open list keeps a vertex's slot number. It is for the open list alone.
+
+### Changed
+- **A search on a reused context no longer allocates for each vertex.** The open list kept each vertex's position in a hash map of its own, which allocated a node for every push. It now keeps the position in the vertex's `SearchVertexInfo`. A Dijkstra search over 22,500 vertices on a context an earlier search had filled went from 26,893 allocations to 17 and from 3.9 ms to 3.1 ms, and on a new context from 49,405 allocations to 22,529. The 17 are the growth of the open list and the path ([ADR 0012](docs/adr/0012-the-open-list-keeps-a-vertex-s-slot-number-in-its-search-info.md)).
+- `sizeof(SearchVertexInfo)` goes from 144 to 152 bytes with `double` costs on x86-64 with g++ 13.3.
+- `DynamicPriorityQueue` has a destructor, and its move assignment first releases the elements the target held. Neither changes what a queue with the default store does.
+
 ## [3.5.0] - 2026-12-26
 
 Four entries can change a caller's result or stop its code from compiling. `total_cost` after a search with `BfsStrategy` or `DfsStrategy` is now the cost of the path. A vertex's g cost is its path cost after a search with either strategy, and is unset after a `BFS` search. `SearchWithResult`, `SearchWithLimits` and `SearchMultiGoal` need `operator+` of the cost type whatever the strategy, and throw `DataCorruptionError` for a path that is not a walk over edges of the graph. `DfsStrategy` needs `operator+` on a cost type that is not arithmetic. They ship in a minor release by the project owner's decision.

@@ -216,6 +216,34 @@ TEST(SearchVertexInfoTest, CopiesAndMovesCarryEveryField) {
   EXPECT_EQ(move_assigned.GetParent(), 3);
 }
 
+// The open list's slot number says where this object is in a queue. It is
+// not a search result: a copy is in no queue, and Reset() or an assignment
+// does not take the object out of one.
+TEST(SearchVertexInfoTest, TheOpenListSlotStaysWithItsObject) {
+  Info info;
+  EXPECT_EQ(*info.OpenListSlot(), 0u);
+  *info.OpenListSlot() = 5;
+
+  Info copied(info);
+  Info moved(std::move(Info(info)));
+  EXPECT_EQ(*copied.OpenListSlot(), 0u);
+  EXPECT_EQ(*moved.OpenListSlot(), 0u);
+
+  Info other;
+  SetAllSix(other);
+  info = other;
+  EXPECT_EQ(*info.OpenListSlot(), 5u);
+  info = std::move(other);
+  EXPECT_EQ(*info.OpenListSlot(), 5u);
+  info.Reset();
+  EXPECT_EQ(*info.OpenListSlot(), 5u);
+
+  const Info& read_only = info;
+  EXPECT_EQ(*read_only.OpenListSlot(), 5u);
+  EXPECT_FALSE(info.HasAttribute("open_list_slot"));
+  EXPECT_TRUE(info.GetAttributeKeys().empty());
+}
+
 // ---- The six fields by name ------------------------------------------------
 
 TEST(SearchVertexInfoTest, ASetFieldIsReadByItsName) {

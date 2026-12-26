@@ -10,6 +10,10 @@
  * right child is in the cell after the left child (2i + 1), and the parent is
  * in position i/2."
  *
+ * Each element's slot number is kept by a position store, so that a sift
+ * can record a move without a lookup. docs/design/priority-queue.md has
+ * the invariants.
+ *
  * Reference:
  * [1] Data Structures & Algorithm Analysis in C++, 4th edition. Mark A. Weiss.
  * Published by Pearson (2013).
@@ -31,9 +35,61 @@
 #include "graph/impl/default_indexer.hpp"
 
 namespace xmotion {
+/// The default position store of DynamicPriorityQueue: a hash map of the
+/// queue's own, from an element's item index to its slot number.
+///
+/// A position store keeps one std::size_t per element of the queue, at an
+/// address that does not change while the element is in the queue. The value
+/// is the element's slot number, and 0 for an element that is not in the
+/// queue. A store has these four functions; Find() is needed only by
+/// Update() and Contains() of the queue. A store of another kind may keep
+/// the numbers anywhere, such as in the objects the elements refer to.
+template <typename T, typename ItemIndexer = DefaultIndexer<T>>
+class MapPositions {
+ public:
+  MapPositions() = default;
+  MapPositions(const ItemIndexer& indexer) : GetItemIndex(indexer) {}
+
+  /// Where the element's slot number is kept, or null if the element is not
+  /// in the queue
+  const std::size_t* Find(const T& element) const {
+    auto entry = map_.find(GetItemIndex(element));
+    return entry == map_.end() ? nullptr : &entry->second;
+  }
+
+  /// Where the element's slot number is kept. Makes a place that holds 0 if
+  /// the element has none. A pointer to a map value stays valid when the map
+  /// rehashes.
+  std::size_t* Obtain(const T& element) {
+    return &map_[GetItemIndex(element)];
+  }
+
+  /// The element leaves the queue. `position` is what Obtain() returned for
+  /// it; it is not used after this call.
+  void Release(const T& element, std::size_t* /*position*/) {
+    map_.erase(GetItemIndex(element));
+  }
+
+  /// Every element leaves the queue. Slots 1 to `count` of `positions` hold
+  /// what Obtain() returned for them.
+  void ReleaseAll(const std::vector<std::size_t*>& /*positions*/,
+                  std::size_t /*count*/) {
+    map_.clear();
+  }
+
+ private:
+  std::unordered_map<int64_t, std::size_t> map_;
+  ItemIndexer GetItemIndex;
+};
+
 /// A priority queue implementation that supports element priority update.
+///
+/// Positions is the position store. With the default, two elements with the
+/// same item index are the same element. A store of another kind decides
+/// that itself, and ItemIndexer is then not used.
 template <typename T, typename Comparator = std::less<T>,
-          typename ItemIndexer = DefaultIndexer<T>>
+          typename ItemIndexer = DefaultIndexer<T>,
+          typename Positions = MapPositions<T, ItemIndexer>>
 class DynamicPriorityQueue {
  public:
   /// Construct a queue with initial capacity
@@ -42,11 +98,19 @@ class DynamicPriorityQueue {
     position_.resize(initial_capacity);
   }
 
+  /// Construct a queue that orders with the given comparator, for a
+  /// comparator that carries state
+  DynamicPriorityQueue(std::size_t initial_capacity, const Comparator& compare)
+      : Compare(compare) {
+    array_.resize(initial_capacity);
+    position_.resize(initial_capacity);
+  }
+
   /// Construct a queue that orders with the given comparator and indexes with
   /// the given indexer, for a comparator or indexer that carries state
   DynamicPriorityQueue(std::size_t initial_capacity, const Comparator& compare,
-                       const ItemIndexer& indexer = ItemIndexer())
-      : GetItemIndex(indexer), Compare(compare) {
+                       const ItemIndexer& indexer)
+      : positions_(indexer), Compare(compare) {
     array_.resize(initial_capacity);
     position_.resize(initial_capacity);
   }
@@ -57,14 +121,14 @@ class DynamicPriorityQueue {
     array_.resize(elements.size() * 2);
     position_.resize(elements.size() * 2);
     for (const T& element : elements) {
-      auto inserted =
-          element_map_.emplace(GetItemIndex(element), element_num_ + 1);
-      if (inserted.second) {
+      std::size_t* position = positions_.Obtain(element);
+      if (!Holds(position)) {
+        array_[element_num_ + 1] = element;
+        position_[element_num_ + 1] = position;
         ++element_num_;
-        array_[element_num_] = element;
-        position_[element_num_] = &inserted.first->second;
+        *position = element_num_;
       } else {
-        array_[inserted.first->second] = element;
+        array_[*position] = element;
       }
     }
     // Build heap using Floyd's algorithm
@@ -73,15 +137,16 @@ class DynamicPriorityQueue {
     }
   }
 
-  /// A copy gets a position map of its own. The copy operations are written
-  /// out because position_ holds pointers into element_map_, which a
-  /// member-wise copy would leave pointing into the source.
+  /// A copy gets a position store of its own. The copy operations are
+  /// written out because position_ holds pointers into the store, which a
+  /// member-wise copy would leave pointing into the source. They need a
+  /// store that can be copied; one that keeps the slot numbers outside the
+  /// queue cannot.
   DynamicPriorityQueue(const DynamicPriorityQueue& other)
       : element_num_(other.element_num_),
         array_(other.array_),
         position_(other.position_.size()),
-        element_map_(other.element_map_),
-        GetItemIndex(other.GetItemIndex),
+        positions_(other.positions_),
         Compare(other.Compare) {
     RebindPositions();
   }
@@ -91,38 +156,40 @@ class DynamicPriorityQueue {
       element_num_ = other.element_num_;
       array_ = other.array_;
       position_.assign(other.position_.size(), nullptr);
-      element_map_ = other.element_map_;
-      GetItemIndex = other.GetItemIndex;
+      positions_ = other.positions_;
       Compare = other.Compare;
       RebindPositions();
     }
     return *this;
   }
 
-  /// A moved-from queue is empty. A moved map keeps its elements where they
-  /// are, so the pointers in position_ stay valid.
+  /// A moved-from queue is empty. A moved store keeps the slot numbers where
+  /// they are, so the pointers in position_ stay valid.
   DynamicPriorityQueue(DynamicPriorityQueue&& other)
       : element_num_(other.element_num_),
         array_(std::move(other.array_)),
         position_(std::move(other.position_)),
-        element_map_(std::move(other.element_map_)),
-        GetItemIndex(std::move(other.GetItemIndex)),
+        positions_(std::move(other.positions_)),
         Compare(std::move(other.Compare)) {
-    other.Clear();
+    other.ForgetElements();
   }
 
   DynamicPriorityQueue& operator=(DynamicPriorityQueue&& other) {
     if (this != &other) {
+      Clear();
       element_num_ = other.element_num_;
       array_ = std::move(other.array_);
       position_ = std::move(other.position_);
-      element_map_ = std::move(other.element_map_);
-      GetItemIndex = std::move(other.GetItemIndex);
+      positions_ = std::move(other.positions_);
       Compare = std::move(other.Compare);
-      other.Clear();
+      other.ForgetElements();
     }
     return *this;
   }
+
+  /// The elements leave the queue, so a store that keeps the slot numbers
+  /// outside the queue is left with none.
+  ~DynamicPriorityQueue() { positions_.ReleaseAll(position_, element_num_); }
 
   /// Push new element to queue, update value if element already exists
   void Push(const T& element) {
@@ -136,15 +203,17 @@ class DynamicPriorityQueue {
       position_.resize(size);
     }
 
-    // One lookup finds the element's position or makes room for it
-    auto inserted = element_map_.emplace(GetItemIndex(element), 0);
-    if (inserted.second) {
+    // The store finds the element's slot number or makes room for it
+    std::size_t* position = positions_.Obtain(element);
+    if (!Holds(position)) {
+      // The slot counts as occupied only once it holds the element and its
+      // position, so that position_ has a valid pointer for every element
+      array_[element_num_ + 1] = element;
+      position_[element_num_ + 1] = position;
       ++element_num_;
-      array_[element_num_] = element;
-      position_[element_num_] = &inserted.first->second;
       PercolateUp(element_num_);
     } else {
-      UpdateAt(inserted.first->second, element);
+      UpdateAt(*position, element);
     }
   }
 
@@ -159,10 +228,10 @@ class DynamicPriorityQueue {
   /// Assumption: default constructed T is assumed to be invalid
   T Pop() {
     if (Empty()) return T();
-    // Take the index before the move: a moved-from element may not have one
-    const int64_t min_index = GetItemIndex(array_[1]);
+    // Release before the move: the store may not know a moved-from element
+    positions_.Release(array_[1], position_[1]);
     auto min = std::move(array_[1]);
-    DeleteMin(min_index);
+    RemoveRoot();
     return min;
   }
 
@@ -170,17 +239,17 @@ class DynamicPriorityQueue {
   /// not exists already
   void Update(const T& element) {
     // do nothing if element is not in queue
-    auto index_entry = element_map_.find(GetItemIndex(element));
-    if (index_entry == element_map_.end()) return;
-    UpdateAt(index_entry->second, element);
+    const std::size_t* position = positions_.Find(element);
+    if (position == nullptr || !Holds(position)) return;
+    UpdateAt(*position, element);
   }
 
   /// Empty all elements in queue
   void Clear() {
+    positions_.ReleaseAll(position_, element_num_);
     element_num_ = 0;
     array_.clear();
     position_.clear();
-    element_map_.clear();
   }
 
   /// Check whether the queue is empty
@@ -194,7 +263,8 @@ class DynamicPriorityQueue {
 
   /// Check whether an element is in the queue
   bool Contains(const T& element) const {
-    return element_map_.find(GetItemIndex(element)) != element_map_.end();
+    const std::size_t* position = positions_.Find(element);
+    return position != nullptr && Holds(position);
   }
 
   /// Print queue (for debugging)
@@ -209,21 +279,39 @@ class DynamicPriorityQueue {
   std::size_t element_num_ = 0;
   /// The heap. Element i has its children at 2i and 2i + 1; slot 0 is unused.
   std::vector<T> array_;
-  /// For each heap slot, where the position map keeps that element's slot
-  /// number. A sift writes through this pointer and does no lookup. A pointer
-  /// to a map value stays valid when the map rehashes.
+  /// For each heap slot, where the position store keeps that element's slot
+  /// number. A sift writes through this pointer and does no lookup.
   std::vector<std::size_t*> position_;
-  /// Slot number of each element, by item index
-  std::unordered_map<int64_t, std::size_t> element_map_;
+  /// Keeps the slot number of each element
+  Positions positions_;
 
-  ItemIndexer GetItemIndex;
   Comparator Compare;
 
-  /// Point each occupied slot at its entry in this queue's position map
+  /// Whether the number at `position` is the slot of an element of this
+  /// queue. A store may keep the numbers in memory the queue does not own,
+  /// where something else can leave one: a queue that an exception ended
+  /// during a sift, or a caller. The queue therefore uses a number only
+  /// after checking it against its own record of that slot.
+  bool Holds(const std::size_t* position) const {
+    const std::size_t slot = *position;
+    return slot != 0 && slot <= element_num_ && position_[slot] == position;
+  }
+
+  /// Point each occupied slot at its entry in this queue's position store
   void RebindPositions() {
     for (std::size_t i = 1; i <= element_num_; ++i) {
-      position_[i] = &element_map_[GetItemIndex(array_[i])];
+      position_[i] = positions_.Obtain(array_[i]);
+      *position_[i] = i;
     }
+  }
+
+  /// Leave a moved-from queue empty. Its elements and their slot numbers
+  /// now belong to the queue it was moved to.
+  void ForgetElements() {
+    element_num_ = 0;
+    array_.clear();
+    position_.clear();
+    positions_.ReleaseAll(position_, 0);
   }
 
   /// Replace the element in a slot and restore the heap order
@@ -236,13 +324,8 @@ class DynamicPriorityQueue {
     PercolateDown(PercolateUp(index));
   }
 
-  /// Remove the root, whose item index is `min_index`
-  void DeleteMin(int64_t min_index) {
-    if (Empty()) return;
-
-    // Remove the min element from map
-    element_map_.erase(min_index);
-
+  /// Remove the root, which the position store has released
+  void RemoveRoot() {
     if (element_num_ > 1) {
       // Move last element to root
       array_[1] = std::move(array_[element_num_]);
