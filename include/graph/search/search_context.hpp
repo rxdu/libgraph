@@ -97,7 +97,9 @@ using Path = std::vector<State>;
 template <typename State, typename Cost = double>
 struct PathResult {
     Path<State> path;           ///< Sequence of states from start to goal
-    Cost total_cost{};          ///< Total accumulated cost of the path
+    /// Sum of the costs of the edges along `path`. `Cost{}` when `found` is
+    /// false, which is also the cost of a path from a vertex to itself.
+    Cost total_cost{};
     size_t nodes_expanded{0};   ///< Number of vertices expanded during search
     bool found{false};          ///< True if a valid path was found
 
@@ -128,7 +130,9 @@ struct PathResult {
 template <typename State, typename Cost = double>
 struct MultiGoalResult {
     Path<State> path;           ///< Sequence of states from start to reached goal
-    Cost total_cost{};          ///< Total accumulated cost of the path
+    /// Sum of the costs of the edges along `path`. `Cost{}` when `found` is
+    /// false, which is also the cost of a path from a vertex to itself.
+    Cost total_cost{};
     size_t nodes_expanded{0};   ///< Number of vertices expanded during search
     bool found{false};          ///< True if any goal was reached
     int64_t goal_vertex_id{-1}; ///< Vertex ID of the reached goal (-1 if not found)
