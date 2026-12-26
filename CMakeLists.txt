@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.10.2)
-project(graph VERSION 3.4.0)
+project(graph VERSION 3.5.0)
 
 ## Project Options
 option(BUILD_TESTING "Build tests" OFF)

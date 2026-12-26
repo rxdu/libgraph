@@ -5,13 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [3.5.0] - 2026-12-26
+
+Four entries can change a caller's result or stop its code from compiling. `total_cost` after a search with `BfsStrategy` or `DfsStrategy` is now the cost of the path. A vertex's g cost is its path cost after a search with either strategy, and is unset after a `BFS` search. `SearchWithResult`, `SearchWithLimits` and `SearchMultiGoal` need `operator+` of the cost type whatever the strategy, and throw `DataCorruptionError` for a path that is not a walk over edges of the graph. `DfsStrategy` needs `operator+` on a cost type that is not arithmetic. They ship in a minor release by the project owner's decision.
 
 ### Added
 - **`SearchContext::ReconstructPath(graph, goal_id, path_cost)`** returns the path and stores the sum of the costs of its edges in `path_cost`.
 
 ### Changed
-- **`total_cost` is summed from the edges of the returned path.** `SearchAlgorithm::SearchWithResult`, `SearchWithLimits` and `SearchMultiGoal` no longer copy the goal's g cost, so the value does not depend on what a strategy keeps there. For Dijkstra and A* the value is unchanged. The three functions throw `DataCorruptionError` for a path that is not a walk over edges of the graph, which a strategy that rewrites parent links can produce ([ADR 0010](docs/adr/0010-total-cost-is-summed-from-the-edges-of-the-path.md)).
+- **`total_cost` is summed from the edges of the returned path.** `SearchAlgorithm::SearchWithResult`, `SearchWithLimits` and `SearchMultiGoal` no longer copy the goal's g cost, so the value does not depend on what a strategy keeps there. For Dijkstra and A* the value is unchanged. The three functions need `operator+` of the cost type, whatever the strategy; the four strategies of the library already need it. The three functions throw `DataCorruptionError` for a path that is not a walk over edges of the graph, which a strategy that rewrites parent links can produce ([ADR 0010](docs/adr/0010-total-cost-is-summed-from-the-edges-of-the-path.md)).
 - **`BFS` leaves no costs in the `SearchContext`.** It wrote the number of edges from the start into a vertex's g cost, for an arithmetic cost type only. The g cost now holds a path cost after every search that sets it, and `BFS`, like `DFS`, sets none. A caller who read the count takes the number of vertices of the path minus one ([ADR 0011](docs/adr/0011-bfs-and-dfs-leave-no-costs-in-the-context.md)).
 
 ### Fixed
