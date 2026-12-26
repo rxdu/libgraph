@@ -17,9 +17,12 @@
  * - SearchAlgorithm with DfsStrategy: the same, with a vertex's edges taken
  *   last added first
  * - SearchAlgorithm with BfsStrategy: the path has the reference hop count
- * - SearchAlgorithm with either strategy, through SearchWithResult,
- *   SearchWithLimits and SearchMultiGoal: total_cost is the cost of the path
- *   returned, and each vertex on the path holds the cost of the path to it
+ * - SearchAlgorithm with each of the four strategies, through
+ *   SearchWithResult, SearchWithLimits and SearchMultiGoal: total_cost is the
+ *   cost of the path returned, each vertex on the path holds the cost of the
+ *   path to it, and a result without a path reports a cost of zero. A* runs
+ *   here with a heuristic that is not consistent, so the path it returns
+ *   need not be the cheapest one
  * - the same searches again through one SearchContext that is never replaced
  * - Dijkstra::SearchAll: the distance it leaves for every vertex
  * - DFS::TraverseAll: the parent it leaves for every vertex
@@ -77,6 +80,12 @@ std::vector<int64_t> Ids(const Path<RefNode>& path) {
 }
 
 double ZeroHeuristic(RefNode, RefNode) { return 0.0; }
+
+// Neither admissible nor consistent, and not zero at the goal: A* may return
+// a path that is not the cheapest, and the goal's f cost is not its g cost.
+double UnevenHeuristic(RefNode from, RefNode) {
+    return 40.0 * static_cast<double>((from.id * 7919) % 13);
+}
 
 // Collects mismatches so that one broken search does not print thousands of
 // lines; the test reports a count per kind and the first of each kind.
@@ -271,8 +280,12 @@ public:
                                      case_.graph.FindVertex(goal),
                                      BfsStrategyType()));
         }
-        ExpectCostOfReturnedPath<BfsAlgorithm, BfsStrategyType>("BfsStrategy");
-        ExpectCostOfReturnedPath<DfsAlgorithm, DfsStrategyType>("DfsStrategy");
+        ExpectCostOfReturnedPath("DijkstraStrategy", DijkstraStrategyType());
+        ExpectCostOfReturnedPath(
+            "AStarStrategy, uneven heuristic",
+            MakeAStarStrategy<RefNode, double, Indexer>(UnevenHeuristic));
+        ExpectCostOfReturnedPath("BfsStrategy", BfsStrategyType());
+        ExpectCostOfReturnedPath("DfsStrategy", DfsStrategyType());
 
         // The same context for every algorithm and every goal of this graph
         ExpectShortest("Dijkstra::Search, reused context",
@@ -309,7 +322,8 @@ private:
 
     // A result that carries a path reports the cost of that path, summed
     // here from the reference's arc costs, and the context holds for each
-    // vertex on the path the cost of the path to it.
+    // vertex on the path the cost of the path to it. A result without a path
+    // reports a cost of zero.
     template <typename Result>
     void ExpectCostOfPath(const std::string& entry, const Result& result,
                           const ContextType& context, bool expect_found,
@@ -319,7 +333,13 @@ private:
             Add(entry + ": found flag", result.found, expect_found);
             return;
         }
-        if (!result.found) return;
+        if (!result.found) {
+            if (result.total_cost != 0.0) {
+                Add(entry + ": a result without a path reports a cost",
+                    result.total_cost, 0);
+            }
+            return;
+        }
         const auto ids = Ids(result.path);
         const double cost =
             test_support::WalkedCost(ids, case_.costs, kStart, reached);
@@ -345,14 +365,15 @@ private:
         }
     }
 
-    // Every entry point of SearchAlgorithm that reports a cost, run with a
-    // strategy whose order of expansion is not the order of path cost.
-    template <typename Algorithm, typename Strategy>
-    void ExpectCostOfReturnedPath(const std::string& name) {
+    // Every entry point of SearchAlgorithm that reports a cost, run with
+    // `strategy`.
+    template <typename Strategy>
+    void ExpectCostOfReturnedPath(const std::string& name,
+                                  const Strategy& strategy) {
+        using Algorithm = SearchAlgorithm<Strategy, RefNode, double, Indexer>;
         const auto start = case_.graph.FindVertex(kStart);
         const auto goal = case_.graph.FindVertex(goal_);
         const bool reachable = shortest_[goal_] != test_support::Unreachable();
-        const Strategy strategy;
         {
             ContextType context;
             const auto result = Algorithm::SearchWithResult(
@@ -367,6 +388,16 @@ private:
                 SearchLimits::MaxExpansions(1000000));
             ExpectCostOfPath(name + ", SearchWithLimits", result, context,
                              reachable, goal_);
+        }
+        {
+            // One expansion: the search stops after it has expanded the
+            // start, when it may have reached the goal but not expanded it.
+            ContextType context;
+            const auto result = Algorithm::SearchWithLimits(
+                &case_.graph, context, start, goal, strategy,
+                SearchLimits::MaxExpansions(1));
+            ExpectCostOfPath(name + ", SearchWithLimits, one expansion", result,
+                             context, goal_ == kStart, goal_);
         }
         {
             bool any_reachable = false;
