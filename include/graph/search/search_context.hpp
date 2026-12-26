@@ -1176,7 +1176,87 @@ public:
   template<typename PathState = State>
   std::vector<PathState> ReconstructPath(const GraphType* graph, VertexId goal_id) const {
     std::vector<PathState> path;
+    const std::vector<VertexId> vertex_path = PathVertexIds(goal_id);
 
+    // Convert vertex IDs to states and reverse
+    path.reserve(vertex_path.size());
+    for (auto it = vertex_path.rbegin(); it != vertex_path.rend(); ++it) {
+      // Find vertex by ID in the graph using FindVertex method
+      auto vertex_it = graph->FindVertex(*it);
+      if (vertex_it != graph->vertex_end()) {
+        path.push_back(vertex_it->state);
+      } else {
+        // If vertex not found, path reconstruction failed
+        return std::vector<PathState>(); // Return empty path on failure
+      }
+    }
+
+    return path;
+  }
+
+  /**
+   * @brief Reconstruct path from search results, with the cost of its edges
+   *
+   * Returns the path the two-argument form returns, and stores in
+   * `path_cost` the sum of the costs of the path's edges. The costs are read
+   * from the graph and added from the first edge of the path to the last.
+   * An empty path and a path of one vertex cost Transition{}. The sum does
+   * not depend on the costs the search kept for a vertex. See docs/adr/0010.
+   *
+   * Only this form adds costs, so only this form needs operator+ of the
+   * cost type.
+   *
+   * @param graph Pointer to the graph
+   * @param goal_id ID of the goal vertex
+   * @param path_cost Receives the cost of the path
+   * @return Vector of states representing the path from start to goal
+   * @throws ElementNotFoundError if the context holds nothing for goal_id
+   * @throws DataCorruptionError if the parent links form a cycle, or if no
+   *         edge joins two consecutive vertices of the path
+   */
+  template<typename PathState = State>
+  std::vector<PathState> ReconstructPath(const GraphType* graph, VertexId goal_id,
+                                         Transition& path_cost) const {
+    path_cost = Transition{};
+    std::vector<PathState> path;
+    const std::vector<VertexId> vertex_path = PathVertexIds(goal_id);
+
+    // Convert vertex IDs to states and reverse, adding the edge costs from
+    // the start to the goal
+    Transition total{};
+    auto previous = graph->vertex_end();
+    path.reserve(vertex_path.size());
+    for (auto it = vertex_path.rbegin(); it != vertex_path.rend(); ++it) {
+      auto vertex_it = graph->FindVertex(*it);
+      if (vertex_it == graph->vertex_end()) {
+        // If vertex not found, path reconstruction failed
+        return std::vector<PathState>(); // Return empty path on failure
+      }
+      if (previous != graph->vertex_end()) {
+        const auto edge = previous->FindEdge(*it);
+        if (edge == previous->edge_end()) {
+          throw DataCorruptionError(
+              "path without an edge",
+              "no edge joins vertex " + std::to_string(previous->vertex_id) +
+                  " to vertex " + std::to_string(*it) + " on the path");
+        }
+        total = total + edge->cost;
+      }
+      path.push_back(vertex_it->state);
+      previous = vertex_it;
+    }
+
+    path_cost = total;
+    return path;
+  }
+
+private:
+  /// The ids of the vertices on the path to `goal_id`, from the goal back to
+  /// the start, found by following the parent links. Empty if the goal was
+  /// not reached.
+  /// @throws ElementNotFoundError if the context holds nothing for goal_id
+  /// @throws DataCorruptionError if the parent links form a cycle
+  std::vector<VertexId> PathVertexIds(VertexId goal_id) const {
     if (!HasSearchInfo(goal_id)) {
       throw ElementNotFoundError("Goal vertex", goal_id);
     }
@@ -1188,7 +1268,7 @@ public:
       // Use explicit start vertex tracking if available (more reliable)
       if (HasStartVertex()) {
         if (goal_id != start_vertex_id_) {
-          return path; // No path found - goal is unreachable
+          return std::vector<VertexId>(); // No path found - goal is unreachable
         }
         // goal_id == start_vertex_id_ means single-vertex path
       } else {
@@ -1196,7 +1276,7 @@ public:
         // This is the legacy behavior for backward compatibility
         for (const auto& pair : search_data_) {
           if (pair.second.info.GetParent() == -1 && pair.first != goal_id) {
-            return path; // No path found - there's a different start vertex
+            return std::vector<VertexId>(); // No path found - there's a different start vertex
           }
         }
       }
@@ -1232,20 +1312,7 @@ public:
       current_id = info.GetParent();
     }
 
-    // Convert vertex IDs to states and reverse
-    path.reserve(vertex_path.size());
-    for (auto it = vertex_path.rbegin(); it != vertex_path.rend(); ++it) {
-      // Find vertex by ID in the graph using FindVertex method
-      auto vertex_it = graph->FindVertex(*it);
-      if (vertex_it != graph->vertex_end()) {
-        path.push_back(vertex_it->state);
-      } else {
-        // If vertex not found, path reconstruction failed
-        return std::vector<PathState>(); // Return empty path on failure
-      }
-    }
-
-    return path;
+    return vertex_path;
   }
 };
 

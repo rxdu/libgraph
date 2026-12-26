@@ -162,7 +162,7 @@ The open list is a `DynamicPriorityQueue` with one entry per vertex. [Priority Q
 
 The context also holds the start vertex id and the number of vertices expanded. `Reset()` clears the values and keeps the entries; every search calls it first. It clears only the entries handed out since the last `Reset()`; [ADR 0005](../adr/0005-reset-clears-what-the-last-search-touched.md) records why.
 
-After a search, `ReconstructPath` follows the parent links from the goal back to the start.
+After a search, `ReconstructPath` follows the parent links from the goal back to the start. Its three-parameter form also sums the costs of the path's edges.
 
 ## Thread Safety
 
@@ -301,6 +301,8 @@ Path<GridPoint> ShortestRoute(const Graph<GridPoint, double>& graph,
 
 A new best-first search is a class derived from `SearchStrategy` that implements `GetPriorityImpl`, `InitializeVertexImpl` and `RelaxVertexImpl`, passed to `SearchAlgorithm::Search`. `DijkstraStrategy` in `include/graph/search/dijkstra.hpp` is the shortest complete example.
 
-A strategy keeps in a vertex's g cost the cost of the path from the start to that vertex: zero for the start, and the current vertex's g cost plus the edge cost when `RelaxVertexImpl` returns true. `SearchAlgorithm` reports the goal's g cost as `total_cost`. A strategy that orders the open list by something else keeps that key in the f cost and returns it from `GetPriorityImpl`. [ADR 0009](../adr/0009-the-g-cost-is-the-cost-of-the-path.md) records why.
+A strategy keeps in a vertex's g cost the cost of the path from the start to that vertex: zero for the start, and the current vertex's g cost plus the edge cost when `RelaxVertexImpl` returns true. A strategy that orders the open list by something else keeps that key in the f cost and returns it from `GetPriorityImpl`. [ADR 0009](../adr/0009-the-g-cost-is-the-cost-of-the-path.md) records why.
+
+The `total_cost` of a result does not come from the g cost. It is the sum of the costs of the edges of the returned path, read from the graph, whatever the strategy keeps in a vertex's costs. [ADR 0010](../adr/0010-total-cost-is-summed-from-the-edges-of-the-path.md) records why.
 
 A strategy also carries the cost comparator. `MakeDijkstraStrategy` takes one, which lets a caller order a cost type that has no `operator<`.

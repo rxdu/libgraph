@@ -37,7 +37,7 @@ Rich search result with path, cost, and diagnostics.
 template <typename State, typename Cost = double>
 struct PathResult {
     Path<State> path;           // Sequence of states from start to goal
-    Cost total_cost{};          // Total accumulated cost of the path
+    Cost total_cost{};          // Sum of the costs of the path's edges; Cost{} when found is false
     size_t nodes_expanded{0};   // Number of vertices expanded during search
     bool found{false};          // True if a valid path was found
     bool limit_reached{false};  // True if SearchWithLimits stopped at a limit
@@ -67,7 +67,7 @@ Extended result for multi-goal search, identifying which goal was reached.
 template <typename State, typename Cost = double>
 struct MultiGoalResult {
     Path<State> path;           // Sequence of states from start to reached goal
-    Cost total_cost{};          // Total accumulated cost of the path
+    Cost total_cost{};          // Sum of the costs of the path's edges; Cost{} when found is false
     size_t nodes_expanded{0};   // Number of vertices expanded during search
     bool found{false};          // True if any goal was reached
     int64_t goal_vertex_id{-1}; // Vertex ID of the reached goal (-1 if not found)
@@ -362,6 +362,11 @@ bool HasStartVertex() const noexcept;           // Check if set
 ```cpp
 template<typename PathState = State>
 std::vector<PathState> ReconstructPath(const GraphType* graph, int64_t goal_id) const;
+
+// Also stores in path_cost the sum of the costs of the path's edges
+template<typename PathState = State>
+std::vector<PathState> ReconstructPath(const GraphType* graph, int64_t goal_id,
+                                       Transition& path_cost) const;
 ```
 
 ### Flexible Attribute System

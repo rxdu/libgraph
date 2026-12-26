@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **`SearchContext::ReconstructPath(graph, goal_id, path_cost)`** returns the path and stores the sum of the costs of its edges in `path_cost`.
+
+### Changed
+- **`total_cost` is summed from the edges of the returned path.** `SearchAlgorithm::SearchWithResult`, `SearchWithLimits` and `SearchMultiGoal` no longer copy the goal's g cost, so the value does not depend on what a strategy keeps there. For Dijkstra and A* the value is unchanged. The three functions throw `DataCorruptionError` for a path that is not a walk over edges of the graph, which a strategy that rewrites parent links can produce ([ADR 0010](docs/adr/0010-total-cost-is-summed-from-the-edges-of-the-path.md)).
+
 ### Fixed
 - **`total_cost` was not the cost of the path when a search ran with `BfsStrategy` or `DfsStrategy`.** `SearchAlgorithm::SearchWithResult`, `SearchWithLimits` and `SearchMultiGoal` reported the number of edges with `BfsStrategy` and a negative timestamp with `DfsStrategy`; the paths were correct. Both strategies now keep the path cost in a vertex's g cost and their ordering key in its f cost, as `AStarStrategy` does. A caller who read the depth or the timestamp from the g cost reads the f cost instead, and `DfsStrategy` needs `operator+` on a cost type that is not arithmetic ([ADR 0009](docs/adr/0009-the-g-cost-is-the-cost-of-the-path.md)).
 
