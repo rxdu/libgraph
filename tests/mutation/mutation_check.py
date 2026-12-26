@@ -234,6 +234,51 @@ MUTANTS = [
          old="        info.SetGCost(Transition{});  // The path to the start "
              "costs nothing\n        SetTimestamp(info, context);",
          new="        SetTimestamp(info, context);"),
+    # --- total_cost
+    dict(id="y1", what="SearchWithResult reports the goal's f cost",
+         file="search/search_algorithm.hpp",
+         old="if path was found\n"
+             "        if (result.found && goal != graph->vertex_end()) {\n"
+             "            const auto& goal_info = context.GetSearchInfo(goal);\n"
+             "            result.total_cost = "
+             "goal_info.template GetGCost<Transition>();",
+         new="if path was found\n"
+             "        if (result.found && goal != graph->vertex_end()) {\n"
+             "            const auto& goal_info = context.GetSearchInfo(goal);\n"
+             "            result.total_cost = "
+             "goal_info.template GetFCost<Transition>();"),
+    dict(id="y2", what="SearchWithLimits reports the goal's f cost",
+         file="search/search_algorithm.hpp",
+         old="result.path.empty();\n\n"
+             "        if (result.found && goal != graph->vertex_end()) {\n"
+             "            const auto& goal_info = context.GetSearchInfo(goal);\n"
+             "            result.total_cost = "
+             "goal_info.template GetGCost<Transition>();",
+         new="result.path.empty();\n\n"
+             "        if (result.found && goal != graph->vertex_end()) {\n"
+             "            const auto& goal_info = context.GetSearchInfo(goal);\n"
+             "            result.total_cost = "
+             "goal_info.template GetFCost<Transition>();"),
+    dict(id="y3", what="SearchMultiGoal reports the goal's f cost",
+         file="search/search_algorithm.hpp",
+         old="context.GetSearchInfo(reached);\n"
+             "            result.total_cost = "
+             "goal_info.template GetGCost<Transition>();",
+         new="context.GetSearchInfo(reached);\n"
+             "            result.total_cost = "
+             "goal_info.template GetFCost<Transition>();"),
+    dict(id="y4", what="SearchWithResult reports a cost without a path",
+         file="search/search_algorithm.hpp",
+         old="if path was found\n"
+             "        if (result.found && goal != graph->vertex_end()) {",
+         new="if path was found\n"
+             "        if (goal != graph->vertex_end()) {"),
+    dict(id="y5", what="SearchWithLimits reports a cost without a path",
+         file="search/search_algorithm.hpp",
+         old="result.path.empty();\n\n"
+             "        if (result.found && goal != graph->vertex_end()) {",
+         new="result.path.empty();\n\n"
+             "        if (goal != graph->vertex_end()) {"),
     # --- Graph
     dict(id="e1", what="reference form: Dijkstra with a context searches "
                        "from the goal to the start",
