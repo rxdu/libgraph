@@ -18,6 +18,7 @@
 #ifndef BFS_HPP
 #define BFS_HPP
 
+#include <type_traits>
 #include <limits>
 #include <queue>
 #include "graph/search/search_algorithm.hpp"
@@ -85,16 +86,31 @@ public:
 
         const Transition path_cost =
             current_info.template GetGCost<Transition>() + edge_cost;
-        Transition order = path_cost;
-        if (std::is_arithmetic<Transition>::value) {
-            // One edge deeper than the vertex that reached it
-            order = current_info.template GetFCost<Transition>() + Transition{1};
-        }
+        const Transition order =
+            OrderOf(current_info, path_cost, std::is_arithmetic<Transition>());
         successor_info.SetGCost(path_cost);
         successor_info.SetHCost(Transition{});  // No heuristic in BFS
         successor_info.SetFCost(order);
         return true;
     }
+
+private:
+    // The two forms are chosen by overload, so that the one that counts
+    // edges is compiled only for a cost type that can.
+
+    /// Arithmetic cost type: one edge deeper than the vertex that reached it
+    Transition OrderOf(const SearchInfo& current_info, const Transition&,
+                       std::true_type) const {
+        return current_info.template GetFCost<Transition>() + Transition{1};
+    }
+
+    /// Any other cost type: ordered by path cost
+    Transition OrderOf(const SearchInfo&, const Transition& path_cost,
+                       std::false_type) const {
+        return path_cost;
+    }
+
+public:
     
     // Use default implementations for optional methods
     using Base::ProcessVertexImpl;
@@ -126,8 +142,9 @@ private:
      * @brief Internal queue-based BFS implementation
      *
      * Uses std::queue for O(1) enqueue/dequeue operations.
-     * This is more efficient than the priority_queue approach and works
-     * correctly with any Transition type (not just arithmetic).
+     * This is more efficient than the priority_queue approach. The search
+     * never reads an edge cost and leaves no costs in the context, so it
+     * works with every cost type.
      *
      * Marks every vertex it reaches as checked and records the vertex it was
      * first reached from as its parent. Counts as expanded each vertex it
@@ -149,6 +166,11 @@ private:
         // Track start vertex for reliable path reconstruction
         context.SetStartVertexId(start_it->vertex_id);
 
+        // Initialize start vertex
+        auto& start_info = context.GetSearchInfo(start_it);
+        start_info.SetChecked(true);
+        start_info.SetParent(-1);
+
         // Check if start == goal
         if (start_it == goal_it) {
             context.IncrementNodesExpanded();
@@ -157,12 +179,6 @@ private:
 
         // BFS queue - O(1) operations
         std::queue<vertex_iterator> queue;
-
-        // Initialize start vertex
-        auto& start_info = context.GetSearchInfo(start_it);
-        start_info.SetChecked(true);
-        start_info.SetParent(-1);
-        start_info.SetGCost(Transition{});  // Depth 0
 
         queue.push(start_it);
 
@@ -186,13 +202,6 @@ private:
                 // Mark as visited and set parent
                 neighbor_info.SetChecked(true);
                 neighbor_info.SetParent(current->vertex_id);
-
-                // Track depth (optional, for debugging/metrics)
-                auto& current_info = context.GetSearchInfo(current);
-                Transition current_depth = current_info.template GetGCost<Transition>();
-                if (std::is_arithmetic<Transition>::value) {
-                    neighbor_info.SetGCost(current_depth + Transition{1});
-                }
 
                 // Check if goal reached
                 if (neighbor == goal_it) {

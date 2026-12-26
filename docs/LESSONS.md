@@ -51,3 +51,8 @@ Operational lessons from work on this repository. A lesson that a rule, a check 
 - **Pattern:** Summing the path cost was first added inside `SearchContext::ReconstructPath`, behind a run-time test of a pointer. Every search compiles that function, so `DFS::Search`, which adds no costs, stopped compiling for a cost type without `operator+`. The diff review before the push found it; no test did. `TODO.md` holds an older case of the same kind, a `Transition{1}` behind a run-time `std::is_arithmetic` test.
 - **Correction:** Put code that needs an operation of the cost type in a function that only its users call, so that the compiler instantiates it only for them. `TotalCostTest.ASearchThatReportsNoCostNeedsNoAddition` compiles the path-only searches for a cost type that cannot be added; extend it when a search gains shared code.
 - **Context:** `include/graph/search/search_context.hpp`, `include/graph/search/search_algorithm.hpp` and every header that takes the cost type as a template parameter.
+
+### A finding that says "no doc states this" is checked against the ADRs first
+- **Pattern:** `TODO.md` recorded that no doc states what the g cost holds after `DFS::Search`, and the fix was recommended and approved on that basis. ADR 0004 already recorded that `DFS` leaves no costs. The recommendation would have reversed an accepted decision without naming it.
+- **Correction:** Before recording that a behaviour is undocumented or undecided, search `docs/adr/` and `docs/design/` for the function and the field. A finding names the record it contradicts, or says which search found none.
+- **Context:** `TODO.md` findings and any recommendation built on one.

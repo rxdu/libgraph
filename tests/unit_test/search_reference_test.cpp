@@ -25,6 +25,8 @@
  *   need not be the cheapest one
  * - the same three entry points with a strategy that keeps no path cost in
  *   the g cost: total_cost is still the cost of the path returned
+ * - BFS and DFS: no cost is left on a vertex of the path, and
+ *   SearchContext::ReconstructPath gives the cost of the path
  * - the same searches again through one SearchContext that is never replaced
  * - Dijkstra::SearchAll: the distance it leaves for every vertex
  * - DFS::TraverseAll: the parent it leaves for every vertex
@@ -290,8 +292,9 @@ public:
         // BFS and DFS
         {
             ContextType context;
-            ExpectFewestHops("BFS::Search",
-                             BFS::Search(&case_.graph, context, kStart, goal));
+            const auto path = BFS::Search(&case_.graph, context, kStart, goal);
+            ExpectFewestHops("BFS::Search", path);
+            ExpectNoCostsLeft("BFS::Search", context, path);
             const std::size_t want = test_support::BreadthFirstExpansions(
                 case_.reference, kStart, goal);
             if (context.GetNodesExpanded() != want) {
@@ -302,9 +305,9 @@ public:
         }
         {
             ContextType context;
-            ExpectDepthFirstPath(
-                "DFS::Search", depth_first_,
-                DFS::Search(&case_.graph, context, kStart, goal));
+            const auto path = DFS::Search(&case_.graph, context, kStart, goal);
+            ExpectDepthFirstPath("DFS::Search", depth_first_, path);
+            ExpectNoCostsLeft("DFS::Search", context, path);
         }
         {
             ContextType context;
@@ -364,6 +367,40 @@ private:
         const int n = case_.reference.vertex_count;
         return {1 + goal_ % (n - 1), 1 + (goal_ * 7 + 3) % (n - 1),
                 1 + (goal_ * 13 + 5) % (n - 1)};
+    }
+
+    // BFS and DFS read no edge cost. They leave no cost on a vertex of the
+    // path they return, and SearchContext::ReconstructPath gives the cost of
+    // that path.
+    void ExpectNoCostsLeft(const std::string& entry, const ContextType& context,
+                           const Path<RefNode>& path) {
+        const auto ids = Ids(path);
+        if (ids.empty()) return;
+        const double unset = CostTraits<double>::infinity();
+        for (int64_t id : ids) {
+            const auto& info = context.GetSearchInfo(id);
+            if (info.GetGCost<double>() != unset ||
+                info.GetHCost<double>() != unset ||
+                info.GetFCost<double>() != unset) {
+                Add(entry + ": a cost is left on a vertex of the path",
+                    info.GetGCost<double>(), unset);
+                return;
+            }
+        }
+        double cost = -1.0;
+        const auto again =
+            Ids(context.ReconstructPath<RefNode>(&case_.graph, goal_, cost));
+        if (again != ids) {
+            Add(entry + ": ReconstructPath with a cost returns another path",
+                static_cast<double>(again.size()),
+                static_cast<double>(ids.size()));
+            return;
+        }
+        const double walked =
+            test_support::WalkedCost(ids, case_.costs, kStart, goal_);
+        if (cost != walked) {
+            Add(entry + ": cost of the path from ReconstructPath", cost, walked);
+        }
     }
 
     // Whether the strategy under test keeps the path cost in the g cost
@@ -737,14 +774,42 @@ struct StepCost {
     }
 };
 
-// A cost type that can be ordered but not added. A search that returns a
-// path without a cost must compile for it.
-struct Rank {
-    int value = 0;
+// A cost type that can be ordered, but not added and not made from a number.
+// A search that returns a path without a cost must compile for it.
+class Rank {
+public:
     Rank() = default;
-    explicit Rank(int v) : value(v) {}
-    friend bool operator<(Rank a, Rank b) { return a.value < b.value; }
-    friend bool operator==(Rank a, Rank b) { return a.value == b.value; }
+    static Rank Of(int v) {
+        Rank rank;
+        rank.value_ = v;
+        return rank;
+    }
+    friend bool operator<(Rank a, Rank b) { return a.value_ < b.value_; }
+    friend bool operator==(Rank a, Rank b) { return a.value_ == b.value_; }
+
+private:
+    int value_ = 0;
+};
+
+// A cost type that can be added and ordered, but not made from a number.
+class PairCost {
+public:
+    PairCost() = default;
+    PairCost(int major, int minor) : major_(major), minor_(minor) {}
+    friend PairCost operator+(PairCost a, PairCost b) {
+        return PairCost(a.major_ + b.major_, a.minor_ + b.minor_);
+    }
+    friend bool operator<(PairCost a, PairCost b) {
+        return a.major_ < b.major_ ||
+               (a.major_ == b.major_ && a.minor_ < b.minor_);
+    }
+    friend bool operator==(PairCost a, PairCost b) {
+        return a.major_ == b.major_ && a.minor_ == b.minor_;
+    }
+
+private:
+    int major_ = 0;
+    int minor_ = 0;
 };
 
 }  // namespace strategy_cost_test
@@ -759,7 +824,14 @@ struct CostTraits<strategy_cost_test::StepCost> {
 template <>
 struct CostTraits<strategy_cost_test::Rank> {
     static strategy_cost_test::Rank infinity() {
-        return strategy_cost_test::Rank(std::numeric_limits<int>::max());
+        return strategy_cost_test::Rank::Of(std::numeric_limits<int>::max());
+    }
+};
+template <>
+struct CostTraits<strategy_cost_test::PairCost> {
+    static strategy_cost_test::PairCost infinity() {
+        return strategy_cost_test::PairCost(std::numeric_limits<int>::max(),
+                                            std::numeric_limits<int>::max());
     }
 };
 }  // namespace xmotion
@@ -856,15 +928,21 @@ public:
     using Base::ProcessVertexImpl;
 };
 
-// Only an entry point that reports a cost adds costs. DFS::Search and
-// SearchAlgorithm::Search return a path alone, and compile and run for a
-// cost type that has no operator+.
+// Only an entry point that reports a cost adds costs. BFS::Search,
+// DFS::Search and SearchAlgorithm::Search return a path alone, and compile
+// and run for a cost type that has no operator+ and no constructor from a
+// number.
 TEST(TotalCostTest, ASearchThatReportsNoCostNeedsNoAddition) {
     using Rank = strategy_cost_test::Rank;
     Graph<RefNode, Rank, Indexer> graph;
-    graph.AddEdge(RefNode{0}, RefNode{1}, Rank(3));
-    graph.AddEdge(RefNode{1}, RefNode{2}, Rank(1));
+    graph.AddEdge(RefNode{0}, RefNode{1}, Rank::Of(3));
+    graph.AddEdge(RefNode{1}, RefNode{2}, Rank::Of(1));
 
+    {
+        SearchContext<RefNode, Rank, Indexer> context;
+        EXPECT_EQ(Ids(BFS::Search(&graph, context, int64_t{0}, int64_t{2})),
+                  (std::vector<int64_t>{0, 1, 2}));
+    }
     {
         SearchContext<RefNode, Rank, Indexer> context;
         EXPECT_EQ(Ids(DFS::Search(&graph, context, int64_t{0}, int64_t{2})),
@@ -878,6 +956,67 @@ TEST(TotalCostTest, ASearchThatReportsNoCostNeedsNoAddition) {
                                         graph.FindVertex(2),
                                         LowestEdgeStrategy())),
                   (std::vector<int64_t>{0, 1, 2}));
+    }
+}
+
+// A search from a vertex to itself reaches that vertex: the context holds
+// it, checked, and rebuilds the path of one vertex.
+TEST(TotalCostTest, ASearchFromAVertexToItselfRecordsTheVertex) {
+    GraphType graph;
+    graph.AddEdge(RefNode{0}, RefNode{1}, 5.0);
+
+    {
+        ContextType context;
+        EXPECT_EQ(Ids(BFS::Search(&graph, context, int64_t{0}, int64_t{0})),
+                  (std::vector<int64_t>{0}));
+        ASSERT_TRUE(context.HasSearchInfo(0));
+        EXPECT_TRUE(context.GetSearchInfo(0).GetChecked());
+        double cost = -1.0;
+        EXPECT_EQ(Ids(context.ReconstructPath<RefNode>(&graph, 0, cost)),
+                  (std::vector<int64_t>{0}));
+        EXPECT_EQ(cost, 0.0);
+    }
+    {
+        ContextType context;
+        EXPECT_EQ(Ids(DFS::Search(&graph, context, int64_t{0}, int64_t{0})),
+                  (std::vector<int64_t>{0}));
+        ASSERT_TRUE(context.HasSearchInfo(0));
+        EXPECT_TRUE(context.GetSearchInfo(0).GetChecked());
+        double cost = -1.0;
+        EXPECT_EQ(Ids(context.ReconstructPath<RefNode>(&graph, 0, cost)),
+                  (std::vector<int64_t>{0}));
+        EXPECT_EQ(cost, 0.0);
+    }
+}
+
+// BfsStrategy counts edges and DfsStrategy keeps a timestamp only for an
+// arithmetic cost type. For any other cost type neither makes a cost from a
+// number, so both compile and run for one that has no such constructor.
+TEST(StrategyCostTest, BfsStrategyAndDfsStrategyNeedNoConstructorFromANumber) {
+    using strategy_cost_test::PairCost;
+    Graph<RefNode, PairCost, Indexer> graph;
+    graph.AddEdge(RefNode{0}, RefNode{1}, PairCost(1, 2));
+    graph.AddEdge(RefNode{1}, RefNode{2}, PairCost(3, 4));
+    const auto start = graph.FindVertex(0);
+    const auto goal = graph.FindVertex(2);
+
+    {
+        using Strategy = BfsStrategy<RefNode, PairCost, Indexer>;
+        SearchContext<RefNode, PairCost, Indexer> context;
+        const auto result =
+            SearchAlgorithm<Strategy, RefNode, PairCost, Indexer>::SearchWithResult(
+                &graph, context, start, goal, Strategy());
+        EXPECT_EQ(Ids(result.path), (std::vector<int64_t>{0, 1, 2}));
+        EXPECT_TRUE(result.total_cost == PairCost(4, 6));
+    }
+    {
+        using Strategy = DfsStrategy<RefNode, PairCost, Indexer>;
+        SearchContext<RefNode, PairCost, Indexer> context;
+        const auto result =
+            SearchAlgorithm<Strategy, RefNode, PairCost, Indexer>::SearchWithResult(
+                &graph, context, start, goal, Strategy());
+        EXPECT_EQ(Ids(result.path), (std::vector<int64_t>{0, 1, 2}));
+        EXPECT_TRUE(result.total_cost == PairCost(4, 6));
     }
 }
 
