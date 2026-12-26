@@ -331,6 +331,16 @@ public:
       MarkSet(kParent);
     }
 
+    /// Where the open list of a search keeps this vertex's slot number. For
+    /// the open list alone, which sets it back to 0 when the vertex leaves
+    /// it and when the search returns. A search that an exception ended may
+    /// leave a number; an open list uses a number only after checking it
+    /// against its own record, so a later search ignores it. The number
+    /// belongs to this object: a copy, a move and Reset() leave it as it
+    /// is. See docs/adr/0012.
+    std::size_t* OpenListSlot() noexcept { return &open_list_slot_; }
+    const std::size_t* OpenListSlot() const noexcept { return &open_list_slot_; }
+
     // === LEGACY COMPATIBILITY PROPERTIES ===
     // These provide backward compatibility for existing code that accesses fields directly
 
@@ -624,6 +634,7 @@ public:
     bool checked_ = false;
     bool in_openlist_ = false;
     VertexId parent_ = -1;
+    std::size_t open_list_slot_ = 0;  ///< see OpenListSlot()
     Transition g_cost_{};
     Transition h_cost_{};
     Transition f_cost_{};

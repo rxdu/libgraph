@@ -503,6 +503,228 @@ TEST(DynamicPriorityQueueOrderTest, RandomOperationsWithKeyedElementsMatchScan) 
   EXPECT_EQ(wrong_pops, 0) << "of " << pops << " pops";
 }
 
+// The default store keeps a place for an element from Obtain() until the
+// element is released, and none after that.
+TEST(MapPositionsTest, AReleasedElementHasNoPlace) {
+  MapPositions<KeyedElement, KeyedElementIndexer> store;
+  KeyedElement first;
+  first.id = 1;
+  KeyedElement second;
+  second.id = 2;
+  EXPECT_EQ(store.Find(first), nullptr);
+
+  std::size_t* place = store.Obtain(first);
+  ASSERT_NE(place, nullptr);
+  EXPECT_EQ(*place, 0u);
+  *place = 7;
+  EXPECT_EQ(store.Obtain(first), place);
+  EXPECT_EQ(store.Find(first), place);
+  EXPECT_EQ(store.Find(second), nullptr);
+
+  store.Release(first, place);
+  EXPECT_EQ(store.Find(first), nullptr);
+  EXPECT_EQ(*store.Obtain(first), 0u);
+
+  *store.Obtain(second) = 9;
+  store.ReleaseAll(std::vector<std::size_t*>(), 0);
+  EXPECT_EQ(store.Find(first), nullptr);
+  EXPECT_EQ(store.Find(second), nullptr);
+}
+
+// A position store that keeps each slot number outside the queue, in the
+// object the element points to, as the search's open list keeps it in a
+// vertex's search info.
+struct Job {
+  int64_t id = 0;
+  std::size_t slot = 0;  // 0 while the job is in no queue
+};
+
+struct JobEntry {
+  double cost = 0.0;
+  Job* job = nullptr;
+};
+
+struct CheaperJobFirst {
+  bool operator()(const JobEntry& x, const JobEntry& y) const {
+    if (x.cost != y.cost) return x.cost < y.cost;
+    return x.job->id < y.job->id;
+  }
+};
+
+struct JobPositions {
+  const std::size_t* Find(const JobEntry& entry) const {
+    return entry.job->slot != 0 ? &entry.job->slot : nullptr;
+  }
+  std::size_t* Obtain(const JobEntry& entry) { return &entry.job->slot; }
+  void Release(const JobEntry&, std::size_t* position) { *position = 0; }
+  void ReleaseAll(const std::vector<std::size_t*>& positions,
+                  std::size_t count) {
+    for (std::size_t i = 1; i <= count; ++i) *positions[i] = 0;
+  }
+};
+
+using JobQueue = DynamicPriorityQueue<JobEntry, CheaperJobFirst,
+                                      DefaultIndexer<JobEntry>, JobPositions>;
+
+std::vector<Job> MakeJobs(int64_t count) {
+  std::vector<Job> jobs(static_cast<std::size_t>(count));
+  for (int64_t i = 0; i < count; ++i) jobs[static_cast<std::size_t>(i)].id = i;
+  return jobs;
+}
+
+std::size_t JobsWithASlot(const std::vector<Job>& jobs) {
+  std::size_t count = 0;
+  for (const Job& job : jobs) {
+    if (job.slot != 0) ++count;
+  }
+  return count;
+}
+
+// Random pushes, priority changes, updates and pops on a queue whose slot
+// numbers live outside it. Every pop returns the element a linear scan
+// finds, a job has a slot number exactly while it is in the queue, and the
+// queue leaves none behind when it is destroyed.
+TEST(DynamicPriorityQueuePositionsTest, RandomOperationsWithOutsidePositionsMatchScan) {
+  std::mt19937 rng(3u);
+  const int64_t job_count = 40;
+  long wrong_pops = 0;
+  long pops = 0;
+  long wrong_membership = 0;
+
+  for (int trial = 0; trial < 200; ++trial) {
+    std::vector<Job> jobs = MakeJobs(job_count);
+    {
+      JobQueue queue(4);
+      std::map<int64_t, double> queued;
+
+      for (int step = 0; step < 300; ++step) {
+        Job& job = jobs[rng() % job_count];
+        const JobEntry entry{static_cast<double>(rng() % 1000), &job};
+        const unsigned action = rng() % 4;
+        if (action == 0 || action == 1) {
+          queue.Push(entry);
+          queued[job.id] = entry.cost;
+        } else if (action == 2) {
+          // Update changes a job that is in the queue and adds no other
+          queue.Update(entry);
+          if (queued.count(job.id) == 1) queued[job.id] = entry.cost;
+        } else if (!queued.empty()) {
+          auto expected = queued.begin();
+          for (auto it = queued.begin(); it != queued.end(); ++it) {
+            if (it->second < expected->second) expected = it;
+          }
+          const JobEntry popped = queue.Pop();
+          ++pops;
+          if (popped.job->id != expected->first ||
+              popped.cost != expected->second) {
+            ++wrong_pops;
+          }
+          queued.erase(popped.job->id);
+        }
+        for (const Job& each : jobs) {
+          const bool in_queue = queued.count(each.id) == 1;
+          if ((each.slot != 0) != in_queue ||
+              queue.Contains(JobEntry{0.0, &jobs[each.id]}) != in_queue) {
+            ++wrong_membership;
+          }
+        }
+      }
+      ASSERT_EQ(queue.size(), queued.size());
+    }
+    ASSERT_EQ(JobsWithASlot(jobs), 0u) << "after the queue was destroyed";
+  }
+  EXPECT_EQ(wrong_pops, 0) << "of " << pops << " pops";
+  EXPECT_EQ(wrong_membership, 0);
+}
+
+TEST(DynamicPriorityQueuePositionsTest, ClearLeavesNoSlotNumberOutsideTheQueue) {
+  std::vector<Job> jobs = MakeJobs(10);
+  JobQueue queue;
+  for (Job& job : jobs) queue.Push(JobEntry{static_cast<double>(10 - job.id), &job});
+  ASSERT_EQ(JobsWithASlot(jobs), 10u);
+
+  queue.Clear();
+  EXPECT_TRUE(queue.Empty());
+  EXPECT_EQ(JobsWithASlot(jobs), 0u);
+
+  // The queue takes the same jobs again
+  for (Job& job : jobs) queue.Push(JobEntry{static_cast<double>(job.id), &job});
+  for (int64_t id = 0; id < 10; ++id) EXPECT_EQ(queue.Pop().job->id, id);
+  EXPECT_EQ(JobsWithASlot(jobs), 0u);
+}
+
+// The numbers are kept in memory the queue does not own. The queue uses one
+// only after checking it against its own record, so a number that something
+// else left there, such as a search that an exception ended, is ignored.
+TEST(DynamicPriorityQueuePositionsTest, ASlotNumberTheQueueDidNotWriteIsNotTrusted) {
+  std::vector<Job> jobs = MakeJobs(5);
+  jobs[0].slot = 1;        // the slot the first job pushed will take
+  jobs[1].slot = 3;        // a free slot of the heap
+  jobs[2].slot = 99;       // the last slot of the heap
+  jobs[3].slot = 100;      // one past it
+  jobs[4].slot = 1000000;  // far outside it
+
+  JobQueue queue(100);
+  for (Job& job : jobs) {
+    EXPECT_FALSE(queue.Contains(JobEntry{0.0, &job})) << "job " << job.id;
+    queue.Update(JobEntry{0.0, &job});
+  }
+  ASSERT_TRUE(queue.Empty());
+
+  queue.Push(JobEntry{9.0, &jobs[4]});
+  EXPECT_EQ(queue.size(), 1u);
+  EXPECT_TRUE(queue.Contains(JobEntry{0.0, &jobs[4]}));
+  // Job 0 claims slot 1, which holds job 4
+  EXPECT_FALSE(queue.Contains(JobEntry{0.0, &jobs[0]}));
+  for (int64_t id = 0; id < 4; ++id) {
+    queue.Push(JobEntry{static_cast<double>(id), &jobs[id]});
+  }
+  ASSERT_EQ(queue.size(), 5u);
+  for (int64_t id = 0; id < 5; ++id) EXPECT_EQ(queue.Pop().job->id, id);
+  EXPECT_EQ(JobsWithASlot(jobs), 0u);
+}
+
+// A moved queue keeps its elements and their slot numbers. The source is
+// empty and writes no slot number when it is destroyed.
+TEST(DynamicPriorityQueuePositionsTest, AMoveKeepsTheSlotNumbers) {
+  std::vector<Job> jobs = MakeJobs(10);
+  JobQueue target;
+  {
+    JobQueue source;
+    for (Job& job : jobs) source.Push(JobEntry{static_cast<double>(job.id), &job});
+    target = std::move(source);
+    EXPECT_TRUE(source.Empty());
+  }
+  ASSERT_EQ(JobsWithASlot(jobs), 10u);
+
+  JobQueue constructed(std::move(target));
+  EXPECT_TRUE(target.Empty());
+  ASSERT_EQ(JobsWithASlot(jobs), 10u);
+  constructed.Push(JobEntry{-1.0, &jobs[7]});  // found through its slot number
+  EXPECT_EQ(constructed.size(), 10u);
+  EXPECT_EQ(constructed.Pop().job->id, 7);
+  for (int64_t id = 0; id < 10; ++id) {
+    if (id != 7) EXPECT_EQ(constructed.Pop().job->id, id);
+  }
+  EXPECT_EQ(JobsWithASlot(jobs), 0u);
+}
+
+// The elements a queue held before it was assigned to leave it.
+TEST(DynamicPriorityQueuePositionsTest, AMoveAssignmentReleasesTheElementsItReplaces) {
+  std::vector<Job> old_jobs = MakeJobs(6);
+  std::vector<Job> new_jobs = MakeJobs(4);
+  JobQueue target;
+  for (Job& job : old_jobs) target.Push(JobEntry{static_cast<double>(job.id), &job});
+  JobQueue source;
+  for (Job& job : new_jobs) source.Push(JobEntry{static_cast<double>(job.id), &job});
+
+  target = std::move(source);
+  EXPECT_EQ(JobsWithASlot(old_jobs), 0u);
+  EXPECT_EQ(JobsWithASlot(new_jobs), 4u);
+  EXPECT_EQ(target.size(), 4u);
+  for (int64_t id = 0; id < 4; ++id) EXPECT_EQ(target.Pop().job->id, id);
+}
+
 // The queue orders with the comparator instance it is given, not with a
 // default-constructed one.
 TEST(DynamicPriorityQueueOrderTest, UsesTheComparatorInstanceItIsGiven) {

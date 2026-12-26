@@ -152,7 +152,7 @@ The strategy supplies the parts that differ. `SearchStrategy` (`search/search_st
 | `ProcessVertex` | `ProcessVertexImpl` (optional) | a hook run when a vertex is expanded |
 | `IsGoalReached` | `IsGoalReachedImpl` (optional) | the stop condition; the default compares with the goal |
 
-The open list is a `DynamicPriorityQueue` with one entry per vertex. [Priority Queue](priority-queue.md) describes it, and [ADR 0001](../adr/0001-open-list-is-a-dynamic-priority-queue.md) records why.
+The open list is a `DynamicPriorityQueue` with one entry per vertex. [Priority Queue](priority-queue.md) describes it, and [ADR 0001](../adr/0001-open-list-is-a-dynamic-priority-queue.md) records why. It keeps each vertex's slot number in that vertex's `SearchVertexInfo`, so a push or a pop allocates nothing; [ADR 0012](../adr/0012-the-open-list-keeps-a-vertex-s-slot-number-in-its-search-info.md) records why.
 
 `BFS` and `DFS` need no priority, so they do not use `SearchAlgorithm`. [ADR 0004](../adr/0004-dfs-runs-on-its-own-stack.md) records why for `DFS`.
 

@@ -19,6 +19,7 @@
 #include <memory>
 #include <random>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -272,6 +273,66 @@ TEST(SearchVariantsTest, CostOrderedOnlyByACallersComparator) {
         }), "") << "A*, graph " << index;
         ++index;
     }
+}
+
+// Orders OpaqueCost, and throws at the comparison that brings the countdown
+// to zero. A countdown of zero never throws.
+struct ThrowingLess {
+    long* countdown;
+
+    bool operator()(const OpaqueCost& a, const OpaqueCost& b) const {
+        if (*countdown > 0 && --*countdown == 0) {
+            throw std::runtime_error("comparison failed");
+        }
+        return a.value < b.value;
+    }
+};
+
+// An exception from a caller's comparator ends a search wherever it is,
+// also while the open list moves a vertex, whose slot number then stays in
+// its search info. The context is then used again: the next search on it
+// returns a shortest path, as on a new context.
+TEST(SearchVariantsTest, AContextIsUsableAfterAComparatorThrew) {
+    using Indexer = DefaultIndexer<VarNode>;
+    using GraphType = Graph<VarNode, OpaqueCost, Indexer>;
+    using ContextType = SearchContext<VarNode, OpaqueCost, Indexer>;
+    using StrategyType =
+        DijkstraStrategy<VarNode, OpaqueCost, Indexer, ThrowingLess>;
+    using Algorithm = SearchAlgorithm<StrategyType, VarNode, OpaqueCost, Indexer>;
+
+    const ReferenceGraph reference = GeneratedGraphs(8u).front();
+    const auto costs = reference.CostMap();
+    const auto shortest = test_support::ShortestDistances(reference, kStart);
+    GraphType graph;
+    for (int i = 0; i < reference.vertex_count; ++i) graph.AddVertex(VarNode{i});
+    for (const auto& arc : reference.arcs) {
+        graph.AddEdge(VarNode{arc.src}, VarNode{arc.dst}, OpaqueCost(arc.cost));
+    }
+
+    long countdown = 0;
+    const StrategyType strategy{ThrowingLess{&countdown}};
+    ContextType context;
+    int thrown = 0;
+    int wrong = 0;
+    for (long comparisons = 1; comparisons <= 1500; ++comparisons) {
+        const int64_t goal = 1 + comparisons % (reference.vertex_count - 1);
+        countdown = comparisons;
+        try {
+            Algorithm::Search(&graph, context, graph.FindVertex(kStart),
+                              graph.FindVertex(goal), strategy);
+        } catch (const std::runtime_error&) {
+            ++thrown;
+        }
+        countdown = 0;
+        const auto ids = IdsOfValues(Algorithm::Search(
+            &graph, context, graph.FindVertex(kStart), graph.FindVertex(goal),
+            strategy));
+        if (test_support::WalkedCost(ids, costs, kStart, goal) != shortest[goal]) {
+            ++wrong;
+        }
+    }
+    EXPECT_GT(thrown, 100);
+    EXPECT_EQ(wrong, 0);
 }
 
 TEST(SearchVariantsTest, PointerStates) {
