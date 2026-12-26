@@ -16,6 +16,10 @@
  *   takes a vertex's edges in the order they were added
  * - SearchAlgorithm with DfsStrategy: the same, with a vertex's edges taken
  *   last added first
+ * - SearchAlgorithm with BfsStrategy: the path has the reference hop count
+ * - SearchAlgorithm with either strategy, through SearchWithResult,
+ *   SearchWithLimits and SearchMultiGoal: total_cost is the cost of the path
+ *   returned, and each vertex on the path holds the cost of the path to it
  * - the same searches again through one SearchContext that is never replaced
  * - Dijkstra::SearchAll: the distance it leaves for every vertex
  * - DFS::TraverseAll: the parent it leaves for every vertex
@@ -28,6 +32,7 @@
 #include <gtest/gtest.h>
 
 #include <cstdint>
+#include <limits>
 #include <map>
 #include <ostream>
 #include <random>
@@ -62,6 +67,8 @@ using DijkstraAlgorithm =
     SearchAlgorithm<DijkstraStrategyType, RefNode, double, Indexer>;
 using DfsStrategyType = DfsStrategy<RefNode, double, Indexer>;
 using DfsAlgorithm = SearchAlgorithm<DfsStrategyType, RefNode, double, Indexer>;
+using BfsStrategyType = BfsStrategy<RefNode, double, Indexer>;
+using BfsAlgorithm = SearchAlgorithm<BfsStrategyType, RefNode, double, Indexer>;
 
 std::vector<int64_t> Ids(const Path<RefNode>& path) {
     std::vector<int64_t> ids;
@@ -206,10 +213,7 @@ public:
 
         // Multi-goal: the nearest of three goals, none of them the start
         {
-            const int n = case_.reference.vertex_count;
-            std::vector<int64_t> goals{1 + goal % (n - 1),
-                                       1 + (goal * 7 + 3) % (n - 1),
-                                       1 + (goal * 13 + 5) % (n - 1)};
+            const std::vector<int64_t> goals = ThreeGoals();
             double nearest = test_support::Unreachable();
             for (int64_t candidate : goals) {
                 if (shortest_[candidate] < nearest) nearest = shortest_[candidate];
@@ -258,6 +262,17 @@ public:
                                      case_.graph.FindVertex(goal),
                                      DfsStrategyType()));
         }
+        {
+            ContextType context;
+            ExpectFewestHops(
+                "SearchAlgorithm with BfsStrategy",
+                BfsAlgorithm::Search(&case_.graph, context,
+                                     case_.graph.FindVertex(kStart),
+                                     case_.graph.FindVertex(goal),
+                                     BfsStrategyType()));
+        }
+        ExpectCostOfReturnedPath<BfsAlgorithm, BfsStrategyType>("BfsStrategy");
+        ExpectCostOfReturnedPath<DfsAlgorithm, DfsStrategyType>("DfsStrategy");
 
         // The same context for every algorithm and every goal of this graph
         ExpectShortest("Dijkstra::Search, reused context",
@@ -283,6 +298,91 @@ private:
 
     void Add(const std::string& kind, double got, double want) {
         mismatches_.Add(kind, case_.index, goal_, got, want);
+    }
+
+    // Three goals derived from the current one, none of them the start.
+    std::vector<int64_t> ThreeGoals() const {
+        const int n = case_.reference.vertex_count;
+        return {1 + goal_ % (n - 1), 1 + (goal_ * 7 + 3) % (n - 1),
+                1 + (goal_ * 13 + 5) % (n - 1)};
+    }
+
+    // A result that carries a path reports the cost of that path, summed
+    // here from the reference's arc costs, and the context holds for each
+    // vertex on the path the cost of the path to it.
+    template <typename Result>
+    void ExpectCostOfPath(const std::string& entry, const Result& result,
+                          const ContextType& context, bool expect_found,
+                          int64_t reached) {
+        ++searches_;
+        if (result.found != expect_found) {
+            Add(entry + ": found flag", result.found, expect_found);
+            return;
+        }
+        if (!result.found) return;
+        const auto ids = Ids(result.path);
+        const double cost =
+            test_support::WalkedCost(ids, case_.costs, kStart, reached);
+        if (cost < 0.0) {
+            Add(entry + ": not a walk from start to goal", cost, 0);
+            return;
+        }
+        if (result.total_cost != cost) {
+            Add(entry + ": total_cost is not the cost of the path returned",
+                result.total_cost, cost);
+        }
+        double so_far = 0.0;
+        for (std::size_t i = 0; i < ids.size(); ++i) {
+            if (i > 0) {
+                so_far += case_.costs.at(std::make_pair(ids[i - 1], ids[i]));
+            }
+            const double held =
+                context.GetSearchInfo(ids[i]).template GetGCost<double>();
+            if (held != so_far) {
+                Add(entry + ": g cost of a vertex on the path", held, so_far);
+                return;
+            }
+        }
+    }
+
+    // Every entry point of SearchAlgorithm that reports a cost, run with a
+    // strategy whose order of expansion is not the order of path cost.
+    template <typename Algorithm, typename Strategy>
+    void ExpectCostOfReturnedPath(const std::string& name) {
+        const auto start = case_.graph.FindVertex(kStart);
+        const auto goal = case_.graph.FindVertex(goal_);
+        const bool reachable = shortest_[goal_] != test_support::Unreachable();
+        const Strategy strategy;
+        {
+            ContextType context;
+            const auto result = Algorithm::SearchWithResult(
+                &case_.graph, context, start, goal, strategy);
+            ExpectCostOfPath(name + ", SearchWithResult", result, context,
+                             reachable, goal_);
+        }
+        {
+            ContextType context;
+            const auto result = Algorithm::SearchWithLimits(
+                &case_.graph, context, start, goal, strategy,
+                SearchLimits::MaxExpansions(1000000));
+            ExpectCostOfPath(name + ", SearchWithLimits", result, context,
+                             reachable, goal_);
+        }
+        {
+            bool any_reachable = false;
+            std::vector<GraphType::const_vertex_iterator> goals;
+            for (int64_t candidate : ThreeGoals()) {
+                goals.push_back(case_.graph.FindVertex(candidate));
+                if (shortest_[candidate] != test_support::Unreachable()) {
+                    any_reachable = true;
+                }
+            }
+            ContextType context;
+            const auto result = Algorithm::SearchMultiGoal(
+                &case_.graph, context, start, goals, strategy);
+            ExpectCostOfPath(name + ", SearchMultiGoal", result, context,
+                             any_reachable, result.goal_vertex_id);
+        }
     }
 
     // The path is empty for an unreachable goal. Otherwise it is a walk from
@@ -526,5 +626,98 @@ INSTANTIATE_TEST_SUITE_P(
     [](const ::testing::TestParamInfo<Family>& info) {
         return std::string(info.param.name);
     });
+
+}  // namespace
+
+// The two strategies below order the open list by something other than path
+// cost. These tests sit at the two places where the vertex they reach first
+// and the vertex they would reach cheapest differ.
+
+namespace strategy_cost_test {
+
+// A cost type that is not arithmetic: the strategies have no depth and no
+// timestamp for it, and take their other branch.
+struct StepCost {
+    double value = 0.0;
+    StepCost() = default;
+    StepCost(double v) : value(v) {}
+    friend StepCost operator+(StepCost a, StepCost b) {
+        return StepCost(a.value + b.value);
+    }
+    friend bool operator<(StepCost a, StepCost b) { return a.value < b.value; }
+    friend bool operator==(StepCost a, StepCost b) {
+        return a.value == b.value;
+    }
+};
+
+}  // namespace strategy_cost_test
+
+namespace xmotion {
+template <>
+struct CostTraits<strategy_cost_test::StepCost> {
+    static strategy_cost_test::StepCost infinity() {
+        return strategy_cost_test::StepCost(std::numeric_limits<double>::max());
+    }
+};
+}  // namespace xmotion
+
+namespace {
+
+using strategy_cost_test::StepCost;
+
+// Vertex 4 is reached first over the edge from 0, which costs `direct`, and
+// again from 2 while it waits in the open list, over a path that costs 2.
+template <typename Cost>
+Graph<RefNode, Cost, Indexer> DirectAndDetour(Cost direct) {
+    Graph<RefNode, Cost, Indexer> graph;
+    graph.AddEdge(RefNode{0}, RefNode{4}, direct);
+    graph.AddEdge(RefNode{0}, RefNode{2}, Cost(1.0));
+    graph.AddEdge(RefNode{2}, RefNode{4}, Cost(1.0));
+    return graph;
+}
+
+// The g cost of a vertex reached over an edge of the largest cost equals the
+// value an unset g cost reads as. The vertex is reached all the same, and
+// keeps its first parent.
+TEST(StrategyCostTest, BfsStrategyKeepsTheFirstParentAtTheLargestCost) {
+    const double largest = CostTraits<double>::infinity();
+    const GraphType graph = DirectAndDetour<double>(largest);
+    ContextType context;
+    const auto result = BfsAlgorithm::SearchWithResult(
+        &graph, context, graph.FindVertex(0), graph.FindVertex(4),
+        BfsStrategyType());
+
+    ASSERT_TRUE(result.found);
+    EXPECT_EQ(Ids(result.path), (std::vector<int64_t>{0, 4}));
+    EXPECT_EQ(result.total_cost, largest);
+}
+
+TEST(StrategyCostTest, BfsStrategyReportsThePathCostOfANonArithmeticCost) {
+    using StepGraph = Graph<RefNode, StepCost, Indexer>;
+    using Strategy = BfsStrategy<RefNode, StepCost, Indexer>;
+    using Algorithm = SearchAlgorithm<Strategy, RefNode, StepCost, Indexer>;
+    const StepGraph graph = DirectAndDetour<StepCost>(StepCost(10.0));
+    SearchContext<RefNode, StepCost, Indexer> context;
+    const auto result = Algorithm::SearchWithResult(
+        &graph, context, graph.FindVertex(0), graph.FindVertex(4), Strategy());
+
+    ASSERT_TRUE(result.found);
+    EXPECT_EQ(Ids(result.path), (std::vector<int64_t>{0, 4}));
+    EXPECT_EQ(result.total_cost.value, 10.0);
+}
+
+TEST(StrategyCostTest, DfsStrategyReportsThePathCostOfANonArithmeticCost) {
+    using StepGraph = Graph<RefNode, StepCost, Indexer>;
+    using Strategy = DfsStrategy<RefNode, StepCost, Indexer>;
+    using Algorithm = SearchAlgorithm<Strategy, RefNode, StepCost, Indexer>;
+    const StepGraph graph = DirectAndDetour<StepCost>(StepCost(10.0));
+    SearchContext<RefNode, StepCost, Indexer> context;
+    const auto result = Algorithm::SearchWithResult(
+        &graph, context, graph.FindVertex(0), graph.FindVertex(4), Strategy());
+
+    ASSERT_TRUE(result.found);
+    EXPECT_EQ(Ids(result.path), (std::vector<int64_t>{0, 4}));
+    EXPECT_EQ(result.total_cost.value, 10.0);
+}
 
 }  // namespace

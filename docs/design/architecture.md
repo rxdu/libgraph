@@ -301,4 +301,6 @@ Path<GridPoint> ShortestRoute(const Graph<GridPoint, double>& graph,
 
 A new best-first search is a class derived from `SearchStrategy` that implements `GetPriorityImpl`, `InitializeVertexImpl` and `RelaxVertexImpl`, passed to `SearchAlgorithm::Search`. `DijkstraStrategy` in `include/graph/search/dijkstra.hpp` is the shortest complete example.
 
+A strategy keeps in a vertex's g cost the cost of the path from the start to that vertex: zero for the start, and the current vertex's g cost plus the edge cost when `RelaxVertexImpl` returns true. `SearchAlgorithm` reports the goal's g cost as `total_cost`. A strategy that orders the open list by something else keeps that key in the f cost and returns it from `GetPriorityImpl`. [ADR 0009](../adr/0009-the-g-cost-is-the-cost-of-the-path.md) records why.
+
 A strategy also carries the cost comparator. `MakeDijkstraStrategy` takes one, which lets a caller order a cost type that has no `operator<`.
