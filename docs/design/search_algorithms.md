@@ -334,6 +334,8 @@ public:
 
 BFS finds the shortest path by number of edges (unweighted shortest path) using systematic level-by-level exploration.
 
+`BFS` runs on its own queue and never reads an edge cost, so it works with every cost type. After a `BFS` search, each vertex reached is checked in the `SearchContext` and has the vertex it was first reached from as its parent; its costs are unset. `SearchContext::ReconstructPath(graph, goal_id, path_cost)` gives the cost of a path it found. [ADR 0011](../adr/0011-bfs-and-dfs-leave-no-costs-in-the-context.md) records why.
+
 ### When to Use BFS
 
 - **Unweighted graphs** or when all edges have equal cost
