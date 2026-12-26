@@ -26,10 +26,12 @@ namespace xmotion {
  * A strategy keeps in a vertex's g cost the cost of the path from the start
  * to that vertex through the vertex's current parent: zero for the start,
  * and the parent's g cost plus the edge cost when RelaxVertex returns true.
- * SearchAlgorithm reports the goal's g cost as the total cost of the path.
  * A strategy that orders the open list by something other than path cost
  * keeps that key elsewhere, such as the f cost, and returns it from
  * GetPriority. See docs/adr/0009.
+ *
+ * The total cost SearchAlgorithm reports does not come from the g cost: it
+ * is summed from the edges of the returned path. See docs/adr/0010.
  * 
  * @tparam Derived The concrete strategy implementation
  * @tparam State The state type used in the graph
