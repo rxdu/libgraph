@@ -41,3 +41,8 @@ Operational lessons from work on this repository. A lesson that a rule, a check 
 - **Pattern:** `header_warnings_test.cpp` builds with `-Werror`. Three planted bugs that left a name unused stopped compiling, and the mutation check reported them as "no longer apply" and failed. Only the planted bugs near each fix had been run, so the failure showed up at the full run before the push; CI runs the check on `main` only and would have failed there.
 - **Correction:** After a change to compile flags or to a file every test build includes, run `python3 tests/mutation/mutation_check.py` in full. A planted bug keeps every name in use, for example with `&& false`.
 - **Context:** `tests/mutation/mutation_check.py` and the build flags of `utests`.
+
+### A test for a result field covers every producer and every outcome
+- **Pattern:** The fix for `total_cost` with `BfsStrategy` and `DfsStrategy` added a comparison of `total_cost` with the returned path for those two strategies only. A check the next day found the same comparison missing for `AStarStrategy`, and found that no test read `total_cost` from a result without a path: two planted bugs that report a cost there survived. The first defect had the same cause, a field that no test read for some strategies.
+- **Correction:** When a test is added for a field of a result, list what produces the field (each strategy, each entry point) and each outcome (found, not found, stopped at a limit), and cover every combination. Plant a bug at every line that writes the field; planted bugs `y1` to `y5` do this for `total_cost`.
+- **Context:** `tests/unit_test/search_reference_test.cpp` and `tests/mutation/mutation_check.py`.
