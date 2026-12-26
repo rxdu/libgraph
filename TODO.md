@@ -16,11 +16,6 @@ Found while reviewing the test suite after issue #25. [ADR 0003](docs/adr/0003-t
 - [ ] **Remove `DfsStrategy`, `BfsStrategy`, `MakeDfsStrategy` and `MakeBfsStrategy` in the next major release**, with their tests and planted bugs `f3` and `f4`. [ADR 0007](docs/adr/0007-the-unused-search-strategies-are-deprecated.md) deprecates them.
 - [ ] **A `Tree` changed through a `Graph` reference is not checked.** `Tree` derives publicly from `Graph`, whose member functions are not virtual, so `static_cast<Graph<...>&>(tree).AddEdge(...)` adds any edge (`include/graph/tree.hpp`, "Tree Invariants"). Known from the language rules; not probed. Closing it needs private inheritance or virtual functions, either of which is an API break.
 
-Found while checking `total_cost` on 2026-12-26 ([ADR 0010](docs/adr/0010-total-cost-is-summed-from-the-edges-of-the-path.md)).
-
-- [ ] **After `BFS::Search`, a vertex's g cost is its depth, and after `DFS::Search` it is unset.** `SearchContext::GetGCost` (`include/graph/search/search_context.hpp:1139`) returns it to a caller. On a path of two edges costing 10 each, the goal's g cost read 2 after `BFS::Search`, the unset value after `DFS::Search` and 20 after `Dijkstra::Search` (program run on 2026-12-26). `BFS` writes the depth at `include/graph/search/bfs.hpp:194`; `DFS` writes no g cost. Neither function reports a `total_cost`. ADR 0009 covers the strategies only, and no doc says what the g cost holds after these two searches.
-- [ ] **`BFS::Search`, `BfsStrategy` and `DfsStrategy` do not compile for a cost type that has no constructor from a number.** `Transition{1}` (`include/graph/search/bfs.hpp:91`, `:194`) and `static_cast<Transition>(-timestamp)` (`include/graph/search/dfs.hpp:121`) sit inside `if (std::is_arithmetic<Transition>::value)`, which the compiler checks for every type. Compiled on 2026-12-26 against `main` and v3.4.0 with a cost type of two fields: the three fail, and `Dijkstra::Search`, `AStar::Search` and `DFS::Search` compile. Choosing the branch at compile time, by overload on `std::is_arithmetic`, removes the requirement.
-
 ## Planned Features
 
 Optional additions for robot navigation. None is started.
