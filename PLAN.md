@@ -187,3 +187,9 @@ Checks of round 2, run on 2026-12-28 at the commit `339d2bf`; the commit after i
 | Mutation check, 6 jobs, 38 minutes | 141 of 142 planted bugs killed; the one survivor is `s2`, which the check lists as expected; none stale |
 
 Not run: the Clang build, which CI runs. `AllocationFailureTest.AnAttributeMapHoldsNoNameWithoutAValueWhenOutOfMemory` matters most there, because Clang may evaluate the two sides of an assignment in the other order.
+
+### Round 3, in progress
+
+A fresh reviewer reads all 21 public headers and the diff `6ed019b..4ba275f` at the commit `4ba275f`, in a snapshot worktree, and leaves its probes outside the repository. Its findings go in a table here, each checked against the code before it is acted on.
+
+Renamed before the review, with the same bodies: `DFSComprehensiveTest.CustomTransitionComparator` and `BFSComprehensiveTest.CustomTransitionComparator` are each `IntegerCostType`.
