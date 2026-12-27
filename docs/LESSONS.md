@@ -66,3 +66,23 @@ Operational lessons from work on this repository. A lesson that a rule, a check 
 - **Pattern:** `DynamicPriorityQueue` gained a fourth template parameter with a default. The pull request said existing uses of the queue were unchanged, on the strength of the default alone. A forward declaration with three template parameters no longer compiles, and neither does the queue passed as a three-parameter template template argument under C++11 or C++14. The release preparation for 3.6.0 found both.
 - **Correction:** Before a doc says a template change leaves callers unchanged, compile a declaration with the old argument count, a forward declaration with the old parameter list, and the template passed as a template template argument, under C++11 and C++17. The changelog names each one that fails.
 - **Context:** Every class template in `include/graph/` that a caller can name, and its changelog entry.
+
+### A stated exception guarantee is tested by making an allocation fail
+- **Pattern:** The comments of `Graph` and `Tree` promised that a failed `AddEdge` leaves the structure unchanged. No test made an allocation fail, and four functions left a vertex or half an edge behind. The review for 4.0.0 found it by reading.
+- **Correction:** A function whose comment says what it leaves when it fails gets a test that fails each of its allocations in turn and compares the structure with what it was. `FailEachAllocationOf` in `tests/unit_test/search_allocation_test.cpp` does this.
+- **Context:** Every function of `Graph`, `Tree` and `SearchContext` that documents a guarantee. The check is the `AllocationFailureTest` suite of `allocation_tests`.
+
+### A model test queries the structure in the states its operations pass through
+- **Pattern:** The model test of `Tree` checked the tree after each operation, and never asked for a parent or a depth while a branch was detached from the root. `GetParentVertex` read an empty list for the top of such a branch, which is undefined behaviour, through several releases.
+- **Correction:** When an operation can leave a structure in a state that is valid but unusual, such as a tree with a detached branch, the model test runs every query in that state too.
+- **Context:** `tests/unit_test/tree_model_test.cpp` and `graph_model_test.cpp`.
+
+### A figure in a doc names the measurement it comes from
+- **Pattern:** `docs/design/thread-safety.md`, `docs/guides/performance.md` and `README.md` gave speedups, typical times, memory sizes and a "35% faster". No measurement in the repository gave any of them, and they stood through several releases.
+- **Correction:** A number in a doc cites the program, the build and the date that produced it, as ADR 0012 does. A number with no such source is not written; the doc names the program that would measure it.
+- **Context:** Every doc under `docs/` and `README.md`. A reviewer greps a doc for digits followed by `x`, `%`, `ms` or `MB`.
+
+### A header is compiled alone and after a program's own names
+- **Pattern:** `attributes.hpp` used `std::vector` without including it and compiled only after another header. `default_indexer.hpp` declared `void_t` in the global namespace, which broke a program that had its own.
+- **Correction:** Held by two checks: the `headers_alone` build target compiles each public header as the only include of a file, and `header_hygiene_test.cpp` includes every header after a global `void_t` of its own.
+- **Context:** Every file under `include/graph/`. A new header needs no registration for the first check; add it to the include list of the second.
