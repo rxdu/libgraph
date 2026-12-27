@@ -968,6 +968,7 @@ This is critical for:
 - `SearchAlgorithm::SearchWithLimits()` - Bounded search
 - `Dijkstra::SearchMultiGoal()` - Find nearest goal
 - `AStar::SearchMultiGoal()` - Find nearest goal with heuristic
+- `BFS` and `DFS`: `SearchWithResult()`, `SearchWithLimits()` and `SearchMultiGoal()`, see [Search Algorithms](../design/search_algorithms.md#results-limits-and-several-goals-with-bfs-and-dfs)
 - `context.GetNodesExpanded()` - Diagnostic counter
 
 These advanced features provide the foundation for building sophisticated graph-based applications with optimal performance and maintainability.

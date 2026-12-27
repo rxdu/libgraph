@@ -27,6 +27,12 @@
  *   the g cost: total_cost is still the cost of the path returned
  * - BFS and DFS: no cost is left on a vertex of the path, and
  *   SearchContext::ReconstructPath gives the cost of the path
+ * - BFS and DFS through SearchWithResult, SearchWithLimits and
+ *   SearchMultiGoal: the path, its cost and the number of expansions are
+ *   those of the reference traversal. A limit one below, at and one above
+ *   the expansions the search needs stops it exactly when it is below. Of
+ *   several goals the search reaches the one the reference reaches first,
+ *   and reports its position in the list the caller gave
  * - the same searches again through one SearchContext that is never replaced
  * - Dijkstra::SearchAll: the distance it leaves for every vertex
  * - DFS::TraverseAll: the parent it leaves for every vertex
@@ -38,6 +44,7 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cstdint>
 #include <limits>
 #include <map>
@@ -192,7 +199,11 @@ public:
                                                 kStart)),
           depth_first_(test_support::DepthFirstTreeFrom(c.reference, kStart)),
           depth_first_last_arc_first_(
-              test_support::DepthFirstTreeFrom(c.reference, kStart, true)) {}
+              test_support::DepthFirstTreeFrom(c.reference, kStart, true)),
+          breadth_first_order_(
+              test_support::BreadthFirstOrder(c.reference, kStart)),
+          breadth_first_position_(Positions(breadth_first_order_)),
+          depth_first_position_(Positions(depth_first_.order)) {}
 
     void Check(int64_t goal, ContextType& reused) {
         goal_ = goal;
@@ -296,7 +307,7 @@ public:
             ContextType context;
             const auto path = BFS::Search(&case_.graph, context, kStart, goal);
             ExpectFewestHops("BFS::Search", path);
-            ExpectNoCostsLeft("BFS::Search", context, path);
+            ExpectNoCostsLeft("BFS::Search", context, path, goal);
             const std::size_t want = test_support::BreadthFirstExpansions(
                 case_.reference, kStart, goal);
             if (context.GetNodesExpanded() != want) {
@@ -309,7 +320,7 @@ public:
             ContextType context;
             const auto path = DFS::Search(&case_.graph, context, kStart, goal);
             ExpectDepthFirstPath("DFS::Search", depth_first_, path);
-            ExpectNoCostsLeft("DFS::Search", context, path);
+            ExpectNoCostsLeft("DFS::Search", context, path, goal);
         }
         {
             ContextType context;
@@ -337,6 +348,8 @@ public:
         ExpectCostOfReturnedPath("DfsStrategy", DfsStrategyType());
         ExpectCostOfReturnedPath("a strategy that keeps no path cost",
                                  DepthStrategy(), kNoPathCostInGCost);
+        ExpectResultSearches<BFS>("BFS", Order::kBreadthFirst, reused);
+        ExpectResultSearches<DFS>("DFS", Order::kDepthFirst, reused);
 
         // The same context for every algorithm and every goal of this graph
         ExpectShortest("Dijkstra::Search, reused context",
@@ -394,7 +407,7 @@ private:
     // path they return, and SearchContext::ReconstructPath gives the cost of
     // that path.
     void ExpectNoCostsLeft(const std::string& entry, const ContextType& context,
-                           const Path<RefNode>& path) {
+                           const Path<RefNode>& path, int64_t reached) {
         const auto ids = Ids(path);
         if (ids.empty()) return;
         const double unset = CostTraits<double>::infinity();
@@ -410,7 +423,7 @@ private:
         }
         double cost = -1.0;
         const auto again =
-            Ids(context.ReconstructPath<RefNode>(&case_.graph, goal_, cost));
+            Ids(context.ReconstructPath<RefNode>(&case_.graph, reached, cost));
         if (again != ids) {
             Add(entry + ": ReconstructPath with a cost returns another path",
                 static_cast<double>(again.size()),
@@ -418,7 +431,7 @@ private:
             return;
         }
         const double walked =
-            test_support::WalkedCost(ids, case_.costs, kStart, goal_);
+            test_support::WalkedCost(ids, case_.costs, kStart, reached);
         if (cost != walked) {
             Add(entry + ": cost of the path from ReconstructPath", cost, walked);
         }
@@ -531,6 +544,183 @@ private:
         }
     }
 
+    // The order in which a traversal reaches vertices
+    enum class Order { kBreadthFirst, kDepthFirst };
+
+    // position[v] is the place of v in `order`, or -1 if v is not in it
+    std::vector<int64_t> Positions(const std::vector<int64_t>& order) const {
+        std::vector<int64_t> position(case_.reference.vertex_count, -1);
+        for (std::size_t i = 0; i < order.size(); ++i) {
+            position[order[i]] = static_cast<int64_t>(i);
+        }
+        return position;
+    }
+
+    // The expansions a traversal counts on its way to `goal`, or in all if
+    // it cannot reach `goal`. BFS counts the vertices it takes from its
+    // queue and the goal; DFS counts the vertices it reaches.
+    std::size_t ExpansionsTo(Order order, int64_t goal) const {
+        if (order == Order::kBreadthFirst) {
+            return test_support::BreadthFirstExpansions(case_.reference, kStart,
+                                                        goal);
+        }
+        const int64_t position = depth_first_position_[goal];
+        return position < 0 ? depth_first_.order.size()
+                            : static_cast<std::size_t>(position) + 1;
+    }
+
+    // The path of a traversal that stopped at `reached`: for DFS the tree
+    // path of the reference, for BFS a walk with the fewest edges.
+    void ExpectTraversalPath(const std::string& entry, Order order,
+                             const Path<RefNode>& path, int64_t reached) {
+        const auto ids = Ids(path);
+        if (order == Order::kDepthFirst) {
+            const auto want = depth_first_.PathTo(reached);
+            if (ids != want) {
+                Add(entry + ": not the depth-first path (vertices on the path)",
+                    static_cast<double>(ids.size()),
+                    static_cast<double>(want.size()));
+            }
+            return;
+        }
+        if (test_support::WalkedCost(ids, case_.costs, kStart, reached) < 0.0) {
+            Add(entry + ": not a walk from start to goal", -1, hops_[reached]);
+            return;
+        }
+        const double hops = static_cast<double>(ids.size()) - 1.0;
+        if (hops != hops_[reached]) {
+            Add(entry + ": hop count", hops, hops_[reached]);
+        }
+    }
+
+    // A result of BFS or DFS: whether it found a path, the expansions it
+    // reports, and for a path its vertices, its cost and that the search
+    // left no cost on them.
+    template <typename Result>
+    void ExpectTraversalResult(const std::string& entry, Order order,
+                               const Result& result, const ContextType& context,
+                               bool expect_found, std::size_t expect_expanded,
+                               int64_t reached) {
+        ExpectCostOfPath(entry, result, context, expect_found, reached,
+                         kNoPathCostInGCost);
+        if (result.nodes_expanded != expect_expanded) {
+            Add(entry + ": nodes_expanded",
+                static_cast<double>(result.nodes_expanded),
+                static_cast<double>(expect_expanded));
+        }
+        if (result.nodes_expanded != context.GetNodesExpanded()) {
+            Add(entry + ": nodes_expanded is not the count of the context",
+                static_cast<double>(result.nodes_expanded),
+                static_cast<double>(context.GetNodesExpanded()));
+        }
+        if (result.found != expect_found || !result.found) return;
+        ExpectTraversalPath(entry, order, result.path, reached);
+        ExpectNoCostsLeft(entry, context, result.path, reached);
+    }
+
+    // SearchMultiGoal of BFS or DFS: the goal reached is the one of `goals`
+    // the reference traversal reaches first, and goal_index is the first
+    // place in `goals` that names it. Ids outside the graph name no vertex.
+    template <typename Traversal>
+    void ExpectFirstGoalReached(const std::string& entry, Order order,
+                                const std::vector<int64_t>& goals) {
+        const std::vector<int64_t>& position =
+            order == Order::kBreadthFirst ? breadth_first_position_
+                                          : depth_first_position_;
+        int64_t reached = -1;
+        std::size_t index = 0;
+        for (std::size_t i = 0; i < goals.size(); ++i) {
+            if (goals[i] >= case_.reference.vertex_count) continue;
+            if (position[goals[i]] < 0) continue;
+            if (reached < 0 || position[goals[i]] < position[reached]) {
+                reached = goals[i];
+                index = i;
+            }
+        }
+        // With no goal in reach the search reaches every vertex it can
+        const std::size_t expanded =
+            reached < 0 ? (order == Order::kBreadthFirst
+                               ? breadth_first_order_.size()
+                               : depth_first_.order.size())
+                        : ExpansionsTo(order, reached);
+
+        ContextType context;
+        const auto result =
+            Traversal::SearchMultiGoal(&case_.graph, context, kStart, goals);
+        ExpectTraversalResult(entry, order, result, context, reached >= 0,
+                              expanded, reached);
+        if (!result.found || reached < 0) return;
+        if (result.goal_vertex_id != reached) {
+            Add(entry + ": goal_vertex_id",
+                static_cast<double>(result.goal_vertex_id),
+                static_cast<double>(reached));
+        }
+        if (result.goal_index != index) {
+            Add(entry + ": goal_index", static_cast<double>(result.goal_index),
+                static_cast<double>(index));
+        }
+    }
+
+    // The three entry points of BFS or DFS that return a result
+    template <typename Traversal>
+    void ExpectResultSearches(const std::string& name, Order order,
+                              ContextType& reused) {
+        const bool reachable = hops_[goal_] != test_support::Unreachable();
+        const std::size_t need = ExpansionsTo(order, goal_);
+        {
+            ContextType context;
+            const auto result = Traversal::SearchWithResult(&case_.graph, context,
+                                                            kStart, goal_);
+            ExpectTraversalResult(name + "::SearchWithResult", order, result,
+                                  context, reachable, need, goal_);
+            if (result.limit_reached) {
+                Add(name + "::SearchWithResult: limit_reached", 1, 0);
+            }
+        }
+
+        // A limit stops the search exactly when it is below the expansions
+        // the search needs. A limit of 0 means none, so it is not tried.
+        struct Limit {
+            std::size_t expansions;
+            const char* label;
+        };
+        const Limit limits[] = {{need - 1, "one below the expansions needed"},
+                                {need, "the expansions needed"},
+                                {need + 1, "one above the expansions needed"},
+                                {1, "one expansion"}};
+        for (const Limit& limit : limits) {
+            if (limit.expansions == 0) continue;
+            const bool stopped = limit.expansions < need;
+            const std::string entry =
+                name + "::SearchWithLimits, " + limit.label;
+            ContextType context;
+            const auto result = Traversal::SearchWithLimits(
+                &case_.graph, context, kStart, goal_,
+                SearchLimits::MaxExpansions(limit.expansions));
+            ExpectTraversalResult(entry, order, result, context,
+                                  reachable && !stopped,
+                                  std::min(limit.expansions, need), goal_);
+            if (result.limit_reached != stopped) {
+                Add(entry + ": limit_reached", result.limit_reached, stopped);
+            }
+        }
+
+        const std::vector<int64_t> goals = ThreeGoals();
+        ExpectFirstGoalReached<Traversal>(name + "::SearchMultiGoal", order,
+                                          goals);
+        // An id outside the graph first, then one goal named twice
+        ExpectFirstGoalReached<Traversal>(
+            name + "::SearchMultiGoal, an id outside the graph", order,
+            {case_.reference.vertex_count + 5, goals[0], goals[0]});
+
+        {
+            const auto result = Traversal::SearchWithResult(&case_.graph, reused,
+                                                            kStart, goal_);
+            ExpectTraversalResult(name + "::SearchWithResult, reused context",
+                                  order, result, reused, reachable, need, goal_);
+        }
+    }
+
     // The path is empty for an unreachable goal. Otherwise it is a walk from
     // the start to the goal, and its cost up to each vertex on it is that
     // vertex's shortest distance.
@@ -605,6 +795,9 @@ private:
     const std::vector<double> hops_;
     const test_support::DepthFirstTree depth_first_;
     const test_support::DepthFirstTree depth_first_last_arc_first_;
+    const std::vector<int64_t> breadth_first_order_;
+    const std::vector<int64_t> breadth_first_position_;
+    const std::vector<int64_t> depth_first_position_;
     int64_t goal_ = 0;
 };
 

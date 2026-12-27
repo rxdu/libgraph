@@ -1,6 +1,6 @@
 # ADR 0007: The unused search strategies are deprecated
 
-- **Status:** Accepted
+- **Status:** Accepted. [ADR 0013](0013-bfs-and-dfs-offer-the-result-limit-and-multi-goal-searches.md) supersedes the consequence that the strategies go with nothing in their place: `BFS` and `DFS` now offer the three searches only the strategies ran in their orders.
 - **Decided:** 2026-12-25, by the project owner, on the agent's recommendation.
 
 ## Decision

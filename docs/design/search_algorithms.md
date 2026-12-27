@@ -9,6 +9,7 @@ This comprehensive guide covers all search algorithms available in libgraph, the
 - [A* Algorithm](#a-algorithm)
 - [Breadth-First Search (BFS)](#breadth-first-search-bfs)
 - [Depth-First Search (DFS)](#depth-first-search-dfs)
+- [Results, Limits and Several Goals with BFS and DFS](#results-limits-and-several-goals-with-bfs-and-dfs)
 - [Algorithm Comparison](#algorithm-comparison)
 - [Custom Heuristics](#custom-heuristics)
 - [Performance Optimization](#performance-optimization)
@@ -464,7 +465,7 @@ DFS explores as far as possible along each branch before backtracking, useful fo
 
 `DFS` runs on its own stack and never reads an edge cost, so it works with every cost type. After `DFS::TraverseAll`, each vertex reached is checked in the `SearchContext` and has the vertex it was first reached from as its parent. [ADR 0004](../adr/0004-dfs-runs-on-its-own-stack.md) records why.
 
-`DfsStrategy` is a separate, strategy-based form for callers who drive `SearchAlgorithm` themselves. It needs an arithmetic cost type and takes a vertex's edges last added first.
+`DfsStrategy` is a separate, strategy-based form for callers who drive `SearchAlgorithm` themselves. It needs an arithmetic cost type and takes a vertex's edges last added first. It is deprecated; `DFS` offers the searches it ran ([below](#results-limits-and-several-goals-with-bfs-and-dfs)).
 
 ### When to Use DFS
 
@@ -629,6 +630,76 @@ private:
 - **Space Complexity**: O(V) for recursion stack (or explicit stack)
 - **Not Optimal**: Does not guarantee shortest paths
 - **Complete**: Finds a solution if one exists
+
+## Results, Limits and Several Goals with BFS and DFS
+
+`BFS` and `DFS` each offer three searches beside `Search`. All three run the loop that `Search` runs.
+
+| Entry point | Returns |
+|---|---|
+| `SearchWithResult` | the path of `Search`, the sum of its edge costs, and the number of expansions |
+| `SearchWithLimits` | the same, from a search stopped at a number of expansions or a timeout |
+| `SearchMultiGoal` | the path to the first of several goals the search reaches, and which goal that is |
+
+```cpp
+#include <cstdint>
+#include <iostream>
+#include <vector>
+
+#include "graph/graph.hpp"
+#include "graph/search/bfs.hpp"
+#include "graph/search/dfs.hpp"
+
+using namespace xmotion;
+
+struct Room {
+    int64_t id;
+};
+
+int main() {
+    // 0 -> 1 -> 2 -> 3 and 0 -> 4. The edge from 0 to 1 is added first.
+    Graph<Room> rooms;
+    rooms.AddEdge(Room{0}, Room{1}, 2.0);
+    rooms.AddEdge(Room{0}, Room{4}, 5.0);
+    rooms.AddEdge(Room{1}, Room{2}, 2.0);
+    rooms.AddEdge(Room{2}, Room{3}, 2.0);
+
+    SearchContext<Room, double, DefaultIndexer<Room>> context;
+
+    auto result = BFS::SearchWithResult(rooms, context, Room{0}, Room{3});
+    std::cout << "BFS to room 3: cost " << result.total_cost << ", "
+              << result.nodes_expanded << " expansions\n";
+
+    auto limited = BFS::SearchWithLimits(rooms, context, Room{0}, Room{3},
+                                         SearchLimits::MaxExpansions(2));
+    std::cout << "With two expansions: found " << limited.found
+              << ", limit reached " << limited.limit_reached << "\n";
+
+    const std::vector<Room> exits = {Room{3}, Room{4}};
+    auto nearest = BFS::SearchMultiGoal(rooms, context, Room{0}, exits);
+    auto first = DFS::SearchMultiGoal(rooms, context, Room{0}, exits);
+    std::cout << "BFS stops at room " << nearest.goal_vertex_id
+              << ", DFS at room " << first.goal_vertex_id << "\n";
+    return 0;
+}
+```
+
+**Expected Output:**
+```
+BFS to room 3: cost 6, 5 expansions
+With two expansions: found 0, limit reached 1
+BFS stops at room 4, DFS at room 3
+```
+
+The rules:
+
+- **Cost.** `total_cost` is the sum of the costs of the path's edges, so the cost type needs `operator+`. `Search` does not need it. The search leaves no costs in the context.
+- **Expansions.** `BFS` counts each vertex it takes from its queue, and the goal when it reaches it. `DFS` counts each vertex it reaches.
+- **Limit.** A search asks its limits before it counts an expansion, except for the start, so `nodes_expanded` never exceeds `SearchLimits::max_expansions`. A search that a limit stops returns no path and sets `limit_reached`. A `BFS` that reaches the goal with no expansion left reports the limit. With `found` and `limit_reached` both false, the goal cannot be reached.
+- **Several goals.** `BFS` stops at a goal with the fewest edges from the start; of several that have as few, at the one it reaches first. `DFS` stops at the first goal in depth-first order, which is not the nearest in general. For the goal of the lowest path cost, use `Dijkstra::SearchMultiGoal`.
+- **Goal list.** An identifier that names no vertex of the graph is skipped. `goal_index` is the position in the list of the first identifier that names the goal reached.
+
+[ADR 0013](../adr/0013-bfs-and-dfs-offer-the-result-limit-and-multi-goal-searches.md) records why, and what differs from the same searches run through `SearchAlgorithm` with `BfsStrategy` or `DfsStrategy`.
 
 ## Algorithm Comparison
 

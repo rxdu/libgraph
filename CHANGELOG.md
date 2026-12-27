@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- **`BFS` and `DFS` offer `SearchWithResult`, `SearchWithLimits` and `SearchMultiGoal`.** Each runs the loop of `Search` and returns its path with the sum of its edge costs and the number of expansions. `SearchWithLimits` stops at a number of expansions or a timeout, and `nodes_expanded` never exceeds `SearchLimits::max_expansions`. `SearchMultiGoal` stops at the first of several goals the search reaches: for `BFS` a goal with the fewest edges from the start. They replace the same searches run through `SearchAlgorithm` with the deprecated `BfsStrategy` and `DfsStrategy`, and work with every cost type that has `operator+` ([Search Algorithms](docs/design/search_algorithms.md#results-limits-and-several-goals-with-bfs-and-dfs), [ADR 0013](docs/adr/0013-bfs-and-dfs-offer-the-result-limit-and-multi-goal-searches.md)).
+
 ## [3.6.0] - 2026-12-27
 
 No entry changes the result of a search. The fourth template parameter of `DynamicPriorityQueue` stops two uses of the queue from compiling: a forward declaration of it with three template parameters, and, under C++11 or C++14, passing it as a template template argument that takes three parameters. Both need the fourth parameter.
