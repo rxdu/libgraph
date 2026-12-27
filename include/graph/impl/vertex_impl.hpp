@@ -25,7 +25,6 @@ typename Vertex<State, Transition, StateIndexer>::edge_iterator
 Vertex<State, Transition, StateIndexer>::FindEdge(int64_t dst_id) {
   edge_iterator it;
   for (it = edge_begin(); it != edge_end(); ++it) {
-    // Access vertex through Graph's vertex_iterator -> operator (handles dereferencing automatically)
     if (it->dst->vertex_id == dst_id) return it;
   }
   return it;
@@ -38,7 +37,6 @@ typename Vertex<State, Transition, StateIndexer>::edge_iterator
 Vertex<State, Transition, StateIndexer>::FindEdge(T dst_state) {
   edge_iterator it;
   for (it = edge_begin(); it != edge_end(); ++it) {
-    // Access vertex through Graph's vertex_iterator -> operator (handles dereferencing automatically)
     if (this->GetStateIndex(it->dst->state) == this->GetStateIndex(dst_state))
       return it;
   }

@@ -22,6 +22,7 @@ Release 4.0.0 removes the interfaces that 3.x deprecated or labelled as legacy. 
 - **The search overloads without a `SearchContext` are no longer called legacy or unsafe for threads.** Each makes a context for the call, and concurrent calls on a graph that no thread changes are safe. The headers, `docs/design/api.md` and the README said otherwise.
 
 ### Added
+- **`DefaultIndexer` takes an integer state**, which is its own vertex id, so `Graph<int>` compiles with the default indexer.
 - **`Tree::AsGraph()`**, the tree as a `const Graph&`, and **`Tree::swap(Tree&)`**, which exchanges the roots with the vertices.
 
 ### Fixed
@@ -38,6 +39,10 @@ Release 4.0.0 removes the interfaces that 3.x deprecated or labelled as legacy. 
 - **`AttributeMap::SetAttribute()` takes a named value that is not `const`.** The form for a temporary matched it and did not compile.
 - **The headers no longer declare `void_t` in the global namespace or `enable_if_t` in namespace `std`**, and no longer leave the macros `GENERATE_HAS_MEM_VAR` and `GENERATE_HAS_MEM_FUNC` defined. A program with its own `void_t` did not compile. The unused `xmotion::is_shared_ptr` is removed.
 - **`Vertex::CheckNeighbour()` takes a state.** Two overloads matched a state and one had no definition, so the call was ambiguous. The function is now `const`.
+- **`Graph<int64_t>` and `Graph<long>` compile.** `GetNeighbors(State)` and `GetNeighbors(int64_t)` were one signature for them.
+- **`Graph::RemoveUndirectedEdge(a, a)` returns `true` when it removes the edge from `a` to itself.** It removed the edge and returned `false`.
+- **A multi-goal search whose start is a goal leaves the start checked.** It left the start marked as in the open list.
+- **The docs no longer say that `Reserve()` keeps a search from allocating**, and four performance figures that no measurement supports are withdrawn from `docs/design/thread-safety.md`, `docs/guides/performance.md` and `README.md`.
 - **`Tree::RemoveSubtree()` changes nothing if it runs out of memory.** It removed the edge above the subtree before it listed the subtree.
 - **`SearchContext::GetGCost<T>(vertex_id)` returns `CostTraits<T>::infinity()` for a vertex the context holds nothing for.** It returned `std::numeric_limits<T>::max()`, which for a cost type that is not arithmetic is a default-made value, so a vertex no search had reached read as one reached at no cost.
 

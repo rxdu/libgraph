@@ -260,7 +260,6 @@ bool RemoveVertexWithResult(State state);
 ### Validation and Maintenance
 
 ```cpp
-void ResetAllVertices();       // Reset vertex states for new search
 void ClearAll();               // Clear entire graph
 void ValidateStructure() const; // Throws DataCorruptionError if issues found
 void ValidateEdgeWeight(Transition weight) const; // Throws for invalid weights
@@ -303,15 +302,15 @@ The defaults are those of `Graph`, so `SearchContext<State>` is the context of a
 ### Constructors
 
 ```cpp
-SearchContext();                        // Default with 1000-vertex pre-allocation
-explicit SearchContext(size_t reserve_size);  // Custom pre-allocation
+SearchContext();                        // Reserves hash buckets for 1000 vertices
+explicit SearchContext(size_t reserve_size);  // Reserves hash buckets for reserve_size vertices
 ```
 
 ### Memory Management
 
 ```cpp
-void Reserve(size_t n);                 // Reserve space for n vertices
-size_t Capacity() const noexcept;       // Current capacity
+void Reserve(size_t n);                 // Reserve hash buckets for n vertices; entries are still allocated as vertices are met
+size_t Capacity() const noexcept;       // Number of hash buckets
 void Clear();                           // Remove all search data
 void Reset();                           // Reset values, preserve memory (efficient for reuse)
 size_t Size() const;                    // Number of vertices with search info

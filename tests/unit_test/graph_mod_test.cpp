@@ -152,6 +152,24 @@ TEST_F(GraphModificationTest, EdgeMod) {
       << "Failed to remove a undirected edge from pointer-type graph";
 }
 
+// An undirected edge from a vertex to itself is one edge. Removing it is
+// reported as a removal.
+TEST(UndirectedSelfLoopTest, RemovingItReportsTheRemoval) {
+  Graph<int> graph;
+  graph.AddUndirectedEdge(1, 1, 2.0);
+  graph.AddUndirectedEdge(1, 2, 3.0);
+  ASSERT_EQ(graph.GetEdgeCount(), 3u);
+
+  EXPECT_TRUE(graph.RemoveUndirectedEdge(1, 1));
+  EXPECT_EQ(graph.GetEdgeCount(), 2u);
+  EXPECT_FALSE(graph.HasEdge(1, 1));
+  EXPECT_FALSE(graph.RemoveUndirectedEdge(1, 1)) << "nothing was left to remove";
+  EXPECT_NO_THROW(graph.ValidateStructure());
+
+  EXPECT_TRUE(graph.RemoveUndirectedEdge(2, 1));
+  EXPECT_EQ(graph.GetEdgeCount(), 0u);
+}
+
 TEST_F(GraphModificationTest, RemoveVertexWithEdge) {
   Graph<TestState *> graph;
 

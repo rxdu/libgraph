@@ -23,7 +23,6 @@ bool Edge<State, Transition, StateIndexer>::operator==(
 
 template <typename State, typename Transition, typename StateIndexer>
 void Edge<State, Transition, StateIndexer>::PrintEdge() const {
-  // Access vertex through Graph's vertex_iterator -> operator (handles dereferencing automatically)
   std::cout << "Edge_t: src - " << src->GetVertexID() << " , dst - "
             << dst->GetVertexID() << " , cost - " << cost << std::endl;
 }

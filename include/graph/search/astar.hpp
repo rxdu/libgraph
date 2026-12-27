@@ -2,8 +2,8 @@
  * astar.hpp
  *
  * Created on: Nov 20, 2017 15:25
- * Description: A* search algorithm using unified search framework
- *              Combined strategy implementation and public API
+ * Description: A* search: its strategy for SearchAlgorithm and the AStar
+ *              class of entry points
  *
  * Copyright (c) 2017-2025 Ruixiang Du (rdu)
  *
@@ -128,11 +128,10 @@ MakeAStarStrategy(const HeuristicFunc& heuristic, const TransitionComparator& co
 }
 
 /**
- * @brief A* search algorithm - unified implementation
- * 
- * This implementation uses the template-based search framework with strategy pattern,
- * eliminating code duplication and providing thread-safety through SearchContext.
- * It maintains backward compatibility with the original AStar API.
+ * @brief A* search
+ *
+ * The entry points run SearchAlgorithm with AStarStrategy and keep the
+ * state of a search in a SearchContext.
  *
  * The returned path is a shortest path when the heuristic h is consistent:
  * h(a) <= cost(a, b) + h(b) for every edge from a to b, and h(goal) == 0.
@@ -190,13 +189,13 @@ public:
     /**
      * @brief Search to the nearest of multiple goals using A* with min-heuristic
      *
-     * Finds the shortest path from start to the nearest goal. The heuristic
-     * function should return the minimum estimated cost to any goal for
-     * optimal behavior. If a simple single-goal heuristic is provided,
-     * consider using Dijkstra::SearchMultiGoal instead.
+     * Finds the shortest path from start to the nearest goal. The search
+     * expands by cost alone and never calls the heuristic, so it runs as
+     * Dijkstra::SearchMultiGoal does: a heuristic takes one goal, and the
+     * search has several.
      *
      * @tparam VertexIdentifier Type used to identify vertices
-     * @tparam HeuristicFunc Heuristic function type (should handle multi-goal)
+     * @tparam HeuristicFunc Heuristic function type; not called
      * @param graph Pointer to the graph
      * @param context Search context (will be reset)
      * @param start Starting vertex identifier

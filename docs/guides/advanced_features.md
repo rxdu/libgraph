@@ -324,7 +324,7 @@ private:
 
 ## Performance Optimization
 
-### Memory Pre-allocation
+### Reserving and Reusing a Context
 
 ```cpp
 class OptimizedPathfinder {
@@ -334,15 +334,16 @@ private:
     
 public:
     OptimizedPathfinder(size_t expected_world_size) {
-        // Pre-allocate graph capacity
+        // Size the vertex table ahead of time
         game_world_.reserve(expected_world_size);
         
-        // Pre-allocate search context memory
+        // Size the context's table ahead of time; its entries are
+        // allocated by the first search that meets each vertex
         reusable_context_.Reserve(expected_world_size);
     }
     
     std::vector<GameState> FindPath(const GameState& start, const GameState& goal) {
-        // Reuse pre-allocated context
+        // Reuse the context: a later search finds its entries there
         reusable_context_.Reset();  // Clear previous search state
         return Dijkstra::Search(game_world_, reusable_context_, start, goal);
     }

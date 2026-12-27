@@ -264,13 +264,14 @@ void Graph<State, Transition, StateIndexer>::AddUndirectedEdge(
 template <typename State, typename Transition, typename StateIndexer>
 bool Graph<State, Transition, StateIndexer>::RemoveUndirectedEdge(
     State sstate, State dstate) {
-  bool edge1 = RemoveEdge(sstate, dstate);
-  bool edge2 = RemoveEdge(dstate, sstate);
+  const int64_t src_id = GetStateIndex(sstate);
+  const int64_t dst_id = GetStateIndex(dstate);
+  // An edge from a vertex to itself is one edge, not a pair
+  if (src_id == dst_id) return RemoveEdgeById(src_id, dst_id);
 
-  if (edge1 && edge2)
-    return true;
-  else
-    return false;
+  const bool forward = RemoveEdgeById(src_id, dst_id);
+  const bool backward = RemoveEdgeById(dst_id, src_id);
+  return forward && backward;
 }
 
 template <typename State, typename Transition, typename StateIndexer>
@@ -300,7 +301,6 @@ Graph<State, Transition, StateIndexer>::ObtainVertexFromVertexMap(State state) {
   if (it == vertex_map_.end()) {
     // Exception-safe vertex creation using unique_ptr with move semantics
     std::unique_ptr<Vertex> new_vertex(new Vertex(std::move(state), state_id));
-    // Note: search_parent initialization removed - field is deprecated
     auto result = vertex_map_.insert(std::make_pair(state_id, std::move(new_vertex)));
     return vertex_iterator(result.first);
   }
@@ -339,11 +339,6 @@ size_t Graph<State, Transition, StateIndexer>::GetOutDegree(int64_t vertex_id) c
     return it->edges_to.size();
   }
   return 0;
-}
-
-template <typename State, typename Transition, typename StateIndexer>
-std::vector<State> Graph<State, Transition, StateIndexer>::GetNeighbors(State state) const {
-  return GetNeighbors(GetStateIndex(state));
 }
 
 template <typename State, typename Transition, typename StateIndexer>

@@ -31,8 +31,10 @@
  *   }
  *   for (auto& t : threads) t.join();
  *
- * For real-time applications, pre-allocate context:
- *   SearchContext<...> context(expected_graph_size);  // Avoid reallocations
+ * A context allocates one entry for each vertex it meets for the first
+ * time, and keeps the entries through Reset(). A caller that must not
+ * allocate per vertex reuses a context that an earlier search has filled.
+ * docs/adr/0012 has what a search on such a context still allocates.
  */
 
 #ifndef SEARCH_CONTEXT_HPP
@@ -71,7 +73,7 @@ struct CostTraits {
         // For arithmetic types, use numeric_limits
         static_assert(std::is_arithmetic<T>::value, 
             "CostTraits<T>::infinity() must be specialized for non-arithmetic cost types. "
-            "Either specialize CostTraits<YourType> or add a static max() method to your type.");
+            "Specialize CostTraits<YourType> and give it a static infinity().");
         return std::numeric_limits<T>::max();
     }
 };
@@ -108,7 +110,7 @@ struct PathResult {
     /// exist although `found` is false.
     bool limit_reached{false};
 
-    /// Implicit conversion to bool for convenient checking
+    /// True if a path was found. Explicit: use it in a condition.
     explicit operator bool() const noexcept { return found; }
 
     /// Check if path is empty (no path found or trivial path)
@@ -138,7 +140,7 @@ struct MultiGoalResult {
     int64_t goal_vertex_id{-1}; ///< Vertex ID of the reached goal (-1 if not found)
     size_t goal_index{0};       ///< Index in the goals vector (valid only if found)
 
-    /// Implicit conversion to bool for convenient checking
+    /// True if a path was found. Explicit: use it in a condition.
     explicit operator bool() const noexcept { return found; }
 
     /// Check if path is empty
@@ -652,21 +654,19 @@ public:
   /**
    * @brief Default constructor with default memory optimization
    *
-   * Pre-allocates space for 1000 vertices. For larger graphs in real-time
-   * applications, use the constructor with explicit reserve_size.
+   * Reserves hash buckets for 1000 vertices; see Reserve() for what that
+   * does and does not avoid.
    */
   SearchContext() {
-    // Pre-allocate space to avoid frequent reallocations during search
     Reserve(DEFAULT_RESERVE_SIZE);
   }
 
   /**
-   * @brief Constructor with configurable pre-allocation
+   * @brief Constructor that reserves hash buckets for a number of vertices
    *
-   * For real-time robotics applications, reserve >= expected graph size
-   * to prevent memory reallocations during search operations.
+   * See Reserve() for what that does and does not avoid.
    *
-   * @param reserve_size Number of vertices to pre-allocate space for
+   * @param reserve_size Number of vertices to reserve buckets for
    */
   explicit SearchContext(size_t reserve_size) {
     Reserve(reserve_size);
@@ -700,12 +700,15 @@ public:
   }
 
   /**
-   * @brief Reserve space for expected number of vertices
+   * @brief Reserve hash buckets, and room in the list of touched entries,
+   *        for a number of vertices
    *
-   * Call this before search if the graph size is known and larger than
-   * the default reserve size. Prevents reallocations during search.
+   * This keeps the table from rehashing while a search adds up to n
+   * vertices. It does not keep a search from allocating: each vertex met
+   * for the first time still gets an entry of its own. Only a context that
+   * an earlier search has filled has those entries already.
    *
-   * @param n Number of vertices to reserve space for
+   * @param n Number of vertices to reserve for
    */
   void Reserve(size_t n) {
     search_data_.reserve(n);
@@ -713,8 +716,10 @@ public:
   }
 
   /**
-   * @brief Get the current capacity of the search context
-   * @return Number of vertices that can be stored without reallocation
+   * @brief The number of hash buckets of the context
+   * @return How many vertices the context can hold before its table
+   *         rehashes, at a load factor of one. Not a count of entries
+   *         that are allocated already.
    */
   size_t Capacity() const noexcept {
     return search_data_.bucket_count();

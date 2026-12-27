@@ -174,10 +174,10 @@ std::string ApplyRandomOperation(std::mt19937& rng, GraphType& graph,
         what << "RemoveUndirectedEdge(" << a << ", " << b << ")";
         const bool removed =
             graph.RemoveUndirectedEdge(ModelNode{a}, ModelNode{b});
-        // True only when both directions were there. A self-loop is one edge:
-        // the first removal takes it and the second finds nothing.
+        // True only when both directions were there. An edge from a vertex
+        // to itself is one edge, and its removal is a removal.
         const bool forward = model.RemoveArc(a, b);
-        const bool backward = model.RemoveArc(b, a);
+        const bool backward = a == b ? forward : model.RemoveArc(b, a);
         EXPECT_EQ(removed, forward && backward) << what.str();
     }
     return what.str();

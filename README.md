@@ -7,7 +7,7 @@ A modern, header-only C++11 library for graph construction and pathfinding algor
 
 ## Key Features
 
-- **High Performance**: O(m+n) space complexity, optimized priority queues, 35% faster search contexts
+- **High Performance**: O(m+n) space complexity, a priority queue with decrease-key, search state kept in a reusable context
 - **Thread-Safe**: Concurrent searches using external SearchContext, no race conditions
 - **Generic**: Custom cost types, comparators, and state indexing - works with any data structure
 - **Complete Algorithm Suite**: A*, Dijkstra, BFS, DFS with unified framework
@@ -34,8 +34,8 @@ Graph<Location, TravelCost> multi_criteria_graph;
 
 ### Performance Optimization
 ```cpp
-graph.reserve(10000);           // Pre-allocate vertices
-context.Reserve(10000);     // Pre-allocate search state
+graph.reserve(10000);           // Size the vertex table ahead of time
+context.Reserve(10000);         // Size the search table ahead of time
 graph.AddVertices(state_list);  // Batch operations
 ```
 

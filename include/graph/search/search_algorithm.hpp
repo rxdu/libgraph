@@ -487,13 +487,8 @@ private:
         strategy.InitializeVertex(start_info, start, dummy_goal, context);
         PushToOpenList(openlist, strategy, start_info, start);
 
-        // Check if start is already a goal
-        if (goal_ids.count(start->vertex_id) > 0) {
-            context.IncrementNodesExpanded();
-            return start;
-        }
-
-        // Main search loop
+        // Main search loop. A start that is itself a goal is the first
+        // vertex taken from the open list, and the search ends there.
         while (!openlist.Empty()) {
             vertex_iterator current = openlist.Pop().vertex;
 

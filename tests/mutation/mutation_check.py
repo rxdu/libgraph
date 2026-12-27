@@ -618,6 +618,20 @@ MUTANTS = [
          old="    inline Transition GetPriority(const SearchInfo& info) const {",
          new="    inline Transition GetPriority(const SearchInfo& info) const "
              "noexcept {"),
+    dict(id="n2", what="multi-goal: a start that is a goal is returned before "
+                       "it is taken from the open list",
+         file="search/search_algorithm.hpp",
+         old="        // Main search loop. A start that is itself a goal is the first\n",
+         new="        if (goal_ids.count(start->vertex_id) > 0) {\n"
+             "            context.IncrementNodesExpanded();\n"
+             "            return start;\n"
+             "        }\n"
+             "        // Main search loop. A start that is itself a goal is the first\n"),
+    dict(id="g6", what="RemoveUndirectedEdge: an edge from a vertex to itself "
+                       "is removed and reported as not removed",
+         file="impl/graph_impl.hpp",
+         old="  if (src_id == dst_id) return RemoveEdgeById(src_id, dst_id);",
+         new="  if (src_id == dst_id && false) return RemoveEdgeById(src_id, dst_id);"),
     # --- What a function of Graph leaves behind when it fails
     dict(id="x1", what="graph: a failed AddEdge leaves the edge without the "
                        "entry in its destination",

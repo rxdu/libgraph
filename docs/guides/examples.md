@@ -83,7 +83,7 @@ private:
     
 public:
     NPCPathfinder() {
-        context_.Reserve(50000);  // Pre-allocate for large game world
+        context_.Reserve(50000);  // Size the table for a large game world
     }
     
     std::vector<GamePosition> FindPath(const GamePosition& start, 

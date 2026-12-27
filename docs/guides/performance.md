@@ -81,14 +81,15 @@ diff -u baseline_old.txt baseline_new.txt
 | Context Creation | ms/search | Lower is better |
 | Concurrent Throughput | searches/sec | Higher is better |
 
-### Expected Performance
+### Expected Complexity
 
-| Operation | Complexity | Typical Performance |
-|-----------|------------|---------------------|
-| Graph Construction | O(V + E) | ~500K vertices/sec |
-| Dijkstra Search | O((V + E) log V) | ~35ms for 100K vertices |
-| BFS | O(V + E) | Linear with graph size |
-| Context Reuse | N/A | 20-50% faster than new allocation |
+| Operation | Complexity |
+|-----------|------------|
+| Graph Construction | O(V + E) |
+| Dijkstra Search | O((V + E) log V) |
+| BFS | O(V + E) |
+
+This table used to give typical times and a gain from context reuse; no measurement in the repository supports them, and they are withdrawn. [ADR 0012](../adr/0012-the-open-list-keeps-a-vertex-s-slot-number-in-its-search-info.md) has the measured time and allocations of one search on a new and on a reused context.
 
 ---
 
@@ -120,12 +121,7 @@ For production-sized graphs (10K-1M+ vertices), large-scale testing addresses:
 
 ### System Requirements
 
-| Graph Size | Memory Needed | Use Case |
-|-----------|---------------|----------|
-| 10K vertices | ~50 MB | Development, CI testing |
-| 100K vertices | ~500 MB | Realistic applications |
-| 500K vertices | ~2.5 GB | Large applications |
-| 1M+ vertices | ~5+ GB | Enterprise, research |
+The memory of a graph grows with its vertices and edges, O(V + E), and each search context adds O(visited vertices). This section used to give a memory figure for each graph size; no measurement in the repository supports them, and they are withdrawn. Measure with the state and cost types of the application.
 
 ```bash
 # Check available memory
@@ -245,15 +241,15 @@ for (const auto& query : queries) {
 }
 ```
 
-### Pre-allocation
+### Reserving
 
-Avoid allocations during search:
+`reserve` and `Reserve` size a hash table ahead of time, so that it does not rehash as it fills. Neither allocates the vertices or the search entries themselves.
 
 ```cpp
 // Reserve graph capacity before bulk inserts
 graph.reserve(expected_vertices);
 
-// Reserve context before search
+// Reserve the context's table before search
 context.Reserve(graph.GetVertexCount());
 ```
 

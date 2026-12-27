@@ -365,11 +365,11 @@ Now that you have the basics, explore these topics:
 
 ### Quick Tips for Success
 
-- **Start simple**: Use basic `int` or `string` states before complex custom types
+- **Start simple**: Use `int` states, or a small struct with an `id` member, before complex custom types. A `std::string` state needs an indexer of its own
 - **Unique IDs matter**: Ensure your states have unique identifiers for the indexer
 - **Choose the right algorithm**: Dijkstra for shortest paths, A* when you have good heuristics
 - **Thread safety**: Use `SearchContext` for concurrent searches on the same graph
-- **Performance**: Pre-allocate with `graph.reserve(n)` for large graphs
+- **Performance**: Call `graph.reserve(n)` before filling a large graph, so that its vertex table does not rehash
 
 ### Common Patterns
 

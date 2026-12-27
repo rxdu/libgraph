@@ -2,8 +2,8 @@
  * dijkstra.hpp
  *
  * Created on: Nov 30, 2017 14:22
- * Description: Dijkstra's search algorithm using unified search framework
- *              Combined strategy implementation and public API
+ * Description: Dijkstra's search: its strategy for SearchAlgorithm and the
+ *              Dijkstra class of entry points
  *
  * Copyright (c) 2017-2025 Ruixiang Du (rdu)
  *
@@ -106,11 +106,11 @@ MakeDijkstraStrategy(const TransitionComparator& comp = TransitionComparator{}) 
 }
 
 /**
- * @brief Dijkstra search algorithm - unified implementation
- * 
- * This implementation uses the template-based search framework with strategy pattern,
- * eliminating code duplication and providing thread-safety through SearchContext.
- * It maintains backward compatibility with the original Dijkstra API.
+ * @brief Dijkstra's shortest-path search
+ *
+ * The entry points run SearchAlgorithm with DijkstraStrategy and keep the
+ * state of a search in a SearchContext. The returned path is a shortest
+ * path when no edge cost is negative.
  */
 class Dijkstra final {
 public:

@@ -100,4 +100,6 @@ These calls compile as before and return something else.
 | `Tree::IsValidTree()` and `Tree::GetTreeHeight()` on a chain of 300,000 vertices | a call-stack overflow | the answer |
 | `Tree::GetTreeHeight()` when the edge lists hold a cycle | a call-stack overflow | `-1` |
 | `AddEdgeWithResult()` and `AddUndirectedEdgeWithResult()` of `Graph`, and `Tree::AddEdgeWithResult()`, when the call runs out of memory or a copy throws | `false` | the exception |
+| `Graph::RemoveUndirectedEdge(a, a)` when the graph holds the edge from `a` to itself | removed it and returned `false` | removes it and returns `true` |
+| `AStar::SearchMultiGoal()` and `Dijkstra::SearchMultiGoal()` when the start is one of the goals | left the start marked as in the open list and not checked | leaves it checked, as any expanded vertex |
 | `Graph::ValidateStructure()` on a graph whose edge lists were changed directly | reported a missing back reference only | also reports a back reference without an edge, one listed twice, parallel edges and a wrong edge source |

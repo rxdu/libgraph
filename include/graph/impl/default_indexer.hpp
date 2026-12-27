@@ -70,9 +70,14 @@ using enable_if_t = typename std::enable_if<B, T>::type;
         sizeof(test<Derived>(nullptr)) == sizeof(Yes); \
   };                                                   \
                                                        \
-  template <class T>                                   \
+  /* A type that is not a class has no member, and cannot be derived */ \
+  /* from to look for one */                           \
+  template <class T, bool = std::is_class<T>::value>   \
   struct has_memvar_##member                           \
-      : public std::integral_constant<bool, HasMember_##member<T>::RESULT> {};
+      : public std::integral_constant<bool, HasMember_##member<T>::RESULT> {}; \
+                                                       \
+  template <class T>                                   \
+  struct has_memvar_##member<T, false> : std::false_type {};
 
 #define GENERATE_HAS_MEM_FUNC(member)                          \
                                                                \
@@ -133,15 +138,23 @@ using check_id_ =
  * @brief The vertex id of a state: its GetId(), else its member id, else
  *        its member id_
  *
- * Works for a state held by value, by pointer or by std::shared_ptr. The
- * state must be a class type that can be derived from; an integer, a
- * std::string or a final class needs an indexer of its own.
+ * Works for a state held by value, by pointer or by std::shared_ptr. An
+ * integer state is its own id. A class without one of the three members,
+ * such as std::string, and a final class need an indexer of their own.
  *
  * A pointer or a shared_ptr must not be null: it is dereferenced. The id is
  * converted to int64_t, so it must have a value an int64_t can hold.
  */
 template <typename State>
 struct DefaultIndexer {
+  // an integer is its own id
+  template <typename T = State,
+            indexer_detail::enable_if_t<std::is_integral<T>::value, bool> =
+                true>
+  int64_t operator()(T state) const {
+    return static_cast<int64_t>(state);
+  }
+
   // check GetId()
   template <typename T = State,
             indexer_detail::enable_if_t<check_GetId<T>::value, bool> = true>

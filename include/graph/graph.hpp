@@ -192,9 +192,8 @@ public:
   ///@}
 
 public:
-  // Note: Edge and Vertex classes are now defined independently in their own
-  // headers The type aliases above (using Edge = ..., using Vertex = ...) make
-  // them available as if they were nested classes for backward compatibility
+  // Edge and Vertex are class templates of their own headers. The aliases
+  // above name them as Graph<...>::Edge and Graph<...>::Vertex.
 
   /*---------------------------------------------------------------------------------*/
   /*                               Graph Template */
@@ -304,7 +303,9 @@ public:
   /// This function is used to add an undirected edge connecting two nodes
   void AddUndirectedEdge(State sstate, State dstate, Transition trans);
 
-  /// This function is used to remove the edge from src_node to dst_node.
+  /// Removes the edge from sstate to dstate and the edge back, whichever of
+  /// the two the graph holds. Returns true if it removed both, or, when the
+  /// two states are one vertex, the one edge from that vertex to itself.
   bool RemoveUndirectedEdge(State sstate, State dstate);
 
   /// This functions is used to access all edges of a graph
@@ -387,7 +388,11 @@ public:
    *  @param state The state of the vertex
    *  @return Vector of neighbor states, empty if vertex doesn't exist
    */
-  std::vector<State> GetNeighbors(State state) const;
+  template <class T = State, typename std::enable_if<
+                                 !std::is_integral<T>::value>::type * = nullptr>
+  std::vector<State> GetNeighbors(T state) const {
+    return GetNeighbors(GetStateIndex(state));
+  }
   
   /** Get all neighbor states of a vertex by ID
    *  @param vertex_id The ID of the vertex

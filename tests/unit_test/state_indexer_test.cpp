@@ -15,6 +15,7 @@
 
 #include "graph/graph.hpp"
 #include "graph/impl/default_indexer.hpp"
+#include "graph/search/dijkstra.hpp"
 
 using namespace xmotion;
 
@@ -172,6 +173,46 @@ TEST(IntegerStateTest, AddEdgeFindsTheEdgeItAddedBefore) {
   graph.AddUndirectedEdge(8, 7, 5.0);
   EXPECT_EQ(graph.GetEdgeCount(), 2u);
   EXPECT_NO_THROW(graph.ValidateStructure());
+}
+
+// An integer state is its own vertex id under the default indexer.
+TEST(IntegerStateTest, AnIntegerIsItsOwnIdUnderTheDefaultIndexer) {
+  EXPECT_EQ(DefaultIndexer<int>()(7), 7);
+  EXPECT_EQ(DefaultIndexer<int64_t>()(int64_t{-3}), -3);
+  EXPECT_EQ(DefaultIndexer<unsigned char>()(static_cast<unsigned char>(200)),
+            200);
+
+  Graph<int> graph;
+  graph.AddVertex(1);
+  graph.AddEdge(1, 2, 5.0);
+  graph.AddEdge(2, 3, 1.0);
+  graph.AddEdge(1, 3, 9.0);
+
+  EXPECT_EQ(graph.GetVertexCount(), 3u);
+  EXPECT_TRUE(graph.HasVertex(2));
+  EXPECT_TRUE(graph.HasEdge(1, 2));
+  EXPECT_DOUBLE_EQ(graph.GetEdgeWeight(1, 2), 5.0);
+  EXPECT_EQ(graph.GetNeighbors(1).size(), 2u);
+  EXPECT_EQ(Dijkstra::Search(graph, 1, 3), (std::vector<int>{1, 2, 3}));
+}
+
+// A state of the type of a vertex id, with an indexer of the caller's
+struct WideIdentity {
+  int64_t operator()(int64_t state) const { return state; }
+};
+
+TEST(IntegerStateTest, AStateOfTheTypeOfAVertexIdCompiles) {
+  Graph<int64_t, double, WideIdentity> graph;
+  graph.AddEdge(10, 20, 1.5);
+  graph.AddEdge(10, 30, 2.5);
+
+  EXPECT_EQ(graph.GetVertexCount(), 3u);
+  EXPECT_EQ(graph.GetOutDegree(10), 2u);
+  const std::vector<int64_t> neighbors = graph.GetNeighbors(10);
+  ASSERT_EQ(neighbors.size(), 2u);
+  EXPECT_EQ(neighbors[0], 20);
+  EXPECT_EQ(neighbors[1], 30);
+  EXPECT_TRUE(graph.GetNeighbors(99).empty());
 }
 
 }  // namespace

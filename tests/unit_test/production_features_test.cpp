@@ -298,6 +298,35 @@ TEST_F(ProductionFeaturesTest, MultiGoalWithAStarHeuristic) {
 
 // goal_index is a place in the list the caller passed. A goal that is not in
 // the graph keeps its place in that list, so the goals after it keep theirs.
+// When the start is one of the goals, the search ends at once, and the
+// context holds the start as any vertex a search has expanded: checked, and
+// not in the open list.
+TEST_F(ProductionFeaturesTest, MultiGoalWithTheStartAsAGoalLeavesTheStartExpanded) {
+    const Point start{2, 2};
+    const std::vector<Point> goals = {{4, 4}, start};
+    const auto zero = [](const Point&, const Point&) { return 0.0; };
+
+    for (int form = 0; form < 2; ++form) {
+        ContextType context;
+        const auto result =
+            form == 0
+                ? Dijkstra::SearchMultiGoal(*graph, context, start, goals)
+                : AStar::SearchMultiGoal(*graph, context, start, goals, zero);
+        ASSERT_TRUE(result.found) << "form " << form;
+        EXPECT_EQ(result.goal_index, 1u);
+        EXPECT_EQ(result.goal_vertex_id, start.GetId());
+        ASSERT_EQ(result.path.size(), 1u);
+        EXPECT_DOUBLE_EQ(result.total_cost, 0.0);
+        EXPECT_EQ(result.nodes_expanded, 1u);
+
+        const auto& info = context.GetSearchInfo(start.GetId());
+        EXPECT_TRUE(info.GetChecked()) << "form " << form;
+        EXPECT_FALSE(info.GetInOpenList()) << "form " << form;
+        EXPECT_EQ(info.GetParent(), -1);
+        EXPECT_DOUBLE_EQ(info.GetGCost<double>(), 0.0);
+    }
+}
+
 TEST_F(ProductionFeaturesTest, MultiGoalIndexCountsTheGoalsThatAreNotInTheGraph) {
     const Point start{0, 0};
     const Point nearest{2, 0};

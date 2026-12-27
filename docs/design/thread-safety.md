@@ -68,7 +68,7 @@ for (auto& t : workers) t.join();
 
 ```cpp
 SearchContext<Location> context;
-context.Reserve(graph.GetVertexCount());  // Pre-allocate
+context.Reserve(graph.GetVertexCount());  // Hash buckets, so the table does not rehash
 
 for (const auto& query : search_queries) {
     context.Reset();  // Clear state, preserve memory
@@ -137,27 +137,15 @@ public:
 
 ## Performance Characteristics
 
-| Metric | Single-threaded | Multi-threaded |
-|--------|-----------------|----------------|
-| Search overhead | ~5% for context | Near-linear scaling |
-| Memory per search | O(visited vertices) | O(visited vertices) per thread |
-| Context reuse | 20-50% faster | Same benefit per thread |
+A search keeps its state in its context, so the memory of a search is O(visited vertices) for each context, and concurrent searches share only the graph, which they read.
 
-### Scalability
-
-```
-Thread Scalability (8-core system, 1000 searches):
-Threads: 1    2    4    6    8
-Speedup: 1.0x 1.9x 3.7x 5.4x 7.1x
-```
-
-Performance plateaus at core count due to memory bandwidth limits.
+This section used to give a search overhead, a gain from context reuse and a table of speedups by thread count; no measurement in the repository supports them, and they are withdrawn. The timing programs in `tests/benchmark/` measure them on the target machine.
 
 ## Best Practices
 
 1. **Keep graphs immutable during searches** - Build graph first, then search
 2. **Use thread-local contexts** - Never share SearchContext between threads
-3. **Pre-allocate context memory** - Call `Reserve()` for known graph sizes
+3. **Fill a context before the time-critical part** - A context allocates an entry for each vertex it meets for the first time; `Reserve()` only keeps its table from rehashing
 4. **Reuse contexts** - Call `Reset()` between searches instead of creating new contexts
 5. **Prefer concurrent searches over locking** - Read-only access scales better
 
