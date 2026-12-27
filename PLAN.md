@@ -167,7 +167,7 @@ A fresh reviewer read all 21 public headers and the diff `f218091..6ed019b`, and
 
 The reviewer also noted two things that are not defects of this round:
 
-- `DFSComprehensiveTest.CustomTransitionComparator` passes no comparator, and `DFS` takes none. The test was there before this branch. It is now `DFSComprehensiveTest.IntegerCostType`, with the same body.
+- `DFSComprehensiveTest.CustomTransitionComparator` passes no comparator, and `DFS` takes none. The test was there before this branch. It is now `DFSComprehensiveTest.IntegerCostType`, with the same body. `BFSComprehensiveTest.CustomTransitionComparator` had the same fault and is renamed the same way.
 - The move constructor of `Graph` makes a new `StateIndexer` and does not move the source's. That is the question Q21 of the review note, an indexer that carries data.
 
 Round 2 removed no test and no planted bug. It added 8 tests and 8 planted bugs (`k3`, `t17`, `t18`, `t19`, `q13`, `q14`, `u1`, `u2`), and changed the text of `t5` to follow a renamed local. A planted bug that kept the root flag of a tree moved from by construction was written and dropped in this round, because no call can tell it from the code: the comment on that line says why.

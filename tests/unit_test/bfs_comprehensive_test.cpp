@@ -264,8 +264,9 @@ TEST_F(BFSComprehensiveTest, BreadthFirstExplorationOrder) {
   EXPECT_EQ(path_to_7.size(), 3); // Level 2: 1 -> 3 -> 7
 }
 
-// Test BFS with custom transition comparator
-TEST_F(BFSComprehensiveTest, CustomTransitionComparator) {
+// BFS on a graph whose costs are integers. BFS reads no cost and takes no
+// comparator, so the cost type changes nothing.
+TEST_F(BFSComprehensiveTest, IntegerCostType) {
   SearchContext<BFSTestState, int, DefaultIndexer<BFSTestState>> context;
   Graph<BFSTestState, int> int_graph;
   
