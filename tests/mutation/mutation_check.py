@@ -432,19 +432,47 @@ MUTANTS = [
          new="nodes_expanded > max_expansions_"),
     dict(id="l10", what="budget: the timeout is ignored",
          file="search/traversal_support.hpp",
-         old="has_timeout_(limits.timeout_ms > 0)",
-         new="has_timeout_(false)"),
+         old="timeout_ms_(limits.timeout_ms)",
+         new="timeout_ms_(limits.timeout_ms * 0)"),
     dict(id="l11", what="budget: the clock is read at every expansion",
          file="search/traversal_support.hpp",
-         old="has_timeout_ && nodes_expanded % kClockPeriod == 0 &&",
-         new="has_timeout_ &&"),
+         old="timeout_ms_ > 0 && nodes_expanded % kClockPeriod == 0 &&",
+         new="timeout_ms_ > 0 &&"),
     dict(id="l12", what="budget: the timeout counts from the clock's epoch",
          file="search/traversal_support.hpp",
          old="start_(Clock::now())", new="start_()"),
     dict(id="l13", what="budget: the timeout stops one tick late",
          file="search/traversal_support.hpp",
-         old="Clock::now() - start_ >= timeout_",
-         new="Clock::now() - start_ > timeout_"),
+         old="static_cast<std::uintmax_t>(elapsed_ms) >= timeout_ms_",
+         new="static_cast<std::uintmax_t>(elapsed_ms) > timeout_ms_"),
+    dict(id="l28", what="budget: a timeout above the largest signed count "
+                        "has passed at once",
+         file="search/traversal_support.hpp",
+         old="static_cast<std::uintmax_t>(elapsed_ms) >= timeout_ms_",
+         new="elapsed_ms >= static_cast<std::chrono::milliseconds::rep>(\n"
+             "                                 timeout_ms_)"),
+    dict(id="l29", what="budget: the timeout is turned into a duration of "
+                        "the clock, which cannot hold every one",
+         file="search/traversal_support.hpp",
+         old="        const std::chrono::milliseconds::rep elapsed_ms =\n"
+             "            std::chrono::duration_cast<std::chrono::milliseconds>(\n"
+             "                Clock::now() - start_)\n"
+             "                .count();\n"
+             "        return elapsed_ms >= 0 &&\n"
+             "               static_cast<std::uintmax_t>(elapsed_ms) >= "
+             "timeout_ms_;",
+         new="        typedef std::chrono::milliseconds::rep Rep;\n"
+             "        if (timeout_ms_ > static_cast<std::uintmax_t>(INT64_MAX)) {\n"
+             "            return false;\n"
+             "        }\n"
+             "        return Clock::now() - start_ >=\n"
+             "               std::chrono::milliseconds(static_cast<Rep>("
+             "timeout_ms_));"),
+    dict(id="l30", what="budget: a time before the budget was made is past "
+                        "the timeout",
+         file="search/traversal_support.hpp",
+         old="        return elapsed_ms >= 0 &&\n",
+         new="        return (elapsed_ms >= 0 || true) &&\n"),
     dict(id="l14", what="BFS::SearchWithLimits reports no cost",
          file="search/bfs.hpp",
          old=LIMITS_PATH % ", result.total_cost", new=LIMITS_PATH % ""),
