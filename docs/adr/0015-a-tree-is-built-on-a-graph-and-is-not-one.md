@@ -22,7 +22,7 @@ A `Tree` offers, by name, the members of `Graph` that read and the members that 
 
 - The compiler now refuses the conversion that bypassed the checks. `TreeInvariantTest.ATreeIsNotAGraphThatCanBeChanged` asserts it at compile time.
 - `Tree` needs `Graph`'s protected members: the vertex map, the indexer and `ObtainVertexFromVertexMap`. Private inheritance gives it those without making them public or adding a `friend`.
-- A `const Graph&` has no member function that adds or removes, so the read-only form can be handed out. Every search entry point already takes `const Graph&`.
+- A `const Graph&` has no member function that adds or removes, and every search entry point already takes `const Graph&`. It is not a full guard: `Edge::dst` and `Vertex::vertices_from` are public and reach a mutable vertex, so a caller that writes through them can still break a tree. Question Q2 of [the 4.0.0 review](../design/v4_api_review.md) holds that decision.
 - Each member of `Graph` that a `Tree` offers is named in one list in `tree.hpp`. A member added to `Graph` later is not offered by a `Tree` until someone adds it to that list and decides whether it keeps a tree a tree.
 
 ## Alternatives rejected
