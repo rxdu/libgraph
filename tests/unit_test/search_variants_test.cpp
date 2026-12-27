@@ -25,6 +25,7 @@
 #include <vector>
 
 #include "graph/graph.hpp"
+#include "graph/impl/debug_checks.hpp"
 #include "graph/search/astar.hpp"
 #include "graph/search/bfs.hpp"
 #include "graph/search/dfs.hpp"
@@ -252,7 +253,9 @@ TEST(SearchVariantsTest, CostTypesNarrowerThanInt) {
 }
 
 // The same for the two one-byte types, on a graph small enough for them:
-// the direct edge costs 10 and the way round costs 2.
+// the direct edge costs 10 and the way round costs 2. The heuristic is 1
+// away from the goal, so the f cost of the start is 1 and differs from the
+// value of a cost that was never set.
 template <typename Cost>
 void ExpectTheCheaperOfTwoRoutes(const char* name) {
     Graph<VarNode, Cost> graph;
@@ -260,12 +263,17 @@ void ExpectTheCheaperOfTwoRoutes(const char* name) {
     graph.AddEdge(VarNode{0}, VarNode{2}, Cost{1});
     graph.AddEdge(VarNode{2}, VarNode{1}, Cost{1});
     SearchContext<VarNode, Cost, DefaultIndexer<VarNode>> context;
-    const auto path = AStar::Search(&graph, context, int64_t{0}, int64_t{1},
-                                    [](VarNode, VarNode) { return Cost{0}; });
+    const auto path = AStar::Search(
+        &graph, context, int64_t{0}, int64_t{1}, [](VarNode from, VarNode to) {
+            return from.id == to.id ? Cost{0} : Cost{1};
+        });
     EXPECT_EQ(IdsOfValues(path), (std::vector<int64_t>{0, 2, 1})) << name;
     const auto& info = context.GetSearchInfo(1);
     EXPECT_EQ(info.template GetFCost<Cost>(), Cost{2})
         << name << ": the f cost is not stored as the cost type";
+    const auto& start_info = context.GetSearchInfo(0);
+    EXPECT_EQ(start_info.template GetFCost<Cost>(), Cost{1})
+        << name << ": the f cost of the start is not stored as the cost type";
 }
 
 TEST(SearchVariantsTest, OneByteCostTypes) {
@@ -298,6 +306,53 @@ TEST(SearchVariantsTest, APathOneBelowInfinityIsFound) {
                                    [](VarNode, VarNode) { return Cost{0}; });
         EXPECT_EQ(astar.size(), goal == 2 ? 3u : 2u) << "A*, goal " << goal;
     }
+}
+
+// A* adds a heuristic value to a path cost, and that sum has to fit the
+// cost type too. A sum that is exactly the largest value is in order: vertex
+// 3 has a path cost of 55 and a heuristic value of 200, and the search still
+// returns the path through vertex 1.
+TEST(SearchVariantsTest, AnFCostOfTheLargestValueIsInOrder) {
+    using Cost = std::uint8_t;
+    Graph<VarNode, Cost> graph;
+    graph.AddEdge(VarNode{0}, VarNode{1}, Cost{100});
+    graph.AddEdge(VarNode{1}, VarNode{2}, Cost{100});
+    graph.AddEdge(VarNode{0}, VarNode{3}, Cost{55});
+    SearchContext<VarNode, Cost, DefaultIndexer<VarNode>> context;
+    const auto path = AStar::Search(
+        &graph, context, int64_t{0}, int64_t{2}, [](VarNode from, VarNode) {
+            static const Cost to_goal[] = {200, 100, 0, 200};
+            return to_goal[from.id];
+        });
+    EXPECT_EQ(IdsOfValues(path), (std::vector<int64_t>{0, 1, 2}));
+    EXPECT_EQ(context.GetSearchInfo(3).template GetFCost<Cost>(), Cost{255});
+    EXPECT_EQ(context.GetSearchInfo(2).template GetGCost<Cost>(), Cost{200});
+}
+
+// A cost of a class type that counts its copies.
+struct CountedCost {
+    static int copies;
+    double value;
+    explicit CountedCost(double v = 0.0) : value(v) {}
+    CountedCost(const CountedCost& other) : value(other.value) { ++copies; }
+    CountedCost& operator=(const CountedCost&) = default;
+};
+int CountedCost::copies = 0;
+
+// The checks of debug_checks.hpp check nothing for a cost of a class type.
+// They do not copy it either: a search calls three of them for each edge it
+// relaxes, in every build.
+TEST(DebugChecksTest, ACostOfAClassTypeIsNotCopied) {
+    const CountedCost cost(1.0);
+    CountedCost::copies = 0;
+    debug::AssertValidEdgeCost(cost);
+    EXPECT_EQ(CountedCost::copies, 0) << "AssertValidEdgeCost";
+    debug::AssertValidHeuristic(cost);
+    EXPECT_EQ(CountedCost::copies, 0) << "AssertValidHeuristic";
+    debug::AssertValidGCost(cost);
+    EXPECT_EQ(CountedCost::copies, 0) << "AssertValidGCost";
+    debug::AssertCostNotOverflowed(cost);
+    EXPECT_EQ(CountedCost::copies, 0) << "AssertCostNotOverflowed";
 }
 
 // The level of an arc is its cost modulo 3, so the path with the lowest level

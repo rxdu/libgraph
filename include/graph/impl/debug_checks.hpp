@@ -7,6 +7,8 @@
  * Copyright (c) 2025 Ruixiang Du (rdu)
  *
  * These checks are compiled away in release mode (when NDEBUG is defined).
+ * A cost that is not of an arithmetic type is not checked in any build; its
+ * overloads take it by reference, so they do not copy it either.
  * They help catch common errors during development:
  * - Negative edge costs (invalid for Dijkstra/A*)
  * - NaN or Inf costs (undefined behavior in comparisons)
@@ -82,7 +84,7 @@ AssertValidEdgeCost(CostType cost, const char* /*context*/ = nullptr) noexcept {
 
 template <typename CostType>
 inline typename std::enable_if<!std::is_arithmetic<CostType>::value>::type
-AssertValidEdgeCost(CostType /*cost*/, const char* /*context*/ = nullptr) noexcept {
+AssertValidEdgeCost(const CostType& /*cost*/, const char* /*context*/ = nullptr) noexcept {
     // No validation for non-arithmetic types
 }
 
@@ -110,7 +112,7 @@ AssertValidHeuristic(CostType heuristic, const char* /*context*/ = nullptr) noex
 
 template <typename CostType>
 inline typename std::enable_if<!std::is_arithmetic<CostType>::value>::type
-AssertValidHeuristic(CostType /*heuristic*/, const char* /*context*/ = nullptr) noexcept {
+AssertValidHeuristic(const CostType& /*heuristic*/, const char* /*context*/ = nullptr) noexcept {
     // No validation for non-arithmetic types
 }
 
@@ -130,7 +132,7 @@ AssertValidGCost(CostType g_cost, const char* /*context*/ = nullptr) noexcept {
 
 template <typename CostType>
 inline typename std::enable_if<!std::is_arithmetic<CostType>::value>::type
-AssertValidGCost(CostType /*g_cost*/, const char* /*context*/ = nullptr) noexcept {
+AssertValidGCost(const CostType& /*g_cost*/, const char* /*context*/ = nullptr) noexcept {
     // No validation for non-arithmetic types
 }
 
@@ -163,7 +165,7 @@ AssertCostNotOverflowed(CostType cost, const char* /*context*/ = nullptr) noexce
 
 template <typename CostType>
 inline typename std::enable_if<!std::is_arithmetic<CostType>::value>::type
-AssertCostNotOverflowed(CostType /*cost*/, const char* /*context*/ = nullptr) noexcept {
+AssertCostNotOverflowed(const CostType& /*cost*/, const char* /*context*/ = nullptr) noexcept {
     // No validation for non-arithmetic types
 }
 

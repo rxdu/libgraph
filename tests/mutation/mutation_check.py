@@ -703,6 +703,24 @@ MUTANTS = [
          old="            successor_info.SetFCost(f_cost);",
          new="            successor_info.SetFCost(new_g_cost + h_cost);\n"
              "            (void)f_cost;"),
+    dict(id="a10", what="A*: the f cost of the start is stored with the "
+                        "type of the sum, which is int for a narrower "
+                        "cost type",
+         file="search/astar.hpp",
+         old="        info.SetFCost(f_cost);",
+         new="        info.SetFCost(Transition{} + h_cost);\n"
+             "        (void)f_cost;"),
+    dict(id="v1", what="debug checks: the check of an edge cost of a class "
+                       "type takes the cost by value, a copy for each edge "
+                       "relaxed",
+         file="impl/debug_checks.hpp",
+         old="AssertValidEdgeCost(const CostType& /*cost*/,",
+         new="AssertValidEdgeCost(CostType /*cost*/,"),
+    dict(id="v2", what="debug checks: the overflow check of a cost of a class "
+                       "type takes the cost by value",
+         file="impl/debug_checks.hpp",
+         old="AssertCostNotOverflowed(const CostType& /*cost*/,",
+         new="AssertCostNotOverflowed(CostType /*cost*/,"),
     dict(id="k4", what="context: Clear() drops the entries and keeps the "
                        "start, the counter and the attributes of the "
                        "last search",

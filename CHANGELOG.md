@@ -28,6 +28,7 @@ Release 4.0.0 removes the interfaces that 3.x deprecated or labelled as legacy. 
 
 ### Fixed
 - **The installed package states its version.** `graphConfigVersion.cmake` held the version `..`, so `find_package(graph 3.6 REQUIRED)` found no compatible package; only a `find_package` without a version worked.
+- **A search does not copy a cost of a class type for its debug checks.** `Dijkstra` and `AStar` copied the cost three times for each edge they relaxed, in every build, for checks that apply to arithmetic types only.
 - **`Tree::GetParentVertex()` returns `vertex_end()` for the top of a detached branch.** It read the first element of an empty list, which crashed.
 - **`Tree::GetVertexDepth()` returns `-1` for a vertex with no path from the root.** It returned the depth inside the detached branch. The function is now `const`.
 - **`Tree::IsValidTree()` and `Tree::GetTreeHeight()` no longer call themselves once for each level.** Both overflowed the call stack on a chain of 300,000 vertices. `GetTreeHeight()` returns `-1` when the edge lists hold a cycle, where it did not return.
