@@ -4,7 +4,8 @@
  * Created on: Dec 2026
  * Description: What the loops of BFS and DFS share: the test that tells a
  *              goal, and the test that tells a search to stop at a limit.
- *              See docs/adr/0013.
+ *              The limit loop of SearchAlgorithm asks the same limit test.
+ *              See docs/adr/0013 and docs/adr/0014.
  *
  * Copyright (c) 2026 Ruixiang Du (rdu)
  */
