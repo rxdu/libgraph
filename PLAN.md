@@ -295,3 +295,15 @@ Not implemented and left to the owner: one rule for the start in the three limit
 One lesson joined `docs/LESSONS.md`: a doc defect is searched for as a class, in every doc.
 
 Round 5 is not a clean round. One round is left, so the loop cannot end on two clean rounds: it stops after round 6 and reports what is left.
+
+Checks of round 5, run on 2026-12-28 at the commit `9e1c73e`; the commit after it changes only `PLAN.md`:
+
+| Check | Result |
+|---|---|
+| Coverage build, `make test` | 514 of 514 tests passed; no warning from a library header |
+| ASan and UBSan, Debug | `utests` 482 passed, `allocation_tests` 16 passed |
+| TSan, Debug | `utests` 482 passed |
+| Docs check | 22 blocks compiled, 4 outputs compared, 0 failures; 138 fragments not compiled |
+| Mutation check, 6 jobs, 46 minutes | 155 of 156 planted bugs killed; the one survivor is `s2`, which the check lists as expected; none stale |
+
+Not run: the Clang build, which CI runs.
