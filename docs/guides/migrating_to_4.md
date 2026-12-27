@@ -18,3 +18,12 @@ Release 4.0.0 removes the interfaces that 3.x deprecated or labelled as legacy. 
 The class takes a vertex by state or by id where the strategy form took an iterator. [ADR 0013](../adr/0013-bfs-and-dfs-offer-the-result-limit-and-multi-goal-searches.md) lists what else differs: the order in which `DFS` takes a vertex's edges, which of two equally near goals `BFS` reaches, and how expansions are counted.
 
 `include/graph/search/bfs.hpp` and `dfs.hpp` no longer include `search_algorithm.hpp` and `search_strategy.hpp`. A file that uses `SearchAlgorithm` or `SearchStrategy` includes those headers itself, or `dijkstra.hpp` or `astar.hpp`, which include them.
+
+### `Graph::GetTotalVertexNumber()` and `Graph::GetTotalEdgeNumber()`
+
+| 3.x | 4.0 |
+|---|---|
+| `graph.GetTotalVertexNumber()` | `graph.GetVertexCount()` |
+| `graph.GetTotalEdgeNumber()` | `graph.GetEdgeCount()` |
+
+The replacements return `size_t` where the removed functions returned `int64_t`. A comparison with a signed number needs a cast or an unsigned literal.

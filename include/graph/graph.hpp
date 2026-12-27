@@ -371,16 +371,6 @@ public:
   }
 
 
-  /// Get total number of vertices in the graph
-  /// @deprecated Use GetVertexCount() instead - returns standard size_t type
-  [[deprecated("Use GetVertexCount() instead - returns standard size_t")]]
-  int64_t GetTotalVertexNumber() const noexcept { return static_cast<int64_t>(vertex_map_.size()); }
-
-  /// Get total number of edges in the graph  
-  /// @deprecated Use GetEdgeCount() instead - returns standard size_t type
-  [[deprecated("Use GetEdgeCount() instead - returns standard size_t")]]
-  int64_t GetTotalEdgeNumber() const { return static_cast<int64_t>(GetAllEdges().size()); }
-
   /* Utility functions */
   /// This function removes all edges and vertices in the graph
   void ClearAll();

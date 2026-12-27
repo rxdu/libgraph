@@ -189,8 +189,8 @@ TEST_F(MemoryManagementTest, CopyConstructorCreatesDeepCopy) {
     EXPECT_GT(MemoryTrackingState::construction_count, construction_before_copy);
     
     // Verify both graphs have same structure
-    EXPECT_EQ(graph2.GetTotalVertexNumber(), graph1.GetTotalVertexNumber());
-    EXPECT_EQ(graph2.GetTotalEdgeNumber(), graph1.GetTotalEdgeNumber());
+    EXPECT_EQ(graph2.GetVertexCount(), graph1.GetVertexCount());
+    EXPECT_EQ(graph2.GetEdgeCount(), graph1.GetEdgeCount());
     
     // Modify graph2 shouldn't affect graph1
     graph2.RemoveVertex(MemoryTrackingState(0));
@@ -198,7 +198,7 @@ TEST_F(MemoryManagementTest, CopyConstructorCreatesDeepCopy) {
   }
   
   // graph2 destroyed, original graph1 should still be valid
-  EXPECT_EQ(graph1.GetTotalVertexNumber(), 3);
+  EXPECT_EQ(graph1.GetVertexCount(), 3u);
 }
 
 TEST_F(MemoryManagementTest, AssignmentOperatorHandlesMemoryCorrectly) {
@@ -241,10 +241,10 @@ TEST_F(MemoryManagementTest, MoveConstructorTransfersOwnership) {
   EXPECT_EQ(MemoryTrackingState::construction_count, construction_before_move);
   
   // graph2 should have the vertices
-  EXPECT_EQ(graph2.GetTotalVertexNumber(), 5);
+  EXPECT_EQ(graph2.GetVertexCount(), 5u);
   
   // graph1 should be empty after move
-  EXPECT_EQ(graph1.GetTotalVertexNumber(), 0);
+  EXPECT_EQ(graph1.GetVertexCount(), 0u);
 }
 
 // ===== EXCEPTION SAFETY TESTS =====
@@ -294,7 +294,7 @@ TEST_F(MemoryManagementTest, ExceptionDuringVertexAdditionDoesNotLeak) {
   ThrowingState::throw_after_count = 0;
   
   // Graph should still be valid with original vertices
-  EXPECT_EQ(graph.GetTotalVertexNumber(), 2);
+  EXPECT_EQ(graph.GetVertexCount(), 2u);
   EXPECT_NE(graph.FindVertex(ThrowingState(1)), graph.vertex_end());
   EXPECT_NE(graph.FindVertex(ThrowingState(2)), graph.vertex_end());
 }
@@ -320,14 +320,14 @@ TEST_F(MemoryManagementTest, LargeGraphMemoryManagement) {
       graph.AddEdge(MemoryTrackingState(src), MemoryTrackingState(dst), i * 0.1);
     }
     
-    EXPECT_EQ(graph.GetTotalVertexNumber(), VERTEX_COUNT);
+    EXPECT_EQ(graph.GetVertexCount(), static_cast<size_t>(VERTEX_COUNT));
     
     // Clear half the vertices
     for (int i = 0; i < VERTEX_COUNT / 2; ++i) {
       graph.RemoveVertex(MemoryTrackingState(i * 2));
     }
     
-    EXPECT_EQ(graph.GetTotalVertexNumber(), VERTEX_COUNT / 2);
+    EXPECT_EQ(graph.GetVertexCount(), static_cast<size_t>(VERTEX_COUNT / 2));
   }
   
   // TearDown will verify all memory was properly cleaned up
@@ -374,8 +374,8 @@ TEST_F(MemoryManagementTest, SelfLoopMemoryManagement) {
     graph.RemoveVertex(MemoryTrackingState(i));
   }
   
-  EXPECT_EQ(graph.GetTotalVertexNumber(), 0);
-  EXPECT_EQ(graph.GetTotalEdgeNumber(), 0);
+  EXPECT_EQ(graph.GetVertexCount(), 0u);
+  EXPECT_EQ(graph.GetEdgeCount(), 0u);
 }
 
 // ===== TREE MEMORY MANAGEMENT TESTS =====

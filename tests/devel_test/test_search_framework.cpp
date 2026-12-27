@@ -78,8 +78,8 @@ int main() {
     graph->AddEdge(Point2D(1.0, 0.0, 1), Point2D(1.0, 1.0, 4), 1.0);  // 1->4
     graph->AddEdge(Point2D(0.0, 1.0, 3), Point2D(1.0, 1.0, 4), 1.0);  // 3->4
     
-    std::cout << "Created test graph with " << graph->GetTotalVertexNumber() 
-              << " vertices and " << graph->GetTotalEdgeNumber() << " edges\n\n";
+    std::cout << "Created test graph with " << graph->GetVertexCount() 
+              << " vertices and " << graph->GetEdgeCount() << " edges\n\n";
     
     // Test Dijkstra
     std::cout << "1. Testing Dijkstra...\n";

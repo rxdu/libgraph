@@ -25,19 +25,19 @@ int main(int argc, char* argv[]) {
   graph.AddEdge(nodes[1], nodes[3], 1.5);
   graph.RemoveVertex(1);
 
-  std::cout << "-- vertices: " << graph.GetTotalVertexNumber()
-            << ", edges: " << graph.GetTotalEdgeNumber() << std::endl;
+  std::cout << "-- vertices: " << graph.GetVertexCount()
+            << ", edges: " << graph.GetEdgeCount() << std::endl;
 
   graph.AddEdge(nodes[1], nodes[2], 1.5);
   graph.AddEdge(nodes[1], nodes[3], 1.5);
 
-  std::cout << "-- vertices: " << graph.GetTotalVertexNumber()
-            << ", edges: " << graph.GetTotalEdgeNumber() << std::endl;
+  std::cout << "-- vertices: " << graph.GetVertexCount()
+            << ", edges: " << graph.GetEdgeCount() << std::endl;
 
   graph.RemoveVertex(2);
 
-  std::cout << "-- vertices: " << graph.GetTotalVertexNumber()
-            << ", edges: " << graph.GetTotalEdgeNumber() << std::endl;
+  std::cout << "-- vertices: " << graph.GetVertexCount()
+            << ", edges: " << graph.GetEdgeCount() << std::endl;
 
   std::cout << "end" << std::endl;
 

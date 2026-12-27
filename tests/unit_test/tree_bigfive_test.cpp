@@ -51,9 +51,9 @@ TEST_F(TreeBigFiveTest, DefaultConstructor) {
   tree.AddEdge(*(nodes[1]), *(nodes[2]), 1.0);
   tree.AddEdge(*(nodes[2]), *(nodes[5]), 2.0);
 
-  ASSERT_EQ(tree.GetTotalVertexNumber(), 6)
+  ASSERT_EQ(tree.GetVertexCount(), 6u)
       << "Failed to add vertices to original tree ";
-  ASSERT_EQ(tree.GetTotalEdgeNumber(), 5)
+  ASSERT_EQ(tree.GetEdgeCount(), 5u)
       << "Failed to add edges to original tree ";
 }
 
@@ -67,23 +67,23 @@ TEST_F(TreeBigFiveTest, CopyConstructor) {
   tree.AddEdge(*(nodes[1]), *(nodes[2]), 1.0);
   tree.AddEdge(*(nodes[2]), *(nodes[5]), 2.0);
 
-  ASSERT_EQ(tree.GetTotalVertexNumber(), 6)
+  ASSERT_EQ(tree.GetVertexCount(), 6u)
       << "Failed to add vertices to original tree ";
-  ASSERT_EQ(tree.GetTotalEdgeNumber(), 5)
+  ASSERT_EQ(tree.GetEdgeCount(), 5u)
       << "Failed to add edges to original tree ";
 
   Tree<TestState> copy_tree(tree);
 
-  ASSERT_EQ(copy_tree.GetTotalVertexNumber(), 6)
+  ASSERT_EQ(copy_tree.GetVertexCount(), 6u)
       << "Failed to add vertices to copied tree ";
-  ASSERT_EQ(copy_tree.GetTotalEdgeNumber(), 5)
+  ASSERT_EQ(copy_tree.GetEdgeCount(), 5u)
       << "Failed to add vertices to copied tree ";
 
   Tree<TestState> copy_tree2 = copy_tree;
 
-  ASSERT_EQ(copy_tree2.GetTotalVertexNumber(), 6)
+  ASSERT_EQ(copy_tree2.GetVertexCount(), 6u)
       << "Failed to add vertices to copied tree 2 ";
-  ASSERT_EQ(copy_tree2.GetTotalEdgeNumber(), 5)
+  ASSERT_EQ(copy_tree2.GetEdgeCount(), 5u)
       << "Failed to add vertices to copied tree 2 ";
 }
 
@@ -97,17 +97,17 @@ TEST_F(TreeBigFiveTest, AssignmentOperator) {
   tree.AddEdge(*(nodes[1]), *(nodes[2]), 1.0);
   tree.AddEdge(*(nodes[2]), *(nodes[5]), 2.0);
 
-  ASSERT_EQ(tree.GetTotalVertexNumber(), 6)
+  ASSERT_EQ(tree.GetVertexCount(), 6u)
       << "Failed to add vertices to original tree ";
-  ASSERT_EQ(tree.GetTotalEdgeNumber(), 5)
+  ASSERT_EQ(tree.GetEdgeCount(), 5u)
       << "Failed to add edges to original tree ";
 
   Tree<TestState> assign_tree;
   assign_tree = tree;
 
-  ASSERT_EQ(assign_tree.GetTotalVertexNumber(), 6)
+  ASSERT_EQ(assign_tree.GetVertexCount(), 6u)
       << "Failed to add vertices to assigned tree ";
-  ASSERT_EQ(assign_tree.GetTotalEdgeNumber(), 5)
+  ASSERT_EQ(assign_tree.GetEdgeCount(), 5u)
       << "Failed to add vertices to assigned tree ";
 }
 
@@ -127,9 +127,9 @@ TEST_F(TreeBigFiveTest, MoveConstructor) {
   // create a tree
   Tree<TestState> move_tree(CreateTree());
 
-  ASSERT_EQ(move_tree.GetTotalVertexNumber(), 6)
+  ASSERT_EQ(move_tree.GetVertexCount(), 6u)
       << "Failed to add vertices to moved tree ";
-  ASSERT_EQ(move_tree.GetTotalEdgeNumber(), 5)
+  ASSERT_EQ(move_tree.GetEdgeCount(), 5u)
       << "Failed to add vertices to moved tree ";
 }
 
@@ -138,9 +138,9 @@ TEST_F(TreeBigFiveTest, MoveAssignConstructor) {
   Tree<TestState> move_tree;
   move_tree = CreateTree();
 
-  ASSERT_EQ(move_tree.GetTotalVertexNumber(), 6)
+  ASSERT_EQ(move_tree.GetVertexCount(), 6u)
       << "Failed to add vertices to move assigned tree ";
-  ASSERT_EQ(move_tree.GetTotalEdgeNumber(), 5)
+  ASSERT_EQ(move_tree.GetEdgeCount(), 5u)
       << "Failed to add vertices to move assigned tree ";
 }
 

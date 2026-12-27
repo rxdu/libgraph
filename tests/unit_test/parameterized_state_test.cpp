@@ -200,14 +200,14 @@ TYPED_TEST(ParameterizedStateTest, BasicGraphConstruction) {
   GraphType graph;
   
   // Test basic vertex addition
-  EXPECT_EQ(graph.GetTotalVertexNumber(), 0);
-  EXPECT_EQ(graph.GetTotalEdgeNumber(), 0);
+  EXPECT_EQ(graph.GetVertexCount(), 0u);
+  EXPECT_EQ(graph.GetEdgeCount(), 0u);
   
   // Add vertices through edge addition
   this->CreateLinearGraph(graph);
   
-  EXPECT_EQ(graph.GetTotalVertexNumber(), 5) << "Linear graph should have 5 vertices";
-  EXPECT_EQ(graph.GetTotalEdgeNumber(), 4) << "Linear graph should have 4 edges";
+  EXPECT_EQ(graph.GetVertexCount(), 5u) << "Linear graph should have 5 vertices";
+  EXPECT_EQ(graph.GetEdgeCount(), 4u) << "Linear graph should have 4 edges";
 }
 
 TYPED_TEST(ParameterizedStateTest, VertexOperations) {
@@ -221,7 +221,7 @@ TYPED_TEST(ParameterizedStateTest, VertexOperations) {
       << "Failed to add vertex " << i << " for " << TestFixture::Traits::GetTypeName();
   }
   
-  EXPECT_EQ(graph.GetTotalVertexNumber(), 5);
+  EXPECT_EQ(graph.GetVertexCount(), 5u);
   
   // Find vertices
   for (int i = 0; i < 5; ++i) {
@@ -234,7 +234,7 @@ TYPED_TEST(ParameterizedStateTest, VertexOperations) {
   
   // Remove vertices
   graph.RemoveVertex(this->states[2]);
-  EXPECT_EQ(graph.GetTotalVertexNumber(), 4);
+  EXPECT_EQ(graph.GetVertexCount(), 4u);
   
   auto removed_vertex = graph.FindVertex(this->states[2]);
   EXPECT_EQ(removed_vertex, graph.vertex_end()) 
@@ -250,8 +250,8 @@ TYPED_TEST(ParameterizedStateTest, EdgeOperations) {
   graph.AddEdge(this->states[1], this->states[2], 2.5);
   graph.AddEdge(this->states[0], this->states[2], 3.5);
   
-  EXPECT_EQ(graph.GetTotalVertexNumber(), 3);
-  EXPECT_EQ(graph.GetTotalEdgeNumber(), 3);
+  EXPECT_EQ(graph.GetVertexCount(), 3u);
+  EXPECT_EQ(graph.GetEdgeCount(), 3u);
   
   // Check edge costs
   auto vertex0 = graph.FindVertex(this->states[0]);
@@ -269,7 +269,7 @@ TYPED_TEST(ParameterizedStateTest, EdgeOperations) {
   // Remove edge
   bool removed = graph.RemoveEdge(this->states[0], this->states[1]);
   EXPECT_TRUE(removed) << "Edge removal should succeed for " << TestFixture::Traits::GetTypeName();
-  EXPECT_EQ(graph.GetTotalEdgeNumber(), 2);
+  EXPECT_EQ(graph.GetEdgeCount(), 2u);
   
   // Verify edge is removed
   edge_to_1 = vertex0->FindEdge(this->states[1]);
@@ -316,9 +316,9 @@ TYPED_TEST(ParameterizedStateTest, CopyConstructor) {
   // Copy construct
   GraphType copied_graph(original_graph);
   
-  EXPECT_EQ(copied_graph.GetTotalVertexNumber(), original_graph.GetTotalVertexNumber())
+  EXPECT_EQ(copied_graph.GetVertexCount(), original_graph.GetVertexCount())
     << "Copy constructor failed for vertex count - " << TestFixture::Traits::GetTypeName();
-  EXPECT_EQ(copied_graph.GetTotalEdgeNumber(), original_graph.GetTotalEdgeNumber())
+  EXPECT_EQ(copied_graph.GetEdgeCount(), original_graph.GetEdgeCount())
     << "Copy constructor failed for edge count - " << TestFixture::Traits::GetTypeName();
   
   // Verify vertices are findable in copy
@@ -337,14 +337,14 @@ TYPED_TEST(ParameterizedStateTest, AssignmentOperator) {
   
   // Create different graph in target
   target_graph.AddEdge(this->states[5], this->states[6], 10.0);
-  EXPECT_EQ(target_graph.GetTotalVertexNumber(), 2);
+  EXPECT_EQ(target_graph.GetVertexCount(), 2u);
   
   // Assign
   target_graph = source_graph;
   
-  EXPECT_EQ(target_graph.GetTotalVertexNumber(), source_graph.GetTotalVertexNumber())
+  EXPECT_EQ(target_graph.GetVertexCount(), source_graph.GetVertexCount())
     << "Assignment operator failed for vertex count - " << TestFixture::Traits::GetTypeName();
-  EXPECT_EQ(target_graph.GetTotalEdgeNumber(), source_graph.GetTotalEdgeNumber())
+  EXPECT_EQ(target_graph.GetEdgeCount(), source_graph.GetEdgeCount())
     << "Assignment operator failed for edge count - " << TestFixture::Traits::GetTypeName();
 }
 
@@ -353,19 +353,19 @@ TYPED_TEST(ParameterizedStateTest, MoveConstructor) {
   GraphType original_graph;
   
   this->CreateComplexGraph(original_graph);
-  auto original_vertex_count = original_graph.GetTotalVertexNumber();
-  auto original_edge_count = original_graph.GetTotalEdgeNumber();
+  auto original_vertex_count = original_graph.GetVertexCount();
+  auto original_edge_count = original_graph.GetEdgeCount();
   
   // Move construct
   GraphType moved_graph(std::move(original_graph));
   
-  EXPECT_EQ(moved_graph.GetTotalVertexNumber(), original_vertex_count)
+  EXPECT_EQ(moved_graph.GetVertexCount(), original_vertex_count)
     << "Move constructor failed for vertex count - " << TestFixture::Traits::GetTypeName();
-  EXPECT_EQ(moved_graph.GetTotalEdgeNumber(), original_edge_count)
+  EXPECT_EQ(moved_graph.GetEdgeCount(), original_edge_count)
     << "Move constructor failed for edge count - " << TestFixture::Traits::GetTypeName();
   
   // Original should be empty after move
-  EXPECT_EQ(original_graph.GetTotalVertexNumber(), 0)
+  EXPECT_EQ(original_graph.GetVertexCount(), 0u)
     << "Original graph should be empty after move - " << TestFixture::Traits::GetTypeName();
 }
 
@@ -447,8 +447,8 @@ TYPED_TEST(ParameterizedStateTest, TreeBasicOperations) {
   
   this->CreateTree(tree);
   
-  EXPECT_EQ(tree.GetTotalVertexNumber(), 5) << "Tree should have 5 vertices - " << TestFixture::Traits::GetTypeName();
-  EXPECT_EQ(tree.GetTotalEdgeNumber(), 4) << "Tree should have 4 edges - " << TestFixture::Traits::GetTypeName();
+  EXPECT_EQ(tree.GetVertexCount(), 5u) << "Tree should have 5 vertices - " << TestFixture::Traits::GetTypeName();
+  EXPECT_EQ(tree.GetEdgeCount(), 4u) << "Tree should have 4 edges - " << TestFixture::Traits::GetTypeName();
   
   // Test tree structure
   auto root = tree.FindVertex(this->states[0]);
@@ -471,7 +471,7 @@ TYPED_TEST(ParameterizedStateTest, TreeSubtreeRemoval) {
   // Remove subtree rooted at state[1] (should remove states 1, 3, 4)
   tree.RemoveSubtree(this->states[1]);
   
-  EXPECT_EQ(tree.GetTotalVertexNumber(), 2) 
+  EXPECT_EQ(tree.GetVertexCount(), 2u) 
     << "After subtree removal should have 2 vertices - " << TestFixture::Traits::GetTypeName();
   
   // Verify removed vertices are not findable
@@ -509,9 +509,9 @@ TYPED_TEST(ParameterizedStateTest, LargeGraphOperations) {
     graph.AddEdge(large_states[i], large_states[i + 10], 2.0);
   }
   
-  EXPECT_EQ(graph.GetTotalVertexNumber(), LARGE_SIZE) 
+  EXPECT_EQ(graph.GetVertexCount(), static_cast<size_t>(LARGE_SIZE)) 
     << "Large graph vertex count incorrect - " << TestFixture::Traits::GetTypeName();
-  EXPECT_GT(graph.GetTotalEdgeNumber(), LARGE_SIZE - 1) 
+  EXPECT_GT(graph.GetEdgeCount(), static_cast<size_t>(LARGE_SIZE - 1)) 
     << "Large graph edge count incorrect - " << TestFixture::Traits::GetTypeName();
   
   // Test search on large graph

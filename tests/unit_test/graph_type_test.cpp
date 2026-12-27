@@ -75,9 +75,9 @@ TEST_F(GraphTypeTest, ValueType) {
   graph.AddEdge(*(nodes[8]), *(nodes[5]), 2.5);
   graph.AddEdge(*(nodes[8]), *(nodes[7]), 2.5);
 
-  ASSERT_EQ(graph.GetTotalVertexNumber(), 9)
+  ASSERT_EQ(graph.GetVertexCount(), 9u)
       << "Failed to add vertices to value-type graph ";
-  ASSERT_EQ(graph.GetTotalEdgeNumber(), 20)
+  ASSERT_EQ(graph.GetEdgeCount(), 20u)
       << "Failed to add vertices to value-type graph ";
 }
 
@@ -105,9 +105,9 @@ TEST_F(GraphTypeTest, PointerType) {
   graph.AddEdge((nodes[8]), (nodes[5]), 10.5);
   graph.AddEdge((nodes[8]), (nodes[7]), 11.0);
 
-  ASSERT_EQ(graph.GetTotalVertexNumber(), 9)
+  ASSERT_EQ(graph.GetVertexCount(), 9u)
       << "Failed to add vertices to pointer-type graph ";
-  ASSERT_EQ(graph.GetTotalEdgeNumber(), 20)
+  ASSERT_EQ(graph.GetEdgeCount(), 20u)
       << "Failed to add vertices to pointer-type graph ";
 }
 
@@ -135,9 +135,9 @@ TEST_F(GraphTypeTest, SharedPointerType) {
   graph.AddEdge((shared_nodes[8]), (shared_nodes[5]), 10.5);
   graph.AddEdge((shared_nodes[8]), (shared_nodes[7]), 11.0);
 
-  ASSERT_EQ(graph.GetTotalVertexNumber(), 9)
+  ASSERT_EQ(graph.GetVertexCount(), 9u)
       << "Failed to add vertices to pointer-type graph ";
-  ASSERT_EQ(graph.GetTotalEdgeNumber(), 20)
+  ASSERT_EQ(graph.GetEdgeCount(), 20u)
       << "Failed to add vertices to pointer-type graph ";
 }
 

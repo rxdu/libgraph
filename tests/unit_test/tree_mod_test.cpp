@@ -41,7 +41,7 @@ TEST_F(TreeModificationTest, RootVertexMod) {
   // create a tree
   Tree<TestState *> tree;
 
-  ASSERT_EQ(tree.GetTotalVertexNumber(), 0) << "Tree should have no vertex now";
+  ASSERT_EQ(tree.GetVertexCount(), 0u) << "Tree should have no vertex now";
   ASSERT_EQ(tree.GetRootVertex(), tree.vertex_end())
       << "Root vertex should not exist";
 
@@ -70,12 +70,12 @@ TEST_F(TreeModificationTest, VertexMod) {
   // create a tree
   Tree<TestState *> tree;
 
-  ASSERT_EQ(tree.GetTotalVertexNumber(), 0) << "Tree should have no vertex now";
+  ASSERT_EQ(tree.GetVertexCount(), 0u) << "Tree should have no vertex now";
 
   tree.AddRoot(nodes[0]);
   tree.AddRoot(nodes[1]);
 
-  ASSERT_EQ(tree.GetTotalVertexNumber(), 1)
+  ASSERT_EQ(tree.GetVertexCount(), 1u)
       << "Failed to add vertices to pointer-type tree ";
 
   tree.AddEdge(nodes[0], nodes[1], 1.5);
@@ -88,7 +88,7 @@ TEST_F(TreeModificationTest, VertexMod) {
 
   tree.RemoveVertex(1);
 
-  ASSERT_EQ(tree.GetTotalVertexNumber(), 1)
+  ASSERT_EQ(tree.GetVertexCount(), 1u)
       << "Failed to remove vertex by associated state ID from pointer-type "
          "tree ";
   ASSERT_TRUE(tree.FindVertex(1) == tree.vertex_end())
@@ -99,7 +99,7 @@ TEST_F(TreeModificationTest, VertexMod) {
 
   tree.RemoveVertex(nodes[0]);
 
-  ASSERT_EQ(tree.GetTotalVertexNumber(), 0)
+  ASSERT_EQ(tree.GetVertexCount(), 0u)
       << "Failed to remove vertex by associated state from pointer-type tree ";
   ASSERT_TRUE(tree.FindVertex(0) == tree.vertex_end())
       << "Failed to remove vertex by associated state from pointer-type tree ";
@@ -109,11 +109,11 @@ TEST_F(TreeModificationTest, VertexMod) {
   tree.AddEdge(nodes[1], nodes[3], 1.5);
   tree.AddEdge(nodes[2], nodes[4], 1.5);
 
-  ASSERT_EQ(tree.GetTotalVertexNumber(), 5)
+  ASSERT_EQ(tree.GetVertexCount(), 5u)
       << "Failed to add vertices to pointer-type tree ";
 
   tree.RemoveVertex(nodes[1]);
-  ASSERT_EQ(tree.GetTotalVertexNumber(), 4)
+  ASSERT_EQ(tree.GetVertexCount(), 4u)
       << "Failed to remove vertex and vertex by associated state ID from "
          "pointer-type tree ";
   ASSERT_TRUE(tree.FindVertex(1) == tree.vertex_end())
@@ -122,19 +122,19 @@ TEST_F(TreeModificationTest, VertexMod) {
   ASSERT_TRUE(tree.FindVertex(3) != tree.vertex_end())
       << "Failed to remove vertex by associated state ID from pointer-type "
          "tree ";
-  ASSERT_EQ(tree.GetTotalEdgeNumber(), 2)
+  ASSERT_EQ(tree.GetEdgeCount(), 2u)
       << "Failed to remove a vertex from pointer-type tree";
 }
 
 TEST_F(TreeModificationTest, EdgeMod) {
   Tree<TestState *> tree;
 
-  ASSERT_EQ(tree.GetTotalEdgeNumber(), 0) << "Tree should have no edge now";
+  ASSERT_EQ(tree.GetEdgeCount(), 0u) << "Tree should have no edge now";
 
   tree.AddEdge(nodes[0], nodes[1], 1.2);
   tree.AddEdge(nodes[1], nodes[2], 1.5);
 
-  ASSERT_EQ(tree.GetTotalEdgeNumber(), 2)
+  ASSERT_EQ(tree.GetEdgeCount(), 2u)
       << "Failed to add edges to pointer-type tree";
   std::vector<Tree<TestState *>::edge_iterator> edges;
   for (auto it = tree.FindVertex(0)->edge_begin();
@@ -158,29 +158,29 @@ TEST_F(TreeModificationTest, EdgeMod) {
 
   ASSERT_EQ(tree.FindVertex(nodes[1])->edges_to.size(), 0)
       << "Failed to remove edge frome vertex";
-  ASSERT_EQ(tree.GetTotalEdgeNumber(), 1)
+  ASSERT_EQ(tree.GetEdgeCount(), 1u)
       << "Failed to remove a edge from pointer-type tree";
 
   tree.AddEdge(nodes[1], nodes[2], 1.2);
   tree.AddEdge(nodes[2], nodes[3], 1.5);
-  ASSERT_EQ(tree.GetTotalEdgeNumber(), 3)
+  ASSERT_EQ(tree.GetEdgeCount(), 3u)
       << "Failed to remove a edge from pointer-type tree";
 
   tree.RemoveEdge(nodes[1], nodes[2]);
-  ASSERT_EQ(tree.GetTotalEdgeNumber(), 2)
+  ASSERT_EQ(tree.GetEdgeCount(), 2u)
       << "Failed to remove a edge from pointer-type tree";
 
   tree.AddEdge(nodes[1], nodes[2], 1.2);
-  ASSERT_EQ(tree.GetTotalEdgeNumber(), 3)
+  ASSERT_EQ(tree.GetEdgeCount(), 3u)
       << "Failed to add a edge from pointer-type tree";
 
   tree.AddEdge(nodes[0], nodes[4], 1.2);
   tree.AddEdge(nodes[4], nodes[5], 1.2);
-  ASSERT_EQ(tree.GetTotalEdgeNumber(), 5)
+  ASSERT_EQ(tree.GetEdgeCount(), 5u)
       << "Failed to remove subtree from pointer-type tree";
 
   tree.RemoveSubtree(nodes[4]);
-  ASSERT_EQ(tree.GetTotalEdgeNumber(), 3)
+  ASSERT_EQ(tree.GetEdgeCount(), 3u)
       << "Failed to remove subtree from pointer-type tree";
 
   edges.clear();
@@ -194,11 +194,11 @@ TEST_F(TreeModificationTest, EdgeMod) {
 
   tree.AddUndirectedEdge(nodes[3], nodes[4], 1.8);
   tree.AddUndirectedEdge(nodes[4], nodes[5], 2.0);
-  ASSERT_EQ(tree.GetTotalEdgeNumber(), 5)
+  ASSERT_EQ(tree.GetEdgeCount(), 5u)
       << "Failed to add a unedge from pointer-type tree";
 
   tree.RemoveUndirectedEdge(nodes[4], nodes[5]);
-  ASSERT_EQ(tree.GetTotalEdgeNumber(), 4)
+  ASSERT_EQ(tree.GetEdgeCount(), 4u)
       << "Failed to remove a unedge from pointer-type tree";
 }
 
@@ -206,7 +206,7 @@ TEST_F(TreeModificationTest, SubtreeMod) {
   // create a tree
   Tree<TestState *> tree;
 
-  ASSERT_EQ(tree.GetTotalVertexNumber(), 0) << "Tree should have no vertex now";
+  ASSERT_EQ(tree.GetVertexCount(), 0u) << "Tree should have no vertex now";
 
   tree.AddEdge(nodes[0], nodes[1], 1.5);
   tree.AddEdge(nodes[0], nodes[2], 1.5);
@@ -221,9 +221,9 @@ TEST_F(TreeModificationTest, SubtreeMod) {
   ASSERT_FLOAT_EQ(tree.FindVertex(7)->FindEdge(8)->cost, 2.5)
       << "Failed to add vertices to pointer-type tree ";
 
-  ASSERT_EQ(tree.GetTotalVertexNumber(), 9)
+  ASSERT_EQ(tree.GetVertexCount(), 9u)
       << "Failed to add vertices to pointer-type tree ";
-  ASSERT_EQ(tree.GetTotalEdgeNumber(), 8)
+  ASSERT_EQ(tree.GetEdgeCount(), 8u)
       << "Failed to add vertices to pointer-type tree ";
 
   ASSERT_EQ(tree.GetVertexDepth(0), 0)
@@ -252,7 +252,7 @@ TEST_F(TreeModificationTest, SubtreeRemove1) {
   // create a tree
   Tree<TestState *> tree;
 
-  ASSERT_EQ(tree.GetTotalVertexNumber(), 0) << "Tree should have no vertex now";
+  ASSERT_EQ(tree.GetVertexCount(), 0u) << "Tree should have no vertex now";
 
   tree.AddEdge(nodes[0], nodes[1], 1.5);
   tree.AddEdge(nodes[0], nodes[2], 1.5);
@@ -265,10 +265,10 @@ TEST_F(TreeModificationTest, SubtreeRemove1) {
 
   tree.RemoveSubtree(0);
 
-  ASSERT_EQ(tree.GetTotalVertexNumber(), 0)
+  ASSERT_EQ(tree.GetVertexCount(), 0u)
       << "Failed to remove vertex and subtree by associated state ID from "
          "pointer-type tree ";
-  ASSERT_EQ(tree.GetTotalEdgeNumber(), 0)
+  ASSERT_EQ(tree.GetEdgeCount(), 0u)
       << "Failed to add vertices to pointer-type tree ";
 }
 
@@ -276,7 +276,7 @@ TEST_F(TreeModificationTest, SubtreeRemove2) {
   // create a tree
   Tree<TestState *> tree;
 
-  ASSERT_EQ(tree.GetTotalVertexNumber(), 0) << "Tree should have no vertex now";
+  ASSERT_EQ(tree.GetVertexCount(), 0u) << "Tree should have no vertex now";
 
   tree.AddEdge(nodes[0], nodes[1], 1.5);
   tree.AddEdge(nodes[0], nodes[2], 1.5);
@@ -289,32 +289,32 @@ TEST_F(TreeModificationTest, SubtreeRemove2) {
 
   tree.RemoveSubtree(1);
 
-  ASSERT_EQ(tree.GetTotalVertexNumber(), 3)
+  ASSERT_EQ(tree.GetVertexCount(), 3u)
       << "Failed to remove vertex and subtree by associated state ID from "
          "pointer-type tree ";
-  ASSERT_EQ(tree.GetTotalEdgeNumber(), 2)
+  ASSERT_EQ(tree.GetEdgeCount(), 2u)
       << "Failed to add vertices to pointer-type tree ";
 }
 
 TEST_F(TreeModificationTest, ClearVertexEdge) {
   Tree<TestState *> tree;
 
-  ASSERT_EQ(tree.GetTotalVertexNumber(), 0)
+  ASSERT_EQ(tree.GetVertexCount(), 0u)
       << "Tree should have no vertex at beginning";
-  ASSERT_EQ(tree.GetTotalEdgeNumber(), 0)
+  ASSERT_EQ(tree.GetEdgeCount(), 0u)
       << "Tree should have no edge at beginning";
 
   tree.AddEdge(nodes[0], nodes[1], 1.2);
   tree.AddEdge(nodes[1], nodes[2], 1.5);
 
-  ASSERT_TRUE(tree.GetTotalVertexNumber() == 3 &&
-              tree.GetTotalEdgeNumber() == 2)
+  ASSERT_TRUE(tree.GetVertexCount() == 3 &&
+              tree.GetEdgeCount() == 2)
       << "Tree should have some vertices and edges now";
 
   tree.ClearAll();
 
-  ASSERT_TRUE(tree.GetTotalVertexNumber() == 0 &&
-              tree.GetTotalEdgeNumber() == 0)
+  ASSERT_TRUE(tree.GetVertexCount() == 0 &&
+              tree.GetEdgeCount() == 0)
       << "Tree should be empty now";
 }
 

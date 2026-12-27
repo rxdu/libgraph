@@ -37,7 +37,7 @@ Not decided: whether 4.0.0 adds a search that writes its path into storage the c
 |---|---|---|---|
 | 1 | `BfsStrategy`, `DfsStrategy`, `MakeBfsStrategy`, `MakeDfsStrategy` | ADR 0007, ADR 0013 | removed |
 | 2 | The field-like members of `SearchVertexInfo`: `is_checked`, `is_in_openlist`, `parent_id`, `g_cost`, `h_cost`, `f_cost` | `TODO.md` | open |
-| 3 | `Graph::GetTotalVertexNumber()` and `Graph::GetTotalEdgeNumber()`, marked deprecated in `include/graph/graph.hpp` | none yet | open |
+| 3 | `Graph::GetTotalVertexNumber()` and `Graph::GetTotalEdgeNumber()`, marked deprecated in `include/graph/graph.hpp` | none yet | removed |
 | 4 | The `use_legacy` flag of `SearchContext::SetParent` and `SearchContext::GetParent` | none yet | open |
 | 5 | The compatibility typedefs at the end of `include/graph/search/bfs.hpp` and `dfs.hpp` | none yet | open |
 | 6 | The `shared_ptr` overloads of `Dijkstra`, `AStar`, `BFS` and `DFS` | none yet | open |
@@ -62,6 +62,7 @@ CI runs the Clang build; no Clang is installed on the development machine.
 Tests and planted bugs removed with the API they covered:
 
 - With the strategies (item 1): `StrategyCostTest.BfsStrategyKeepsTheFirstParentAtTheLargestCost`, `StrategyCostTest.BfsStrategyReportsThePathCostOfANonArithmeticCost`, `StrategyCostTest.DfsStrategyReportsThePathCostOfANonArithmeticCost` and `StrategyCostTest.BfsStrategyAndDfsStrategyNeedNoConstructorFromANumber`; the checks of `SearchAlgorithm` with `BfsStrategy` and `DfsStrategy` in `search_reference_test.cpp` and `header_warnings_test.cpp`; planted bugs `f3`, `f4` and `x1` to `x7`.
+- With the count functions (item 3): the two assertions of `GraphModificationTest.StandardizedCountingMethods` that compared a count function with its deprecated form. Every other call in the tests now calls `GetVertexCount()` or `GetEdgeCount()` and checks what it checked.
 - Rewritten, not removed: `DFSComprehensiveTest.ConcurrentSearchesWithSharedStrategy` is now `ConcurrentSearchesWithOneContextPerThread` on `DFS::Search`. `DFSComprehensiveTest.ContextAttributeResetBetweenSearches` is now `ContextCounterIsClearedByReset`, which calls `SearchContext::IncrementContextCounter` itself. `TotalCostTest.ASearchThatReportsACostNeedsNoConstructorFromANumber` keeps the check of a cost type with no constructor from a number, on `DijkstraStrategy`.
 
 Found and not acted on:

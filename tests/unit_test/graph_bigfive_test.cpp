@@ -52,9 +52,9 @@ TEST_F(GraphBigFiveTest, DefaultConstructor) {
   graph.AddEdge(*(nodes[1]), *(nodes[2]), 1.0);
   graph.AddEdge(*(nodes[2]), *(nodes[5]), 2.0);
 
-  ASSERT_EQ(graph.GetTotalVertexNumber(), 6)
+  ASSERT_EQ(graph.GetVertexCount(), 6u)
       << "Failed to add vertices to original graph ";
-  ASSERT_EQ(graph.GetTotalEdgeNumber(), 6)
+  ASSERT_EQ(graph.GetEdgeCount(), 6u)
       << "Failed to add edges to original graph ";
 }
 
@@ -69,23 +69,23 @@ TEST_F(GraphBigFiveTest, CopyConstructor) {
   graph.AddEdge(*(nodes[1]), *(nodes[2]), 1.0);
   graph.AddEdge(*(nodes[2]), *(nodes[5]), 2.0);
 
-  ASSERT_EQ(graph.GetTotalVertexNumber(), 6)
+  ASSERT_EQ(graph.GetVertexCount(), 6u)
       << "Failed to add vertices to original graph ";
-  ASSERT_EQ(graph.GetTotalEdgeNumber(), 6)
+  ASSERT_EQ(graph.GetEdgeCount(), 6u)
       << "Failed to add edges to original graph ";
 
   Graph<TestState> copy_graph(graph);
 
-  ASSERT_EQ(copy_graph.GetTotalVertexNumber(), 6)
+  ASSERT_EQ(copy_graph.GetVertexCount(), 6u)
       << "Failed to add vertices to copied graph ";
-  ASSERT_EQ(copy_graph.GetTotalEdgeNumber(), 6)
+  ASSERT_EQ(copy_graph.GetEdgeCount(), 6u)
       << "Failed to add vertices to copied graph ";
 
   Graph<TestState> copy_graph2 = copy_graph;
 
-  ASSERT_EQ(copy_graph2.GetTotalVertexNumber(), 6)
+  ASSERT_EQ(copy_graph2.GetVertexCount(), 6u)
       << "Failed to add vertices to copied graph 2 ";
-  ASSERT_EQ(copy_graph2.GetTotalEdgeNumber(), 6)
+  ASSERT_EQ(copy_graph2.GetEdgeCount(), 6u)
       << "Failed to add vertices to copied graph 2 ";
 }
 
@@ -100,17 +100,17 @@ TEST_F(GraphBigFiveTest, AssignmentOperator) {
   graph.AddEdge(*(nodes[1]), *(nodes[2]), 1.0);
   graph.AddEdge(*(nodes[2]), *(nodes[5]), 2.0);
 
-  ASSERT_EQ(graph.GetTotalVertexNumber(), 6)
+  ASSERT_EQ(graph.GetVertexCount(), 6u)
       << "Failed to add vertices to original graph ";
-  ASSERT_EQ(graph.GetTotalEdgeNumber(), 6)
+  ASSERT_EQ(graph.GetEdgeCount(), 6u)
       << "Failed to add edges to original graph ";
 
   Graph<TestState> assign_graph;
   assign_graph = graph;
 
-  ASSERT_EQ(assign_graph.GetTotalVertexNumber(), 6)
+  ASSERT_EQ(assign_graph.GetVertexCount(), 6u)
       << "Failed to add vertices to assigned graph ";
-  ASSERT_EQ(assign_graph.GetTotalEdgeNumber(), 6)
+  ASSERT_EQ(assign_graph.GetEdgeCount(), 6u)
       << "Failed to add vertices to assigned graph ";
 }
 
@@ -131,9 +131,9 @@ TEST_F(GraphBigFiveTest, MoveConstructor) {
   // create a graph
   Graph<TestState> move_graph(CreateGraph());
 
-  ASSERT_EQ(move_graph.GetTotalVertexNumber(), 6)
+  ASSERT_EQ(move_graph.GetVertexCount(), 6u)
       << "Failed to add vertices to moved graph ";
-  ASSERT_EQ(move_graph.GetTotalEdgeNumber(), 6)
+  ASSERT_EQ(move_graph.GetEdgeCount(), 6u)
       << "Failed to add vertices to moved graph ";
 }
 
@@ -142,9 +142,9 @@ TEST_F(GraphBigFiveTest, MoveAssignConstructor) {
   Graph<TestState> move_graph;
   move_graph = CreateGraph();
 
-  ASSERT_EQ(move_graph.GetTotalVertexNumber(), 6)
+  ASSERT_EQ(move_graph.GetVertexCount(), 6u)
       << "Failed to add vertices to move assigned graph ";
-  ASSERT_EQ(move_graph.GetTotalEdgeNumber(), 6)
+  ASSERT_EQ(move_graph.GetEdgeCount(), 6u)
       << "Failed to add vertices to move assigned graph ";
 }
 

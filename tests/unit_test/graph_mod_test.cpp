@@ -42,13 +42,13 @@ TEST_F(GraphModificationTest, VertexMod) {
   // create a graph
   Graph<TestState *> graph;
 
-  ASSERT_EQ(graph.GetTotalVertexNumber(), 0)
+  ASSERT_EQ(graph.GetVertexCount(), 0u)
       << "Graph should have no vertex now";
 
   graph.AddVertex(nodes[0]);
   graph.AddVertex(nodes[1]);
 
-  ASSERT_EQ(graph.GetTotalVertexNumber(), 2)
+  ASSERT_EQ(graph.GetVertexCount(), 2u)
       << "Failed to add vertices to pointer-type graph ";
 
   ASSERT_EQ(graph.FindVertex(0)->vertex_id, 0)
@@ -63,7 +63,7 @@ TEST_F(GraphModificationTest, VertexMod) {
 
   graph.RemoveVertex(0);
 
-  ASSERT_EQ(graph.GetTotalVertexNumber(), 1)
+  ASSERT_EQ(graph.GetVertexCount(), 1u)
       << "Failed to remove vertex by associated state ID from pointer-type "
          "graph ";
   ASSERT_TRUE(graph.FindVertex(0) == graph.vertex_end())
@@ -74,7 +74,7 @@ TEST_F(GraphModificationTest, VertexMod) {
 
   graph.RemoveVertex(nodes[1]);
 
-  ASSERT_EQ(graph.GetTotalVertexNumber(), 0)
+  ASSERT_EQ(graph.GetVertexCount(), 0u)
       << "Failed to remove vertex by associated state from pointer-type graph ";
   ASSERT_TRUE(graph.FindVertex(1) == graph.vertex_end())
       << "Failed to remove vertex by associated state from pointer-type graph ";
@@ -83,7 +83,7 @@ TEST_F(GraphModificationTest, VertexMod) {
 TEST_F(GraphModificationTest, EdgeMod) {
   Graph<TestState *> graph;
 
-  ASSERT_EQ(graph.GetTotalEdgeNumber(), 0) << "Graph should have no edge now";
+  ASSERT_EQ(graph.GetEdgeCount(), 0u) << "Graph should have no edge now";
 
   graph.AddEdge(nodes[0], nodes[1], 1.2);
   graph.AddEdge(nodes[1], nodes[2], 1.5);
@@ -96,7 +96,7 @@ TEST_F(GraphModificationTest, EdgeMod) {
     }
   }
 
-  ASSERT_EQ(graph.GetTotalEdgeNumber(), 2)
+  ASSERT_EQ(graph.GetEdgeCount(), 2u)
       << "Failed to add directed edges to pointer-type graph";
   std::vector<Graph<TestState *>::edge_iterator> edges;
   for (auto it = graph.FindVertex(0)->edge_begin();
@@ -123,15 +123,15 @@ TEST_F(GraphModificationTest, EdgeMod) {
   ASSERT_EQ(graph.FindVertex(nodes[2])->vertices_from.size(), 0)
       << "Failed to maintain list of vertices_from";
 
-  ASSERT_EQ(graph.GetTotalEdgeNumber(), 1)
+  ASSERT_EQ(graph.GetEdgeCount(), 1u)
       << "Failed to remove a directed edge from pointer-type graph";
 
   // remove non-existing edge
   graph.RemoveEdge(nodes[1], nodes[3]);
-  ASSERT_EQ(graph.GetTotalEdgeNumber(), 1);
+  ASSERT_EQ(graph.GetEdgeCount(), 1u);
 
   graph.RemoveUndirectedEdge(nodes[1], nodes[3]);
-  ASSERT_EQ(graph.GetTotalEdgeNumber(), 1);
+  ASSERT_EQ(graph.GetEdgeCount(), 1u);
 
   edges.clear();
   for (auto it = graph.FindVertex(0)->edge_begin();
@@ -144,59 +144,59 @@ TEST_F(GraphModificationTest, EdgeMod) {
 
   graph.AddUndirectedEdge(nodes[3], nodes[4], 1.8);
   graph.AddUndirectedEdge(nodes[4], nodes[5], 2.0);
-  ASSERT_EQ(graph.GetTotalEdgeNumber(), 5)
+  ASSERT_EQ(graph.GetEdgeCount(), 5u)
       << "Failed to add a undirected edge from pointer-type graph";
 
   graph.RemoveUndirectedEdge(nodes[4], nodes[5]);
-  ASSERT_EQ(graph.GetTotalEdgeNumber(), 3)
+  ASSERT_EQ(graph.GetEdgeCount(), 3u)
       << "Failed to remove a undirected edge from pointer-type graph";
 }
 
 TEST_F(GraphModificationTest, RemoveVertexWithEdge) {
   Graph<TestState *> graph;
 
-  ASSERT_EQ(graph.GetTotalEdgeNumber(), 0) << "Graph should have no edge now";
+  ASSERT_EQ(graph.GetEdgeCount(), 0u) << "Graph should have no edge now";
 
   graph.AddEdge(nodes[0], nodes[1], 1.2);
   graph.AddEdge(nodes[1], nodes[2], 1.5);
 
   graph.RemoveVertex(2);
-  ASSERT_EQ(graph.GetTotalVertexNumber(), 2);
-  ASSERT_EQ(graph.GetTotalEdgeNumber(), 1);
+  ASSERT_EQ(graph.GetVertexCount(), 2u);
+  ASSERT_EQ(graph.GetEdgeCount(), 1u);
 
   graph.AddEdge(nodes[1], nodes[2], 1.5);
   graph.AddEdge(nodes[1], nodes[3], 1.5);
   graph.RemoveVertex(1);
-  ASSERT_EQ(graph.GetTotalVertexNumber(), 3);
-  ASSERT_EQ(graph.GetTotalEdgeNumber(), 0);
+  ASSERT_EQ(graph.GetVertexCount(), 3u);
+  ASSERT_EQ(graph.GetEdgeCount(), 0u);
 
   graph.AddEdge(nodes[0], nodes[1], 1.2);
   graph.AddEdge(nodes[1], nodes[2], 1.5);
   graph.AddEdge(nodes[1], nodes[3], 1.5);
   graph.RemoveVertex(2);
-  //   ASSERT_EQ(graph.GetTotalVertexNumber(), 3);
-  //   ASSERT_EQ(graph.GetTotalEdgeNumber(), 2);
+  //   ASSERT_EQ(graph.GetVertexCount(), 3u);
+  //   ASSERT_EQ(graph.GetEdgeCount(), 2u);
 }
 
 TEST_F(GraphModificationTest, ClearVertexEdge) {
   Graph<TestState *> graph;
 
-  ASSERT_EQ(graph.GetTotalVertexNumber(), 0)
+  ASSERT_EQ(graph.GetVertexCount(), 0u)
       << "Graph should have no vertex at beginning";
-  ASSERT_EQ(graph.GetTotalEdgeNumber(), 0)
+  ASSERT_EQ(graph.GetEdgeCount(), 0u)
       << "Graph should have no edge at beginning";
 
   graph.AddEdge(nodes[0], nodes[1], 1.2);
   graph.AddEdge(nodes[1], nodes[2], 1.5);
 
-  ASSERT_TRUE(graph.GetTotalVertexNumber() == 3 &&
-              graph.GetTotalEdgeNumber() == 2)
+  ASSERT_TRUE(graph.GetVertexCount() == 3 &&
+              graph.GetEdgeCount() == 2)
       << "Graph should have some vertices and edges now";
 
   graph.ClearAll();
 
-  ASSERT_TRUE(graph.GetTotalVertexNumber() == 0 &&
-              graph.GetTotalEdgeNumber() == 0)
+  ASSERT_TRUE(graph.GetVertexCount() == 0 &&
+              graph.GetEdgeCount() == 0)
       << "Graph should be empty now";
 }
 
@@ -448,9 +448,6 @@ TEST_F(GraphModificationTest, StandardizedCountingMethods) {
   ASSERT_EQ(vertex_count, 3) << "Should have 3 vertices";
   ASSERT_EQ(edge_count, 2) << "Should have 2 edges";
   
-  // Verify consistency with legacy methods
-  ASSERT_EQ(graph.GetVertexCount(), static_cast<size_t>(graph.GetTotalVertexNumber())) 
-      << "New method should match legacy method";
   ASSERT_EQ(graph.GetEdgeCountStd(), graph.GetEdgeCount()) 
       << "Std method should match existing GetEdgeCount";
   

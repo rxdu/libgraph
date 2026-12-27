@@ -235,8 +235,6 @@ std::vector<edge_iterator> GetAllEdges() const;
 ### Graph Statistics
 
 ```cpp
-int64_t GetTotalVertexNumber() const noexcept;
-int64_t GetTotalEdgeNumber() const;
 size_t GetVertexCount() const noexcept;
 size_t GetEdgeCount() const noexcept;
 bool empty() const noexcept;
