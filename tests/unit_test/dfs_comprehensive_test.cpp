@@ -220,8 +220,9 @@ TEST_F(DFSComprehensiveTest, ComplexBranchingStructure) {
   EXPECT_GE(path.size(), 4); // Minimum path length from 1 to 8
 }
 
-// Test DFS strategy with custom comparator
-TEST_F(DFSComprehensiveTest, CustomTransitionComparator) {
+// DFS on a graph whose costs are integers. DFS reads no cost and takes no
+// comparator, so the cost type changes nothing.
+TEST_F(DFSComprehensiveTest, IntegerCostType) {
   SearchContext<DFSTestState, int, DefaultIndexer<DFSTestState>> context;
   Graph<DFSTestState, int> int_graph;
   
