@@ -7,10 +7,9 @@
  * Copyright (c) 2025 Ruixiang Du (rdu)
  */
 
-#ifndef SEARCH_STRATEGY_HPP
-#define SEARCH_STRATEGY_HPP
+#ifndef XMOTION_GRAPH_SEARCH_SEARCH_STRATEGY_HPP
+#define XMOTION_GRAPH_SEARCH_SEARCH_STRATEGY_HPP
 
-#include <limits>
 #include "graph/graph.hpp"
 #include "graph/search/search_context.hpp"
 
@@ -135,4 +134,4 @@ protected:
 
 } // namespace xmotion
 
-#endif /* SEARCH_STRATEGY_HPP */
+#endif  // XMOTION_GRAPH_SEARCH_SEARCH_STRATEGY_HPP

@@ -7,8 +7,8 @@
  * Copyright (c) 2018 Ruixiang Du (rdu)
  */
 
-#ifndef GRAPH_IMPL_HPP
-#define GRAPH_IMPL_HPP
+#ifndef XMOTION_GRAPH_IMPL_GRAPH_IMPL_HPP
+#define XMOTION_GRAPH_IMPL_GRAPH_IMPL_HPP
 
 #include <type_traits>
 #include <memory>
@@ -503,4 +503,4 @@ bool Graph<State, Transition, StateIndexer>::RemoveVertexWithResult(int64_t vert
 
 }  // namespace xmotion
 
-#endif /* GRAPH_IMPL_HPP */
+#endif  // XMOTION_GRAPH_IMPL_GRAPH_IMPL_HPP

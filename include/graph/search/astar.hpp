@@ -16,11 +16,10 @@
  *   context, which keeps its memory between searches
  */
 
-#ifndef ASTAR_HPP
-#define ASTAR_HPP
+#ifndef XMOTION_GRAPH_SEARCH_ASTAR_HPP
+#define XMOTION_GRAPH_SEARCH_ASTAR_HPP
 
 #include <functional>
-#include <limits>
 #include "graph/search/search_algorithm.hpp"
 #include "graph/search/search_strategy.hpp"
 #include "graph/impl/debug_checks.hpp"
@@ -285,4 +284,4 @@ public:
 
 } // namespace xmotion
 
-#endif /* ASTAR_HPP */
+#endif  // XMOTION_GRAPH_SEARCH_ASTAR_HPP

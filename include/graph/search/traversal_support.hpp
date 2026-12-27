@@ -10,8 +10,8 @@
  * Copyright (c) 2026 Ruixiang Du (rdu)
  */
 
-#ifndef TRAVERSAL_SUPPORT_HPP
-#define TRAVERSAL_SUPPORT_HPP
+#ifndef XMOTION_GRAPH_SEARCH_TRAVERSAL_SUPPORT_HPP
+#define XMOTION_GRAPH_SEARCH_TRAVERSAL_SUPPORT_HPP
 
 #include <chrono>
 #include <cstddef>
@@ -104,4 +104,4 @@ struct IsAnyOf {
 } // namespace traversal
 } // namespace xmotion
 
-#endif /* TRAVERSAL_SUPPORT_HPP */
+#endif  // XMOTION_GRAPH_SEARCH_TRAVERSAL_SUPPORT_HPP

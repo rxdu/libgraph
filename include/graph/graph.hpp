@@ -23,14 +23,12 @@
  *
  */
 
-#ifndef GRAPH_HPP
-#define GRAPH_HPP
+#ifndef XMOTION_GRAPH_GRAPH_HPP
+#define XMOTION_GRAPH_GRAPH_HPP
 
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
-#include <limits>
-#include <list>
 #include <memory>
 #include <string>
 #include <type_traits>
@@ -417,7 +415,10 @@ public:
    */
   Transition GetEdgeWeight(State from, State to) const;
   
-  /** Get the total number of edges more efficiently (without creating vector)
+  /** Get the total number of directed edges
+   *
+   *  Counts them: the time is O(V), one step for each vertex. An undirected
+   *  edge is two directed edges.
    *  @return Total number of edges in the graph
    */
   size_t GetEdgeCount() const noexcept;
@@ -738,4 +739,4 @@ using Graph_t = Graph<State, Transition, StateIndexer>;
 // Note: STL iterator_traits work automatically with the iterator typedefs
 // defined in the iterator classes above. No explicit specialization needed.
 
-#endif /* GRAPH_HPP */
+#endif  // XMOTION_GRAPH_GRAPH_HPP

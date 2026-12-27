@@ -9,8 +9,8 @@
  * Copyright (c) 2018-2021 Ruixiang Du (rdu)
  */
 
-#ifndef GRAPH_TREE_HPP
-#define GRAPH_TREE_HPP
+#ifndef XMOTION_GRAPH_TREE_HPP
+#define XMOTION_GRAPH_TREE_HPP
 
 #include <vector>
 #include <tuple>
@@ -277,4 +277,4 @@ using Tree_t = Tree<State, Transition, StateIndexer>;
 
 #include "graph/impl/tree_impl.hpp"
 
-#endif /* GRAPH_TREE_HPP */
+#endif  // XMOTION_GRAPH_TREE_HPP

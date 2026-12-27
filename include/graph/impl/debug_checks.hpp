@@ -14,8 +14,8 @@
  * - Inadmissible heuristics (optional, can be checked separately)
  */
 
-#ifndef DEBUG_CHECKS_HPP
-#define DEBUG_CHECKS_HPP
+#ifndef XMOTION_GRAPH_IMPL_DEBUG_CHECKS_HPP
+#define XMOTION_GRAPH_IMPL_DEBUG_CHECKS_HPP
 
 #include <cassert>
 #include <cmath>
@@ -58,14 +58,6 @@ template <typename T>
 inline typename std::enable_if<std::is_signed<T>::value && std::is_arithmetic<T>::value, bool>::type
 IsNonNegative(T value) noexcept {
     return value >= T{0};
-}
-
-template <typename T>
-inline typename std::enable_if<!std::is_arithmetic<T>::value, bool>::type
-IsNonNegative(T value) noexcept {
-    // For custom cost types, assume non-negative if they have a default constructor
-    // that represents zero and support comparison
-    return !(value < T{});
 }
 
 /**
@@ -178,4 +170,4 @@ AssertCostNotOverflowed(CostType /*cost*/, const char* /*context*/ = nullptr) no
 }  // namespace debug
 }  // namespace xmotion
 
-#endif /* DEBUG_CHECKS_HPP */
+#endif  // XMOTION_GRAPH_IMPL_DEBUG_CHECKS_HPP

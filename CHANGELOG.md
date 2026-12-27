@@ -43,6 +43,7 @@ Release 4.0.0 removes the interfaces that 3.x deprecated or labelled as legacy. 
 - **`Graph::RemoveUndirectedEdge(a, a)` returns `true` when it removes the edge from `a` to itself.** It removed the edge and returned `false`.
 - **A multi-goal search whose start is a goal leaves the start checked.** It left the start marked as in the open list.
 - **The docs no longer say that `Reserve()` keeps a search from allocating**, and four performance figures that no measurement supports are withdrawn from `docs/design/thread-safety.md`, `docs/guides/performance.md` and `README.md`.
+- **Every include guard starts with `XMOTION_GRAPH_`.** A guard such as `GRAPH_HPP` or `BFS_HPP` could be another library's, and the second header would then be left out without a message.
 - **`Tree::RemoveSubtree()` changes nothing if it runs out of memory.** It removed the edge above the subtree before it listed the subtree.
 - **`SearchContext::GetGCost<T>(vertex_id)` returns `CostTraits<T>::infinity()` for a vertex the context holds nothing for.** It returned `std::numeric_limits<T>::max()`, which for a cost type that is not arithmetic is a default-made value, so a vertex no search had reached read as one reached at no cost.
 

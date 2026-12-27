@@ -7,8 +7,8 @@
  * Copyright (c) 2015-2021 Ruixiang Du (rdu)
  */
 
-#ifndef GRAPH_EDGE_HPP
-#define GRAPH_EDGE_HPP
+#ifndef XMOTION_GRAPH_EDGE_HPP
+#define XMOTION_GRAPH_EDGE_HPP
 
 #include <unordered_map>
 
@@ -47,10 +47,6 @@ struct Edge {
 
   /// Print edge information, assuming member "cost" is printable
   void PrintEdge() const;
-  
-  // Friend declaration for Graph to access private members if needed
-  friend class Graph<State, Transition, StateIndexer>;
-  friend struct Vertex<State, Transition, StateIndexer>;
 };
 
 }  // namespace xmotion
@@ -58,4 +54,4 @@ struct Edge {
 // Include implementation after all declarations
 #include "graph/impl/edge_impl.hpp"
 
-#endif /* GRAPH_EDGE_HPP */
+#endif  // XMOTION_GRAPH_EDGE_HPP

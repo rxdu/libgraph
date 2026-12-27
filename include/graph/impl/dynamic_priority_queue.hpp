@@ -22,8 +22,8 @@
  * Copyright (c) 2018 Ruixiang Du (rdu)
  */
 
-#ifndef DYNAMIC_PRIORITY_QUEUE_HPP
-#define DYNAMIC_PRIORITY_QUEUE_HPP
+#ifndef XMOTION_GRAPH_IMPL_DYNAMIC_PRIORITY_QUEUE_HPP
+#define XMOTION_GRAPH_IMPL_DYNAMIC_PRIORITY_QUEUE_HPP
 
 #include <cstddef>
 #include <cstdint>
@@ -392,4 +392,4 @@ class DynamicPriorityQueue {
 };
 }  // namespace xmotion
 
-#endif /* DYNAMIC_PRIORITY_QUEUE_HPP */
+#endif  // XMOTION_GRAPH_IMPL_DYNAMIC_PRIORITY_QUEUE_HPP

@@ -7,8 +7,8 @@
  * Copyright (c) 2015-2025 Ruixiang Du (rdu)
  */
 
-#ifndef GRAPH_ATTRIBUTES_HPP
-#define GRAPH_ATTRIBUTES_HPP
+#ifndef XMOTION_GRAPH_ATTRIBUTES_HPP
+#define XMOTION_GRAPH_ATTRIBUTES_HPP
 
 #include <memory>
 #include <stdexcept>
@@ -206,4 +206,4 @@ public:
 
 } // namespace xmotion
 
-#endif // GRAPH_ATTRIBUTES_HPP
+#endif  // XMOTION_GRAPH_ATTRIBUTES_HPP

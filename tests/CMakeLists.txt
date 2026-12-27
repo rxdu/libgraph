@@ -64,8 +64,8 @@ add_executable(utests
 target_link_libraries(utests PRIVATE gtest gmock gtest_main graph)
 
 # A warning in a library header fails the build of these two files, which
-# between them call each public entry point. The other test files call
-# deprecated functions on purpose and are not held to it.
+# between them call each public entry point. The other test files are
+# built without these options.
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     set_source_files_properties(unit_test/header_warnings_test.cpp
         unit_test/graph_reference_overload_test.cpp

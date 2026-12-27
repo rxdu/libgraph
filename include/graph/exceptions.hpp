@@ -7,8 +7,8 @@
  * Copyright (c) 2025 Ruixiang Du (rdu)
  */
 
-#ifndef GRAPH_EXCEPTIONS_HPP
-#define GRAPH_EXCEPTIONS_HPP
+#ifndef XMOTION_GRAPH_EXCEPTIONS_HPP
+#define XMOTION_GRAPH_EXCEPTIONS_HPP
 
 #include <cstddef>
 #include <cstdint>
@@ -189,4 +189,4 @@ public:
 
 } // namespace xmotion
 
-#endif /* GRAPH_EXCEPTIONS_HPP */
+#endif  // XMOTION_GRAPH_EXCEPTIONS_HPP

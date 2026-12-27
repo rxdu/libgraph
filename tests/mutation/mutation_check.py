@@ -285,24 +285,20 @@ MUTANTS = [
     dict(id="y1", what="SearchWithResult reports no cost",
          file="search/search_algorithm.hpp",
          old="start, goal, strategy)) {\n"
-             "            result.path = ReconstructPath(graph, context, "
-             "start->vertex_id,\n"
+             "            result.path = ReconstructPath(graph, context,\n"
              "                                          goal->vertex_id, "
              "result.total_cost);",
          new="start, goal, strategy)) {\n"
-             "            result.path = ReconstructPath(graph, context, "
-             "start->vertex_id,\n"
+             "            result.path = ReconstructPath(graph, context,\n"
              "                                          goal->vertex_id);"),
     dict(id="y2", what="SearchWithLimits reports no cost",
          file="search/search_algorithm.hpp",
          old="result.limit_reached)) {\n"
-             "            result.path = ReconstructPath(graph, context, "
-             "start->vertex_id,\n"
+             "            result.path = ReconstructPath(graph, context,\n"
              "                                          goal->vertex_id, "
              "result.total_cost);",
          new="result.limit_reached)) {\n"
-             "            result.path = ReconstructPath(graph, context, "
-             "start->vertex_id,\n"
+             "            result.path = ReconstructPath(graph, context,\n"
              "                                          goal->vertex_id);"),
     dict(id="y3", what="SearchMultiGoal reports no cost",
          file="search/search_algorithm.hpp",

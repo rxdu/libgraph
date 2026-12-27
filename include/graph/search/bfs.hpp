@@ -15,8 +15,8 @@
  *   context, which keeps its memory between searches
  */
 
-#ifndef BFS_HPP
-#define BFS_HPP
+#ifndef XMOTION_GRAPH_SEARCH_BFS_HPP
+#define XMOTION_GRAPH_SEARCH_BFS_HPP
 
 #include <cstddef>
 #include <cstdint>
@@ -453,4 +453,4 @@ public:
 
 } // namespace xmotion
 
-#endif /* BFS_HPP */
+#endif  // XMOTION_GRAPH_SEARCH_BFS_HPP

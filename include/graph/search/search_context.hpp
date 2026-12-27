@@ -37,8 +37,8 @@
  * docs/adr/0012 has what a search on such a context still allocates.
  */
 
-#ifndef SEARCH_CONTEXT_HPP
-#define SEARCH_CONTEXT_HPP
+#ifndef XMOTION_GRAPH_SEARCH_SEARCH_CONTEXT_HPP
+#define XMOTION_GRAPH_SEARCH_SEARCH_CONTEXT_HPP
 
 #include <unordered_map>
 #include <limits>
@@ -1285,4 +1285,4 @@ private:
 
 } // namespace xmotion
 
-#endif /* SEARCH_CONTEXT_HPP */
+#endif  // XMOTION_GRAPH_SEARCH_SEARCH_CONTEXT_HPP

@@ -7,8 +7,8 @@
  * Copyright (c) 2018 Ruixiang Du (rdu)
  */
 
-#ifndef TREE_IMPL_HPP
-#define TREE_IMPL_HPP
+#ifndef XMOTION_GRAPH_IMPL_TREE_IMPL_HPP
+#define XMOTION_GRAPH_IMPL_TREE_IMPL_HPP
 
 #include <cstdint>
 #include <string>
@@ -333,4 +333,4 @@ bool Tree<State, Transition, StateIndexer>::IsConnected() const {
 }
 }  // namespace xmotion
 
-#endif /* TREE_IMPL_HPP */
+#endif  // XMOTION_GRAPH_IMPL_TREE_IMPL_HPP

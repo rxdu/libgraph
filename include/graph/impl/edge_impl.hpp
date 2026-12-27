@@ -7,8 +7,8 @@
  * Copyright (c) 2018 Ruixiang Du (rdu)
  */
 
-#ifndef EDGE_IMPL_HPP
-#define EDGE_IMPL_HPP
+#ifndef XMOTION_GRAPH_IMPL_EDGE_IMPL_HPP
+#define XMOTION_GRAPH_IMPL_EDGE_IMPL_HPP
 
 #include <iostream>
 
@@ -29,4 +29,4 @@ void Edge<State, Transition, StateIndexer>::PrintEdge() const {
 
 }  // namespace xmotion
 
-#endif /* EDGE_IMPL_HPP */
+#endif  // XMOTION_GRAPH_IMPL_EDGE_IMPL_HPP

@@ -13,12 +13,10 @@
  * - See search_context.hpp for detailed thread safety model
  */
 
-#ifndef SEARCH_ALGORITHM_HPP
-#define SEARCH_ALGORITHM_HPP
+#ifndef XMOTION_GRAPH_SEARCH_SEARCH_ALGORITHM_HPP
+#define XMOTION_GRAPH_SEARCH_SEARCH_ALGORITHM_HPP
 
 #include <vector>
-#include <functional>
-#include <stdexcept>
 #include <unordered_set>
 
 #include "graph/graph.hpp"
@@ -75,12 +73,12 @@ public:
             return Path<State>();
         }
 
-        // Allow goal to be vertex_end() for complete traversals like DFS::TraverseAll
-
+        // A goal of vertex_end() is a vertex no search reaches: the search
+        // expands what it can and returns no path.
         if (!PerformSearch(graph, context, start, goal, strategy)) {
             return Path<State>();
         }
-        return ReconstructPath(graph, context, start->vertex_id, goal->vertex_id);
+        return ReconstructPath(graph, context, goal->vertex_id);
     }
 
     /**
@@ -112,7 +110,7 @@ public:
         }
 
         if (PerformSearch(graph, context, start, goal, strategy)) {
-            result.path = ReconstructPath(graph, context, start->vertex_id,
+            result.path = ReconstructPath(graph, context,
                                           goal->vertex_id, result.total_cost);
         }
         result.nodes_expanded = context.GetNodesExpanded();
@@ -158,7 +156,7 @@ public:
 
         if (PerformSearchWithLimits(graph, context, start, goal, strategy, limits,
                                     result.limit_reached)) {
-            result.path = ReconstructPath(graph, context, start->vertex_id,
+            result.path = ReconstructPath(graph, context,
                                           goal->vertex_id, result.total_cost);
         }
         result.nodes_expanded = context.GetNodesExpanded();
@@ -213,7 +211,7 @@ public:
         if (reached != graph->vertex_end()) {
             result.found = true;
             result.goal_vertex_id = reached->vertex_id;
-            result.path = ReconstructPath(graph, context, start->vertex_id,
+            result.path = ReconstructPath(graph, context,
                                           reached->vertex_id, result.total_cost);
 
             // Find the index in the original goals vector
@@ -556,7 +554,6 @@ private:
     static Path<State> ReconstructPath(
         const GraphType* graph,
         const SearchContextType& context,
-        int64_t /*start_id*/,
         int64_t goal_id) {
         
         try {
@@ -581,7 +578,6 @@ private:
     static Path<State> ReconstructPath(
         const GraphType* graph,
         const SearchContextType& context,
-        int64_t /*start_id*/,
         int64_t goal_id,
         Transition& path_cost) {
 
@@ -597,4 +593,4 @@ private:
 
 } // namespace xmotion
 
-#endif /* SEARCH_ALGORITHM_HPP */
+#endif  // XMOTION_GRAPH_SEARCH_SEARCH_ALGORITHM_HPP

@@ -23,8 +23,8 @@
  *
  */
 
-#ifndef DEFAULT_INDEXER_HPP
-#define DEFAULT_INDEXER_HPP
+#ifndef XMOTION_GRAPH_IMPL_DEFAULT_INDEXER_HPP
+#define XMOTION_GRAPH_IMPL_DEFAULT_INDEXER_HPP
 
 #include <cstdint>
 #include <memory>
@@ -200,4 +200,4 @@ struct DefaultIndexer {
 };
 }  // namespace xmotion
 
-#endif /* DEFAULT_INDEXER_HPP */
+#endif  // XMOTION_GRAPH_IMPL_DEFAULT_INDEXER_HPP

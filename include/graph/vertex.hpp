@@ -7,13 +7,12 @@
  * Copyright (c) 2015-2021 Ruixiang Du (rdu)
  */
 
-#ifndef GRAPH_VERTEX_HPP
-#define GRAPH_VERTEX_HPP
+#ifndef XMOTION_GRAPH_VERTEX_HPP
+#define XMOTION_GRAPH_VERTEX_HPP
 
 #include "graph/edge.hpp"
 #include "graph/impl/default_indexer.hpp"
 #include <cstdint>
-#include <limits>
 #include <list>
 #include <type_traits>
 #include <unordered_map>
@@ -117,10 +116,6 @@ struct Vertex {
   /// Print vertex information
   void PrintVertex() const;
   ///@}
-
-  
-  // Friend declaration for Graph to access private members if needed
-  friend class Graph<State, Transition, StateIndexer>;
 };
 
 }  // namespace xmotion
@@ -128,4 +123,4 @@ struct Vertex {
 // Include implementation after all declarations
 #include "graph/impl/vertex_impl.hpp"
 
-#endif /* GRAPH_VERTEX_HPP */
+#endif  // XMOTION_GRAPH_VERTEX_HPP

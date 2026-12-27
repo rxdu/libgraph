@@ -16,10 +16,9 @@
  *   context, which keeps its memory between searches
  */
 
-#ifndef DIJKSTRA_HPP
-#define DIJKSTRA_HPP
+#ifndef XMOTION_GRAPH_SEARCH_DIJKSTRA_HPP
+#define XMOTION_GRAPH_SEARCH_DIJKSTRA_HPP
 
-#include <limits>
 #include "graph/search/search_algorithm.hpp"
 #include "graph/search/search_strategy.hpp"
 #include "graph/impl/debug_checks.hpp"
@@ -267,4 +266,4 @@ public:
 
 } // namespace xmotion
 
-#endif /* DIJKSTRA_HPP */
+#endif  // XMOTION_GRAPH_SEARCH_DIJKSTRA_HPP

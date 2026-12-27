@@ -7,8 +7,8 @@
  * Copyright (c) 2018 Ruixiang Du (rdu)
  */
 
-#ifndef VERTEX_IMPL_HPP
-#define VERTEX_IMPL_HPP
+#ifndef XMOTION_GRAPH_IMPL_VERTEX_IMPL_HPP
+#define XMOTION_GRAPH_IMPL_VERTEX_IMPL_HPP
 
 #include <iostream>
 
@@ -87,4 +87,4 @@ void Vertex<State, Transition, StateIndexer>::PrintVertex() const {
 
 }  // namespace xmotion
 
-#endif /* VERTEX_IMPL_HPP */
+#endif  // XMOTION_GRAPH_IMPL_VERTEX_IMPL_HPP
