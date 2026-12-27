@@ -625,9 +625,6 @@ public:
         VertexIdentifier start,
         const std::vector<VertexIdentifier>& goals);
 };
-
-// Alias
-using BreadthFirstSearch = BFS;
 ```
 
 [Results, Limits and Several Goals with BFS and DFS](search_algorithms.md#results-limits-and-several-goals-with-bfs-and-dfs) gives the rules of `SearchWithResult`, `SearchWithLimits` and `SearchMultiGoal`.
@@ -693,9 +690,6 @@ public:
         VertexIdentifier start,
         const std::vector<VertexIdentifier>& goals);
 };
-
-// Alias
-using DepthFirstSearch = DFS;
 ```
 
 [Results, Limits and Several Goals with BFS and DFS](search_algorithms.md#results-limits-and-several-goals-with-bfs-and-dfs) gives the rules of `SearchWithResult`, `SearchWithLimits` and `SearchMultiGoal`.

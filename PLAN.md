@@ -39,7 +39,7 @@ Not decided: whether 4.0.0 adds a search that writes its path into storage the c
 | 2 | The field-like members of `SearchVertexInfo`: `is_checked`, `is_in_openlist`, `parent_id`, `g_cost`, `h_cost`, `f_cost` | `TODO.md` | open |
 | 3 | `Graph::GetTotalVertexNumber()` and `Graph::GetTotalEdgeNumber()`, marked deprecated in `include/graph/graph.hpp` | none yet | removed |
 | 4 | The `use_legacy` flag of `SearchContext::SetParent` and `SearchContext::GetParent` | none yet | open |
-| 5 | The compatibility typedefs at the end of `include/graph/search/bfs.hpp` and `dfs.hpp` | none yet | open |
+| 5 | The compatibility typedefs at the end of `include/graph/search/bfs.hpp` and `dfs.hpp` | none yet | removed; no test used them |
 | 6 | The `shared_ptr` overloads of `Dijkstra`, `AStar`, `BFS` and `DFS` | none yet | open |
 | 7 | `Tree` deriving publicly from `Graph` | `TODO.md` | open |
 

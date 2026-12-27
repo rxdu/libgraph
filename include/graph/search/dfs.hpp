@@ -435,9 +435,6 @@ public:
     }
 };
 
-// Compatibility typedefs for existing code
-using DepthFirstSearch = DFS;
-
 } // namespace xmotion
 
 #endif /* DFS_HPP */

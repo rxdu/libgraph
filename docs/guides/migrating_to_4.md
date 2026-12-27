@@ -27,3 +27,7 @@ The class takes a vertex by state or by id where the strategy form took an itera
 | `graph.GetTotalEdgeNumber()` | `graph.GetEdgeCount()` |
 
 The replacements return `size_t` where the removed functions returned `int64_t`. A comparison with a signed number needs a cast or an unsigned literal.
+
+### `BreadthFirstSearch` and `DepthFirstSearch`
+
+The two aliases are removed. Write `BFS` and `DFS`.

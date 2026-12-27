@@ -12,6 +12,7 @@ Release 4.0.0 removes the interfaces that 3.x deprecated or labelled as legacy. 
 ### Removed
 - **`BfsStrategy`, `DfsStrategy`, `MakeBfsStrategy` and `MakeDfsStrategy`.** `BFS` and `DFS` offer the searches they ran ([ADR 0007](docs/adr/0007-the-unused-search-strategies-are-deprecated.md), [ADR 0013](docs/adr/0013-bfs-and-dfs-offer-the-result-limit-and-multi-goal-searches.md)). `bfs.hpp` and `dfs.hpp` no longer include `search_algorithm.hpp` and `search_strategy.hpp`.
 - **`Graph::GetTotalVertexNumber()` and `Graph::GetTotalEdgeNumber()`**, which 3.x marks `[[deprecated]]`. `GetVertexCount()` and `GetEdgeCount()` replace them and return `size_t`.
+- **The aliases `BreadthFirstSearch` and `DepthFirstSearch`.** The classes are `BFS` and `DFS`.
 
 ## [Unreleased]
 
