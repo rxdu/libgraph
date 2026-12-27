@@ -228,3 +228,7 @@ Checks of round 3, run on 2026-12-28 at the commit `35fefd9`; the commit after i
 | Mutation check, 6 jobs, 39 minutes | 143 of 144 planted bugs killed; the one survivor is `s2`, which the check lists as expected; none stale |
 
 Not run: the Clang build, which CI runs. CI on the commit `361cee6`, the end of round 2, passed every job, the Clang build included.
+
+### Round 4, in progress
+
+A fresh reviewer reads all 21 public headers and the diff `361cee6..f08747b` at the commit `f08747b`, in a snapshot worktree, and leaves its probes outside the repository. Its findings go in a table here, each checked against the code before it is acted on.
