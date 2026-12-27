@@ -789,8 +789,11 @@ public:
   SearchVertexInfo& GetSearchInfo(VertexId vertex_id) {
     Slot& slot = search_data_[vertex_id];
     if (!slot.listed) {
-      slot.listed = true;
+      // Listed first, flagged second: if the list cannot grow, the slot
+      // stays unflagged and the next call lists it. Flagged and not
+      // listed, Reset() would never reach it.
       touched_.push_back(&slot);
+      slot.listed = true;
     }
     return slot.info;
   }

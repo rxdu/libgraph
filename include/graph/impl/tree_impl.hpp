@@ -101,16 +101,14 @@ void Tree<State, Transition, StateIndexer>::RemoveSubtree(int64_t state_id) {
     }
   }
 
-  // Take the edge to the subtree out of its parent, then the vertices
+  // Take the edge to the subtree out of its parent, then the vertices.
+  // The list's own remove_if unlinks a node. std::remove_if would assign
+  // the edges that stay, and the assignment of a caller's cost may throw.
   const int64_t top_id = top->vertex_id;
   for (auto* parent_vertex : top->vertices_from) {
-    parent_vertex->edges_to.erase(
-        std::remove_if(parent_vertex->edges_to.begin(),
-                       parent_vertex->edges_to.end(),
-                       [top_id](const Edge& edge) {
-                         return edge.dst->vertex_id == top_id;
-                       }),
-        parent_vertex->edges_to.end());
+    parent_vertex->edges_to.remove_if([top_id](const Edge& edge) {
+      return edge.dst->vertex_id == top_id;
+    });
   }
   for (auto vertex_id : subtree_ids) {
     GraphType::vertex_map_.erase(vertex_id);

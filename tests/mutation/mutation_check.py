@@ -623,6 +623,23 @@ MUTANTS = [
              "            return start;\n"
              "        }\n"
              "        // Main search loop. A start that is itself a goal is the first\n"),
+    dict(id="k3", what="context: a slot is flagged as listed before it is "
+                       "listed, so a failed listing hides it from Reset()",
+         file="search/search_context.hpp",
+         old="      touched_.push_back(&slot);\n      slot.listed = true;",
+         new="      slot.listed = true;\n      touched_.push_back(&slot);"),
+    dict(id="t17", what="RemoveSubtree: the edges a parent keeps are assigned",
+         file="impl/tree_impl.hpp",
+         old="    parent_vertex->edges_to.remove_if([top_id](const Edge& edge) {\n"
+             "      return edge.dst->vertex_id == top_id;\n"
+             "    });",
+         new="    parent_vertex->edges_to.erase(\n"
+             "        std::remove_if(parent_vertex->edges_to.begin(),\n"
+             "                       parent_vertex->edges_to.end(),\n"
+             "                       [top_id](const Edge& edge) {\n"
+             "                         return edge.dst->vertex_id == top_id;\n"
+             "                       }),\n"
+             "        parent_vertex->edges_to.end());"),
     dict(id="g6", what="RemoveUndirectedEdge: an edge from a vertex to itself "
                        "is removed and reported as not removed",
          file="impl/graph_impl.hpp",

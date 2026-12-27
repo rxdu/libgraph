@@ -324,6 +324,33 @@ TEST(AllocationFailureTest, TheFormsThatReturnAFlagDoNotHideALackOfMemory) {
   });
 }
 
+// A search that runs out of memory leaves a context that the next search can
+// use: Reset() must reach every entry the failed search made. The context
+// reserves nothing, so that the list of its entries has to grow.
+TEST(AllocationFailureTest, AContextIsUsableAfterASearchRanOutOfMemory) {
+  // 0 -> 1 -> 2 at cost 1 each, and 0 -> 2 at cost 10
+  GridGraph graph;
+  graph.AddEdge(Cell{0}, Cell{1}, 1.0);
+  graph.AddEdge(Cell{1}, Cell{2}, 1.0);
+  graph.AddEdge(Cell{0}, Cell{2}, 10.0);
+
+  const auto shortest = [&graph](GridContext& context) {
+    const std::vector<Cell> path =
+        Dijkstra::Search(graph, context, Cell{0}, Cell{2});
+    return path.size() == 3u && path[1].id == 1;
+  };
+  const int failures = FailEachAllocationOf<GridContext>(
+      [] { return GridContext(0); },
+      [&graph](GridContext& context) {
+        Dijkstra::Search(graph, context, Cell{0}, Cell{2});
+      },
+      [&shortest](GridContext& context) {
+        // twice: the first search after the failure must not spoil the next
+        return shortest(context) && shortest(context);
+      });
+  EXPECT_GT(failures, 3);
+}
+
 using CellTree = Tree<Cell, double>;
 
 // 1 -> 2 -> {3, 4}, 1 -> 5

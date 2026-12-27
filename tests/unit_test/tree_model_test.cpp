@@ -22,6 +22,7 @@
 #include <random>
 #include <set>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <tuple>
 #include <type_traits>
@@ -808,6 +809,52 @@ TEST(TreeInvariantTest, DepthQueryEndsOnACycleMadeInTheEdgeLists) {
     EXPECT_EQ(tree.GetVertexDepth(1), -1);
     EXPECT_EQ(tree.GetVertexDepth(2), -1);
     EXPECT_EQ(tree.GetVertexDepth(99), -1);
+}
+
+// A cost whose assignment throws while `armed` is set. RemoveSubtree() says
+// it removes the subtree or leaves the tree unchanged, so it must not assign
+// the costs of the edges it keeps.
+struct FussyCost {
+    static bool armed;
+    double value = 0.0;
+    FussyCost() = default;
+    FussyCost(double v) : value(v) {}
+    FussyCost(const FussyCost&) = default;
+    FussyCost& operator=(const FussyCost& other) {
+        if (armed) throw std::runtime_error("assignment of a cost failed");
+        value = other.value;
+        return *this;
+    }
+};
+bool FussyCost::armed = false;
+
+TEST(TreeInvariantTest, RemoveSubtreeAssignsNoCostOfAnEdgeItKeeps) {
+    Tree<TreeNode, FussyCost> tree;
+    tree.AddEdge(TreeNode{1}, TreeNode{2}, FussyCost(12.0));
+    tree.AddEdge(TreeNode{1}, TreeNode{3}, FussyCost(13.0));
+    tree.AddEdge(TreeNode{1}, TreeNode{4}, FussyCost(14.0));
+    tree.AddEdge(TreeNode{1}, TreeNode{5}, FussyCost(15.0));
+    tree.AddEdge(TreeNode{3}, TreeNode{6}, FussyCost(36.0));
+
+    FussyCost::armed = true;
+    bool threw = false;
+    try {
+        tree.RemoveSubtree(3);
+    } catch (const std::runtime_error&) {
+        threw = true;
+    }
+    FussyCost::armed = false;
+
+    EXPECT_FALSE(threw);
+    EXPECT_EQ(tree.GetVertexCount(), 4u);
+    EXPECT_FALSE(tree.HasVertex(3));
+    EXPECT_FALSE(tree.HasVertex(6));
+    ASSERT_TRUE(tree.HasEdge(TreeNode{1}, TreeNode{4}));
+    EXPECT_DOUBLE_EQ(tree.GetEdgeWeight(TreeNode{1}, TreeNode{2}).value, 12.0);
+    EXPECT_DOUBLE_EQ(tree.GetEdgeWeight(TreeNode{1}, TreeNode{4}).value, 14.0);
+    EXPECT_DOUBLE_EQ(tree.GetEdgeWeight(TreeNode{1}, TreeNode{5}).value, 15.0);
+    EXPECT_NO_THROW(tree.ValidateStructure());
+    EXPECT_TRUE(tree.IsValidTree());
 }
 
 }  // namespace
