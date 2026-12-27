@@ -10,12 +10,6 @@ The examples are sketches, not programs. They use application types and helper f
 - [Robotics and Motion Planning](#robotics-and-motion-planning)
 - [GPS Navigation Systems](#gps-navigation-systems)
 - [Network Analysis](#network-analysis)
-- [Supply Chain Optimization](#supply-chain-optimization)
-- [Social Network Analysis](#social-network-analysis)
-- [Transportation Planning](#transportation-planning)
-- [Resource Allocation](#resource-allocation)
-- [Workflow Management](#workflow-management)
-- [Financial Networks](#financial-networks)
 
 ## Game Development
 
@@ -79,7 +73,7 @@ namespace xmotion {
 class NPCPathfinder {
 private:
     Graph<GamePosition, MovementCost> world_graph_;
-    SearchContext<GamePosition> context_;
+    SearchContext<GamePosition, MovementCost> context_;
     
 public:
     NPCPathfinder() {
@@ -296,7 +290,7 @@ public:
             return {estimated_time, estimated_time * 100.0, 0.0};  // No smoothness in heuristic
         };
         
-        SearchContext<RobotJointState> context;
+        SearchContext<RobotJointState, MotionCost> context;
         auto path = AStar::Search(configuration_space_, context, start, goal, heuristic);
         
         return SmoothPath(path);  // Post-process for smoother motion
@@ -549,7 +543,7 @@ public:
             return {min_time, 0.0, 0.0, 5.0};  // Optimistic estimate
         };
         
-        SearchContext<TransportationNode> context;
+        SearchContext<TransportationNode, TravelCost> context;
         return AStar::Search(transportation_network_, context, origin, destination, heuristic);
     }
     
@@ -615,7 +609,7 @@ public:
             return {free_flow_time, 0.0, 0.0};
         };
         
-        SearchContext<TimedGeoPoint> context;
+        SearchContext<TimedGeoPoint, TrafficAwareCost> context;
         auto timed_path = AStar::Search(time_expanded_graph, context, timed_start, timed_destination, heuristic);
         
         // Extract geographical path
@@ -740,7 +734,7 @@ public:
         Graph<NetworkNode, NetworkCost> constrained_graph = 
             ApplyQoSConstraints(network_topology_, qos);
         
-        SearchContext<NetworkNode> context;
+        SearchContext<NetworkNode, NetworkCost> context;
         return Dijkstra::Search(constrained_graph, context, source, destination);
     }
     
@@ -754,7 +748,7 @@ public:
         Graph<NetworkNode, NetworkCost> working_graph = network_topology_;
         
         for (size_t i = 0; i < num_paths; ++i) {
-            SearchContext<NetworkNode> context;
+            SearchContext<NetworkNode, NetworkCost> context;
             auto path = Dijkstra::Search(working_graph, context, source, destination);
             
             if (path.empty()) break;  // No more paths available
@@ -894,7 +888,7 @@ public:
     std::vector<SocialUser> FindConnectionPath(const SocialUser& from_user,
                                              const SocialUser& to_user) {
         
-        SearchContext<SocialUser> context;
+        SearchContext<SocialUser, SocialConnection> context;
         return BFS::Search(social_graph_, context, from_user, to_user);
     }
     

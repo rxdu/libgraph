@@ -135,17 +135,22 @@ TEST(AttributeMapTest, StoresANamedValueAConstValueAndATemporary) {
     EXPECT_THROW(attributes.GetAttribute<double>("named"), std::bad_cast);
 }
 
+// A function that returns a const value: its result is a const temporary of
+// class type. A const prvalue of a scalar type loses its const, so only a
+// class type tests this.
+const std::string ConstText() { return "made"; }
+
 // A const temporary is stored under its type without the const, so that it
 // reads back under the type a caller names.
 TEST(AttributeMapTest, AConstTemporaryReadsBackUnderItsPlainType) {
     AttributeMap attributes;
     const std::string fixed = "abc";
     attributes.SetAttribute("moved", std::move(fixed));
-    attributes.SetAttribute("made", static_cast<const int>(7));
+    attributes.SetAttribute("made", ConstText());
 
     EXPECT_EQ(attributes.GetAttribute<std::string>("moved"), "abc");
     EXPECT_EQ(attributes.GetAttributeOr<std::string>("moved", "none"), "abc");
-    EXPECT_EQ(attributes.GetAttribute<int>("made"), 7);
+    EXPECT_EQ(attributes.GetAttribute<std::string>("made"), "made");
     EXPECT_EQ(fixed, "abc") << "a const value cannot be moved from";
 }
 

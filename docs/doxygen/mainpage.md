@@ -171,7 +171,7 @@ Working examples in `sample/`:
 | `thread_safe_search_demo.cpp` | Concurrent searches |
 | `lexicographic_cost_demo.cpp` | Multi-criteria costs |
 | `tuple_cost_demo.cpp` | std::tuple as cost type |
-| `incremental_search_demo.cpp` | Dynamic graph updates |
+| `incremental_search_demo.cpp` | A graph grown one step at a time and searched after each step |
 | `graph_type_demo.cpp` | Different graph configurations |
 
 ## API Overview

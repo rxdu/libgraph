@@ -96,3 +96,8 @@ Operational lessons from work on this repository. A lesson that a rule, a check 
 - **Pattern:** The condition written for a cost comparator said `infinity()` is "not smaller than" any path cost. That allowed a path cost equal to `infinity()`, which a search does not find. No test sat at either side of the boundary.
 - **Correction:** When a comment or a doc states a domain, a test holds the last value inside it, and the wording is read for whether it includes or excludes the boundary value.
 - **Context:** Preconditions of the searches and containers; `SearchVariantsTest.APathOneBelowInfinityIsFound` is the test for this one.
+
+### A search is tested with a cost type narrower than `int`
+- **Pattern:** `AStarStrategy` passed `new_g_cost + h_cost` to `SetFCost`, which deduces its type from the argument. For `short` or `uint8_t` the sum is an `int`, so the f cost went to another store and A* returned paths that were not shortest. Every test used `double`, `int` or a class, for which the sum has the cost type.
+- **Correction:** The library's own calls give a cost setter a variable of the cost type, never an expression. The search tests run each weighted search with `short` and `uint16_t` against the reference, and with the one-byte types on a small graph.
+- **Context:** `include/graph/search/` and `tests/unit_test/search_variants_test.cpp`. Question Q11 of `docs/design/v4_api_review.md` is about removing the deduction itself.

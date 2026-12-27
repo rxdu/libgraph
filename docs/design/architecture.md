@@ -2,7 +2,7 @@
 
 This document describes how libgraph is built: its template parameters, its data structures, its search framework and the points where a caller extends it. It is for contributors and for users who need more than the [API reference](api.md).
 
-Every code block on this page compiles against the headers under `include/graph/`.
+Every complete program on this page compiles against the headers under `include/graph/`; `tests/docs/check_doc_snippets.py` builds each block that includes a library header. The shorter blocks quote declarations.
 
 ## Table of Contents
 

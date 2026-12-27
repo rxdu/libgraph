@@ -124,7 +124,9 @@ void DemoTupleCost() {
     network.AddVertex("Server");
     
     // Add connections: (priority_level, distance_km, latency_ms)
-    // Lower priority number = higher priority path
+    // Lower priority number = higher priority link. The costs of a path's
+    // links add up element by element, so a path is ranked first by the sum
+    // of its priority levels.
     
     // Premium path: A -> Server (high priority, long distance, low latency)
     network.AddEdge("Router_A", "Server", TupleCost(1, 100, 5));
@@ -142,10 +144,10 @@ void DemoTupleCost() {
     network.AddEdge("Router_B", "Router_D", TupleCost(2, 25, 8));
     
     std::cout << "Network paths:\n";
-    std::cout << "- Premium: A -> Server (priority=1, distance=100km, latency=5ms)\n";
-    std::cout << "- Standard: A -> B -> Server (priority=2, distance=70km, latency=22ms)\n";
-    std::cout << "- Enhanced: A -> B -> D -> Server (priority=2, distance=65km, latency=43ms)\n";
-    std::cout << "- Budget: A -> C -> D -> Server (priority=3, distance=45km, latency=60ms)\n\n";
+    std::cout << "- Premium: A -> Server (priority sum=1, distance=100km, latency=5ms)\n";
+    std::cout << "- Standard: A -> B -> Server (priority sum=4, distance=70km, latency=22ms)\n";
+    std::cout << "- Enhanced: A -> B -> D -> Server (priority sum=7, distance=65km, latency=43ms)\n";
+    std::cout << "- Budget: A -> C -> D -> Server (priority sum=9, distance=45km, latency=60ms)\n\n";
     
     // Demonstrate step-by-step path finding
     std::cout << "=== Path Analysis ===\n";
@@ -170,14 +172,15 @@ void DemoTupleCost() {
         }
         
         std::cout << "Why this path was chosen:\n";
-        std::cout << "1. Priority level is considered first (lower number = higher priority)\n";
-        std::cout << "2. Among same priority paths, distance is considered second\n";
-        std::cout << "3. Finally, latency is used as tie-breaker\n\n";
+        std::cout << "1. The costs of a path's links add up, element by element\n";
+        std::cout << "2. The sum of the priority levels is compared first (lower is better)\n";
+        std::cout << "3. Among paths with the same sum, the total distance decides\n";
+        std::cout << "4. Finally, the total latency is the tie-breaker\n\n";
         
         std::cout << "This demonstrates lexicographic ordering:\n";
-        std::cout << "- Premium path (priority=1) beats all others regardless of distance/latency\n";
-        std::cout << "- If no premium path existed, standard paths (priority=2) would compete\n";
-        std::cout << "- Budget paths (priority=3) only chosen if no better priority available\n";
+        std::cout << "- Premium path (priority sum=1) beats all others regardless of distance/latency\n";
+        std::cout << "- Without it, Standard (sum=4) would win over Enhanced (sum=7), which is shorter\n";
+        std::cout << "- Budget (sum=9) is chosen only if no path has a lower sum\n";
         
     } else {
         std::cout << "No path found. This might indicate an issue with cost initialization.\n";

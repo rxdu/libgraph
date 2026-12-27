@@ -927,17 +927,17 @@ auto astar_result = AStar::SearchMultiGoal(graph, context, start, goals, heurist
 
 ### Debug Assertions
 
-In debug builds (without `NDEBUG`), the library validates:
+In a build without `NDEBUG`, `Dijkstra` and `AStar` check each edge as they relax it, for an arithmetic cost type:
 
-- Edge costs are non-negative
-- Edge costs are finite (not NaN or Inf)
-- Heuristic values are non-negative and finite
-- G-costs don't overflow
+- The edge cost is finite and not negative.
+- The cost of the path so far is finite and not negative, and for an integer type it is below the largest value of the type.
+- For `AStar` with one goal, the heuristic value of the vertex the edge leads to is finite and not negative. The value of the start is not checked.
 
-These checks are compiled away in release builds for zero overhead.
+A check that fails stops the program with `assert`. The checks are compiled away when `NDEBUG` is defined, and a cost type that is not arithmetic is not checked at all.
+
+Adding an edge checks nothing: the calls below return, and a search that relaxes one of these edges in a build with assertions stops there.
 
 ```cpp
-// Example: These would trigger assertions in debug mode
 graph.AddEdge(a, b, -5.0);           // Negative cost
 graph.AddEdge(a, b, INFINITY);       // Infinite cost
 graph.AddEdge(a, b, NAN);            // NaN cost

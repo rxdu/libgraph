@@ -100,8 +100,11 @@ struct TravelCost {
 };
 
 Graph<Location, TravelCost> travel_map;
+SearchContext<Location, TravelCost> context;
 auto optimal_travel = Dijkstra::Search(travel_map, context, start, goal);
 ```
+
+A cost type of the caller's also needs a `CostTraits` specialization, which gives the cost of a vertex that no path has reached. [Advanced Features](../guides/advanced_features.md#multi-criteria-cost-types) shows one for a type like this.
 
 ### Performance Characteristics
 
@@ -286,38 +289,7 @@ std::vector<State> WeightedAStar(const Graph<State>& graph,
 }
 ```
 
-#### Bidirectional A*
-
-```cpp
-template<typename State, typename HeuristicFunc>
-class BidirectionalAStar {
-public:
-    static std::vector<State> Search(const Graph<State>& graph,
-                                   const State& start,
-                                   const State& goal,
-                                   HeuristicFunc heuristic) {
-        
-        SearchContext<State> forward_context, backward_context;
-        
-        // Search from both ends simultaneously
-        while (!forward_context.priority_queue.Empty() && 
-               !backward_context.priority_queue.Empty()) {
-            
-            // Expand forward search
-            if (ExpandFrontier(graph, forward_context, goal, heuristic)) {
-                return ReconstructBidirectionalPath(forward_context, backward_context);
-            }
-            
-            // Expand backward search  
-            if (ExpandFrontier(graph, backward_context, start, heuristic)) {
-                return ReconstructBidirectionalPath(forward_context, backward_context);
-            }
-        }
-        
-        return {};  // No path found
-    }
-};
-```
+This section used to show a bidirectional A* built on a member `SearchContext::priority_queue`; a context has no such member and the library has no bidirectional search, so the sketch is withdrawn.
 
 ## Breadth-First Search (BFS)
 
@@ -888,7 +860,7 @@ public:
         double edge_density = CalculateEdgeDensity(graph);
         bool has_negative_weights = HasNegativeWeights(graph);
         
-        SearchContext<State> context;
+        SearchContext<State, Transition> context;
         
         // Select algorithm based on graph characteristics
         if (has_negative_weights) {

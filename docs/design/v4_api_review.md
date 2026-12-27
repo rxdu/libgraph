@@ -65,6 +65,7 @@ Finding R2b. For an integer `State`, every function that takes a state as a temp
 
 - **Found (second probe):** With `Graph<int, double, Idx>` and `Idx(s) = 1000 + s`: `AddEdge(7, 8)`, `AddEdge(8, 9)` and `Dijkstra::Search(g, 1007, 1009)` work and return 7, 8, 9. `HasVertex(7)`, `HasEdge(7, 8)` and `GetEdgeWeight(7, 8)` give wrong answers, because they take 7 for a vertex id.
 - **Found (read, `include/graph/impl/default_indexer.hpp`):** In this branch, `DefaultIndexer` returns an integer state as its own id.
+- **Found (probe of the fourth review, 2026-12-28):** A vertex id given as an unscoped enum does not compile: `graph.HasVertex(NYC)` and `Dijkstra::Search(graph, NYC, LA)` on a `Graph<City>` take the enum for a state, because only integral types are taken for ids. `static_cast<int64_t>(NYC)` works. Option C would settle it too, since a by-id function would then have its own name.
 - **Options:**
   - **A.** Refuse at compile time: a `Graph` whose state is an integer accepts only `DefaultIndexer`. A program with its own indexer for an integer state stops compiling, also when that indexer is the identity.
   - **B.** Refuse at run time: adding a vertex throws `InvalidArgumentError` when the indexer does not return the integer state. The program of the probe then fails when it builds its graph.
