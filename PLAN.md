@@ -57,7 +57,9 @@ CI runs the Clang build; no Clang is installed on the development machine.
 
 ## Rounds
 
-### Round 1, in progress
+### Round 1
+
+Reviewed and revised; round 2 starts with a fresh reviewer. The review found defects, so this round does not count toward the two clean rounds the terms ask for.
 
 Tests and planted bugs removed with the API they covered:
 
@@ -82,6 +84,20 @@ Found and fixed:
 Found and not acted on:
 
 - `SearchContext::IncrementContextCounter` has no caller in the library now that `DfsStrategy` is gone. Removing it is an API break outside the removal list.
+
+Changed with a fix, not removed: the model test `GraphModelTest.RandomOperationsMatchModel` expected `RemoveUndirectedEdge(a, a)` to return `false` after removing the edge; it now expects `true`, as the fix returns. Planted bugs `y1` and `y2` follow the lines they change.
+
+Checks of round 1, run on 2026-12-28 at the commit `5b38473`; the commits after it change only docs:
+
+| Check | Result |
+|---|---|
+| Coverage build, `make test` | 494 of 494 tests passed; no warning from a library header |
+| ASan and UBSan, Debug | `utests` 470 passed, `allocation_tests` 11 passed |
+| TSan, Debug | `utests` 470 passed |
+| Docs check | 22 blocks compiled, 4 outputs compared, 0 failures; 143 fragments not compiled |
+| Mutation check, 6 jobs, 35 minutes | 133 of 134 planted bugs killed; the one survivor is `s2`, which the check lists as expected; none stale |
+
+Not run: the Clang build, which CI runs.
 
 ### Round 1 review
 
