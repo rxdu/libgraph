@@ -229,7 +229,7 @@ Checks of round 3, run on 2026-12-28 at the commit `35fefd9`; the commit after i
 
 Not run: the Clang build, which CI runs. CI on the commit `361cee6`, the end of round 2, passed every job, the Clang build included.
 
-### Round 4, in progress
+### Round 4
 
 A fresh reviewer read all 21 public headers and the diff `361cee6..f08747b` at the commit `f08747b`, in a snapshot worktree, and left its probes outside the repository. It found defects, so this round does not count as a clean round. It ran planted bugs `k4` and `u3`, both killed, and found no test or planted bug removed or weakened. It reported 15 headers as "looked, found nothing". Probes that found nothing: 90,000 graph and tree operations of which 51,488 ended by an exception, 240,000 queue steps against a model, 136,791 searches with limits and several goals, and 1,160 searches ended by an exception with the context reused after each, all under ASan and UBSan.
 
@@ -248,3 +248,25 @@ Each finding is checked against the code before it is acted on.
 | U9 | `docs/design/architecture.md` says every code block on the page compiles; two are fragments. | `docs/design/architecture.md` | docs check | confirmed with the docs check, which builds the blocks that include a header; the sentence now says that and calls the shorter blocks quotations |
 | U10 | `docs/design/testing.md` gives a run of 142 planted bugs; the script holds 144. | `docs/design/testing.md` | `--list` | not changed: the sentence gives a run with its date, and that run had 142 planted bugs. The count of the script is not copied into the doc (lesson of round 3) |
 | U11 | Tests of round 3: `APathOneBelowInfinityIsFound` has one path to each goal, so it passes with U1 present; the `"made"` line of `AConstTemporaryReadsBackUnderItsPlainType` passes without the fix; the fix of T2 has no planted bug. | `tests/unit_test/` | read; `u3` run | confirmed. A* on a narrow cost type with two routes is now tested (U1). The `"made"` line used a const prvalue of `int`, which is an `int`; it now uses a function that returns `const std::string`, which fails without the fix as the `"moved"` line does. The fix of T2 still has no planted bug: every way to undo it is a compile error, which the mutation check counts as a planted bug that no longer applies, and the test that guards it is the compile of `StateIndexerPrecedenceTest` |
+
+Round 4 removed no test and no planted bug. It added 3 tests: `SearchVariantsTest.CostTypesNarrowerThanInt`, `SearchVariantsTest.OneByteCostTypes` and `SearchEntryPointTest.ASearchThatCannotStartResetsTheContext`. It added 9 planted bugs: `a9`, and `r11` to `r18`. Changed to follow changed lines: the text of `a1` and `a2`; `r1`, which removes the three resets of `SearchAlgorithm` that are not in `Search`; and `r2`, which now removes the three resets of `BFS` that are not in `Search`, where it removed the one in the private loop. Changed, not removed: one line of `AttributeMapTest.AConstTemporaryReadsBackUnderItsPlainType` (U11).
+
+Not implemented and left to the owner: an enum given as a vertex id (U4), which is now part of question Q3 of the review note.
+
+One lesson joined `docs/LESSONS.md`: a search is tested with a cost type narrower than `int`.
+
+Round 4 is not a clean round: the reviewer found defects, two of them in the library's behaviour (U1, U2). Two rounds are left, so the loop ends clean only if rounds 5 and 6 both find nothing.
+
+CI on the commit `f08747b`, the end of round 3, passed every job, the Clang build included.
+
+Checks of round 4, run on 2026-12-28 at the commit `41ebf99`; the commit after it changes only `PLAN.md`:
+
+| Check | Result |
+|---|---|
+| Coverage build, `make test` | 509 of 509 tests passed; no warning from a library header |
+| ASan and UBSan, Debug | `utests` 480 passed, `allocation_tests` 16 passed |
+| TSan, Debug | `utests` 480 passed |
+| Docs check | 22 blocks compiled, 4 outputs compared, 0 failures; 138 fragments not compiled |
+| Mutation check, 6 jobs, 45 minutes | 152 of 153 planted bugs killed; the one survivor is `s2`, which the check lists as expected; none stale |
+
+Not run: the Clang build, which CI runs.
