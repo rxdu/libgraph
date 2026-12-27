@@ -35,10 +35,9 @@ public:
 /**
  * @brief Exception thrown when invalid arguments are passed to graph operations
  * 
- * Examples:
- * - Null graph pointer to search algorithms
- * - Invalid vertex IDs
- * - Negative edge weights where not allowed
+ * Thrown by:
+ * - SearchAlgorithm::Search(), for a null graph pointer
+ * - Graph::ValidateEdgeWeight(), for a weight that is NaN or infinite
  */
 class InvalidArgumentError : public GraphException {
 public:
@@ -52,10 +51,11 @@ public:
 /**
  * @brief Exception thrown when attempting operations on non-existent vertices or edges
  * 
- * Examples:
- * - Accessing vertex that doesn't exist in graph
- * - Removing edge that doesn't exist
- * - Path reconstruction from unreachable vertex
+ * Thrown by:
+ * - Graph::GetVertexSafe(), for an id the graph does not hold
+ * - Tree::GetParentVertex(), for a vertex the tree does not hold
+ * - SearchContext::GetSearchInfo() const and SearchContext::ReconstructPath(),
+ *   for a vertex the context holds nothing for
  */
 class ElementNotFoundError : public GraphException {
 private:
@@ -78,10 +78,10 @@ public:
 /**
  * @brief Exception thrown when graph structure constraints are violated
  * 
- * Examples:
- * - Adding edge that would create cycle in tree
- * - Tree operations that violate tree properties
- * - Graph modifications that break class invariants
+ * Thrown by:
+ * - Tree::AddEdge(), and AddEdges() and AddUndirectedEdge() which call it,
+ *   for an edge that would not leave a tree
+ * - Tree::GetParentVertex(), for a vertex that has more than one parent
  */
 class StructureViolationError : public GraphException {
 private:
@@ -96,12 +96,9 @@ public:
 };
 
 /**
- * @brief Exception thrown when search algorithms encounter invalid conditions
+ * @brief An error of a search algorithm
  * 
- * Examples:
- * - Invalid heuristic function in A*
- * - Search context corruption
- * - Algorithm-specific constraint violations
+ * The library throws this class nowhere.
  */
 class SearchError : public GraphException {
 private:
@@ -116,12 +113,10 @@ public:
 };
 
 /**
- * @brief Exception thrown when graph operations would cause out-of-memory conditions
+ * @brief A lack of memory
  * 
- * Examples:
- * - Graph too large for available memory
- * - Search context allocation failure
- * - Priority queue memory exhaustion
+ * The library throws this class nowhere. An operation that cannot get
+ * memory lets std::bad_alloc through.
  */
 class MemoryError : public GraphException {
 private:
@@ -140,12 +135,9 @@ public:
 };
 
 /**
- * @brief Exception thrown when attempting unsupported operations
+ * @brief An operation that is not supported
  * 
- * Examples:
- * - Concurrent write operations on thread-safe contexts
- * - Operations not supported in current configuration
- * - Feature not yet implemented
+ * The library throws this class nowhere.
  */
 class UnsupportedOperationError : public GraphException {
 private:
@@ -166,10 +158,11 @@ public:
 /**
  * @brief Exception thrown when graph data is corrupted or inconsistent
  * 
- * Examples:
- * - Corrupted internal data structures
- * - Inconsistent vertex/edge relationships
- * - Failed data integrity checks
+ * Thrown by:
+ * - Graph::ValidateStructure(), naming the first invariant that does not
+ *   hold
+ * - SearchContext::ReconstructPath(), when the parent links form a cycle or
+ *   name an edge the graph no longer has
  */
 class DataCorruptionError : public GraphException {
 private:

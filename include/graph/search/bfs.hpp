@@ -221,9 +221,8 @@ public:
     /**
      * @brief Check if target vertex is reachable from start vertex
      * 
-     * Uses BFS to determine if there exists a path from start to target.
-     * This is more efficient than a full search when only reachability
-     * information is needed.
+     * Runs the search for a path from start to target and reports whether
+     * it found one. It does the work of Search().
      */
     template<typename State, typename Transition, typename StateIndexer,
              typename VertexIdentifier>

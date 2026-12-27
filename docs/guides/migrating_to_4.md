@@ -82,6 +82,7 @@ A `Tree` no longer converts to a `Graph`. [ADR 0015](../adr/0015-a-tree-is-built
 | `void Report(const Graph<S>& g); Report(tree);` | `Report(tree.AsGraph());` |
 | `static_cast<Graph<S>&>(tree).AddEdge(a, b, c)` | none: that call skipped the checks of a tree. Use `tree.AddEdge(a, b, c)` |
 | `Tree<S>::BaseType`, `Tree<S>::TreeType` | `Tree<S>::GraphType` |
+| `Tree<S>::VertexMapType` | none: a tree does not give out its vertex map. Use `vertex_begin()` and `vertex_end()` |
 
 `tree.swap(other)` now exchanges the roots too. The members of `Graph` that read or remove are still members of a `Tree`; `include/graph/tree.hpp` lists them under "From Graph".
 

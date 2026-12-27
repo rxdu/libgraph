@@ -195,8 +195,8 @@ public:
     /**
      * @brief Check if there's a path from start to goal using DFS
      * 
-     * Returns true if goal is reachable from start, false otherwise.
-     * More efficient than full path reconstruction when you only need connectivity.
+     * Returns true if goal is reachable from start, false otherwise. It
+     * does the work of Search().
      */
     template<typename State, typename Transition, typename StateIndexer,
              typename VertexIdentifier>

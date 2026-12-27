@@ -42,7 +42,7 @@ struct PathResult {
     bool found{false};          // True if a valid path was found
     bool limit_reached{false};  // True if SearchWithLimits stopped at a limit
 
-    explicit operator bool() const noexcept;  // Implicit conversion to bool
+    explicit operator bool() const noexcept;  // True if a path was found; usable in a condition
     bool empty() const noexcept;              // Check if path is empty
     size_t size() const noexcept;             // Get path length
 };
@@ -783,6 +783,7 @@ struct Vertex {
     State state;                    // User-defined state object
     const int64_t vertex_id;        // Unique vertex identifier
     EdgeListType edges_to;          // Outgoing edges
+    IncomingVertexList vertices_from;  // Vertices with an edge to this one
 
     Vertex(State s, int64_t id);
 
@@ -791,8 +792,8 @@ struct Vertex {
     const_edge_iterator edge_begin() const noexcept;
     const_edge_iterator edge_end() const noexcept;
 
-    bool operator==(const Vertex& other) const;
-    int64_t GetId() const;
+    bool operator==(const Vertex& other) const;  // Same vertex id
+    int64_t GetVertexID() const noexcept;
 };
 ```
 
@@ -805,13 +806,13 @@ Edge data structure connecting vertices.
 ```cpp
 template<typename State, typename Transition, typename StateIndexer>
 struct Edge {
+    Vertex* src;        // Source vertex pointer
     Vertex* dst;        // Destination vertex pointer
     Transition cost;    // Edge weight/cost
 
-    Edge(Vertex* destination, Transition edge_cost);
+    Edge(Vertex* source, Vertex* destination, Transition edge_cost);
 
-    bool operator==(const Edge& other) const;
-    bool operator!=(const Edge& other) const;
+    bool operator==(const Edge& other) const;  // Same source, destination and cost
 };
 ```
 
@@ -820,12 +821,14 @@ struct Edge {
 ## Exception System
 
 ```cpp
-class GraphException : public std::exception;           // Base exception
-class InvalidArgumentError : public GraphException;     // Invalid parameters
-class ElementNotFoundError : public GraphException;     // Missing vertices/edges
-class DataCorruptionError : public GraphException;      // Graph structure corruption
-class AlgorithmError : public GraphException;           // Search algorithm failures
+class GraphException : public std::runtime_error;        // Base exception
+class InvalidArgumentError : public GraphException;      // Invalid parameters
+class ElementNotFoundError : public GraphException;      // A vertex that is not there
+class StructureViolationError : public GraphException;   // A change a Tree refuses
+class DataCorruptionError : public GraphException;       // A broken invariant of a graph or a context
 ```
+
+`include/graph/exceptions.hpp` names the functions that throw each class. It also declares `SearchError`, `MemoryError` and `UnsupportedOperationError`, which the library throws nowhere. An operation that cannot get memory lets `std::bad_alloc` through.
 
 **Usage:**
 ```cpp
@@ -847,7 +850,7 @@ try {
 | Add Vertex | O(1) average | O(1) |
 | Remove Vertex | O(m) worst case | O(1) |
 | Find Vertex | O(1) average | O(1) |
-| Add Edge | O(1) | O(1) |
+| Add Edge | O(out-degree of the source) | O(1) |
 | Remove Edge | O(m) per vertex | O(1) |
 | Find Edge | O(m) per vertex | O(1) |
 

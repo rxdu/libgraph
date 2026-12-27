@@ -40,7 +40,7 @@ class Graph;
 
 The indexer maps a state to an `int64_t` that identifies its vertex. Two states with the same index are the same vertex.
 
-`DefaultIndexer` (`include/graph/impl/default_indexer.hpp`) works for a state that has a member `id`, a member `id_` or a member function `GetId()`, and for a pointer or `std::shared_ptr` to such a state. Any other state needs its own indexer:
+`DefaultIndexer` (`include/graph/impl/default_indexer.hpp`) works for a state that has a member `id`, a member `id_` or a member function `GetId()`, and for a pointer or `std::shared_ptr` to such a state. A state of an integer type is its own id. Any other state needs its own indexer:
 
 ```cpp
 #include <cstdint>

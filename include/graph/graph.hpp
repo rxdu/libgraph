@@ -585,7 +585,7 @@ public:
    */
   bool empty() const noexcept { return vertex_map_.empty(); }
   
-  /** Get the number of vertices (same as GetTotalVertexNumber)
+  /** Get the number of vertices (same as GetVertexCount)
    *  @return Number of vertices in the graph
    */
   size_t size() const noexcept { return vertex_map_.size(); }

@@ -25,7 +25,7 @@ By moving all search state to an external, thread-local SearchContext:
 - **Thread Isolation**: Each search context is independent
 - **Concurrent Reads**: Multiple threads can search the same const graph
 - **Memory Efficiency**: Context only stores data for visited vertices
-- **Performance**: Context reuse eliminates repeated allocations
+- **Reuse**: A context that is reset keeps the entries it made; [Reserving](../guides/performance.md#reserving) says what a later search still allocates
 
 ## Architecture
 
@@ -109,7 +109,7 @@ for (auto& future : futures) {
 
 ### Thread-Safe Graph Wrapper (Optional)
 
-For use cases requiring concurrent modifications:
+For use cases requiring concurrent modifications. The library needs C++11; this sketch needs C++17, for `std::shared_mutex` and the deduced return type:
 
 ```cpp
 template<typename State, typename Transition = double>
