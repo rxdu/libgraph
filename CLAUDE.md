@@ -127,6 +127,7 @@ Dijkstra and A* keep their open list in a priority queue with decrease-key; BFS 
 - **advanced_features.md**: Custom costs, thread safety, performance optimization
 - **performance.md**: Performance guidance
 - **examples.md**: Application sketches across gaming, robotics, GPS, networks; they are not complete programs
+- **migrating_to_4.md**: What 4.0.0 removes and what replaces each interface
 
 ### Getting Started (docs/getting-started/)
 - **quick-start.md**: From installation to a first working graph

@@ -212,6 +212,7 @@ int main() {
 ### **For Advanced Users**
 - **[Architecture Overview](docs/design/architecture.md)** - System design and template patterns
 - **[Advanced Features](docs/guides/advanced_features.md)** - Custom costs, validation, thread safety
+- **[Migrating from 3.x to 4.0](docs/guides/migrating_to_4.md)** - What 4.0.0 removes and what replaces it
 - **[Search Algorithms Guide](docs/design/search_algorithms.md)** - Deep dive into A*, Dijkstra, BFS, DFS
 
 ### **For Contributors**

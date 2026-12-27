@@ -18,10 +18,7 @@
  *   reference number of vertices
  * - DFS: the path is the one a recursive depth-first search returns when it
  *   takes a vertex's edges in the order they were added
- * - SearchAlgorithm with DfsStrategy: the same, with a vertex's edges taken
- *   last added first
- * - SearchAlgorithm with BfsStrategy: the path has the reference hop count
- * - SearchAlgorithm with each of the four strategies, through
+ * - SearchAlgorithm with DijkstraStrategy and with AStarStrategy, through
  *   SearchWithResult, SearchWithLimits and SearchMultiGoal: total_cost is the
  *   cost of the path returned, each vertex on the path holds the cost of the
  *   path to it, and a result without a path reports a cost of zero. A* runs
@@ -83,10 +80,6 @@ using ContextType = SearchContext<RefNode, double, Indexer>;
 using DijkstraStrategyType = DijkstraStrategy<RefNode, double, Indexer>;
 using DijkstraAlgorithm =
     SearchAlgorithm<DijkstraStrategyType, RefNode, double, Indexer>;
-using DfsStrategyType = DfsStrategy<RefNode, double, Indexer>;
-using DfsAlgorithm = SearchAlgorithm<DfsStrategyType, RefNode, double, Indexer>;
-using BfsStrategyType = BfsStrategy<RefNode, double, Indexer>;
-using BfsAlgorithm = SearchAlgorithm<BfsStrategyType, RefNode, double, Indexer>;
 
 std::vector<int64_t> Ids(const Path<RefNode>& path) {
     std::vector<int64_t> ids;
@@ -103,8 +96,7 @@ double UnevenHeuristic(RefNode from, RefNode) {
 }
 
 // A strategy that keeps no path cost: a vertex's g cost is the number of
-// edges from the start, as BfsStrategy kept it through v3.4.0, and the
-// search expands the vertex with the fewest. With `break_parent` set, it
+// edges from the start, and the search expands the vertex with the fewest. With `break_parent` set, it
 // also replaces the parent of vertex 2 by vertex 3 when it expands vertex 2.
 class DepthStrategy
     : public SearchStrategy<DepthStrategy, RefNode, double, Indexer> {
@@ -202,8 +194,6 @@ public:
           hops_(test_support::ShortestDistances(c.reference.WithUnitCosts(),
                                                 kStart)),
           depth_first_(test_support::DepthFirstTreeFrom(c.reference, kStart)),
-          depth_first_last_arc_first_(
-              test_support::DepthFirstTreeFrom(c.reference, kStart, true)),
           breadth_first_order_(
               test_support::BreadthFirstOrder(c.reference, kStart)),
           breadth_first_position_(Positions(breadth_first_order_)),
@@ -312,30 +302,10 @@ public:
             ExpectDepthFirstPath("DFS::Search", depth_first_, path);
             ExpectNoCostsLeft("DFS::Search", context, path, goal);
         }
-        {
-            ContextType context;
-            ExpectDepthFirstPath(
-                "SearchAlgorithm with DfsStrategy", depth_first_last_arc_first_,
-                DfsAlgorithm::Search(&case_.graph, context,
-                                     case_.graph.FindVertex(kStart),
-                                     case_.graph.FindVertex(goal),
-                                     DfsStrategyType()));
-        }
-        {
-            ContextType context;
-            ExpectFewestHops(
-                "SearchAlgorithm with BfsStrategy",
-                BfsAlgorithm::Search(&case_.graph, context,
-                                     case_.graph.FindVertex(kStart),
-                                     case_.graph.FindVertex(goal),
-                                     BfsStrategyType()));
-        }
         ExpectCostOfReturnedPath("DijkstraStrategy", DijkstraStrategyType());
         ExpectCostOfReturnedPath(
             "AStarStrategy, uneven heuristic",
             MakeAStarStrategy<RefNode, double, Indexer>(UnevenHeuristic));
-        ExpectCostOfReturnedPath("BfsStrategy", BfsStrategyType());
-        ExpectCostOfReturnedPath("DfsStrategy", DfsStrategyType());
         ExpectCostOfReturnedPath("a strategy that keeps no path cost",
                                  DepthStrategy(), kNoPathCostInGCost);
         ExpectResultSearches<BFS>("BFS", Order::kBreadthFirst, reused);
@@ -834,7 +804,6 @@ private:
     const std::vector<double> shortest_;
     const std::vector<double> hops_;
     const test_support::DepthFirstTree depth_first_;
-    const test_support::DepthFirstTree depth_first_last_arc_first_;
     const std::vector<int64_t> breadth_first_order_;
     const std::vector<int64_t> breadth_first_position_;
     const std::vector<int64_t> depth_first_position_;
@@ -1008,26 +977,10 @@ INSTANTIATE_TEST_SUITE_P(
 
 }  // namespace
 
-// The two strategies below order the open list by something other than path
-// cost. These tests sit at the two places where the vertex they reach first
-// and the vertex they would reach cheapest differ.
+// Cost types that lack an operation an arithmetic type has. Each test below
+// names the operation its search must not need.
 
 namespace strategy_cost_test {
-
-// A cost type that is not arithmetic: the strategies have no depth and no
-// timestamp for it, and take their other branch.
-struct StepCost {
-    double value = 0.0;
-    StepCost() = default;
-    StepCost(double v) : value(v) {}
-    friend StepCost operator+(StepCost a, StepCost b) {
-        return StepCost(a.value + b.value);
-    }
-    friend bool operator<(StepCost a, StepCost b) { return a.value < b.value; }
-    friend bool operator==(StepCost a, StepCost b) {
-        return a.value == b.value;
-    }
-};
 
 // A cost type that can be ordered, but not added and not made from a number.
 // A search that returns a path without a cost must compile for it.
@@ -1071,12 +1024,6 @@ private:
 
 namespace xmotion {
 template <>
-struct CostTraits<strategy_cost_test::StepCost> {
-    static strategy_cost_test::StepCost infinity() {
-        return strategy_cost_test::StepCost(std::numeric_limits<double>::max());
-    }
-};
-template <>
 struct CostTraits<strategy_cost_test::Rank> {
     static strategy_cost_test::Rank infinity() {
         return strategy_cost_test::Rank::Of(std::numeric_limits<int>::max());
@@ -1092,63 +1039,6 @@ struct CostTraits<strategy_cost_test::PairCost> {
 }  // namespace xmotion
 
 namespace {
-
-using strategy_cost_test::StepCost;
-
-// Vertex 4 is reached first over the edge from 0, which costs `direct`, and
-// again from 2 while it waits in the open list, over a path that costs 2.
-template <typename Cost>
-Graph<RefNode, Cost, Indexer> DirectAndDetour(Cost direct) {
-    Graph<RefNode, Cost, Indexer> graph;
-    graph.AddEdge(RefNode{0}, RefNode{4}, direct);
-    graph.AddEdge(RefNode{0}, RefNode{2}, Cost(1.0));
-    graph.AddEdge(RefNode{2}, RefNode{4}, Cost(1.0));
-    return graph;
-}
-
-// The g cost of a vertex reached over an edge of the largest cost equals the
-// value an unset g cost reads as. The vertex is reached all the same, and
-// keeps its first parent.
-TEST(StrategyCostTest, BfsStrategyKeepsTheFirstParentAtTheLargestCost) {
-    const double largest = CostTraits<double>::infinity();
-    const GraphType graph = DirectAndDetour<double>(largest);
-    ContextType context;
-    const auto result = BfsAlgorithm::SearchWithResult(
-        &graph, context, graph.FindVertex(0), graph.FindVertex(4),
-        BfsStrategyType());
-
-    ASSERT_TRUE(result.found);
-    EXPECT_EQ(Ids(result.path), (std::vector<int64_t>{0, 4}));
-    EXPECT_EQ(result.total_cost, largest);
-}
-
-TEST(StrategyCostTest, BfsStrategyReportsThePathCostOfANonArithmeticCost) {
-    using StepGraph = Graph<RefNode, StepCost, Indexer>;
-    using Strategy = BfsStrategy<RefNode, StepCost, Indexer>;
-    using Algorithm = SearchAlgorithm<Strategy, RefNode, StepCost, Indexer>;
-    const StepGraph graph = DirectAndDetour<StepCost>(StepCost(10.0));
-    SearchContext<RefNode, StepCost, Indexer> context;
-    const auto result = Algorithm::SearchWithResult(
-        &graph, context, graph.FindVertex(0), graph.FindVertex(4), Strategy());
-
-    ASSERT_TRUE(result.found);
-    EXPECT_EQ(Ids(result.path), (std::vector<int64_t>{0, 4}));
-    EXPECT_EQ(result.total_cost.value, 10.0);
-}
-
-TEST(StrategyCostTest, DfsStrategyReportsThePathCostOfANonArithmeticCost) {
-    using StepGraph = Graph<RefNode, StepCost, Indexer>;
-    using Strategy = DfsStrategy<RefNode, StepCost, Indexer>;
-    using Algorithm = SearchAlgorithm<Strategy, RefNode, StepCost, Indexer>;
-    const StepGraph graph = DirectAndDetour<StepCost>(StepCost(10.0));
-    SearchContext<RefNode, StepCost, Indexer> context;
-    const auto result = Algorithm::SearchWithResult(
-        &graph, context, graph.FindVertex(0), graph.FindVertex(4), Strategy());
-
-    ASSERT_TRUE(result.found);
-    EXPECT_EQ(Ids(result.path), (std::vector<int64_t>{0, 4}));
-    EXPECT_EQ(result.total_cost.value, 10.0);
-}
 
 // Expands next the vertex whose incoming edge ranks lowest, and adds no
 // costs.
@@ -1244,35 +1134,24 @@ TEST(TotalCostTest, ASearchFromAVertexToItselfRecordsTheVertex) {
     }
 }
 
-// BfsStrategy counts edges and DfsStrategy keeps a timestamp only for an
-// arithmetic cost type. For any other cost type neither makes a cost from a
-// number, so both compile and run for one that has no such constructor.
-TEST(StrategyCostTest, BfsStrategyAndDfsStrategyNeedNoConstructorFromANumber) {
+// A search that reports a cost adds costs and compares them. It makes none
+// from a number, so it compiles and runs for a cost type that has no such
+// constructor.
+TEST(TotalCostTest, ASearchThatReportsACostNeedsNoConstructorFromANumber) {
     using strategy_cost_test::PairCost;
+    using Strategy = DijkstraStrategy<RefNode, PairCost, Indexer>;
     Graph<RefNode, PairCost, Indexer> graph;
     graph.AddEdge(RefNode{0}, RefNode{1}, PairCost(1, 2));
     graph.AddEdge(RefNode{1}, RefNode{2}, PairCost(3, 4));
-    const auto start = graph.FindVertex(0);
-    const auto goal = graph.FindVertex(2);
+    graph.AddEdge(RefNode{0}, RefNode{2}, PairCost(4, 7));
 
-    {
-        using Strategy = BfsStrategy<RefNode, PairCost, Indexer>;
-        SearchContext<RefNode, PairCost, Indexer> context;
-        const auto result =
-            SearchAlgorithm<Strategy, RefNode, PairCost, Indexer>::SearchWithResult(
-                &graph, context, start, goal, Strategy());
-        EXPECT_EQ(Ids(result.path), (std::vector<int64_t>{0, 1, 2}));
-        EXPECT_TRUE(result.total_cost == PairCost(4, 6));
-    }
-    {
-        using Strategy = DfsStrategy<RefNode, PairCost, Indexer>;
-        SearchContext<RefNode, PairCost, Indexer> context;
-        const auto result =
-            SearchAlgorithm<Strategy, RefNode, PairCost, Indexer>::SearchWithResult(
-                &graph, context, start, goal, Strategy());
-        EXPECT_EQ(Ids(result.path), (std::vector<int64_t>{0, 1, 2}));
-        EXPECT_TRUE(result.total_cost == PairCost(4, 6));
-    }
+    SearchContext<RefNode, PairCost, Indexer> context;
+    const auto result =
+        SearchAlgorithm<Strategy, RefNode, PairCost, Indexer>::SearchWithResult(
+            &graph, context, graph.FindVertex(0), graph.FindVertex(2),
+            Strategy());
+    EXPECT_EQ(Ids(result.path), (std::vector<int64_t>{0, 1, 2}));
+    EXPECT_TRUE(result.total_cost == PairCost(4, 6));
 }
 
 // total_cost is summed over the edges of the path. A path whose consecutive

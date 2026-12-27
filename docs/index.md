@@ -21,6 +21,7 @@ libgraph is a modern, header-only C++11 library for graph construction and pathf
 | Get started quickly | [Quick Start Guide](./getting-started/quick-start.md) |
 | Learn step-by-step | [Tutorials](./getting-started/tutorials/) |
 | Use advanced features | [Advanced Features](./guides/advanced_features.md) |
+| Move a program from 3.x to 4.0 | [Migrating from 3.x to 4.0](./guides/migrating_to_4.md) |
 | Look up API details | [API Reference](./design/api.md) |
 | Learn about the design | [Architecture](./design/architecture.md) |
 | Understand the algorithms | [Search Algorithms](./design/search_algorithms.md) |

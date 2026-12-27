@@ -35,7 +35,7 @@ Not decided: whether 4.0.0 adds a search that writes its path into storage the c
 
 | # | What | Record | State |
 |---|---|---|---|
-| 1 | `BfsStrategy`, `DfsStrategy`, `MakeBfsStrategy`, `MakeDfsStrategy` | ADR 0007, ADR 0013 | open |
+| 1 | `BfsStrategy`, `DfsStrategy`, `MakeBfsStrategy`, `MakeDfsStrategy` | ADR 0007, ADR 0013 | removed |
 | 2 | The field-like members of `SearchVertexInfo`: `is_checked`, `is_in_openlist`, `parent_id`, `g_cost`, `h_cost`, `f_cost` | `TODO.md` | open |
 | 3 | `Graph::GetTotalVertexNumber()` and `Graph::GetTotalEdgeNumber()`, marked deprecated in `include/graph/graph.hpp` | none yet | open |
 | 4 | The `use_legacy` flag of `SearchContext::SetParent` and `SearchContext::GetParent` | none yet | open |
@@ -57,4 +57,13 @@ CI runs the Clang build; no Clang is installed on the development machine.
 
 ## Rounds
 
-None finished yet.
+### Round 1, in progress
+
+Tests and planted bugs removed with the API they covered:
+
+- With the strategies (item 1): `StrategyCostTest.BfsStrategyKeepsTheFirstParentAtTheLargestCost`, `StrategyCostTest.BfsStrategyReportsThePathCostOfANonArithmeticCost`, `StrategyCostTest.DfsStrategyReportsThePathCostOfANonArithmeticCost` and `StrategyCostTest.BfsStrategyAndDfsStrategyNeedNoConstructorFromANumber`; the checks of `SearchAlgorithm` with `BfsStrategy` and `DfsStrategy` in `search_reference_test.cpp` and `header_warnings_test.cpp`; planted bugs `f3`, `f4` and `x1` to `x7`.
+- Rewritten, not removed: `DFSComprehensiveTest.ConcurrentSearchesWithSharedStrategy` is now `ConcurrentSearchesWithOneContextPerThread` on `DFS::Search`. `DFSComprehensiveTest.ContextAttributeResetBetweenSearches` is now `ContextCounterIsClearedByReset`, which calls `SearchContext::IncrementContextCounter` itself. `TotalCostTest.ASearchThatReportsACostNeedsNoConstructorFromANumber` keeps the check of a cost type with no constructor from a number, on `DijkstraStrategy`.
+
+Found and not acted on:
+
+- `SearchContext::IncrementContextCounter` has no caller in the library now that `DfsStrategy` is gone. Removing it is an API break outside the removal list.

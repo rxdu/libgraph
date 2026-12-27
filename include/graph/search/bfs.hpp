@@ -2,13 +2,12 @@
  * bfs.hpp
  *
  * Created on: Aug 2025
- * Description: Breadth-First Search algorithm using unified search framework
- *              Combined strategy implementation and public API
+ * Description: Breadth-First Search. BFS runs on its own queue.
  *
  * Copyright (c) 2025 Ruixiang Du (rdu)
  *
  * THREAD SAFETY:
- * - BfsStrategy is stateless and can be shared across threads
+ * - BFS keeps all search state in the SearchContext
  * - For concurrent searches, each thread must use its own SearchContext
  * - Graph must be read-only during all concurrent searches
  * - Use the overloads that accept SearchContext& for thread-safe operation
@@ -18,119 +17,17 @@
 #ifndef BFS_HPP
 #define BFS_HPP
 
-#include <type_traits>
-#include <limits>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
 #include <queue>
 #include <unordered_set>
 #include <vector>
-#include "graph/search/search_algorithm.hpp"
-#include "graph/search/search_strategy.hpp"
+#include "graph/graph.hpp"
+#include "graph/search/search_context.hpp"
 #include "graph/search/traversal_support.hpp"
 
 namespace xmotion {
-
-/**
- * @brief Breadth-First Search strategy implementation
- * 
- * Orders the open list by depth, the number of edges from the start, so the
- * search finds a path with the fewest edges. The depth is held in the f cost.
- * The g cost holds the cost of the path, as SearchStrategy requires.
- *
- * The cost type must be arithmetic for the order to be breadth-first. With
- * any other cost type the open list is ordered by path cost.
- *
- * The BFS class does not use this strategy; it runs on its own queue.
- *
- * @deprecated Nothing in the library uses this strategy. The next major
- * release removes it and MakeBfsStrategy. BFS::SearchWithResult,
- * BFS::SearchWithLimits and BFS::SearchMultiGoal replace the searches it ran
- * through SearchAlgorithm. See docs/adr/0013.
- */
-template<typename State, typename Transition, typename StateIndexer,
-         typename TransitionComparator = std::less<Transition>>
-class BfsStrategy : public SearchStrategy<BfsStrategy<State, Transition, StateIndexer, TransitionComparator>,
-                                         State, Transition, StateIndexer, TransitionComparator> {
-public:
-    using Base = SearchStrategy<BfsStrategy<State, Transition, StateIndexer, TransitionComparator>,
-                               State, Transition, StateIndexer, TransitionComparator>;
-    using GraphType = typename Base::GraphType;
-    using vertex_iterator = typename Base::vertex_iterator;
-    using SearchInfo = typename Base::SearchInfo;
-    
-    BfsStrategy() = default;
-    explicit BfsStrategy(const TransitionComparator& comp) : Base(comp) {}
-
-    /// The priority of a vertex is its depth, which is held in its f cost
-    Transition GetPriorityImpl(const SearchInfo& info) const noexcept {
-        return info.template GetFCost<Transition>();
-    }
-
-    void InitializeVertexImpl(SearchInfo& info, vertex_iterator /*vertex*/,
-                             vertex_iterator /*goal_vertex*/,
-                             typename Base::SearchContextType& /*context*/) const {
-        info.SetGCost(Transition{});  // The path to the start costs nothing
-        info.SetHCost(Transition{});  // BFS doesn't use heuristic
-        info.SetFCost(Transition{});  // Start at depth 0
-        info.SetChecked(false);
-        info.SetInOpenList(false);
-        info.SetParent(-1);
-    }
-
-    /**
-     * @brief Reach a successor for the first time
-     *
-     * SearchAlgorithm calls this only for a successor that has not been
-     * expanded. One that waits in the open list keeps the parent that reached
-     * it first, which is a parent of the smallest depth.
-     */
-    bool RelaxVertexImpl(SearchInfo& current_info, SearchInfo& successor_info,
-                        vertex_iterator /*successor_vertex*/, vertex_iterator /*goal_vertex*/,
-                        const Transition& edge_cost,
-                        typename Base::SearchContextType& /*context*/) const {
-        if (successor_info.GetInOpenList()) return false;
-
-        const Transition path_cost =
-            current_info.template GetGCost<Transition>() + edge_cost;
-        const Transition order =
-            OrderOf(current_info, path_cost, std::is_arithmetic<Transition>());
-        successor_info.SetGCost(path_cost);
-        successor_info.SetHCost(Transition{});  // No heuristic in BFS
-        successor_info.SetFCost(order);
-        return true;
-    }
-
-private:
-    // The two forms are chosen by overload, so that the one that counts
-    // edges is compiled only for a cost type that can.
-
-    /// Arithmetic cost type: one edge deeper than the vertex that reached it
-    Transition OrderOf(const SearchInfo& current_info, const Transition&,
-                       std::true_type) const {
-        return current_info.template GetFCost<Transition>() + Transition{1};
-    }
-
-    /// Any other cost type: ordered by path cost
-    Transition OrderOf(const SearchInfo&, const Transition& path_cost,
-                       std::false_type) const {
-        return path_cost;
-    }
-
-public:
-    
-    // Use default implementations for optional methods
-    using Base::ProcessVertexImpl;
-    using Base::IsGoalReachedImpl;
-};
-
-/**
- * @brief Helper function to create BFS strategy with automatic type deduction
- */
-template<typename State, typename Transition, typename StateIndexer,
-         typename TransitionComparator = std::less<Transition>>
-BfsStrategy<State, Transition, StateIndexer, TransitionComparator> 
-MakeBfsStrategy(const TransitionComparator& comp = TransitionComparator{}) {
-    return BfsStrategy<State, Transition, StateIndexer, TransitionComparator>(comp);
-}
 
 /**
  * @brief Breadth-First Search algorithm - unified implementation

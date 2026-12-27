@@ -201,17 +201,4 @@ TEST(HeaderWarningsTest, StrategyEntryPoints) {
                   &graph, context, start, goal, dijkstra,
                   SearchLimits::MaxExpansions(100))
                   .found);
-
-  using BfsStrategyType = BfsStrategy<Node, double, Indexer>;
-  using BfsAlgorithm = SearchAlgorithm<BfsStrategyType, Node, double, Indexer>;
-  EXPECT_EQ(BfsAlgorithm::Search(&graph, context, start, goal,
-                                 MakeBfsStrategy<Node, double, Indexer>())
-                .size(),
-            2u);
-
-  using DfsStrategyType = DfsStrategy<Node, double, Indexer>;
-  using DfsAlgorithm = SearchAlgorithm<DfsStrategyType, Node, double, Indexer>;
-  EXPECT_FALSE(DfsAlgorithm::Search(&graph, context, start, goal,
-                                    MakeDfsStrategy<Node, double, Indexer>())
-                   .empty());
 }

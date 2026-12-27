@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.0.0] - not yet released
+
+Release 4.0.0 removes the interfaces that 3.x deprecated or labelled as legacy. [Migrating from 3.x to 4.0](docs/guides/migrating_to_4.md) gives the replacement of each.
+
+### Removed
+- **`BfsStrategy`, `DfsStrategy`, `MakeBfsStrategy` and `MakeDfsStrategy`.** `BFS` and `DFS` offer the searches they ran ([ADR 0007](docs/adr/0007-the-unused-search-strategies-are-deprecated.md), [ADR 0013](docs/adr/0013-bfs-and-dfs-offer-the-result-limit-and-multi-goal-searches.md)). `bfs.hpp` and `dfs.hpp` no longer include `search_algorithm.hpp` and `search_strategy.hpp`.
+
 ## [Unreleased]
 
 ### Added

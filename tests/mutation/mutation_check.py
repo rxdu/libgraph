@@ -277,55 +277,6 @@ MUTANTS = [
          file="search/dfs.hpp",
          old="            ++frame.second;\n",
          new="            frame.second = frame.first->edges_to.end();\n"),
-    dict(id="f3", what="DfsStrategy: timestamps increase (breadth-first)",
-         file="search/dfs.hpp",
-         old="static_cast<Transition>(-timestamp)",
-         new="static_cast<Transition>(timestamp)"),
-    dict(id="f4", what="DfsStrategy: a vertex in the open list keeps its place",
-         file="search/dfs.hpp",
-         old="if (!std::is_arithmetic<Transition>::value) {",
-         new="if (true) {"),
-    dict(id="x1", what="BfsStrategy: the g cost holds the depth, not the "
-                       "path cost",
-         file="search/bfs.hpp",
-         old="        successor_info.SetGCost(path_cost);\n",
-         new="        successor_info.SetGCost(order);\n"),
-    dict(id="x2", what="BfsStrategy: a vertex waiting in the open list takes "
-                       "a later parent",
-         file="search/bfs.hpp",
-         old="        if (successor_info.GetInOpenList()) return false;\n\n"
-             "        const Transition path_cost",
-         new="        const Transition path_cost"),
-    dict(id="x3", what="BfsStrategy: a vertex whose g cost reads as unset is "
-                       "reached again",
-         file="search/bfs.hpp",
-         old="        if (successor_info.GetInOpenList()) return false;\n\n"
-             "        const Transition path_cost",
-         new="        if (!(successor_info.template GetGCost<Transition>() ==\n"
-             "              CostTraits<Transition>::infinity())) return false;\n\n"
-             "        const Transition path_cost"),
-    dict(id="x4", what="DfsStrategy: the g cost holds the timestamp",
-         file="search/dfs.hpp",
-         old="        info.SetFCost(timestamp_cost);\n",
-         new="        info.SetFCost(timestamp_cost);\n"
-             "        info.SetGCost(timestamp_cost);\n"),
-    dict(id="x5", what="DfsStrategy: a vertex reached again keeps the cost of "
-                       "its old path",
-         file="search/dfs.hpp",
-         old="        successor_info.SetGCost(\n"
-             "            current_info.template GetGCost<Transition>() + edge_cost);\n",
-         new="        if (!successor_info.GetInOpenList()) successor_info.SetGCost(\n"
-             "            current_info.template GetGCost<Transition>() + edge_cost);\n"),
-    dict(id="x6", what="DfsStrategy, cost type without a timestamp: a vertex "
-                       "waiting in the open list takes a later parent",
-         file="search/dfs.hpp",
-         old="            if (successor_info.GetInOpenList()) return false;\n",
-         new=""),
-    dict(id="x7", what="DfsStrategy: the start has no g cost",
-         file="search/dfs.hpp",
-         old="        info.SetGCost(Transition{});  // The path to the start "
-             "costs nothing\n        SetTimestamp(info, context);",
-         new="        SetTimestamp(info, context);"),
     # --- total_cost
     dict(id="y1", what="SearchWithResult reports no cost",
          file="search/search_algorithm.hpp",

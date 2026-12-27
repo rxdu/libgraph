@@ -238,18 +238,11 @@ inline void DepthFirstVisit(const std::vector<std::vector<int64_t>>& successors,
 }  // namespace detail
 
 /// Depth-first search from `source` by recursion. A vertex's arcs are taken
-/// in the order `graph.arcs` lists them, or last listed first with
-/// `last_arc_first`.
+/// in the order `graph.arcs` lists them.
 inline DepthFirstTree DepthFirstTreeFrom(const ReferenceGraph& graph,
-                                         int64_t source,
-                                         bool last_arc_first = false) {
+                                         int64_t source) {
     std::vector<std::vector<int64_t>> successors(graph.vertex_count);
     for (const auto& arc : graph.arcs) successors[arc.src].push_back(arc.dst);
-    if (last_arc_first) {
-        for (auto& list : successors) {
-            list = std::vector<int64_t>(list.rbegin(), list.rend());
-        }
-    }
     DepthFirstTree tree;
     tree.parent.assign(graph.vertex_count, -1);
     tree.reached.assign(graph.vertex_count, false);

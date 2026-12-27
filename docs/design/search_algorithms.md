@@ -465,8 +465,6 @@ DFS explores as far as possible along each branch before backtracking, useful fo
 
 `DFS` runs on its own stack and never reads an edge cost, so it works with every cost type. After `DFS::TraverseAll`, each vertex reached is checked in the `SearchContext` and has the vertex it was first reached from as its parent. [ADR 0004](../adr/0004-dfs-runs-on-its-own-stack.md) records why.
 
-`DfsStrategy` is a separate, strategy-based form for callers who drive `SearchAlgorithm` themselves. It needs an arithmetic cost type and takes a vertex's edges last added first. It is deprecated; `DFS` offers the searches it ran ([below](#results-limits-and-several-goals-with-bfs-and-dfs)).
-
 ### When to Use DFS
 
 - **Graph traversal** and exploration
@@ -699,7 +697,7 @@ The rules:
 - **Several goals.** `BFS` stops at a goal with the fewest edges from the start; of several that have as few, at the one it reaches first. `DFS` stops at the first goal in depth-first order, which is not the nearest in general. For the goal of the lowest path cost, use `Dijkstra::SearchMultiGoal`.
 - **Goal list.** An identifier that names no vertex of the graph is skipped. `goal_index` is the position in the list of the first identifier that names the goal reached.
 
-[ADR 0013](../adr/0013-bfs-and-dfs-offer-the-result-limit-and-multi-goal-searches.md) records why, and what differs from the same searches run through `SearchAlgorithm` with `BfsStrategy` or `DfsStrategy`.
+[ADR 0013](../adr/0013-bfs-and-dfs-offer-the-result-limit-and-multi-goal-searches.md) records why.
 
 ## Algorithm Comparison
 

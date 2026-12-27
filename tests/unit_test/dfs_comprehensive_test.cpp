@@ -333,25 +333,21 @@ TEST_F(DFSComprehensiveTest, TakesTheShortBranchWhenItWasAddedFirst) {
   EXPECT_EQ(path[1].id, 2);
 }
 
-// Test concurrent DFS searches with shared strategy instance
-// This verifies the thread-safety fix where the timestamp counter is stored
-// in SearchContext instead of the DfsStrategy
-TEST_F(DFSComprehensiveTest, ConcurrentSearchesWithSharedStrategy) {
-  // Create a graph suitable for concurrent searches
+// Concurrent depth-first searches over one graph, each thread with its own
+// SearchContext.
+TEST_F(DFSComprehensiveTest, ConcurrentSearchesWithOneContextPerThread) {
   const int GRAPH_SIZE = 50;
   for (int i = 1; i <= GRAPH_SIZE; ++i) {
     graph_->AddVertex(DFSTestState(i));
     if (i > 1) {
       graph_->AddEdge(DFSTestState(i-1), DFSTestState(i), 1.0);
     }
-    // Add some cross-edges for more interesting graph structure
+    // Cross-edges, so that a search has more than one way to go
     if (i > 5) {
       graph_->AddEdge(DFSTestState(i), DFSTestState(i-5), 2.0);
     }
   }
-
-  // Create a shared strategy instance (this was previously unsafe)
-  auto strategy = MakeDfsStrategy<DFSTestState, double, DefaultIndexer<DFSTestState>>();
+  const Graph<DFSTestState, double>* graph = graph_.get();
 
   const int NUM_THREADS = 10;
   const int SEARCHES_PER_THREAD = 20;
@@ -359,102 +355,50 @@ TEST_F(DFSComprehensiveTest, ConcurrentSearchesWithSharedStrategy) {
   std::atomic<int> success_count{0};
   std::atomic<int> failure_count{0};
 
-  // Lambda for each thread to execute concurrent DFS searches
   auto search_task = [&](int thread_id) {
-    // Each thread has its own SearchContext (this is the correct usage pattern)
     SearchContext<DFSTestState, double, DefaultIndexer<DFSTestState>> context;
 
     for (int i = 0; i < SEARCHES_PER_THREAD; ++i) {
-      context.Reset();
-
-      // Search from vertex 1 to a random goal
+      // Every vertex can be reached from vertex 1
       int goal = (thread_id * SEARCHES_PER_THREAD + i) % (GRAPH_SIZE - 1) + 2;
-      auto start_it = graph_->FindVertex(DFSTestState(1));
-      auto goal_it = graph_->FindVertex(DFSTestState(goal));
-
-      if (start_it != graph_->vertex_end() && goal_it != graph_->vertex_end()) {
-        // Use the SearchAlgorithm directly with the shared strategy
-        auto path = SearchAlgorithm<decltype(strategy), DFSTestState, double, DefaultIndexer<DFSTestState>>
-            ::Search(graph_.get(), context, start_it, goal_it, strategy);
-
-        // Verify the path is valid
-        if (!path.empty()) {
-          // Path should start at vertex 1
-          if (path[0].id == 1 && path.back().id == goal) {
-            success_count++;
-          } else {
-            failure_count++;
-          }
-        } else {
-          // Empty path could be valid if no path exists, but in our graph all vertices are reachable
-          failure_count++;
-        }
+      auto path = DFS::Search(graph, context, DFSTestState(1), DFSTestState(goal));
+      if (!path.empty() && path[0].id == 1 && path.back().id == goal) {
+        success_count++;
+      } else {
+        failure_count++;
       }
     }
   };
 
-  // Launch threads
   for (int t = 0; t < NUM_THREADS; ++t) {
     threads.emplace_back(search_task, t);
   }
-
-  // Wait for all threads to complete
   for (auto& t : threads) {
     t.join();
   }
 
-  // All searches should succeed
   EXPECT_EQ(failure_count.load(), 0) << "Some concurrent DFS searches failed";
   EXPECT_EQ(success_count.load(), NUM_THREADS * SEARCHES_PER_THREAD)
       << "Not all concurrent searches completed successfully";
 }
 
-// DfsStrategy keeps its timestamp counter in the SearchContext. A search
-// through the strategy leaves the counter there, and Reset() clears it.
-TEST_F(DFSComprehensiveTest, ContextAttributeResetBetweenSearches) {
-  // Create simple graph
-  for (int i = 1; i <= 5; ++i) {
-    graph_->AddVertex(DFSTestState(i));
-    if (i > 1) {
-      graph_->AddEdge(DFSTestState(i-1), DFSTestState(i), 1.0);
-    }
-  }
-
-  using Strategy = DfsStrategy<DFSTestState, double, DefaultIndexer<DFSTestState>>;
-  using Algorithm =
-      SearchAlgorithm<Strategy, DFSTestState, double, DefaultIndexer<DFSTestState>>;
-  const Strategy strategy;
-  const Graph<DFSTestState, double>* graph = graph_.get();
-  const auto start = graph->FindVertex(DFSTestState(1));
-  const auto goal = graph->FindVertex(DFSTestState(5));
+// A counter a caller keeps in the SearchContext counts up from one, and
+// Reset() clears it with the rest of the search state.
+TEST_F(DFSComprehensiveTest, ContextCounterIsClearedByReset) {
+  const char* const key = "visits";
   SearchContext<DFSTestState, double, DefaultIndexer<DFSTestState>> context;
 
-  // First search
-  auto path1 = Algorithm::Search(graph, context, start, goal, strategy);
-  EXPECT_EQ(path1.size(), 5);
+  EXPECT_FALSE(context.HasContextAttribute(key));
+  EXPECT_EQ(context.IncrementContextCounter(key), 1);
+  EXPECT_EQ(context.IncrementContextCounter(key), 2);
+  EXPECT_TRUE(context.HasContextAttribute(key));
+  EXPECT_EQ(context.GetContextAttributeOr<int64_t>(key, 0), 2);
 
-  // Check that timestamp counter was used
-  EXPECT_TRUE(context.HasContextAttribute(Strategy::TIMESTAMP_COUNTER_KEY));
-  int64_t first_counter =
-      context.GetContextAttributeOr<int64_t>(Strategy::TIMESTAMP_COUNTER_KEY, 0);
-  EXPECT_GT(first_counter, 0);
-
-  // Reset context
   context.Reset();
 
-  // Counter should be cleared
-  int64_t reset_counter =
-      context.GetContextAttributeOr<int64_t>(Strategy::TIMESTAMP_COUNTER_KEY, 0);
-  EXPECT_EQ(reset_counter, 0);
-
-  // Second search should work correctly
-  auto path2 = Algorithm::Search(graph, context, start, goal, strategy);
-  EXPECT_EQ(path2.size(), 5);
-
-  // Counter should be populated again
-  int64_t second_counter =
-      context.GetContextAttributeOr<int64_t>(Strategy::TIMESTAMP_COUNTER_KEY, 0);
-  EXPECT_GT(second_counter, 0);
+  EXPECT_FALSE(context.HasContextAttribute(key));
+  EXPECT_EQ(context.GetContextAttributeOr<int64_t>(key, 0), 0);
+  EXPECT_EQ(context.IncrementContextCounter(key), 1);
 }
 
 }  // namespace
