@@ -188,7 +188,7 @@ Checks of round 2, run on 2026-12-28 at the commit `339d2bf`; the commit after i
 
 Not run: the Clang build, which CI runs. `AllocationFailureTest.AnAttributeMapHoldsNoNameWithoutAValueWhenOutOfMemory` matters most there, because Clang may evaluate the two sides of an assignment in the other order.
 
-### Round 3, in progress
+### Round 3
 
 A fresh reviewer read all 21 public headers and the diff `6ed019b..4ba275f` at the commit `4ba275f`, in a snapshot worktree, and left its probes outside the repository. It found defects, so this round does not count as a clean round. It ran the eight planted bugs of round 2 one at a time and each was caught by its own new test; it found no test or planted bug removed or weakened. It reported 16 headers as "looked, found nothing", and two probes that found nothing: 43359 checks of the four searches on one reused context against a reference, and 180000 steps of tree operations against a model, both under ASan and UBSan.
 
@@ -208,3 +208,23 @@ Each finding is checked against the code before it is acted on.
 | T10 | Fragments that need C++14 or C++17 without saying so: `std::make_unique`, `std::shared_mutex`, structured bindings. | `docs/guides/advanced_features.md`, `docs/design/search_algorithms.md` | read | confirmed. The `std::make_unique` calls and the structured bindings are rewritten as C++11 in `advanced_features.md`, `search_algorithms.md` and `examples.md`, where the reviewer had not listed two more; the block with `std::shared_mutex` now says it needs C++17. These fragments are among those no check compiles (`TODO.md`) |
 
 Renamed before the review, with the same bodies: `DFSComprehensiveTest.CustomTransitionComparator` and `BFSComprehensiveTest.CustomTransitionComparator` are each `IntegerCostType`.
+
+Round 3 removed no test and no planted bug. It added 4 tests and 2 planted bugs (`k4`, `u3`), and changed the text of `u1` to follow a changed line. Changed with a fix, not removed: the model of `SearchContextModelTest.RandomOperationsMatchModel` now empties everything on `Clear`, as the fixed function does.
+
+Not implemented and left to the owner: a path whose cost is exactly `infinity()` (T1), which is now part of question Q15 of the review note.
+
+Two lessons joined `docs/LESSONS.md`, and `TODO.md` gained the check that would hold one of them.
+
+Round 3 is not a clean round: the reviewer found defects. Two clean rounds in a row are still to come, and three rounds are left, so the loop can still end clean only if rounds 4 and 5, or 5 and 6, find nothing.
+
+Checks of round 3, run on 2026-12-28 at the commit `35fefd9`; the commit after it changes only `PLAN.md`:
+
+| Check | Result |
+|---|---|
+| Coverage build, `make test` | 506 of 506 tests passed; no warning from a library header |
+| ASan and UBSan, Debug | `utests` 477 passed, `allocation_tests` 16 passed |
+| TSan, Debug | `utests` 477 passed |
+| Docs check | 22 blocks compiled, 4 outputs compared, 0 failures; 139 fragments not compiled |
+| Mutation check, 6 jobs, 39 minutes | 143 of 144 planted bugs killed; the one survivor is `s2`, which the check lists as expected; none stale |
+
+Not run: the Clang build, which CI runs. CI on the commit `361cee6`, the end of round 2, passed every job, the Clang build included.
