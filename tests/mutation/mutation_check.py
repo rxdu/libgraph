@@ -59,6 +59,13 @@ ASK_BUDGET = ("            if (budget.Exhausted(context.GetNodesExpanded())) {\n
               "                break;\n"
               "            }\n\n")
 
+# Dijkstra::SearchMultiGoal and AStar::SearchMultiGoal turn the caller's goals
+# into iterators in the same words.
+KEEP_GOAL = "            goal_iters.push_back(graph->FindVertex(g));\n"
+
+DROP_GOAL = ("            auto it = graph->FindVertex(g);\n"
+             "            if (it != graph->vertex_end()) goal_iters.push_back(it);\n")
+
 LIMITS_PATH = ("            result.path = context.template "
                "ReconstructPath<State>(\n"
                "                graph, reached->vertex_id%s);\n"
@@ -598,6 +605,12 @@ MUTANTS = [
     dict(id="m2", what="multi-goal: goal_index is always 0",
          file="search/search_algorithm.hpp",
          old="result.goal_index = i;", new="result.goal_index = 0;"),
+    dict(id="m3", what="Dijkstra::SearchMultiGoal drops a goal that is not in "
+                       "the graph, and goal_index counts without it",
+         file="search/dijkstra.hpp", old=KEEP_GOAL, new=DROP_GOAL),
+    dict(id="m4", what="AStar::SearchMultiGoal drops a goal that is not in "
+                       "the graph, and goal_index counts without it",
+         file="search/astar.hpp", old=KEEP_GOAL, new=DROP_GOAL),
     # --- cost traits
     dict(id="k1", what="context: an unvisited vertex's cost ignores CostTraits",
          file="search/search_context.hpp",
