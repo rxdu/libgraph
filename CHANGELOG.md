@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - **`goal_index` of `Dijkstra::SearchMultiGoal` and `AStar::SearchMultiGoal` is the place of the goal in the list the caller passed.** When the list named a vertex that is not in the graph, both reported the place in the list without that vertex, so every goal after it was reported one place too low. The path, its cost and `goal_vertex_id` were right.
+- **A search with a timeout of about 292 years or more no longer stops at once.** `SearchLimits::timeout_ms` was turned into a duration of `std::chrono::steady_clock`, which counts nanoseconds in 64 bits. From 9,223,372,036,855 ms on the conversion overflowed and the timeout counted as passed, so `SearchWithLimits` returned no path and set `limit_reached`. A caller who passed the largest `size_t` to mean "no timeout" was affected. A timeout of any size is now compared in milliseconds.
 
 ## [3.6.0] - 2026-12-27
 
