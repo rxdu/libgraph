@@ -1,0 +1,94 @@
+/*
+ * traversal_support.hpp
+ *
+ * Created on: Dec 2026
+ * Description: What the loops of BFS and DFS share: the test that tells a
+ *              goal, and the test that tells a search to stop at a limit.
+ *              See docs/adr/0013.
+ *
+ * Copyright (c) 2026 Ruixiang Du (rdu)
+ */
+
+#ifndef TRAVERSAL_SUPPORT_HPP
+#define TRAVERSAL_SUPPORT_HPP
+
+#include <chrono>
+#include <cstddef>
+#include <cstdint>
+#include <unordered_set>
+
+#include "graph/search/search_context.hpp"
+
+namespace xmotion {
+namespace traversal {
+
+/**
+ * @brief The limits of one search, counted from the moment it is made
+ *
+ * A loop asks Exhausted() before it counts an expansion. The answer is true
+ * once the count has reached SearchLimits::max_expansions, or once
+ * SearchLimits::timeout_ms has passed. The clock is read only when the count
+ * is a multiple of kClockPeriod, to keep its cost low, so a search can run
+ * past its timeout by the time kClockPeriod expansions take.
+ *
+ * @tparam Clock A clock of std::chrono. The tests pass one they can set.
+ */
+template <typename Clock = std::chrono::steady_clock>
+class SearchBudget {
+public:
+    /// Number of expansions between two readings of the clock
+    enum : std::size_t { kClockPeriod = 100 };
+
+    explicit SearchBudget(const SearchLimits& limits)
+        : max_expansions_(limits.max_expansions),
+          has_timeout_(limits.timeout_ms > 0),
+          timeout_(std::chrono::milliseconds(limits.timeout_ms)),
+          start_(Clock::now()) {}
+
+    /// @param nodes_expanded The expansions the search has counted so far
+    /// @return True if the search must stop before it counts another one
+    bool Exhausted(std::size_t nodes_expanded) const {
+        if (max_expansions_ > 0 && nodes_expanded >= max_expansions_) {
+            return true;
+        }
+        return has_timeout_ && nodes_expanded % kClockPeriod == 0 &&
+               Clock::now() - start_ >= timeout_;
+    }
+
+private:
+    std::size_t max_expansions_;
+    bool has_timeout_;
+    typename Clock::duration timeout_;
+    typename Clock::time_point start_;
+};
+
+/// The budget of a search without limits. Its test costs nothing.
+struct NoBudget {
+    bool Exhausted(std::size_t) const noexcept { return false; }
+};
+
+/// Goal test of a search for one vertex. With vertex_end() as the goal no
+/// vertex passes, and the search reaches every vertex it can.
+template <typename VertexIterator>
+struct IsVertex {
+    VertexIterator goal;
+
+    bool operator()(const VertexIterator& vertex) const {
+        return vertex == goal;
+    }
+};
+
+/// Goal test of a search for the first of several vertices, given by id
+template <typename VertexIterator>
+struct IsAnyOf {
+    const std::unordered_set<int64_t>& goal_ids;
+
+    bool operator()(const VertexIterator& vertex) const {
+        return goal_ids.count(vertex->vertex_id) > 0;
+    }
+};
+
+} // namespace traversal
+} // namespace xmotion
+
+#endif /* TRAVERSAL_SUPPORT_HPP */

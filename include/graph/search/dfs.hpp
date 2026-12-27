@@ -22,10 +22,12 @@
 
 #include <type_traits>
 #include <limits>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 #include "graph/search/search_algorithm.hpp"
 #include "graph/search/search_strategy.hpp"
+#include "graph/search/traversal_support.hpp"
 
 namespace xmotion {
 
@@ -49,7 +51,9 @@ namespace xmotion {
  * added.
  *
  * @deprecated Nothing in the library uses this strategy. The next major
- * release removes it and MakeDfsStrategy. See docs/adr/0007.
+ * release removes it and MakeDfsStrategy. DFS::SearchWithResult,
+ * DFS::SearchWithLimits and DFS::SearchMultiGoal replace the searches it ran
+ * through SearchAlgorithm. See docs/adr/0013.
  */
 template<typename State, typename Transition, typename StateIndexer,
          typename TransitionComparator = std::less<Transition>>
@@ -174,20 +178,29 @@ private:
      * @brief Depth-first search from start_it on an explicit stack
      *
      * Marks every vertex it reaches as checked and records the vertex it was
-     * first reached from as its parent. Stops as soon as it reaches goal_it;
-     * pass vertex_end() to reach every vertex it can.
+     * first reached from as its parent. Counts each vertex it reaches as
+     * expanded. Stops as soon as it reaches a vertex that passes is_goal.
      *
-     * @return true if goal_it was reached
+     * Asks the budget before it counts an expansion, except for the start.
+     * A search the budget stops sets limit_reached. It leaves the vertex it
+     * was about to count neither checked nor counted.
+     *
+     * @return The goal reached, or vertex_end() if the search reached none
      */
-    template<typename State, typename Transition, typename StateIndexer>
-    static bool StackBasedSearch(
-        const Graph<State, Transition, StateIndexer>* graph,
+    template<typename State, typename Transition, typename StateIndexer,
+             typename GoalTest, typename Budget>
+    static typename Graph<State, Transition, StateIndexer>::const_vertex_iterator
+    Run(const Graph<State, Transition, StateIndexer>* graph,
         SearchContext<State, Transition, StateIndexer>& context,
         typename Graph<State, Transition, StateIndexer>::const_vertex_iterator start_it,
-        typename Graph<State, Transition, StateIndexer>::const_vertex_iterator goal_it) {
+        const GoalTest& is_goal,
+        const Budget& budget,
+        bool& limit_reached) {
 
         using vertex_iterator = typename Graph<State, Transition, StateIndexer>::const_vertex_iterator;
         using edge_iterator = decltype(start_it->edges_to.begin());
+
+        limit_reached = false;
 
         // Reset context for fresh search
         context.Reset();
@@ -199,7 +212,7 @@ private:
         start_info.SetChecked(true);
         start_info.SetParent(-1);
         context.IncrementNodesExpanded();
-        if (start_it == goal_it) return true;
+        if (is_goal(start_it)) return start_it;
 
         // One frame per vertex on the current branch: the vertex, and the
         // next of its edges to try
@@ -219,15 +232,20 @@ private:
             auto& next_info = context.GetSearchInfo(next);
             if (next_info.GetChecked()) continue;
 
+            if (budget.Exhausted(context.GetNodesExpanded())) {
+                limit_reached = true;
+                break;
+            }
+
             next_info.SetChecked(true);
             next_info.SetParent(frame.first->vertex_id);
             context.IncrementNodesExpanded();
-            if (next == goal_it) return true;
+            if (is_goal(next)) return next;
 
             // Invalidates `frame`, which is not used again in this iteration
             stack.emplace_back(next, next->edges_to.begin());
         }
-        return false;
+        return graph->vertex_end();
     }
 
 public:
@@ -251,11 +269,14 @@ public:
             return Path<State>();
         }
         
-        if (!StackBasedSearch<State, Transition, StateIndexer>(
-                graph, context, start_it, goal_it)) {
-            return Path<State>();
-        }
-        return context.template ReconstructPath<State>(graph, goal_it->vertex_id);
+        using vertex_iterator = typename Graph<State, Transition, StateIndexer>::const_vertex_iterator;
+
+        bool limit_reached = false;
+        const auto reached = Run(graph, context, start_it,
+                                 traversal::IsVertex<vertex_iterator>{goal_it},
+                                 traversal::NoBudget(), limit_reached);
+        if (reached == graph->vertex_end()) return Path<State>();
+        return context.template ReconstructPath<State>(graph, reached->vertex_id);
     }
     
     /**
@@ -319,8 +340,12 @@ public:
         auto start_it = graph->FindVertex(start);
         if (start_it == graph->vertex_end()) return false;
         
-        StackBasedSearch<State, Transition, StateIndexer>(
-            graph, context, start_it, graph->vertex_end());
+        using vertex_iterator = typename Graph<State, Transition, StateIndexer>::const_vertex_iterator;
+
+        bool limit_reached = false;
+        Run(graph, context, start_it,
+            traversal::IsVertex<vertex_iterator>{graph->vertex_end()},
+            traversal::NoBudget(), limit_reached);
 
         return true;
     }
@@ -341,6 +366,130 @@ public:
         SearchContext<State, Transition, StateIndexer> context;
         auto path = Search(graph, context, start, goal);
         return !path.empty();
+    }
+
+    /**
+     * @brief Search that also returns the cost of the path and the number
+     *        of vertices expanded
+     *
+     * The path is the one Search returns. total_cost is the sum of the costs
+     * of its edges, so the cost type needs operator+, which Search does not.
+     *
+     * @return A result with found false if the graph is null, either vertex
+     *         is not in the graph, or the goal cannot be reached
+     */
+    template<typename State, typename Transition, typename StateIndexer,
+             typename VertexIdentifier>
+    static PathResult<State, Transition> SearchWithResult(
+        const Graph<State, Transition, StateIndexer>* graph,
+        SearchContext<State, Transition, StateIndexer>& context,
+        VertexIdentifier start,
+        VertexIdentifier goal) {
+
+        return SearchWithLimits(graph, context, start, goal,
+                                SearchLimits::Unlimited());
+    }
+
+    /**
+     * @brief SearchWithResult, stopped at a number of expansions or a timeout
+     *
+     * A search that a limit stops returns no path, and its result has
+     * limit_reached set. With found and limit_reached both false, the goal
+     * cannot be reached from the start. nodes_expanded never exceeds
+     * SearchLimits::max_expansions.
+     */
+    template<typename State, typename Transition, typename StateIndexer,
+             typename VertexIdentifier>
+    static PathResult<State, Transition> SearchWithLimits(
+        const Graph<State, Transition, StateIndexer>* graph,
+        SearchContext<State, Transition, StateIndexer>& context,
+        VertexIdentifier start,
+        VertexIdentifier goal,
+        const SearchLimits& limits) {
+
+        using vertex_iterator = typename Graph<State, Transition, StateIndexer>::const_vertex_iterator;
+
+        PathResult<State, Transition> result;
+
+        if (!graph) return result;
+
+        auto start_it = graph->FindVertex(start);
+        auto goal_it = graph->FindVertex(goal);
+
+        if (start_it == graph->vertex_end() || goal_it == graph->vertex_end()) {
+            return result;
+        }
+
+        const auto reached = Run(graph, context, start_it,
+                                 traversal::IsVertex<vertex_iterator>{goal_it},
+                                 traversal::SearchBudget<>(limits),
+                                 result.limit_reached);
+        result.nodes_expanded = context.GetNodesExpanded();
+        if (reached != graph->vertex_end()) {
+            result.path = context.template ReconstructPath<State>(
+                graph, reached->vertex_id, result.total_cost);
+            result.found = true;
+        }
+
+        return result;
+    }
+
+    /**
+     * @brief Search to the first of several goals the search reaches
+     *
+     * Stops at the first of the goals it reaches in depth-first order, which
+     * is not the nearest in general. Identifiers that name no vertex of the
+     * graph are skipped. goal_index is the position in `goals` of the first
+     * identifier that names the goal reached.
+     *
+     * @return A result with found false if the graph is null, the start is
+     *         not in the graph, or no goal can be reached
+     */
+    template<typename State, typename Transition, typename StateIndexer,
+             typename VertexIdentifier>
+    static MultiGoalResult<State, Transition> SearchMultiGoal(
+        const Graph<State, Transition, StateIndexer>* graph,
+        SearchContext<State, Transition, StateIndexer>& context,
+        VertexIdentifier start,
+        const std::vector<VertexIdentifier>& goals) {
+
+        using vertex_iterator = typename Graph<State, Transition, StateIndexer>::const_vertex_iterator;
+
+        MultiGoalResult<State, Transition> result;
+
+        if (!graph) return result;
+
+        auto start_it = graph->FindVertex(start);
+        if (start_it == graph->vertex_end()) return result;
+
+        std::unordered_set<int64_t> goal_ids;
+        for (const auto& goal : goals) {
+            auto goal_it = graph->FindVertex(goal);
+            if (goal_it != graph->vertex_end()) {
+                goal_ids.insert(goal_it->vertex_id);
+            }
+        }
+        if (goal_ids.empty()) return result;
+
+        bool limit_reached = false;
+        const auto reached = Run(graph, context, start_it,
+                                 traversal::IsAnyOf<vertex_iterator>{goal_ids},
+                                 traversal::NoBudget(), limit_reached);
+        result.nodes_expanded = context.GetNodesExpanded();
+        if (reached == graph->vertex_end()) return result;
+
+        result.found = true;
+        result.goal_vertex_id = reached->vertex_id;
+        result.path = context.template ReconstructPath<State>(
+            graph, reached->vertex_id, result.total_cost);
+        for (std::size_t i = 0; i < goals.size(); ++i) {
+            if (graph->FindVertex(goals[i]) == reached) {
+                result.goal_index = i;
+                break;
+            }
+        }
+
+        return result;
     }
 
     // ------------------------------------------------------------------
@@ -382,6 +531,37 @@ public:
         VertexIdentifier start,
         VertexIdentifier goal) {
         return IsReachable(&graph, start, goal);
+    }
+
+    template<typename State, typename Transition, typename StateIndexer,
+             typename VertexIdentifier>
+    static PathResult<State, Transition> SearchWithResult(
+        const Graph<State, Transition, StateIndexer>& graph,
+        SearchContext<State, Transition, StateIndexer>& context,
+        VertexIdentifier start,
+        VertexIdentifier goal) {
+        return SearchWithResult(&graph, context, start, goal);
+    }
+
+    template<typename State, typename Transition, typename StateIndexer,
+             typename VertexIdentifier>
+    static PathResult<State, Transition> SearchWithLimits(
+        const Graph<State, Transition, StateIndexer>& graph,
+        SearchContext<State, Transition, StateIndexer>& context,
+        VertexIdentifier start,
+        VertexIdentifier goal,
+        const SearchLimits& limits) {
+        return SearchWithLimits(&graph, context, start, goal, limits);
+    }
+
+    template<typename State, typename Transition, typename StateIndexer,
+             typename VertexIdentifier>
+    static MultiGoalResult<State, Transition> SearchMultiGoal(
+        const Graph<State, Transition, StateIndexer>& graph,
+        SearchContext<State, Transition, StateIndexer>& context,
+        VertexIdentifier start,
+        const std::vector<VertexIdentifier>& goals) {
+        return SearchMultiGoal(&graph, context, start, goals);
     }
 };
 

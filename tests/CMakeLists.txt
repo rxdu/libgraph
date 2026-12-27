@@ -39,6 +39,7 @@ add_executable(utests
     # Search results
     unit_test/search_reference_test.cpp
     unit_test/search_variants_test.cpp
+    unit_test/traversal_search_test.cpp
     unit_test/search_optimality_test.cpp
     unit_test/graph_search_test.cpp
     unit_test/graph_search_inc_test.cpp
