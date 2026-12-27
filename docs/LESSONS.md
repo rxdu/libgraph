@@ -86,3 +86,13 @@ Operational lessons from work on this repository. A lesson that a rule, a check 
 - **Pattern:** `attributes.hpp` used `std::vector` without including it and compiled only after another header. `default_indexer.hpp` declared `void_t` in the global namespace, which broke a program that had its own.
 - **Correction:** Held by two checks: the `headers_alone` build target compiles each public header as the only include of a file, and `header_hygiene_test.cpp` includes every header after a global `void_t` of its own.
 - **Context:** Every file under `include/graph/`. A new header needs no registration for the first check; add it to the include list of the second.
+
+### A doc names only files and counts the repository holds
+- **Pattern:** `docs/guides/performance.md` described three scripts, a program and a class that were never in the repository, through several releases. `docs/design/priority-queue.md` and `docs/design/testing.md` gave counts of planted bugs that went stale the next time a bug was planted.
+- **Correction:** A file, script or program named in a doc is checked with `git ls-files` when the sentence is written or reviewed. A count that a file in the repository already holds is not copied into a doc; a measured count carries its date.
+- **Context:** Every doc under `docs/` and `README.md`. `TODO.md` holds the check that would enforce the first half.
+
+### A stated precondition is tested at its boundary
+- **Pattern:** The condition written for a cost comparator said `infinity()` is "not smaller than" any path cost. That allowed a path cost equal to `infinity()`, which a search does not find. No test sat at either side of the boundary.
+- **Correction:** When a comment or a doc states a domain, a test holds the last value inside it, and the wording is read for whether it includes or excludes the boundary value.
+- **Context:** Preconditions of the searches and containers; `SearchVariantsTest.APathOneBelowInfinityIsFound` is the test for this one.
