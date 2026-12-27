@@ -3,7 +3,8 @@
 
 A test suite can pass on correct code and still be unable to notice a wrong
 answer. This script measures that. For each entry in MUTANTS it changes one
-expression in a copy of the headers, rebuilds the unit tests and runs them.
+expression in a copy of the headers, rebuilds the test programs and runs them:
+utests, and allocation_tests, which counts and fails allocations.
 
     killed    at least one test failed, crashed or hung: the suite sees the bug
     SURVIVED  every test passed: nothing checks the behaviour that changed
@@ -35,6 +36,9 @@ import subprocess
 import sys
 import tempfile
 import time
+
+# The programs a planted bug must make fail, in the order they are run
+TEST_PROGRAMS = ["utests", "allocation_tests"]
 
 TEST_TIMEOUT_S = 180
 # A mutant can turn a loop into an endless one that allocates as it goes. The
@@ -611,11 +615,12 @@ MUTANTS = [
     # --- Tree
     dict(id="t1", what="tree: GetVertexDepth off by one",
          file="impl/tree_impl.hpp",
-         old="  int32_t depth = 0;\n  const Vertex* current = &(*vtx);",
-         new="  int32_t depth = 1;\n  const Vertex* current = &(*vtx);"),
+         old="  int32_t depth = 0;\n  while (!current->vertices_from.empty()) {",
+         new="  int32_t depth = 1;\n  while (!current->vertices_from.empty()) {"),
     dict(id="t2", what="tree: GetTreeHeight does not count a level",
          file="impl/tree_impl.hpp",
-         old="    return max_height + 1;\n", new="    return max_height;\n"),
+         old="std::make_pair(static_cast<const Vertex*>(edge.dst), depth + 1)",
+         new="std::make_pair(static_cast<const Vertex*>(edge.dst), depth)"),
     dict(id="t3", what="tree: a removed root comes back with its id",
          file="impl/tree_impl.hpp",
          old="  if (RootVertexPtr() == nullptr) has_root_ = false;\n",
@@ -634,8 +639,8 @@ MUTANTS = [
          new="    if (false) {"),
     dict(id="t7", what="tree: an edge that closes a cycle is accepted",
          file="impl/tree_impl.hpp",
-         old="if (v == dst || ++steps > TreeType::vertex_map_.size()) {",
-         new="if (++steps > TreeType::vertex_map_.size()) {"),
+         old="if (v == dst || ++steps > GraphType::vertex_map_.size()) {",
+         new="if (++steps > GraphType::vertex_map_.size()) {"),
     dict(id="t8", what="tree: the root moves to the edge's source, not the top "
                        "of its branch",
          file="impl/tree_impl.hpp",
@@ -646,12 +651,52 @@ MUTANTS = [
     dict(id="t9", what="tree: the batch form adds edges unchecked",
          file="impl/tree_impl.hpp",
          old="    AddEdge(std::get<0>(edge), std::get<1>(edge), std::get<2>(edge));",
-         new="    TreeType::AddEdge(std::get<0>(edge), std::get<1>(edge), "
+         new="    GraphType::AddEdge(std::get<0>(edge), std::get<1>(edge), "
              "std::get<2>(edge));"),
     dict(id="t10", what="tree: the depth query follows a parent cycle without end",
          file="impl/tree_impl.hpp",
          old="    if (depth >= vertex_count) return -1;",
          new="    if (depth >= vertex_count && false) return -1;"),
+    dict(id="t11", what="tree: swap exchanges the vertices and leaves the roots",
+         file="tree.hpp",
+         old="    std::swap(root_id_, other.root_id_);\n", new=""),
+    dict(id="t12", what="tree: the parent of a detached branch's top is read "
+                        "from an empty list",
+         file="impl/tree_impl.hpp",
+         old="if (&(*vtx) == RootVertexPtr() || vtx->vertices_from.empty()) {",
+         new="if (&(*vtx) == RootVertexPtr()) {"),
+    dict(id="t13", what="tree: a vertex of a detached branch reports a depth",
+         file="impl/tree_impl.hpp",
+         old="  return current == root ? depth : -1;",
+         new="  return depth;"),
+    dict(id="t14", what="tree: a vertex met twice from the root is not reported",
+         file="impl/tree_impl.hpp",
+         old="      if (!met.insert(edge.dst).second) return -1;",
+         new="      if (!met.insert(edge.dst).second) continue;"),
+    dict(id="t16", what="tree: RemoveSubtree removes the edge above the "
+                        "subtree before it has listed the subtree",
+         file="impl/tree_impl.hpp",
+         old="  Vertex* top = &(*vtx);\n",
+         new="  Vertex* top = &(*vtx);\n"
+             "  for (auto* above : top->vertices_from) {\n"
+             "    above->edges_to.remove_if([top](const Edge& edge) {\n"
+             "      return edge.dst == top;\n"
+             "    });\n"
+             "  }\n"),
+    dict(id="t15", what="tree: the height query calls itself once for each level",
+         file="impl/tree_impl.hpp",
+         old="  return LevelsBelowRoot();\n}",
+         new="  struct Walk {\n"
+             "    static int32_t Below(const Vertex* v) {\n"
+             "      int32_t most = 0;\n"
+             "      for (const auto& edge : v->edges_to) {\n"
+             "        most = std::max(most, Below(edge.dst) + 1);\n"
+             "      }\n"
+             "      return most;\n"
+             "    }\n"
+             "  };\n"
+             "  const Vertex* top = RootVertexPtr();\n"
+             "  return top == nullptr ? 0 : Walk::Below(top);\n}"),
 ]
 
 
@@ -685,7 +730,7 @@ def copy_repository(root, work):
 def build(work, jobs):
     result = subprocess.run(
         ["cmake", "--build", os.path.join(work, "build"), "-j", str(jobs),
-         "--target", "utests"],
+         "--target"] + TEST_PROGRAMS,
         capture_output=True, text=True)
     return result.returncode == 0, result.stdout + result.stderr
 
@@ -702,10 +747,22 @@ def resident_kb(pid):
 
 
 def run_tests(work):
-    """Returns (verdict, names of failed tests, end of the test output)."""
-    command = [os.path.join(work, "build", "bin", "utests"),
+    """Runs each test program until one does not pass.
+
+    Returns (verdict, names of failed tests, end of the test output).
+    """
+    result = ("passed", [], "")
+    for program in TEST_PROGRAMS:
+        result = run_program(work, program)
+        if result[0] != "passed":
+            break
+    return result
+
+
+def run_program(work, program):
+    command = [os.path.join(work, "build", "bin", program),
                "--gtest_brief=1"]
-    log_path = os.path.join(work, "utests.log")
+    log_path = os.path.join(work, program + ".log")
     stopped = None
     with open(log_path, "w") as log:
         process = subprocess.Popen(command, stdout=log,

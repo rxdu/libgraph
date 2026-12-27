@@ -185,16 +185,16 @@ TEST(GraphReferenceOverloadTest, DfsEntryPoints) {
   EXPECT_FALSE(DFS::IsReachable(graph, Node{3}, Node{0}));
 }
 
-// A Tree is a Graph, so it is passed the same way
-TEST(GraphReferenceOverloadTest, TreeIsAcceptedAsAGraph) {
+// A search takes the read-only graph of a Tree
+TEST(GraphReferenceOverloadTest, ATreeIsSearchedAsItsGraph) {
   Tree<Node, double> tree;
   tree.AddEdge(Node{0}, Node{1}, 1.0);
   tree.AddEdge(Node{1}, Node{2}, 1.0);
 
   const std::vector<int64_t> expected = {0, 1, 2};
-  EXPECT_EQ(Ids(Dijkstra::Search(tree, Node{0}, Node{2})), expected);
-  EXPECT_EQ(Ids(BFS::Search(tree, Node{0}, Node{2})), expected);
-  EXPECT_TRUE(DFS::IsReachable(tree, Node{0}, Node{2}));
+  EXPECT_EQ(Ids(Dijkstra::Search(tree.AsGraph(), Node{0}, Node{2})), expected);
+  EXPECT_EQ(Ids(BFS::Search(tree.AsGraph(), Node{0}, Node{2})), expected);
+  EXPECT_TRUE(DFS::IsReachable(tree.AsGraph(), Node{0}, Node{2}));
 }
 
 // The start and the goal may be given by id, as with the pointer form

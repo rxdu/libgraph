@@ -239,7 +239,7 @@ Graph<State, Transition, StateIndexer>::GetAllEdges() const {
 }
 
 template <typename State, typename Transition, typename StateIndexer>
-void Graph<State, Transition, StateIndexer>::ClearAll() {
+void Graph<State, Transition, StateIndexer>::ClearAll() noexcept {
   vertex_map_.clear();  // unique_ptr automatically handles cleanup
 }
 

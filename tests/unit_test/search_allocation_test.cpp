@@ -5,7 +5,10 @@
  * has filled. A real-time caller reuses a context so that a search does not
  * allocate for each vertex it meets; docs/adr/0012 has the decision.
  *
- * The count comes from a replaced global operator new, so these tests are a
+ * Also makes one chosen allocation fail, to see what a function leaves
+ * behind when it runs out of memory.
+ *
+ * Both come from a replaced global operator new, so these tests are a
  * program of their own and not part of utests.
  */
 
@@ -20,10 +23,13 @@
 #include "graph/search/astar.hpp"
 #include "graph/search/dijkstra.hpp"
 #include "graph/search/search_context.hpp"
+#include "graph/tree.hpp"
 
 namespace {
 // The tests run on one thread
 std::uint64_t allocation_count = 0;
+// The allocation with this number fails. Zero: none does.
+std::uint64_t failing_allocation = 0;
 }  // namespace
 
 // Every form of operator new and operator delete for an ordinary alignment
@@ -32,6 +38,7 @@ std::uint64_t allocation_count = 0;
 namespace {
 void* CountedAllocation(std::size_t size) noexcept {
   ++allocation_count;
+  if (allocation_count == failing_allocation) return nullptr;
   return std::malloc(size != 0 ? size : 1);
 }
 }  // namespace
@@ -181,6 +188,67 @@ TEST_F(ReusedContextTest, ASearchOfTheWholeGraphDoesNotAllocateForEachVertex) {
       [&] { Dijkstra::SearchAll(grid_, context_, start_); });
   EXPECT_EQ(context_.GetNodesExpanded(), static_cast<std::size_t>(kWidth * kWidth));
   EXPECT_LE(allocations, kAllocationLimit);
+}
+
+// Runs `call` with its n-th allocation failing, for n = 1, 2, ... until the
+// call allocates fewer than n times and so succeeds. `make` builds a new
+// subject for each run, and `unchanged` says whether a subject is as `make`
+// built it. Returns how many runs ended in std::bad_alloc.
+template <typename Subject, typename Make, typename Call, typename Unchanged>
+int FailEachAllocationOf(Make make, Call call, Unchanged unchanged) {
+  int failures = 0;
+  for (std::uint64_t n = 1; n <= 1000; ++n) {
+    Subject subject = make();
+    bool threw = false;
+    failing_allocation = allocation_count + n;
+    try {
+      call(subject);
+    } catch (const std::bad_alloc&) {
+      threw = true;
+    }
+    failing_allocation = 0;
+    if (!threw) return failures;
+    ++failures;
+    EXPECT_TRUE(unchanged(subject))
+        << "changed by the call whose allocation " << n << " failed";
+  }
+  ADD_FAILURE() << "the call still allocates after 1000 failed allocations";
+  return failures;
+}
+
+using CellTree = Tree<Cell, double>;
+
+// 1 -> 2 -> {3, 4}, 1 -> 5
+CellTree MakeSmallTree() {
+  CellTree tree;
+  tree.AddEdge(Cell{1}, Cell{2}, 1.0);
+  tree.AddEdge(Cell{2}, Cell{3}, 1.0);
+  tree.AddEdge(Cell{2}, Cell{4}, 1.0);
+  tree.AddEdge(Cell{1}, Cell{5}, 1.0);
+  return tree;
+}
+
+bool IsTheSmallTree(const CellTree& tree) {
+  return tree.GetVertexCount() == 5u && tree.GetEdgeCount() == 4u &&
+         tree.HasEdge(Cell{1}, Cell{2}) && tree.HasEdge(Cell{2}, Cell{3}) &&
+         tree.HasEdge(Cell{2}, Cell{4}) && tree.HasEdge(Cell{1}, Cell{5}) &&
+         tree.IsValidTree() && tree.IsConnected();
+}
+
+// RemoveSubtree() lists the subtree, which allocates, and then removes it.
+// If the listing fails, nothing is removed.
+TEST(AllocationFailureTest, RemoveSubtreeChangesNothingWhenItRunsOutOfMemory) {
+  const int failures = FailEachAllocationOf<CellTree>(
+      MakeSmallTree, [](CellTree& tree) { tree.RemoveSubtree(2); },
+      IsTheSmallTree);
+  EXPECT_GT(failures, 0) << "RemoveSubtree() allocated nothing, so the test "
+                            "made nothing fail";
+
+  CellTree tree = MakeSmallTree();
+  tree.RemoveSubtree(2);
+  EXPECT_EQ(tree.GetVertexCount(), 2u);
+  EXPECT_TRUE(tree.HasEdge(Cell{1}, Cell{5}));
+  EXPECT_TRUE(tree.IsValidTree());
 }
 
 }  // namespace

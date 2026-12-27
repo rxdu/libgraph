@@ -116,7 +116,7 @@ An undirected edge is two edges, one in each direction.
 
 ### Tree
 
-`Tree` (`include/graph/tree.hpp`) derives from `Graph` and keeps track of a root. Its header states which structural invariants it enforces.
+`Tree` (`include/graph/tree.hpp`) is built on a `Graph` and keeps track of a root. It converts to no `Graph` that could change it; `AsGraph()` gives the read-only graph a search takes. Its header states which structural invariants it enforces and which members of `Graph` it offers. [ADR 0015](../adr/0015-a-tree-is-built-on-a-graph-and-is-not-one.md) records why.
 
 ## Memory Management
 

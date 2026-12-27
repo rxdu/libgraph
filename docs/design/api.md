@@ -458,7 +458,7 @@ Every entry point of `Dijkstra`, `AStar`, `BFS` and `DFS` takes the graph in one
 | `const Graph<...>&` | all | cannot occur |
 | `const Graph<...>*` | all | an empty path, `false`, or a result with `found == false` |
 
-The reference form forwards to the pointer form. A `Tree` is passed the same way. [ADR 0006](../adr/0006-search-entry-points-take-the-graph-by-reference.md) records why the reference form exists.
+The reference form forwards to the pointer form. A `Tree` is passed as `tree.AsGraph()`, which is a `const Graph<...>&`. [ADR 0006](../adr/0006-search-entry-points-take-the-graph-by-reference.md) records why the reference form exists.
 
 ### Dijkstra
 

@@ -1,6 +1,6 @@
 # ADR 0006: Search entry points take the graph by reference
 
-- **Status:** Accepted
+- **Status:** Accepted. [ADR 0015](0015-a-tree-is-built-on-a-graph-and-is-not-one.md) supersedes the consequence that a `Tree` is passed the same way.
 - **Decided:** 2026-12-25, by the project owner, on the agent's recommendation.
 
 ## Decision

@@ -373,7 +373,7 @@ public:
 
   /* Utility functions */
   /// This function removes all edges and vertices in the graph
-  void ClearAll();
+  void ClearAll() noexcept;
   ///@}
 
   /** @name API Polish - Convenience Methods

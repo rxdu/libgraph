@@ -15,12 +15,20 @@ Release 4.0.0 removes the interfaces that 3.x deprecated or labelled as legacy. 
 - **The aliases `BreadthFirstSearch` and `DepthFirstSearch`.** The classes are `BFS` and `DFS`.
 - **The `use_legacy` argument of `SearchContext::SetParent` and `SearchContext::GetParent`.** Both now always use the parent a search keeps for a vertex. With `false` they kept it in a vertex attribute that no search reads.
 - **The field-like members of `SearchVertexInfo`**: `is_checked`, `is_in_openlist`, `parent_id`, `g_cost`, `h_cost` and `f_cost`. `GetChecked()`, `SetGCost()` and the other functions of each field replace them. `sizeof(SearchVertexInfo)` goes from 152 to 56 bytes with `double` costs on x86-64 with g++ 13.3.
+- **`Tree`'s public inheritance from `Graph`.** A `Tree` converts to no `Graph` that could change it, and a search takes `tree.AsGraph()`. `Tree::BaseType`, `Tree::TreeType` and `Tree::VertexMapType` go with it. See [ADR 0015](docs/adr/0015-a-tree-is-built-on-a-graph-and-is-not-one.md).
 - **The `std::shared_ptr<Graph>` overloads of `Dijkstra`, `AStar`, `BFS` and `DFS`.** Pass the graph by reference (`*graph`) or by pointer (`graph.get()`).
 
 ### Changed
 - **The search overloads without a `SearchContext` are no longer called legacy or unsafe for threads.** Each makes a context for the call, and concurrent calls on a graph that no thread changes are safe. The headers, `docs/design/api.md` and the README said otherwise.
 
+### Added
+- **`Tree::AsGraph()`**, the tree as a `const Graph&`, and **`Tree::swap(Tree&)`**, which exchanges the roots with the vertices.
+
 ### Fixed
+- **`Tree::GetParentVertex()` returns `vertex_end()` for the top of a detached branch.** It read the first element of an empty list, which crashed.
+- **`Tree::GetVertexDepth()` returns `-1` for a vertex with no path from the root.** It returned the depth inside the detached branch. The function is now `const`.
+- **`Tree::IsValidTree()` and `Tree::GetTreeHeight()` no longer call themselves once for each level.** Both overflowed the call stack on a chain of 300,000 vertices. `GetTreeHeight()` returns `-1` when the edge lists hold a cycle, where it did not return.
+- **`Tree::RemoveSubtree()` changes nothing if it runs out of memory.** It removed the edge above the subtree before it listed the subtree.
 - **`SearchContext::GetGCost<T>(vertex_id)` returns `CostTraits<T>::infinity()` for a vertex the context holds nothing for.** It returned `std::numeric_limits<T>::max()`, which for a cost type that is not arithmetic is a default-made value, so a vertex no search had reached read as one reached at no cost.
 
 ## [Unreleased]

@@ -369,6 +369,11 @@ std::string MoveSubtree(std::mt19937& rng, TreeType& tree, TreeModel& model) {
 
     EXPECT_TRUE(tree.RemoveEdge(TreeNode{old_parent}, TreeNode{top})) << what.str();
     EXPECT_FALSE(tree.IsConnected()) << what.str();
+    // Detached: the top of the subtree has no parent, and no vertex of the
+    // subtree has a path from the root.
+    EXPECT_EQ(tree.GetParentVertex(top), tree.vertex_end()) << what.str();
+    EXPECT_EQ(tree.GetVertexDepth(inside), -1)
+        << what.str() << ": depth of " << inside << " in the detached subtree";
     EXPECT_THROW(tree.AddEdge(TreeNode{inside}, TreeNode{top}, 1.0),
                  StructureViolationError)
         << what.str() << ": edge from " << inside << " inside the subtree";
@@ -666,14 +671,139 @@ TEST(TreeInvariantTest, RootMovesToTheTopOfTheSubtreeItIsPutUnder) {
     EXPECT_EQ(tree.GetTreeHeight(), 2);
 }
 
-// Tree's own functions refuse a cycle, so this one is made through the Graph
-// base class, which checks nothing. Each vertex is the other's only parent,
-// so a walk towards the root never arrives. The depth query must still end.
-TEST(TreeInvariantTest, DepthQueryEndsOnACycleMadeThroughTheGraph) {
+// The top vertex of a detached branch has no parent, as the root has none.
+TEST(TreeInvariantTest, TheTopOfADetachedBranchHasNoParent) {
     TreeType tree;
+    tree.AddRoot(TreeNode{1});
+    tree.AddEdge(TreeNode{1}, TreeNode{2}, 1.0);
+    tree.AddEdge(TreeNode{2}, TreeNode{3}, 1.0);
+    ASSERT_TRUE(tree.RemoveEdge(TreeNode{1}, TreeNode{2}));
+
+    EXPECT_EQ(tree.GetParentVertex(2), tree.vertex_end());
+    EXPECT_EQ(tree.GetParentVertex(3)->vertex_id, 2);
+
+    // What RemoveVertex() on the root leaves behind is detached too
+    TreeType rootless;
+    rootless.AddEdge(TreeNode{1}, TreeNode{2}, 1.0);
+    rootless.AddEdge(TreeNode{1}, TreeNode{3}, 1.0);
+    rootless.RemoveVertex(1);
+    EXPECT_EQ(rootless.GetParentVertex(2), rootless.vertex_end());
+    EXPECT_EQ(rootless.GetParentVertex(3), rootless.vertex_end());
+}
+
+// A depth is counted from the root. A vertex with no path from the root has
+// none, wherever it is in its own branch.
+TEST(TreeInvariantTest, AVertexWithNoPathFromTheRootHasNoDepth) {
+    TreeType tree;
+    tree.AddRoot(TreeNode{1});
+    tree.AddEdge(TreeNode{1}, TreeNode{2}, 1.0);
+    tree.AddEdge(TreeNode{2}, TreeNode{3}, 1.0);
+    tree.AddEdge(TreeNode{3}, TreeNode{4}, 1.0);
+    EXPECT_EQ(tree.GetVertexDepth(4), 3);
+
+    ASSERT_TRUE(tree.RemoveEdge(TreeNode{1}, TreeNode{2}));
+    EXPECT_EQ(tree.GetVertexDepth(1), 0);
+    EXPECT_EQ(tree.GetVertexDepth(2), -1);
+    EXPECT_EQ(tree.GetVertexDepth(4), -1);
+
+    const TreeType& read_only = tree;
+    EXPECT_EQ(read_only.GetVertexDepth(1), 0);
+
+    // With no root, no vertex has a depth
+    tree.RemoveVertex(1);
+    EXPECT_EQ(tree.GetVertexDepth(2), -1);
+}
+
+// swap() exchanges the roots with the vertices.
+TEST(TreeRootTest, SwapExchangesTheRoots) {
+    TreeType first;
+    first.AddEdge(TreeNode{1}, TreeNode{2}, 1.0);
+    TreeType second;
+    second.AddEdge(TreeNode{7}, TreeNode{8}, 1.0);
+    second.AddEdge(TreeNode{8}, TreeNode{9}, 1.0);
+    TreeType none;
+
+    first.swap(second);
+    ASSERT_NE(first.GetRootVertex(), first.vertex_end());
+    ASSERT_NE(second.GetRootVertex(), second.vertex_end());
+    EXPECT_EQ(first.GetRootVertex()->vertex_id, 7);
+    EXPECT_EQ(second.GetRootVertex()->vertex_id, 1);
+    EXPECT_TRUE(first.IsValidTree());
+    EXPECT_TRUE(second.IsValidTree());
+    EXPECT_EQ(first.GetTreeHeight(), 2);
+    EXPECT_EQ(second.GetTreeHeight(), 1);
+
+    first.swap(none);
+    EXPECT_EQ(first.GetRootVertex(), first.vertex_end());
+    EXPECT_TRUE(first.empty());
+    ASSERT_NE(none.GetRootVertex(), none.vertex_end());
+    EXPECT_EQ(none.GetRootVertex()->vertex_id, 7);
+}
+
+// The queries that walk the whole tree keep their own stack. A chain of
+// this length overflows the call stack of a function that calls itself once
+// for each level.
+TEST(TreeInvariantTest, QueriesOfADeepTreeDoNotOverflowTheCallStack) {
+    const int64_t depth = 300000;
+    TreeType tree;
+    for (int64_t id = 0; id < depth; ++id) {
+        tree.AddEdge(TreeNode{id}, TreeNode{id + 1}, 1.0);
+    }
+
+    EXPECT_TRUE(tree.IsValidTree());
+    EXPECT_EQ(tree.GetTreeHeight(), static_cast<int32_t>(depth));
+    EXPECT_TRUE(tree.IsConnected());
+    EXPECT_EQ(tree.GetSubtreeSize(0), static_cast<size_t>(depth) + 1);
+    EXPECT_EQ(tree.GetVertexDepth(depth), static_cast<int32_t>(depth));
+}
+
+// A cycle below the root, made in the edge lists, is reported and does not
+// keep the height query from ending.
+TEST(TreeInvariantTest, ACycleMadeInTheEdgeListsIsReported) {
+    TreeType tree;
+    tree.AddEdge(TreeNode{1}, TreeNode{2}, 1.0);
+    tree.AddEdge(TreeNode{2}, TreeNode{3}, 1.0);
+    auto* second = tree.GetVertex(2);
+    auto* third = tree.GetVertex(3);
+    // 3 -> 2 closes a cycle; 2 keeps one parent in its list, so only the
+    // walk over the edges can find it
+    third->edges_to.emplace_back(third, second, 1.0);
+
+    EXPECT_FALSE(tree.IsValidTree());
+    EXPECT_EQ(tree.GetTreeHeight(), -1);
+}
+
+// A tree converts to no Graph that could change it: the functions of Graph
+// that add a vertex or an edge check none of a tree's invariants.
+TEST(TreeInvariantTest, ATreeIsNotAGraphThatCanBeChanged) {
     using GraphBase = Graph<TreeNode, double>;
-    static_cast<GraphBase&>(tree).AddEdge(TreeNode{1}, TreeNode{2}, 1.0);
-    static_cast<GraphBase&>(tree).AddEdge(TreeNode{2}, TreeNode{1}, 1.0);
+    static_assert(!std::is_convertible<TreeType&, GraphBase&>::value,
+                  "a Tree must not convert to a Graph reference");
+    static_assert(!std::is_convertible<TreeType*, GraphBase*>::value,
+                  "a Tree pointer must not convert to a Graph pointer");
+    static_assert(!std::is_convertible<const TreeType&, const GraphBase&>::value,
+                  "the read-only graph of a Tree is asked for with AsGraph()");
+
+    TreeType tree;
+    tree.AddEdge(TreeNode{1}, TreeNode{2}, 1.0);
+    const GraphBase& graph = tree.AsGraph();
+    EXPECT_EQ(graph.GetVertexCount(), 2u);
+    EXPECT_TRUE(graph.HasEdge(TreeNode{1}, TreeNode{2}));
+}
+
+// Tree's own functions refuse a cycle, so this one is made in the edge
+// lists of two vertices, which are public and which nothing checks. Each
+// vertex is the other's only parent, so a walk towards the root never
+// arrives. The depth query must still end.
+TEST(TreeInvariantTest, DepthQueryEndsOnACycleMadeInTheEdgeLists) {
+    TreeType tree;
+    tree.AddEdge(TreeNode{1}, TreeNode{2}, 1.0);
+    auto* first = tree.GetVertex(1);
+    auto* second = tree.GetVertex(2);
+    ASSERT_NE(first, nullptr);
+    ASSERT_NE(second, nullptr);
+    second->edges_to.emplace_back(second, first, 1.0);
+    first->vertices_from.push_back(second);
 
     EXPECT_EQ(tree.GetVertexDepth(1), -1);
     EXPECT_EQ(tree.GetVertexDepth(2), -1);

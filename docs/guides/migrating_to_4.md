@@ -72,6 +72,30 @@ With `graph.get()` in place of `*graph`, a null pointer gives an empty path or `
 
 `sizeof(SearchVertexInfo)` goes from 152 to 56 bytes with `double` costs on x86-64 with g++ 13.3.
 
+### `Tree` as a `Graph`
+
+A `Tree` no longer converts to a `Graph`. [ADR 0015](../adr/0015-a-tree-is-built-on-a-graph-and-is-not-one.md) records why.
+
+| 3.x | 4.0 |
+|---|---|
+| `Dijkstra::Search(tree, context, start, goal)` | `Dijkstra::Search(tree.AsGraph(), context, start, goal)` |
+| `void Report(const Graph<S>& g); Report(tree);` | `Report(tree.AsGraph());` |
+| `static_cast<Graph<S>&>(tree).AddEdge(a, b, c)` | none: that call skipped the checks of a tree. Use `tree.AddEdge(a, b, c)` |
+| `Tree<S>::BaseType`, `Tree<S>::TreeType` | `Tree<S>::GraphType` |
+
+`tree.swap(other)` now exchanges the roots too. The members of `Graph` that read or remove are still members of a `Tree`; `include/graph/tree.hpp` lists them under "From Graph".
+
 ## Kept and Relabelled
 
 The overloads that take no `SearchContext` stay. 3.x called them "legacy" and "not thread-safe". Each makes a context for the call, so several threads may call them on a graph that no thread changes. A caller that searches repeatedly passes a context of its own, which keeps its memory between searches.
+
+## Changed Results
+
+These calls compile as before and return something else.
+
+| Call | 3.x | 4.0 |
+|---|---|---|
+| `Tree::GetVertexDepth(v)` for a vertex with no path from the root | the depth inside its detached branch | `-1` |
+| `Tree::GetParentVertex(v)` for the top of a detached branch | undefined behaviour: a read of an empty list | `vertex_end()` |
+| `Tree::IsValidTree()` and `Tree::GetTreeHeight()` on a chain of 300,000 vertices | a call-stack overflow | the answer |
+| `Tree::GetTreeHeight()` when the edge lists hold a cycle | a call-stack overflow | `-1` |

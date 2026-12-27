@@ -20,12 +20,13 @@ Each layer has one kind of oracle. A test with no oracle from this table is not 
 | Smoke | the programs in `tests/devel_test/`, except `test_unified_benchmarks`, which measures time | none: each must run to its end | CTest runs them as `devel_*` |
 | Concurrency | concurrent searches on one graph | ThreadSanitizer, and the counts each test expects | `thread_safety_test.cpp`, `threadsafe_search_test.cpp`, `concurrent_stress_test.cpp` |
 | Allocation | a search on a context that an earlier search has filled | a count of the calls to `operator new`, against a limit that does not grow with the graph | `search_allocation_test.cpp`, built as `allocation_tests` |
+| Allocation failure | a function that promises to change nothing when it fails | the structure as it was before the call, after each of the call's allocations is made to fail in turn | `search_allocation_test.cpp`, built as `allocation_tests` |
 
 The references live in `tests/support/reference_graph.hpp`. They include no library header.
 
 A model-based test applies a seeded sequence of random operations to the library object and to the model, and compares the two after every operation. A reference-checked test generates graphs from a fixed seed, runs every search from one start to every goal, and compares cost, path and expansion count with the reference.
 
-`allocation_tests` replaces the global `operator new` to count, so it is a program of its own. CTest runs it; the mutation check, which runs `utests`, does not.
+`allocation_tests` replaces the global `operator new` to count allocations and to make one fail, so it is a program of its own. CTest and the mutation check run it.
 
 `DFS` is compared with a recursive depth-first reference: the path `DFS::Search` returns, and the parent `DFS::TraverseAll` leaves for every vertex. `SearchWithResult`, `SearchWithLimits` and `SearchMultiGoal` of `BFS` and `DFS` are compared with the breadth-first and depth-first references, with a limit one below, at and one above the expansions the search needs. A timeout is decided by `traversal::SearchBudget`, which is tested on a clock the test sets (`traversal_search_test.cpp`). `SearchAlgorithm::SearchWithLimits` asks the same budget; a search whose heuristic waits on the search's clock until the timeout has passed shows that its loop hands the timeout on (`production_features_test.cpp`). `TODO.md` ("Open Findings") lists what no test covers yet.
 
@@ -76,7 +77,7 @@ A code block that is meant to be copied and built includes the headers it needs,
 
 ## Mutation check
 
-`tests/mutation/mutation_check.py` copies the repository to a temporary folder, plants one bug at a time in a header, rebuilds `utests` and runs it. A planted bug is killed when a test fails, the run crashes, or it exceeds its time or memory limit.
+`tests/mutation/mutation_check.py` copies the repository to a temporary folder, plants one bug at a time in a header, rebuilds `utests` and `allocation_tests` and runs them. A planted bug is killed when a test fails, the run crashes, or it exceeds its time or memory limit.
 
 ```bash
 python3 tests/mutation/mutation_check.py            # every planted bug
