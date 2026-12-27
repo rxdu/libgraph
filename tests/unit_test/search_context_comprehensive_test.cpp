@@ -270,12 +270,9 @@ TEST_F(SearchContextComprehensiveTest, ConvenienceMethods) {
   EXPECT_DOUBLE_EQ(context_->GetGCost<double>(999), std::numeric_limits<double>::max());
   
   // Test SetParent and GetParent
-  context_->SetParent(1, 42, true); // Legacy mode
-  EXPECT_EQ(context_->GetParent(1, true), 42);
-  
-  context_->SetParent(2, 24, false); // Flexible attribute mode
-  EXPECT_EQ(context_->GetParent(2, false), 24);
-  EXPECT_EQ(context_->GetParent(999, true), -1);
+  context_->SetParent(1, 42);
+  EXPECT_EQ(context_->GetParent(1), 42);
+  EXPECT_EQ(context_->GetParent(999), -1);
 }
 
 // Test SearchContext copy and move operations
@@ -695,6 +692,39 @@ TEST_F(SearchContextComprehensiveTest, PathReconstructionWithStartVertex) {
   auto single_path = context_->ReconstructPath<ContextTestState>(graph_.get(), 1);
   ASSERT_EQ(single_path.size(), 1);
   EXPECT_EQ(single_path[0].id, 1);
+}
+
+// The context reads and writes the parent a search keeps for a vertex. A
+// vertex the context holds nothing for has no parent, and asking for it adds
+// nothing to the context.
+TEST(SearchContextShortcutTest, ParentOfAVertex) {
+  SearchContext<ContextTestState, double> context;
+
+  context.SetParent(5, 3);
+  EXPECT_EQ(context.GetParent(5), 3);
+  EXPECT_EQ(context.GetSearchInfo(5).GetParent(), 3);
+
+  EXPECT_EQ(context.GetParent(99), -1);
+  EXPECT_FALSE(context.HasSearchInfo(99));
+}
+
+// The g cost of a vertex the context holds nothing for is the value that
+// stands for "not reached" in the cost type, as it is for a vertex the
+// context holds with no g cost set.
+TEST(SearchContextShortcutTest, GCostOfAnUnknownVertexIsTheInfinityOfItsType) {
+  SearchContext<ContextTestState, CustomCost> context;
+
+  EXPECT_TRUE(context.GetGCost<CustomCost>(99) ==
+              CostTraits<CustomCost>::infinity());
+  EXPECT_FALSE(context.HasSearchInfo(99));
+  EXPECT_TRUE(context.GetSearchInfo(7).GetGCost<CustomCost>() ==
+              CostTraits<CustomCost>::infinity());
+
+  context.SetGCost(7, CustomCost(2.5, 1));
+  EXPECT_TRUE(context.GetGCost<CustomCost>(7) == CustomCost(2.5, 1));
+
+  SearchContext<ContextTestState, double> plain;
+  EXPECT_EQ(plain.GetGCost<double>(99), std::numeric_limits<double>::max());
 }
 
 }  // namespace

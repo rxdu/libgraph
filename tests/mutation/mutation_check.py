@@ -601,6 +601,13 @@ MUTANTS = [
          old="return (set_ & field) != 0 ? member : CostTraits<T>::infinity();",
          new="return (set_ & field) != 0 ? member "
              ": std::numeric_limits<T>::max();"),
+    dict(id="k2", what="context: the g cost of a vertex it holds nothing for "
+                       "ignores CostTraits",
+         file="search/search_context.hpp",
+         old="    return CostTraits<T>::infinity();\n  }\n\n"
+             "  /// Set the parent a search keeps for a vertex",
+         new="    return std::numeric_limits<T>::max();\n  }\n\n"
+             "  /// Set the parent a search keeps for a vertex"),
     # --- Tree
     dict(id="t1", what="tree: GetVertexDepth off by one",
          file="impl/tree_impl.hpp",

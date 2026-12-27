@@ -31,3 +31,14 @@ The replacements return `size_t` where the removed functions returned `int64_t`.
 ### `BreadthFirstSearch` and `DepthFirstSearch`
 
 The two aliases are removed. Write `BFS` and `DFS`.
+
+### The `use_legacy` argument of `SearchContext::SetParent` and `SearchContext::GetParent`
+
+| 3.x | 4.0 |
+|---|---|
+| `context.SetParent(id, parent)` or `context.SetParent(id, parent, true)` | `context.SetParent(id, parent)` |
+| `context.GetParent(id)` or `context.GetParent(id, true)` | `context.GetParent(id)` |
+| `context.SetParent(id, parent, false)` | `context.SetVertexAttribute(id, "parent", parent)` |
+| `context.GetParent(id, false)` | `context.GetVertexAttributeOr<int64_t>(id, "parent", -1)` |
+
+With `false` the two functions kept the parent in a vertex attribute named `"parent"`. No search reads that attribute: a path is rebuilt from the parent that `SetParent(id, parent)` writes.

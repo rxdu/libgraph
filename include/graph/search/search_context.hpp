@@ -1129,7 +1129,7 @@ public:
   }
 
   // =========================================================================
-  // CONVENIENCE METHODS (bridge legacy and flexible approaches)
+  // SHORTCUTS TO THE SEARCH INFO OF A VERTEX
   // =========================================================================
 
   /**
@@ -1145,35 +1145,26 @@ public:
   /**
    * @brief Get g-cost with flexible type support
    * @param vertex_id Vertex identifier
+   * @return The g cost of the vertex, or CostTraits<T>::infinity() if the
+   *         context holds nothing for it
    */
   template<typename T = double>
   T GetGCost(VertexId vertex_id) const {
     if (HasSearchInfo(vertex_id)) {
       return GetSearchInfo(vertex_id).template GetGCost<T>();
     }
-    return std::numeric_limits<T>::max();
+    return CostTraits<T>::infinity();
   }
 
-  /**
-   * @brief Set parent using either legacy field or flexible attribute
-   */
-  void SetParent(VertexId vertex_id, VertexId parent_id, bool use_legacy = true) {
-    if (use_legacy) {
-      GetSearchInfo(vertex_id).SetParent(parent_id);
-    } else {
-      SetVertexAttribute(vertex_id, "parent", parent_id);
-    }
+  /// Set the parent a search keeps for a vertex
+  void SetParent(VertexId vertex_id, VertexId parent_id) {
+    GetSearchInfo(vertex_id).SetParent(parent_id);
   }
 
-  /**
-   * @brief Get parent from either legacy field or flexible attribute
-   */
-  VertexId GetParent(VertexId vertex_id, bool use_legacy = true) const {
-    if (use_legacy) {
-      return HasSearchInfo(vertex_id) ? GetSearchInfo(vertex_id).GetParent() : -1;
-    } else {
-      return GetVertexAttributeOr<VertexId>(vertex_id, "parent", -1);
-    }
+  /// @return The parent a search keeps for a vertex, or -1 if the context
+  ///         holds nothing for it
+  VertexId GetParent(VertexId vertex_id) const {
+    return HasSearchInfo(vertex_id) ? GetSearchInfo(vertex_id).GetParent() : -1;
   }
 
   /**
