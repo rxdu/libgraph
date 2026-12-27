@@ -32,6 +32,7 @@
 #include <algorithm>
 #include <utility>
 #include <iostream>
+#include <functional>
 
 #include "graph/impl/default_indexer.hpp"
 

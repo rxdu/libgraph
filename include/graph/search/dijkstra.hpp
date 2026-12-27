@@ -19,6 +19,8 @@
 #ifndef XMOTION_GRAPH_SEARCH_DIJKSTRA_HPP
 #define XMOTION_GRAPH_SEARCH_DIJKSTRA_HPP
 
+#include <functional>
+#include <vector>
 #include "graph/search/search_algorithm.hpp"
 #include "graph/search/search_strategy.hpp"
 #include "graph/impl/debug_checks.hpp"

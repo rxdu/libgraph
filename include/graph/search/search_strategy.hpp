@@ -10,6 +10,7 @@
 #ifndef XMOTION_GRAPH_SEARCH_SEARCH_STRATEGY_HPP
 #define XMOTION_GRAPH_SEARCH_SEARCH_STRATEGY_HPP
 
+#include <functional>
 #include "graph/graph.hpp"
 #include "graph/search/search_context.hpp"
 

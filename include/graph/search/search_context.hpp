@@ -49,6 +49,8 @@
 #include <typeinfo>
 #include <type_traits>
 #include <utility>
+#include <cstddef>
+#include <cstdint>
 #include "graph/exceptions.hpp"
 #include "graph/attributes.hpp"
 #include "graph/impl/default_indexer.hpp"
@@ -65,11 +67,13 @@ namespace xmotion {
  * every path must be smaller: Dijkstra and A* do not find a path whose cost
  * is infinity() itself.
  * 
- * Example specialization:
+ * Example specialization, which has to be in namespace xmotion:
+ * namespace xmotion {
  * template<>
  * struct CostTraits<MyCustomCost> {
  *     static MyCustomCost infinity() { return MyCustomCost::max(); }
  * };
+ * }
  */
 template<typename T>
 struct CostTraits {

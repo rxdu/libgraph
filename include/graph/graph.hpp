@@ -37,6 +37,8 @@
 #include <cmath> // For std::isnan, std::isinf
 #include <iterator> // For iterator_traits
 #include <utility> // For std::swap
+#include <tuple>
+#include <functional>
 
 #include "graph/edge.hpp" // Independent Edge class
 #include "graph/impl/default_indexer.hpp"

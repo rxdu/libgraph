@@ -17,6 +17,7 @@
 #include <utility>
 #include <cstdint>
 #include <type_traits>
+#include <cstddef>
 
 #include "graph/graph.hpp"
 

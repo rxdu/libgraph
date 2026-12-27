@@ -20,6 +20,9 @@
 #define XMOTION_GRAPH_SEARCH_ASTAR_HPP
 
 #include <functional>
+#include <type_traits>
+#include <utility>
+#include <vector>
 #include "graph/search/search_algorithm.hpp"
 #include "graph/search/search_strategy.hpp"
 #include "graph/impl/debug_checks.hpp"
