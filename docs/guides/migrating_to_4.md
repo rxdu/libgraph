@@ -99,3 +99,5 @@ These calls compile as before and return something else.
 | `Tree::GetParentVertex(v)` for the top of a detached branch | undefined behaviour: a read of an empty list | `vertex_end()` |
 | `Tree::IsValidTree()` and `Tree::GetTreeHeight()` on a chain of 300,000 vertices | a call-stack overflow | the answer |
 | `Tree::GetTreeHeight()` when the edge lists hold a cycle | a call-stack overflow | `-1` |
+| `AddEdgeWithResult()` and `AddUndirectedEdgeWithResult()` of `Graph`, and `Tree::AddEdgeWithResult()`, when the call runs out of memory or a copy throws | `false` | the exception |
+| `Graph::ValidateStructure()` on a graph whose edge lists were changed directly | reported a missing back reference only | also reports a back reference without an edge, one listed twice, parallel edges and a wrong edge source |

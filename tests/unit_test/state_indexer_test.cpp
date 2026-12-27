@@ -13,6 +13,7 @@
 
 #include "gtest/gtest.h"
 
+#include "graph/graph.hpp"
 #include "graph/impl/default_indexer.hpp"
 
 using namespace xmotion;
@@ -147,6 +148,30 @@ TEST_F(IndexerTest, HasGetId) {
     ASSERT_EQ(indexer(nodef_shared_ptr), 3)
         << "Failed to index state of shared_ptr-type with id_";
   }
+}
+
+// An indexer that does not return the state itself, for a state that is an
+// integer. A function that takes a state must not take it for a vertex id.
+struct OffsetIndexer {
+  int64_t operator()(int state) const { return 1000 + state; }
+};
+
+TEST(IntegerStateTest, AddEdgeFindsTheEdgeItAddedBefore) {
+  Graph<int, double, OffsetIndexer> graph;
+  graph.AddEdge(7, 8, 1.0);
+  graph.AddEdge(7, 8, 2.0);
+  graph.AddEdge(7, 8, 3.0);
+
+  EXPECT_EQ(graph.GetVertexCount(), 2u);
+  EXPECT_EQ(graph.GetEdgeCount(), 1u);
+  EXPECT_EQ(graph.GetInDegree(1008), 1u);
+  ASSERT_NE(graph.GetVertex(1007), nullptr);
+  EXPECT_DOUBLE_EQ(graph.GetVertex(1007)->edges_to.front().cost, 3.0);
+
+  graph.AddUndirectedEdge(7, 8, 4.0);
+  graph.AddUndirectedEdge(8, 7, 5.0);
+  EXPECT_EQ(graph.GetEdgeCount(), 2u);
+  EXPECT_NO_THROW(graph.ValidateStructure());
 }
 
 }  // namespace

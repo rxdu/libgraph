@@ -129,13 +129,10 @@ void Tree<State, Transition, StateIndexer>::AddEdge(State sstate, State dstate,
   Vertex* src = GraphType::GetVertex(src_id);  // nullptr: the edge adds this vertex
   Vertex* dst = GraphType::GetVertex(dst_id);
 
-  // update transition if edge already exists
-  if (src != nullptr && dst != nullptr) {
-    auto it = src->FindEdge(dstate);
-    if (it != src->edge_end()) {
-      it->cost = trans;
-      return;
-    }
+  // An edge that exists takes the new cost
+  if (Edge* existing = GraphType::FindEdgeById(src_id, dst_id)) {
+    existing->cost = trans;
+    return;
   }
 
   // Every check comes before the first change, so a refused edge leaves the
@@ -159,7 +156,7 @@ void Tree<State, Transition, StateIndexer>::AddEdge(State sstate, State dstate,
               " would give it a second one");
     }
     // The walk ends at a vertex without a parent. The step count is bounded
-    // in case the structure was changed through the Graph base class.
+    // in case the edge lists of a vertex were changed directly.
     std::size_t steps = 0;
     for (const Vertex* v = src; v != nullptr;
          v = v->vertices_from.empty() ? nullptr : v->vertices_from.front()) {
@@ -176,24 +173,17 @@ void Tree<State, Transition, StateIndexer>::AddEdge(State sstate, State dstate,
   const bool tree_empty = GraphType::vertex_map_.empty();
   const bool dst_is_root = dst != nullptr && dst == RootVertexPtr();
 
-  auto src_vertex_it = GraphType::ObtainVertexFromVertexMap(sstate);
-  auto dst_vertex_it = GraphType::ObtainVertexFromVertexMap(dstate);
+  // Graph adds the edge and both vertices, or nothing. The root changes
+  // only once the edge is in.
+  GraphType::AddEdge(std::move(sstate), std::move(dstate), std::move(trans));
 
   // The first edge makes its source the root. An edge into the root moves
   // the root to the top of the source's branch, which is the source itself
   // when the edge adds it.
   if (tree_empty || dst_is_root) {
     has_root_ = true;
-    root_id_ = (src_top != nullptr) ? src_top->vertex_id
-                                    : src_vertex_it->vertex_id;
+    root_id_ = (src_top != nullptr) ? src_top->vertex_id : src_id;
   }
-
-  // Use stable Vertex* pointers instead of iterators
-  Vertex* src_vertex_ptr = &(*src_vertex_it);
-  Vertex* dst_vertex_ptr = &(*dst_vertex_it);
-
-  dst_vertex_ptr->vertices_from.push_back(src_vertex_ptr);
-  src_vertex_ptr->edges_to.emplace_back(src_vertex_ptr, dst_vertex_ptr, trans);
 }
 
 template <typename State, typename Transition, typename StateIndexer>
@@ -214,7 +204,9 @@ bool Tree<State, Transition, StateIndexer>::AddEdgeWithResult(
   try {
     AddEdge(from, to, trans);
     return true;
-  } catch (...) {
+  } catch (const StructureViolationError&) {
+    // The edge would break the tree. Any other failure, a lack of memory
+    // included, is not a refusal and leaves as the exception it is.
     return false;
   }
 }

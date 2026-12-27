@@ -16,7 +16,11 @@
 
 #include <cstdint>
 #include <cstdlib>
+#include <map>
 #include <new>
+#include <set>
+#include <sstream>
+#include <string>
 #include <vector>
 
 #include "graph/graph.hpp"
@@ -216,6 +220,110 @@ int FailEachAllocationOf(Make make, Call call, Unchanged unchanged) {
   return failures;
 }
 
+// Every vertex of a graph with its edges, their costs and the vertices
+// that have an edge to it, in the order of the ids.
+std::string Describe(const GridGraph& graph) {
+  std::map<int64_t, std::string> lines;
+  for (auto it = graph.vertex_begin(); it != graph.vertex_end(); ++it) {
+    std::map<int64_t, double> out;
+    for (const auto& edge : it->edges_to) out[edge.dst->vertex_id] = edge.cost;
+    std::multiset<int64_t> in;
+    for (const auto* from : it->vertices_from) in.insert(from->vertex_id);
+    std::ostringstream line;
+    line << it->vertex_id << " ->";
+    for (const auto& edge : out) line << " " << edge.first << ":" << edge.second;
+    line << " <-";
+    for (int64_t from : in) line << " " << from;
+    lines[it->vertex_id] = line.str();
+  }
+  std::string all;
+  for (const auto& line : lines) all += line.second + "\n";
+  return all;
+}
+
+// Runs FailEachAllocationOf on a graph and expects it to be as `make` built
+// it after each failed call. Expects that at least one call failed.
+template <typename Make, typename Call>
+void ExpectUnchangedWhenOutOfMemory(Make make, Call call) {
+  const std::string before = Describe(make());
+  const int failures = FailEachAllocationOf<GridGraph>(
+      make, call,
+      [&before](const GridGraph& graph) { return Describe(graph) == before; });
+  EXPECT_GT(failures, 0) << "the call allocated nothing, so nothing failed";
+}
+
+GridGraph NoVertices() { return GridGraph(); }
+
+GridGraph TwoVertices() {
+  GridGraph graph;
+  graph.AddVertex(Cell{1});
+  graph.AddVertex(Cell{2});
+  return graph;
+}
+
+// 1 -> 2 at cost 7, and 3 -> 1, so that 1 has an edge in and an edge out
+GridGraph OneDirection() {
+  GridGraph graph;
+  graph.AddEdge(Cell{1}, Cell{2}, 7.0);
+  graph.AddEdge(Cell{3}, Cell{1}, 4.0);
+  return graph;
+}
+
+TEST(AllocationFailureTest, AddVertexChangesNothingWhenItRunsOutOfMemory) {
+  ExpectUnchangedWhenOutOfMemory(
+      NoVertices, [](GridGraph& graph) { graph.AddVertex(Cell{1}); });
+}
+
+// An edge is a list node in its source and an entry in its destination, and
+// the call may add both vertices first. Whichever step fails, none stays.
+TEST(AllocationFailureTest, AddEdgeChangesNothingWhenItRunsOutOfMemory) {
+  ExpectUnchangedWhenOutOfMemory(
+      NoVertices, [](GridGraph& graph) { graph.AddEdge(Cell{1}, Cell{2}, 1.0); });
+  ExpectUnchangedWhenOutOfMemory(TwoVertices, [](GridGraph& graph) {
+    graph.AddEdge(Cell{1}, Cell{2}, 1.0);
+  });
+  ExpectUnchangedWhenOutOfMemory(OneDirection, [](GridGraph& graph) {
+    graph.AddEdge(Cell{2}, Cell{9}, 1.0);
+  });
+  ExpectUnchangedWhenOutOfMemory(
+      NoVertices, [](GridGraph& graph) { graph.AddEdge(Cell{1}, Cell{1}, 1.0); });
+}
+
+// An undirected edge is two edges. If the second cannot be added, the first
+// is taken out again, and an edge that was there before the call stays with
+// the cost it had.
+TEST(AllocationFailureTest, AddUndirectedEdgeChangesNothingWhenItRunsOutOfMemory) {
+  ExpectUnchangedWhenOutOfMemory(NoVertices, [](GridGraph& graph) {
+    graph.AddUndirectedEdge(Cell{1}, Cell{2}, 1.0);
+  });
+  ExpectUnchangedWhenOutOfMemory(TwoVertices, [](GridGraph& graph) {
+    graph.AddUndirectedEdge(Cell{1}, Cell{2}, 1.0);
+  });
+  ExpectUnchangedWhenOutOfMemory(OneDirection, [](GridGraph& graph) {
+    graph.AddUndirectedEdge(Cell{1}, Cell{2}, 9.0);
+  });
+  ExpectUnchangedWhenOutOfMemory(OneDirection, [](GridGraph& graph) {
+    graph.AddUndirectedEdge(Cell{2}, Cell{1}, 9.0);
+  });
+  ExpectUnchangedWhenOutOfMemory(OneDirection, [](GridGraph& graph) {
+    graph.AddUndirectedEdge(Cell{1}, Cell{8}, 9.0);
+  });
+}
+
+// "No memory" is not "the edge was not added because a vertex is missing".
+// The forms that return a flag let the exception through.
+TEST(AllocationFailureTest, TheFormsThatReturnAFlagDoNotHideALackOfMemory) {
+  ExpectUnchangedWhenOutOfMemory(TwoVertices, [](GridGraph& graph) {
+    graph.AddEdgeWithResult(Cell{1}, Cell{2}, 1.0);
+  });
+  ExpectUnchangedWhenOutOfMemory(TwoVertices, [](GridGraph& graph) {
+    graph.AddUndirectedEdgeWithResult(Cell{1}, Cell{2}, 1.0);
+  });
+  ExpectUnchangedWhenOutOfMemory(NoVertices, [](GridGraph& graph) {
+    graph.AddVertexWithResult(Cell{1});
+  });
+}
+
 using CellTree = Tree<Cell, double>;
 
 // 1 -> 2 -> {3, 4}, 1 -> 5
@@ -249,6 +357,43 @@ TEST(AllocationFailureTest, RemoveSubtreeChangesNothingWhenItRunsOutOfMemory) {
   EXPECT_EQ(tree.GetVertexCount(), 2u);
   EXPECT_TRUE(tree.HasEdge(Cell{1}, Cell{5}));
   EXPECT_TRUE(tree.IsValidTree());
+}
+
+// 1 -> 2 and a detached vertex 5, which an edge can attach
+CellTree MakeTreeWithADetachedVertex() {
+  CellTree tree;
+  tree.AddEdge(Cell{1}, Cell{2}, 1.0);
+  tree.AddEdge(Cell{2}, Cell{5}, 1.0);
+  tree.RemoveEdge(Cell{2}, Cell{5});
+  return tree;
+}
+
+TEST(AllocationFailureTest, TreeAddEdgeChangesNothingWhenItRunsOutOfMemory) {
+  const std::string before = Describe(MakeSmallTree().AsGraph());
+  const auto unchanged = [&before](const CellTree& tree) {
+    return Describe(tree.AsGraph()) == before && IsTheSmallTree(tree);
+  };
+  EXPECT_GT(FailEachAllocationOf<CellTree>(
+                MakeSmallTree,
+                [](CellTree& tree) { tree.AddEdge(Cell{5}, Cell{6}, 1.0); },
+                unchanged),
+            0);
+
+  // The form that returns a flag refuses an edge that breaks the tree and
+  // lets a lack of memory through
+  const std::string detached = Describe(MakeTreeWithADetachedVertex().AsGraph());
+  EXPECT_GT(FailEachAllocationOf<CellTree>(
+                MakeTreeWithADetachedVertex,
+                [](CellTree& tree) {
+                  tree.AddEdgeWithResult(Cell{1}, Cell{5}, 1.0);
+                },
+                [&detached](const CellTree& tree) {
+                  return Describe(tree.AsGraph()) == detached;
+                }),
+            0);
+  CellTree tree = MakeTreeWithADetachedVertex();
+  EXPECT_FALSE(tree.AddEdgeWithResult(Cell{5}, Cell{2}, 1.0));  // second parent
+  EXPECT_TRUE(tree.AddEdgeWithResult(Cell{1}, Cell{5}, 1.0));
 }
 
 }  // namespace

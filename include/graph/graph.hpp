@@ -27,10 +27,12 @@
 #define GRAPH_HPP
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <list>
 #include <memory>
+#include <string>
 #include <type_traits>
 #include <unordered_map>
 #include <vector>
@@ -46,72 +48,34 @@
 namespace xmotion {
 
 /**
- * @brief Exception Safety Guarantees for Graph Operations
- * 
- * This documentation defines the exception safety guarantees for all Graph class operations.
- * The Graph class follows C++ exception safety best practices with RAII and proper resource management.
- * 
- * @section exception_safety_levels Exception Safety Levels
- * 
- * **1. Basic Guarantee**: No resource leaks, object remains in valid state
- * **2. Strong Guarantee**: Operation succeeds completely or has no effect (rollback semantics)  
- * **3. No-throw Guarantee**: Operation never throws exceptions (marked with noexcept)
- * 
- * @section operation_guarantees Operation-Specific Guarantees
- * 
- * **Construction/Destruction (Strong Guarantee)**
- * - Default constructor: No-throw (noexcept)
- * - Copy constructor: Strong guarantee - succeeds completely or leaves original unchanged
- * - Move constructor: No-throw (noexcept) 
- * - Copy assignment: Strong guarantee via copy-and-swap idiom
- * - Move assignment: No-throw (noexcept)
- * - Destructor: No-throw (automatic via RAII std::unique_ptr cleanup)
- * 
- * **Vertex Operations (Strong Guarantee)**
- * - AddVertex(): Strong guarantee - vertex fully added or graph unchanged
- * - RemoveVertex(): Strong guarantee - vertex fully removed or graph unchanged  
- * - FindVertex(): No-throw for valid inputs, throws ElementNotFoundError for invalid IDs
- * 
- * **Edge Operations (Strong Guarantee)**
- * - AddEdge(): Strong guarantee - edge fully added or graph unchanged
- * - RemoveEdge(): Strong guarantee - edge fully removed or graph unchanged
- * - AddUndirectedEdge(): Strong guarantee - both edges added or neither added
- * 
- * **Query Operations (No-throw Guarantee)**
- * - All const query methods (HasVertex, HasEdge, GetVertexDegree, etc.): No-throw (noexcept)
- * - Container-like operations (empty, size, begin, end): No-throw (noexcept)
- * - Counting operations (GetEdgeCount, GetVertexCount): No-throw (noexcept)
- * 
- * **Iterator Operations (Strong Guarantee)**  
- * - Iterator creation: No-throw (returns valid iterators or end())
- * - Iterator dereferencing: No-throw for valid iterators
- * - Iterator invalidation: Iterators invalidated only by operations that modify the container
- * 
- * **Search Operations (Basic Guarantee)**
- * - Dijkstra/AStar: Basic guarantee - graph remains valid, search state may be partial
- * - Thread-safe searches: Strong guarantee - SearchContext isolates all search state
- * 
- * **Memory Management (Strong Guarantee via RAII)**
- * - All vertex storage uses std::unique_ptr for automatic cleanup
- * - No manual memory management required
- * - Exception during vertex creation automatically cleans up partial state
- * - Copy operations use RAII throughout to prevent leaks
- * 
- * @section error_conditions Error Conditions and Exceptions
- * 
- * **std::bad_alloc**: Memory allocation failures (from std::unordered_map or std::unique_ptr)
- * **InvalidArgumentError**: Invalid input parameters (e.g., in tree operations)
- * **StructureViolationError**: Violation of class invariants (e.g., tree structure violations)
- * **State copy constructor exceptions**: Propagated with strong guarantee via RAII
- * 
- * @section thread_safety_exceptions Thread Safety and Exceptions
- * 
- * **Single-threaded operations**: All guarantees apply as documented
- * **Concurrent read operations**: Thread-safe with SearchContext, no exceptions from race conditions
- * **Concurrent write operations**: Not supported - user must provide external synchronization
- * 
- * @note The Graph class is designed with RAII principles throughout. All resource management
- *       is automatic via std::unique_ptr, ensuring no memory leaks even in exceptional cases.
+ * @brief What a Graph guarantees when an operation fails
+ *
+ * An operation fails when it cannot get memory (std::bad_alloc), or when a
+ * copy of a State or of a Transition throws.
+ *
+ * - AddVertex(), and AddEdge() and AddUndirectedEdge() for edges that are
+ *   new: the graph is as it was before the call. The vertices and the edge
+ *   the call had added are taken out again before the exception leaves.
+ * - AddEdge() and AddUndirectedEdge() for an edge that exists assign the new
+ *   cost to it. If the assignment of a Transition throws, that edge holds
+ *   what the assignment left, and nothing else has changed.
+ * - AddVertexWithResult(), AddEdgeWithResult() and
+ *   AddUndirectedEdgeWithResult(): as the forms above. What they return says
+ *   what the call found in the graph, never that the call failed.
+ * - AddVertices() and AddEdges(): the elements before the one that failed
+ *   stay.
+ * - Copy construction and copy assignment: the graph assigned to is as it
+ *   was. Copy assignment builds the copy first and then swaps.
+ * - Move construction, move assignment, swap(), ClearAll(),
+ *   RemoveVertex(id) and the removal of an edge do not throw.
+ * - FindVertex(), GetVertex() and HasVertex() report a vertex that is not in
+ *   the graph as vertex_end(), nullptr and false. GetVertexSafe() throws
+ *   ElementNotFoundError.
+ * - A const function changes nothing. One that returns a container, such as
+ *   GetNeighbors() or GetAllEdges(), can fail for lack of memory.
+ *
+ * Several threads may read a graph that no thread changes. A change needs
+ * external synchronization. docs/design/thread-safety.md has the details.
  */
 
 /// Graph class template.
@@ -533,42 +497,73 @@ public:
     }
   }
   
-  /** Check if the graph structure is valid
-   *  @throws DataCorruptionError if corruption is detected
+  /** Checks that the vertices and edges agree with each other:
+   *  - a vertex is stored under its own id
+   *  - an edge names the vertex that holds it as its source, and a vertex of
+   *    this graph as its destination
+   *  - a vertex has at most one edge to another
+   *  - the destination of an edge lists the source once, and a vertex lists
+   *    no source that has no edge to it
+   *
+   *  Every function of Graph keeps these true. Only a change made in the
+   *  public members of a Vertex or an Edge can break them.
+   *  @throws DataCorruptionError naming the first that does not hold
    */
   void ValidateStructure() const {
     for (const auto& vertex_pair : vertex_map_) {
-      const auto& vertex = vertex_pair.second;
-      
-      // Check vertex ID consistency
+      const Vertex* vertex = vertex_pair.second.get();
+      const std::string vertex_name = std::to_string(vertex->vertex_id);
+
       if (vertex->vertex_id != vertex_pair.first) {
-        throw DataCorruptionError("Vertex ID mismatch", 
-          "Vertex claims ID " + std::to_string(vertex->vertex_id) + 
+        throw DataCorruptionError("Vertex ID mismatch",
+          "Vertex claims ID " + vertex_name +
           " but stored under ID " + std::to_string(vertex_pair.first));
       }
-      
-      // Check edge consistency
+
       for (const auto& edge : vertex->edges_to) {
-        // Check edge destination exists
-        if (vertex_map_.find(edge.dst->vertex_id) == vertex_map_.end()) {
-          throw DataCorruptionError("Dangling edge", 
-            "Edge from vertex " + std::to_string(vertex->vertex_id) + 
-            " points to non-existent vertex " + std::to_string(edge.dst->vertex_id));
+        const std::string edge_name = "Edge from vertex " + vertex_name +
+            " to vertex " + std::to_string(edge.dst->vertex_id);
+        if (edge.src != vertex) {
+          throw DataCorruptionError("Wrong edge source",
+            edge_name + " names another vertex as its source");
         }
-        
-        // Check reverse reference exists
-        bool found_reverse = false;
-        for (const auto& reverse_vertex : edge.dst->vertices_from) {
-          if (reverse_vertex->vertex_id == vertex->vertex_id) {
-            found_reverse = true;
-            break;
+        const auto dst_in_map = vertex_map_.find(edge.dst->vertex_id);
+        if (dst_in_map == vertex_map_.end() ||
+            dst_in_map->second.get() != edge.dst) {
+          throw DataCorruptionError("Dangling edge",
+            edge_name + " points to a vertex that is not in the graph");
+        }
+        std::size_t edges_to_dst = 0;
+        for (const auto& other : vertex->edges_to) {
+          if (other.dst == edge.dst) ++edges_to_dst;
+        }
+        if (edges_to_dst != 1) {
+          throw DataCorruptionError("Parallel edges",
+            edge_name + " is one of " + std::to_string(edges_to_dst));
+        }
+        std::size_t listed = 0;
+        for (const Vertex* source : edge.dst->vertices_from) {
+          if (source == vertex) ++listed;
+        }
+        if (listed != 1) {
+          throw DataCorruptionError("Missing reverse reference",
+            edge_name + ": the destination lists the source " +
+            std::to_string(listed) + " times");
+        }
+      }
+
+      for (const Vertex* source : vertex->vertices_from) {
+        const auto source_in_map = vertex_map_.find(source->vertex_id);
+        bool has_edge = false;
+        if (source_in_map != vertex_map_.end() &&
+            source_in_map->second.get() == source) {
+          for (const auto& edge : source->edges_to) {
+            if (edge.dst == vertex) has_edge = true;
           }
         }
-        if (!found_reverse) {
-          throw DataCorruptionError("Missing reverse reference",
-            "Edge from " + std::to_string(vertex->vertex_id) + 
-            " to " + std::to_string(edge.dst->vertex_id) + 
-            " lacks reverse reference");
+        if (!has_edge) {
+          throw DataCorruptionError("Reverse reference without an edge",
+            "Vertex " + vertex_name + " lists a source that has no edge to it");
         }
       }
     }
@@ -716,6 +711,13 @@ protected:
   /// Create a new pair if one does not exit yet and return the iterator to the
   /// newly created pair.
   vertex_iterator ObtainVertexFromVertexMap(State state);
+
+  /// The edge from one vertex id to another, or nullptr if there is none
+  Edge* FindEdgeById(int64_t src_id, int64_t dst_id) noexcept;
+
+  /// Removes the edge from one vertex id to another.
+  /// @return true if there was such an edge
+  bool RemoveEdgeById(int64_t src_id, int64_t dst_id) noexcept;
   ///@}
 };
 

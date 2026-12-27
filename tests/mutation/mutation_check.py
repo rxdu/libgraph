@@ -559,8 +559,8 @@ MUTANTS = [
          new="return edge.dst->vertex_id == vtx_id && false;"),
     dict(id="g2", what="graph: RemoveEdge leaves the reverse link",
          file="impl/graph_impl.hpp",
-         old="        dst_vertex_ptr->vertices_from.remove(src_vertex_ptr);\n",
-         new=""),
+         old="      dst_vertex->vertices_from.remove(src_vertex);\n",
+         new="      (void)dst_vertex;\n"),
     dict(id="g3", what="graph: AddUndirectedEdge adds one direction",
          file="impl/graph_impl.hpp",
          old="    AddEdge(dstate, sstate, trans);\n  } catch",
@@ -571,7 +571,7 @@ MUTANTS = [
          new="      (void)target_vertex;\n"),
     dict(id="g5", what="graph: AddEdge keeps the old cost of an existing edge",
          file="impl/graph_impl.hpp",
-         old="    it->cost = trans;\n    return;", new="    return;"),
+         old="    existing->cost = trans;\n    return;", new="    return;"),
     # --- Graph copy and move
     dict(id="p1", what="graph: copy drops vertices that have no edge",
          file="impl/graph_impl.hpp",
@@ -612,6 +612,54 @@ MUTANTS = [
              "  /// Set the parent a search keeps for a vertex",
          new="    return std::numeric_limits<T>::max();\n  }\n\n"
              "  /// Set the parent a search keeps for a vertex"),
+    # --- What a function of Graph leaves behind when it fails
+    dict(id="x1", what="graph: a failed AddEdge leaves the edge without the "
+                       "entry in its destination",
+         file="impl/graph_impl.hpp",
+         old="      src->edges_to.pop_back();\n", new=""),
+    dict(id="x2", what="graph: a failed AddEdge leaves the vertex it added",
+         file="impl/graph_impl.hpp",
+         old="\n    if (src_is_new) vertex_map_.erase(src_id);\n",
+         new="\n    (void)src_is_new;\n"),
+    dict(id="x3", what="graph: AddUndirectedEdge overwrites the cost of the "
+                       "direction that exists before it adds the other",
+         file="impl/graph_impl.hpp",
+         old="  if (had_forward && !had_backward) {",
+         new="  if (had_forward && !had_backward && false) {"),
+    dict(id="x4", what="graph: a failed AddUndirectedEdge leaves its first edge",
+         file="impl/graph_impl.hpp",
+         old="      RemoveEdgeById(src_id, dst_id);\n      if (dst_is_new)",
+         new="      if (dst_is_new)"),
+    dict(id="x5", what="graph: AddEdgeWithResult reports a failure as false",
+         file="impl/graph_impl.hpp",
+         old="  AddEdge(std::move(from), std::move(to), std::move(trans));\n"
+             "  return true;",
+         new="  try {\n"
+             "    AddEdge(std::move(from), std::move(to), std::move(trans));\n"
+             "  } catch (...) {\n"
+             "    return false;\n"
+             "  }\n"
+             "  return true;"),
+    dict(id="x6", what="tree: AddEdgeWithResult reports a failure as a "
+                       "refused edge",
+         file="impl/tree_impl.hpp",
+         old="  } catch (const StructureViolationError&) {",
+         new="  } catch (...) {"),
+    dict(id="x7", what="graph: ValidateStructure accepts a source listed "
+                       "by a vertex it has no edge to",
+         file="graph.hpp",
+         old="        if (!has_edge) {", new="        if (false) {"),
+    dict(id="x8", what="graph: ValidateStructure accepts two edges from one "
+                       "vertex to another",
+         file="graph.hpp",
+         old="        if (edges_to_dst != 1) {", new="        if (false) {"),
+    dict(id="x9", what="graph: ValidateStructure accepts a source listed twice",
+         file="graph.hpp",
+         old="        if (listed != 1) {", new="        if (listed == 0) {"),
+    dict(id="x10", what="graph: ValidateStructure accepts an edge that names "
+                        "another vertex as its source",
+         file="graph.hpp",
+         old="        if (edge.src != vertex) {", new="        if (false) {"),
     # --- Tree
     dict(id="t1", what="tree: GetVertexDepth off by one",
          file="impl/tree_impl.hpp",
@@ -644,10 +692,9 @@ MUTANTS = [
     dict(id="t8", what="tree: the root moves to the edge's source, not the top "
                        "of its branch",
          file="impl/tree_impl.hpp",
-         old="root_id_ = (src_top != nullptr) ? src_top->vertex_id\n"
-             "                                    : src_vertex_it->vertex_id;",
-         new="root_id_ = (src_top != nullptr && false) ? src_top->vertex_id\n"
-             "                                    : src_vertex_it->vertex_id;"),
+         old="root_id_ = (src_top != nullptr) ? src_top->vertex_id : src_id;",
+         new="root_id_ = (src_top != nullptr && false) ? src_top->vertex_id "
+             ": src_id;"),
     dict(id="t9", what="tree: the batch form adds edges unchecked",
          file="impl/tree_impl.hpp",
          old="    AddEdge(std::get<0>(edge), std::get<1>(edge), std::get<2>(edge));",

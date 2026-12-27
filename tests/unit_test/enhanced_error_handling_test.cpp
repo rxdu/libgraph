@@ -100,6 +100,55 @@ TEST_F(EnhancedErrorHandlingTest, ValidateStructureSuccess) {
     });
 }
 
+// Each kind of damage is made in the public members of a vertex, which
+// nothing checks, on a graph of its own.
+TEST(ValidateStructureTest, ReportsEachKindOfDamage) {
+    struct Node { int64_t id; };
+    using GraphType = Graph<Node, double>;
+    const auto make = []() {
+        GraphType g;
+        g.AddEdge(Node{1}, Node{2}, 1.0);
+        g.AddVertex(Node{3});
+        return g;
+    };
+    {
+        GraphType g = make();
+        EXPECT_NO_THROW(g.ValidateStructure());
+    }
+    {
+        // An edge whose destination does not list its source
+        GraphType g = make();
+        g.GetVertex(2)->vertices_from.clear();
+        EXPECT_THROW(g.ValidateStructure(), DataCorruptionError);
+    }
+    {
+        // A vertex that lists a source which has no edge to it
+        GraphType g = make();
+        g.GetVertex(3)->vertices_from.push_back(g.GetVertex(1));
+        EXPECT_THROW(g.ValidateStructure(), DataCorruptionError);
+    }
+    {
+        // A source listed twice for one edge
+        GraphType g = make();
+        g.GetVertex(2)->vertices_from.push_back(g.GetVertex(1));
+        EXPECT_THROW(g.ValidateStructure(), DataCorruptionError);
+    }
+    {
+        // Two edges from one vertex to another. The destination lists the
+        // source once, so only the count of the edges can show it.
+        GraphType g = make();
+        auto* first = g.GetVertex(1);
+        first->edges_to.emplace_back(first, g.GetVertex(2), 5.0);
+        EXPECT_THROW(g.ValidateStructure(), DataCorruptionError);
+    }
+    {
+        // An edge that names another vertex as its source
+        GraphType g = make();
+        g.GetVertex(1)->edges_to.front().src = g.GetVertex(3);
+        EXPECT_THROW(g.ValidateStructure(), DataCorruptionError);
+    }
+}
+
 TEST_F(EnhancedErrorHandlingTest, GraphExceptionHierarchy) {
     // Test that custom exceptions derive from GraphException
     try {

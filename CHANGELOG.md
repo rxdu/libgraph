@@ -28,6 +28,11 @@ Release 4.0.0 removes the interfaces that 3.x deprecated or labelled as legacy. 
 - **`Tree::GetParentVertex()` returns `vertex_end()` for the top of a detached branch.** It read the first element of an empty list, which crashed.
 - **`Tree::GetVertexDepth()` returns `-1` for a vertex with no path from the root.** It returned the depth inside the detached branch. The function is now `const`.
 - **`Tree::IsValidTree()` and `Tree::GetTreeHeight()` no longer call themselves once for each level.** Both overflowed the call stack on a chain of 300,000 vertices. `GetTreeHeight()` returns `-1` when the edge lists hold a cycle, where it did not return.
+- **`Graph::AddEdge()` and `Tree::AddEdge()` leave nothing behind when they fail.** A failure after the first step left the destination listing a source that had no edge to it, and left the vertices the call had added.
+- **A failed `Graph::AddUndirectedEdge()` no longer removes an edge that was there before the call.** Its rollback removed the first direction whether the call had added it or only given it a new cost.
+- **`AddEdgeWithResult()` and `AddUndirectedEdgeWithResult()` of `Graph`, and `Tree::AddEdgeWithResult()`, no longer turn every exception into `false`.** A lack of memory now leaves as `std::bad_alloc`. `Tree::AddEdgeWithResult()` still returns `false` for an edge that would break the tree.
+- **`Graph::AddEdge()` on a graph whose state is an integer and whose indexer is not the identity no longer adds a second edge between two vertices.** It looked for the existing edge with the state taken as a vertex id.
+- **`Graph::ValidateStructure()` also reports** a vertex that lists a source with no edge to it, a source listed twice, two edges from one vertex to another, and an edge that names another vertex as its source.
 - **`Tree::RemoveSubtree()` changes nothing if it runs out of memory.** It removed the edge above the subtree before it listed the subtree.
 - **`SearchContext::GetGCost<T>(vertex_id)` returns `CostTraits<T>::infinity()` for a vertex the context holds nothing for.** It returned `std::numeric_limits<T>::max()`, which for a cost type that is not arithmetic is a default-made value, so a vertex no search had reached read as one reached at no cost.
 

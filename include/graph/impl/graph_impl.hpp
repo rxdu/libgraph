@@ -154,62 +154,110 @@ void Graph<State, Transition, StateIndexer>::RemoveVertex(int64_t state_id) {
 template <typename State, typename Transition, typename StateIndexer>
 void Graph<State, Transition, StateIndexer>::AddEdge(State sstate, State dstate,
                                                      Transition trans) {
-  auto src_vertex_it = ObtainVertexFromVertexMap(std::move(sstate));
-  Vertex* src_vertex_ptr = &(*src_vertex_it);
+  const int64_t src_id = GetStateIndex(sstate);
+  const int64_t dst_id = GetStateIndex(dstate);
+  const bool src_is_new = vertex_map_.find(src_id) == vertex_map_.end();
+  const bool dst_is_new =
+      src_id != dst_id && vertex_map_.find(dst_id) == vertex_map_.end();
 
-  // update transition if edge already exists
-  auto it = src_vertex_it->FindEdge(dstate);
-  if (it != src_vertex_it->edge_end()) {
-    it->cost = trans;
+  // An edge that exists takes the new cost
+  if (Edge* existing = FindEdgeById(src_id, dst_id)) {
+    existing->cost = trans;
     return;
   }
 
-  // otherwise add new edge
-  auto dst_vertex_it = ObtainVertexFromVertexMap(std::move(dstate));
-  Vertex* dst_vertex_ptr = &(*dst_vertex_it);
+  // The edge is new. Whatever fails from here on, the vertices and the edge
+  // this call added are taken out again before the exception leaves.
+  try {
+    // A Vertex* stays valid when the map rehashes; an iterator does not
+    Vertex* src = &(*ObtainVertexFromVertexMap(std::move(sstate)));
+    Vertex* dst = &(*ObtainVertexFromVertexMap(std::move(dstate)));
+    src->edges_to.emplace_back(src, dst, trans);
+    try {
+      dst->vertices_from.push_back(src);
+    } catch (...) {
+      src->edges_to.pop_back();
+      throw;
+    }
+  } catch (...) {
+    if (dst_is_new) vertex_map_.erase(dst_id);
+    if (src_is_new) vertex_map_.erase(src_id);
+    throw;
+  }
+}
 
-  // Use stable Vertex* pointers instead of iterators for rehash safety
-  dst_vertex_ptr->vertices_from.push_back(src_vertex_ptr);
-  src_vertex_ptr->edges_to.emplace_back(src_vertex_ptr, dst_vertex_ptr, trans);
+template <typename State, typename Transition, typename StateIndexer>
+typename Graph<State, Transition, StateIndexer>::Edge*
+Graph<State, Transition, StateIndexer>::FindEdgeById(int64_t src_id,
+                                                      int64_t dst_id) noexcept {
+  auto src = vertex_map_.find(src_id);
+  if (src == vertex_map_.end()) return nullptr;
+  for (auto& edge : src->second->edges_to) {
+    if (edge.dst->vertex_id == dst_id) return &edge;
+  }
+  return nullptr;
+}
+
+template <typename State, typename Transition, typename StateIndexer>
+bool Graph<State, Transition, StateIndexer>::RemoveEdgeById(
+    int64_t src_id, int64_t dst_id) noexcept {
+  auto src = vertex_map_.find(src_id);
+  if (src == vertex_map_.end()) return false;
+  Vertex* src_vertex = src->second.get();
+  for (auto it = src_vertex->edges_to.begin(); it != src_vertex->edges_to.end();
+       ++it) {
+    if (it->dst->vertex_id == dst_id) {
+      Vertex* dst_vertex = it->dst;
+      src_vertex->edges_to.erase(it);
+      dst_vertex->vertices_from.remove(src_vertex);
+      return true;
+    }
+  }
+  return false;
 }
 
 template <typename State, typename Transition, typename StateIndexer>
 bool Graph<State, Transition, StateIndexer>::RemoveEdge(State sstate,
                                                         State dstate) {
-  auto src_vertex_it = FindVertex(sstate);
-  auto dst_vertex_it = FindVertex(dstate);
-
-  if ((src_vertex_it != vertex_end()) && (dst_vertex_it != vertex_end())) {
-    Vertex* src_vertex_ptr = &(*src_vertex_it);
-    Vertex* dst_vertex_ptr = &(*dst_vertex_it);
-
-    for (auto it = src_vertex_ptr->edges_to.begin();
-         it != src_vertex_ptr->edges_to.end(); ++it) {
-      if (it->dst == dst_vertex_ptr) {
-        src_vertex_ptr->edges_to.erase(it);
-        // Remove src from dst's incoming list using stable pointer comparison
-        dst_vertex_ptr->vertices_from.remove(src_vertex_ptr);
-        return true;
-      }
-    }
-  }
-
-  return false;
+  return RemoveEdgeById(GetStateIndex(sstate), GetStateIndex(dstate));
 }
 
 template <typename State, typename Transition, typename StateIndexer>
 void Graph<State, Transition, StateIndexer>::AddUndirectedEdge(
     State sstate, State dstate, Transition trans) {
-  // Add first edge
-  AddEdge(sstate, dstate, trans);
+  const int64_t src_id = GetStateIndex(sstate);
+  const int64_t dst_id = GetStateIndex(dstate);
+  const bool had_forward = FindEdgeById(src_id, dst_id) != nullptr;
+  const bool had_backward = FindEdgeById(dst_id, src_id) != nullptr;
 
-  // Try to add second edge with rollback on failure
+  // An edge that is missing is added before an edge that exists takes its
+  // new cost. If the second step fails, the first is an added edge, which
+  // can be taken out again; a cost that was overwritten could not be put
+  // back.
+  if (had_forward && !had_backward) {
+    AddEdge(dstate, sstate, trans);
+    try {
+      AddEdge(sstate, dstate, trans);
+    } catch (...) {
+      RemoveEdgeById(dst_id, src_id);
+      throw;
+    }
+    return;
+  }
+
+  const bool src_is_new = vertex_map_.find(src_id) == vertex_map_.end();
+  const bool dst_is_new =
+      src_id != dst_id && vertex_map_.find(dst_id) == vertex_map_.end();
+  AddEdge(sstate, dstate, trans);
   try {
     AddEdge(dstate, sstate, trans);
   } catch (...) {
-    // Rollback: remove the first edge to maintain atomicity
-    RemoveEdge(sstate, dstate);
-    throw;  // Re-throw the original exception
+    if (!had_forward) {
+      RemoveEdgeById(src_id, dst_id);
+      if (dst_is_new) vertex_map_.erase(dst_id);
+      if (src_is_new) vertex_map_.erase(src_id);
+    }
+    throw;
   }
 }
 
@@ -425,54 +473,23 @@ Graph<State, Transition, StateIndexer>::AddVertexWithResult(State state) {
 
 template <typename State, typename Transition, typename StateIndexer>
 bool Graph<State, Transition, StateIndexer>::AddEdgeWithResult(State from, State to, Transition trans) {
-  try {
-    // Check if both vertices exist
-    auto from_it = FindVertex(from);
-    auto to_it = FindVertex(to);
-
-    // If vertices don't exist, we can't add edge in "WithResult" mode
-    // This is more conservative than the regular AddEdge which creates vertices
-    if (from_it == vertex_end() || to_it == vertex_end()) {
-      return false;
-    }
-
-    Vertex* from_ptr = &(*from_it);
-    Vertex* to_ptr = &(*to_it);
-
-    // Check if edge already exists using FindEdge (returns non-const iterator)
-    auto edge_it = from_it->FindEdge(to);
-    if (edge_it != from_it->edge_end()) {
-      // Edge exists, update weight and return true
-      edge_it->cost = trans;
-      return true;
-    }
-
-    // Add new edge using stable Vertex* pointers
-    to_ptr->vertices_from.push_back(from_ptr);
-    from_ptr->edges_to.emplace_back(from_ptr, to_ptr, trans);
-    return true;
-  } catch (...) {
+  // Unlike AddEdge(), this form adds no vertex
+  if (vertex_map_.find(GetStateIndex(from)) == vertex_map_.end() ||
+      vertex_map_.find(GetStateIndex(to)) == vertex_map_.end()) {
     return false;
   }
+  AddEdge(std::move(from), std::move(to), std::move(trans));
+  return true;
 }
 
 template <typename State, typename Transition, typename StateIndexer>
 bool Graph<State, Transition, StateIndexer>::AddUndirectedEdgeWithResult(State from, State to, Transition trans) {
-  try {
-    // Check if both vertices exist
-    auto from_it = FindVertex(from);
-    auto to_it = FindVertex(to);
-    
-    if (from_it == vertex_end() || to_it == vertex_end()) {
-      return false;
-    }
-    
-    // Add both directed edges for undirected edge
-    AddUndirectedEdge(from, to, trans);
-    return true;
-  } catch (...) {
+  if (vertex_map_.find(GetStateIndex(from)) == vertex_map_.end() ||
+      vertex_map_.find(GetStateIndex(to)) == vertex_map_.end()) {
     return false;
   }
+  AddUndirectedEdge(std::move(from), std::move(to), std::move(trans));
+  return true;
 }
 
 // Consistent Remove Operations
