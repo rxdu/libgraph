@@ -231,4 +231,20 @@ Not run: the Clang build, which CI runs. CI on the commit `361cee6`, the end of 
 
 ### Round 4, in progress
 
-A fresh reviewer reads all 21 public headers and the diff `361cee6..f08747b` at the commit `f08747b`, in a snapshot worktree, and leaves its probes outside the repository. Its findings go in a table here, each checked against the code before it is acted on.
+A fresh reviewer read all 21 public headers and the diff `361cee6..f08747b` at the commit `f08747b`, in a snapshot worktree, and left its probes outside the repository. It found defects, so this round does not count as a clean round. It ran planted bugs `k4` and `u3`, both killed, and found no test or planted bug removed or weakened. It reported 15 headers as "looked, found nothing". Probes that found nothing: 90,000 graph and tree operations of which 51,488 ended by an exception, 240,000 queue steps against a model, 136,791 searches with limits and several goals, and 1,160 searches ended by an exception with the context reused after each, all under ASan and UBSan.
+
+Each finding is checked against the code before it is acted on.
+
+| Id | Finding | Site | The reviewer's evidence | State |
+|---|---|---|---|---|
+| U1 | `AStar` returns a path that is not shortest for a cost type narrower than `int`, or one whose `operator+` returns another type: the sum given to `SetFCost` has that other type, so the f cost is stored as a named attribute and every priority reads as `infinity()`. | `search/astar.hpp`, `InitializeVertexImpl` and `RelaxVertexImpl` | probe | to check |
+| U2 | A search that returns before it starts (a null graph, a start or goal not in the graph, no goals) does not reset the context, which then still describes the search before. The docs say every search resets it first. | the entry points of `search/dijkstra.hpp`, `astar.hpp`, `bfs.hpp`, `dfs.hpp`, `search_algorithm.hpp` | probe | to check |
+| U3 | A `Push` that runs out of memory inside the sift, for an element whose move or copy allocates, leaves the queue changed. `priority-queue.md` and the changelog say a `Push` that cannot get memory leaves the queue as it was. | `impl/dynamic_priority_queue.hpp`, `Push`; `docs/design/priority-queue.md` | probe | to check |
+| U4 | An unscoped enum as a vertex id does not compile: the by-state overloads take it. | `graph.hpp`, the overloads disabled for integral types | probe: compile error | to check |
+| U5 | `docs/guides/examples.md`: the table of contents links six sections the page does not have; six sketches pair a graph of a custom cost type with `SearchContext<State>`, which no search accepts, under the sentence "The library calls in them are real". The same pairing is in `docs/design/search_algorithms.md`. | `docs/guides/examples.md`, `docs/design/search_algorithms.md` | link check; probe: compile error | to check |
+| U6 | `docs/design/search_algorithms.md` uses a member `priority_queue` that `SearchContext` does not have, and searches a custom cost type with no `CostTraits`. | `docs/design/search_algorithms.md` | read | to check |
+| U7 | `docs/guides/advanced_features.md` says three `AddEdge` calls trigger assertions, and that heuristic values are checked; `AddEdge` asserts nothing and the start's heuristic value is not checked. | `docs/guides/advanced_features.md` | probe | to check |
+| U8 | `sample/tuple_cost_demo.cpp` prints an explanation its cost type does not follow; `sample/incremental_search_demo.cpp` prints two empty paths. | `sample/` | probe; program output | to check |
+| U9 | `docs/design/architecture.md` says every code block on the page compiles; two are fragments. | `docs/design/architecture.md` | docs check | to check |
+| U10 | `docs/design/testing.md` gives a run of 142 planted bugs; the script holds 144. | `docs/design/testing.md` | `--list` | to check |
+| U11 | Tests of round 3: `APathOneBelowInfinityIsFound` has one path to each goal, so it passes with U1 present; the `"made"` line of `AConstTemporaryReadsBackUnderItsPlainType` passes without the fix; the fix of T2 has no planted bug. | `tests/unit_test/` | read; `u3` run | to check |
