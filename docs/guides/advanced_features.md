@@ -187,6 +187,8 @@ public:
 
 ### Thread-Safe Graph Modifications
 
+The library needs C++11. This sketch needs C++17, for `std::shared_mutex`:
+
 ```cpp
 #include <shared_mutex>
 
@@ -367,7 +369,7 @@ private:
 public:
     ContextPool(size_t pool_size, size_t estimated_graph_size) {
         for (size_t i = 0; i < pool_size; ++i) {
-            auto context = std::make_unique<SearchContext<State>>();
+            std::unique_ptr<SearchContext<State>> context(new SearchContext<State>());
             context->Reserve(estimated_graph_size);
             
             available_.push(context.get());
@@ -602,7 +604,7 @@ private:
     std::unique_ptr<Graph<Location>> graph_;
     
 public:
-    ManagedGraph() : graph_(std::make_unique<Graph<Location>>()) {}
+    ManagedGraph() : graph_(new Graph<Location>()) {}
     
     // Move-only semantics for efficiency
     ManagedGraph(const ManagedGraph&) = delete;
@@ -624,7 +626,7 @@ public:
     
     // Bulk operations for efficiency
     void LoadFromFile(const std::string& filename) {
-        auto new_graph = std::make_unique<Graph<Location>>();
+        std::unique_ptr<Graph<Location>> new_graph(new Graph<Location>());
         
         // Load data into new graph...
         // If loading fails, old graph remains intact

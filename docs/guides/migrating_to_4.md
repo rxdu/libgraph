@@ -1,6 +1,6 @@
 # Migrating from 3.x to 4.0
 
-Release 4.0.0 removes the interfaces that 3.x deprecated or labelled as legacy. This page lists each one with its replacement. A program that uses none of them compiles against 4.0.0 unchanged.
+Release 4.0.0 removes the interfaces that 3.x deprecated or labelled as legacy. This page lists each one with its replacement. A program that uses none of them, and none of the names under "Names the Headers No Longer Leak", compiles against 4.0.0 unchanged.
 
 ## Removed and Replaced
 
@@ -85,6 +85,17 @@ A `Tree` no longer converts to a `Graph`. [ADR 0015](../adr/0015-a-tree-is-built
 | `Tree<S>::VertexMapType` | none: a tree does not give out its vertex map. Use `vertex_begin()` and `vertex_end()` |
 
 `tree.swap(other)` now exchanges the roots too. The members of `Graph` that read or remove are still members of a `Tree`; `include/graph/tree.hpp` lists them under "From Graph".
+
+## Names the Headers No Longer Leak
+
+These were helpers of `include/graph/impl/default_indexer.hpp`, never an interface. A program that used one through a library header now declares its own.
+
+| 3.x | 4.0 |
+|---|---|
+| `void_t` in the global namespace | none: declare your own, or use `std::void_t` from C++17 |
+| `std::enable_if_t`, which the header added to namespace `std` for C++11 | none: write `typename std::enable_if<...>::type`, or use the standard's own from C++14 |
+| the macros `GENERATE_HAS_MEM_VAR` and `GENERATE_HAS_MEM_FUNC` | none: they are undefined at the end of the header |
+| `xmotion::is_shared_ptr` | none |
 
 ## Kept and Relabelled
 

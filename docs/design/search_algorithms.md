@@ -375,7 +375,8 @@ std::vector<State> FindVerticesAtDistance(const Graph<State>& graph,
     visited.insert(indexer(center));
     
     while (!queue.empty()) {
-        auto [current_state, current_distance] = queue.front();
+        State current_state = queue.front().first;
+        size_t current_distance = queue.front().second;
         queue.pop();
         
         if (current_distance == distance) {
@@ -417,7 +418,8 @@ std::unordered_map<int64_t, State> FindNearestFacilities(
     }
     
     while (!queue.empty()) {
-        auto [current_state, facility] = queue.front();
+        State current_state = queue.front().first;
+        State facility = queue.front().second;
         queue.pop();
         
         auto* vertex = graph.GetVertex(current_state);

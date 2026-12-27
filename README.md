@@ -64,7 +64,7 @@ Optimal space complexity O(m+n) using adjacency lists:
 | **Operation** | **Time Complexity** | **Space** |
 |---------------|-------------------|-----------|
 | Add/Find Vertex | O(1) average | O(1) |  
-| Add Edge | O(1) | O(1) |
+| Add Edge | O(out-degree of the source) | O(1) |
 | Search Algorithms | O((m+n) log n) | O(n) |
 | Thread-Safe Search | O((m+n) log n) | O(n) per context |
 

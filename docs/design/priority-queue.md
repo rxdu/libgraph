@@ -130,4 +130,4 @@ int main() {
 
 ## Tests
 
-`tests/unit_test/priority_queue_test.cpp` compares every pop with a linear scan over a plain map, under random pushes, priority changes in both directions and pops. It does so with the priority inside the element and outside it, for a copied and a moved queue, and for a store that keeps the slot numbers outside the queue. [Testing](testing.md) describes the approach, and `tests/mutation/mutation_check.py` plants fourteen bugs in the queue (`q1` to `q8`, `h1` to `h4`, `h8` and `h9`).
+`tests/unit_test/priority_queue_test.cpp` compares every pop with a linear scan over a plain map, under random pushes, priority changes in both directions and pops. It does so with the priority inside the element and outside it, for a copied and a moved queue, and for a store that keeps the slot numbers outside the queue. [Testing](testing.md) describes the approach, and `tests/mutation/mutation_check.py` plants bugs in the queue, under the ids that start with `q` and `h`.

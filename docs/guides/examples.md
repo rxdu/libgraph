@@ -928,8 +928,8 @@ public:
         
         // Count total users who were infected
         size_t infected_count = 0;
-        for (const auto& [user_id, state] : user_states) {
-            if (state == UserState::RECOVERED) {
+        for (const auto& entry : user_states) {
+            if (entry.second == UserState::RECOVERED) {
                 infected_count++;
             }
         }
@@ -947,7 +947,8 @@ private:
         visited.insert(source.user_id);
         
         while (!queue.empty()) {
-            auto [current_user, depth] = queue.front();
+            SocialUser current_user = queue.front().first;
+            int depth = queue.front().second;
             queue.pop();
             
             reachable.push_back(current_user);

@@ -288,7 +288,7 @@ if (city_map.HasVertex(home.id) && city_map.HasVertex(work.id)) {
 Location loc1{1, "Place"};
 Location loc2{1, "Different Place"};  // Same ID!
 graph.AddVertex(loc1);
-graph.AddVertex(loc2);  // Will overwrite loc1
+graph.AddVertex(loc2);  // Adds nothing: the graph keeps loc1, named "Place"
 ```
 
 ### **Forgetting Edge Direction**

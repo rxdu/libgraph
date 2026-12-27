@@ -1,242 +1,77 @@
-# Performance Testing Guide
+# Performance Guide
 
-This document explains how to use the performance testing framework to evaluate optimization improvements and test at various scales.
+This guide names the programs in the repository that measure the library, says how to get figures worth comparing, and gives the practices that keep a search fast.
 
-## Overview
+This page used to describe a set of scripts, a large-scale benchmark program and a graph generator class that the repository does not hold, with sample output from them; that text was wrong and is withdrawn. It also gave typical times, a gain from context reuse and a memory figure for each graph size; no measurement in the repository supports them, and they are withdrawn. [ADR 0012](../adr/0012-the-open-list-keeps-a-vertex-s-slot-number-in-its-search-info.md) has the measured time and allocations of one search on a new and on a reused context.
 
-The performance testing suite measures baseline performance for key operations:
+## Programs That Measure
 
-1. **Edge Lookup Performance** - Measures O(n) linear search times
-2. **Vertex Removal Performance** - Measures O(m) removal complexity
-3. **Search Context Performance** - Measures allocation/context reuse overhead
-4. **Concurrent Search Performance** - Measures threading scalability
+A build with `-DBUILD_TESTING=ON` makes all three in `build/bin/`. CTest runs none of them, and neither does CI: a figure depends on the machine and its load. [Testing](../design/testing.md#timing-tests) says how they relate to the other tests.
 
-## Quick Start
+| Program | What it reports | Source |
+|---|---|---|
+| `search_bench` | The time, the number of allocations and the bytes allocated of one search on a grid with random edge costs, on a new context and on a reused one | `tests/benchmark/search_bench.cpp` |
+| `timing_tests` | Tests that assert on wall-clock time: construction and search times as a graph grows, and search times on graphs chosen to be hard | `tests/benchmark/performance_scaling_test.cpp`, `tests/benchmark/timing_bounds_test.cpp` |
+| `test_unified_benchmarks` | Times of edge lookup, vertex removal, context use and concurrent searches on small graphs, and of construction, search and memory use as a graph grows | `tests/devel_test/test_unified_benchmarks.cpp` |
 
-### Run Baseline Measurements
+### One Search
+
+`search_bench` is the program to quote a figure from. Its header gives the command that builds it optimised.
+
+```bash
+g++ -std=c++11 -O2 -Iinclude tests/benchmark/search_bench.cpp -o search_bench
+./search_bench            # a 150 by 150 grid, 31 rounds
+./search_bench 300 51     # a 300 by 300 grid, 51 rounds
+```
+
+Each time is the median and the minimum over the rounds. The allocation figures are those of the last round.
+
+### Timing Tests
 
 ```bash
 cd build
-../scripts/run_performance_tests.sh
+./bin/timing_tests
+./bin/timing_tests --gtest_filter='PerformanceScalingTest.*'
 ```
 
-This will:
-- Build the performance benchmarks if needed
-- Collect system information
-- Run comprehensive benchmarks
-- Save timestamped results to `performance_results/`
+A failure here on a loaded machine says nothing about the library. Run them again on an idle one before reading a failure as a regression.
 
-### Compare Results
+### The Combined Report
 
 ```bash
-# Automatic comparison with detailed analysis
-../scripts/compare_performance.py baseline_old.txt baseline_new.txt
-
-# Manual comparison
-diff -u baseline_old.txt baseline_new.txt
+./scripts/run_unified_benchmarks.sh
 ```
 
-## Benchmark Categories
+The script builds `test_unified_benchmarks` in `build/` if it is missing, runs it with a time limit of ten minutes, and writes one report to `performance_results/` under the repository root, named by the time of the run. To compare two runs, compare their two reports with `diff -u`.
 
-### Edge Lookup Benchmarks
+## Figures Worth Comparing
 
-**What it measures**: Time to find edges from vertices
-**Scenarios tested**:
-- Sparse graphs (10% edge density)
-- Medium density (50% edge density)
-- Dense graphs (90% edge density)
+- Build optimised. `search_bench` is built at `-O2` by the command above; for the other two, configure with `-DCMAKE_BUILD_TYPE=Release`.
+- Run on the same machine, idle, before and after a change.
+- Run more than once and compare medians.
+- Measure with the state and cost types of the application. The memory of a graph grows with its vertices and edges, O(V + E), and each search context adds O(visited vertices).
+- When a figure goes into a doc, give the program, the command, the date and the machine beside it.
 
-### Vertex Removal Benchmarks
-
-**What it measures**: Time to remove vertices with all incoming/outgoing edges
-**Scenarios tested**:
-- Star graphs (worst case - central vertex connected to all others)
-- Dense grid graphs (typical case)
-- Different graph sizes (50, 100, 200+ vertices)
-
-### Search Context Benchmarks
-
-**What it measures**: Memory allocation overhead and context reuse benefits
-**Scenarios tested**:
-- New context creation per search
-- Context reuse across searches
-- Memory allocation scaling with graph size
-
-### Concurrent Search Benchmarks
-
-**What it measures**: Throughput scaling with multiple threads
-**Scenarios tested**:
-- 1, 2, 4, 8 concurrent threads
-- Realistic search workloads
-- Thread safety validation
-
-## Interpreting Results
-
-### Key Metrics
-
-| Metric | Unit | Goal |
-|--------|------|------|
-| Edge Lookups | us/lookup | Lower is better |
-| Vertex Removal | ms/removal | Lower is better |
-| Context Creation | ms/search | Lower is better |
-| Concurrent Throughput | searches/sec | Higher is better |
-
-### Expected Complexity
+## Expected Complexity
 
 | Operation | Complexity |
 |-----------|------------|
-| Graph Construction | O(V + E) |
-| Dijkstra Search | O((V + E) log V) |
+| Graph construction | O(V + E) for a graph of bounded out-degree; adding an edge costs the out-degree of its source |
+| Dijkstra search | O((V + E) log V) |
 | BFS | O(V + E) |
 
-This table used to give typical times and a gain from context reuse; no measurement in the repository supports them, and they are withdrawn. [ADR 0012](../adr/0012-the-open-list-keeps-a-vertex-s-slot-number-in-its-search-info.md) has the measured time and allocations of one search on a new and on a reused context.
-
----
-
-## Large-Scale Testing
-
-For production-sized graphs (10K-1M+ vertices), large-scale testing addresses:
-
-- **Memory consumption** and scaling patterns
-- **Construction time** for realistic graph sizes
-- **Search performance** on graphs too large to fit in CPU cache
-- **Concurrent access** patterns with memory pressure
-- **System resource utilization** under heavy loads
-
-### When to Use Large-Scale Tests
-
-**Use large-scale tests when:**
-- Implementing optimizations for memory usage
-- Testing performance on production-sized graphs
-- Validating algorithmic complexity claims (O(n), O(m), etc.)
-- Measuring cache effects and memory hierarchy impact
-- Testing concurrent performance under memory pressure
-- Benchmarking system limits and breaking points
-
-**Use micro-benchmarks when:**
-- Testing specific operations (edge lookup, vertex removal)
-- Measuring small improvements (5-50% gains)
-- Quick development feedback cycles
-- Regression testing during development
-
-### System Requirements
-
-The memory of a graph grows with its vertices and edges, O(V + E), and each search context adds O(visited vertices). This section used to give a memory figure for each graph size; no measurement in the repository supports them, and they are withdrawn. Measure with the state and cost types of the application.
-
-```bash
-# Check available memory
-free -h
-
-# Recommended minimums:
-# 4GB RAM: Up to 100K vertices
-# 8GB RAM: Up to 500K vertices
-# 16GB RAM: Up to 1M+ vertices
-```
-
-### Graph Types for Large-Scale Testing
-
-#### Road Networks (Sparse, Connected)
-```cpp
-// ~4 edges per vertex (realistic road connectivity)
-auto graph = LargeGraphGenerator::CreateRoadNetwork(316, 316); // 100K vertices
-```
-**Characteristics:**
-- Low average degree (4-8 edges/vertex)
-- High connectivity (most vertices reachable)
-- Models: GPS navigation, logistics
-
-#### Social Networks (Power-Law Distribution)
-```cpp
-// Variable degree distribution (some highly connected nodes)
-auto graph = LargeGraphGenerator::CreateSocialNetwork(100000);
-```
-**Characteristics:**
-- Few highly connected vertices
-- Many low-degree vertices
-- Models: Social media, web graphs
-
-#### Clustered Graphs (Dense Local, Sparse Global)
-```cpp
-// Dense connections within clusters, sparse between clusters
-auto graph = LargeGraphGenerator::CreateClusteredGraph(1000, 100); // 100K vertices
-```
-**Characteristics:**
-- Dense local neighborhoods
-- Sparse inter-cluster connections
-- Models: Hierarchical systems, modules
-
-### Running Large-Scale Tests
-
-```bash
-# Run comprehensive large-scale benchmarks
-cd build
-../scripts/run_large_scale_tests.sh
-
-# Or manually with timeout (recommended)
-timeout 30m ./bin/test_large_scale_benchmarks
-
-# Monitor memory usage during execution
-watch -n 1 'free -h && ps aux | grep test_large_scale'
-```
-
-### Understanding Results
-
-#### Construction Performance
-```
-100K Road Network (316x316):
-  Construction time: 0.18 seconds
-  Vertices: 99856
-  Edges: 398727
-  Memory used: 42.3 MB
-  Memory per vertex: 444 bytes
-  Construction rate: 549296 vertices/sec
-```
-
-**Key Metrics:**
-- **Construction rate**: Vertices/second (higher is better)
-- **Memory per vertex**: Bytes/vertex (lower is better)
-- **Edge/vertex ratio**: Graph density indicator
-
-#### Search Performance Scaling
-```
-Road Network Searches:
-  100x100 network (10000 vertices):
-    Dijkstra: 2.7 ms avg, 8/8 successful, avg path: 48 nodes
-  200x200 network (40000 vertices):
-    Dijkstra: 12.6 ms avg, 8/8 successful, avg path: 96 nodes
-  316x316 network (99856 vertices):
-    Dijkstra: 35.9 ms avg, 8/8 successful, avg path: 152 nodes
-```
-
-#### Memory Scaling Analysis
-```
-Memory Scaling Analysis:
-  50x50 (2500 vertices): 0.9 MB (378 bytes/vertex)
-  100x100 (10000 vertices): 4.7 MB (491 bytes/vertex)
-  200x200 (40000 vertices): 18.2 MB (477 bytes/vertex)
-```
-
----
-
-## Performance Best Practices
-
-### Consistent Environment
-
-- Run tests on same machine with same load
-- Use Release build mode for accurate measurements
-- Close unnecessary applications
-- Run multiple times and average results
+## Practices
 
 ### Context Reuse
 
-For repeated searches, always reuse SearchContext:
+For repeated searches, reuse one `SearchContext` in each thread:
 
 ```cpp
 SearchContext<State, Transition, Indexer> context;
 context.Reserve(graph.GetVertexCount());
 
 for (const auto& query : queries) {
-    context.Reset();  // Clears state, preserves capacity
+    context.Reset();  // Clears the last search, keeps the entries
     auto path = Dijkstra::Search(graph, context, query.start, query.goal);
 }
 ```
@@ -263,58 +98,3 @@ A context allocates one entry for each vertex a search meets for the first time.
 | Weighted, no heuristic | Dijkstra |
 | Unweighted | BFS |
 | Traversal/reachability | DFS |
-
----
-
-## Troubleshooting
-
-### Common Issues
-
-1. **Out of Memory (OOM)**
-   - Symptoms: Process killed, system freezing
-   - Solutions: Reduce graph size, increase swap, use smaller data types
-
-2. **Excessive Swap Usage**
-   ```bash
-   # Check swap usage
-   swapon --show
-   free -h
-   ```
-
-3. **Long Execution Times**
-   ```bash
-   # Use timeouts and progress monitoring
-   timeout 30m ./bin/test_large_scale_benchmarks
-   ```
-
-4. **Inconsistent Results**
-   ```bash
-   # Ensure consistent system state
-   echo 3 > /proc/sys/vm/drop_caches  # Clear caches (requires root)
-   ```
-
-### Performance Analysis Tools
-
-```bash
-# Memory profiling
-valgrind --tool=massif ./bin/test_large_scale_benchmarks
-
-# CPU profiling
-perf record ./bin/test_large_scale_benchmarks
-perf report
-
-# System monitoring
-iostat -x 1
-vmstat 1
-```
-
----
-
-## Files Overview
-
-- `test_performance_benchmarks.cpp` - Main benchmark implementation
-- `run_performance_tests.sh` - Test runner script
-- `compare_performance.py` - Result comparison tool
-- `performance_results/` - Timestamped results directory
-
-This framework provides the foundation for quantitative performance evaluation and ensures optimizations deliver measurable improvements.
