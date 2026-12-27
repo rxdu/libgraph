@@ -183,17 +183,22 @@ struct DefaultIndexer {
     return static_cast<int64_t>(get_ptr(state)->id);
   }
 
-  // check id_
+  // check id_, for a state that has neither GetId() nor id. Without that
+  // condition a state with both id and id_ would match two overloads.
   template <typename T = State,
-            indexer_detail::enable_if_t<!check_GetId<T>::value && check_id_<T>::value,
-                             bool> = true>
+            indexer_detail::enable_if_t<!check_GetId<T>::value &&
+                                            !check_id<T>::value &&
+                                            check_id_<T>::value,
+                                        bool> = true>
   int64_t operator()(T state) const {
     return static_cast<int64_t>(get_ptr(state)->id_);
   }
 
   template <typename T = State,
-            indexer_detail::enable_if_t<!check_GetId<T>::value && check_id_<T>::value,
-                             bool> = true>
+            indexer_detail::enable_if_t<!check_GetId<T>::value &&
+                                            !check_id<T>::value &&
+                                            check_id_<T>::value,
+                                        bool> = true>
   int64_t operator()(std::shared_ptr<T> state) const {
     return static_cast<int64_t>(get_ptr(state)->id_);
   }

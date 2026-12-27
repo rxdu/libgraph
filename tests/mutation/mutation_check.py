@@ -627,10 +627,19 @@ MUTANTS = [
                        "before its value is made",
          file="attributes.hpp",
          old="        Store(key, std::unique_ptr<AttributeBase>(\n"
-             "            new AttributeHolder<T>(std::move(value))));",
+             "            new AttributeHolder<typename std::remove_cv<T>::type>(\n"
+             "                std::move(value))));",
          new="        std::unique_ptr<AttributeBase>& place = attributes_[key];\n"
              "        place = std::unique_ptr<AttributeBase>(\n"
-             "            new AttributeHolder<T>(std::move(value)));"),
+             "            new AttributeHolder<typename std::remove_cv<T>::type>(\n"
+             "                std::move(value)));"),
+    dict(id="u3", what="attributes: a const temporary is stored under its "
+                       "const type",
+         file="attributes.hpp",
+         old="            new AttributeHolder<typename std::remove_cv<T>::type>(\n"
+             "                std::move(value))));",
+         new="            new AttributeHolder<T>(\n"
+             "                std::move(value))));"),
     dict(id="u2", what="attributes: copy assignment empties the target "
                        "before the copy is complete",
          file="attributes.hpp",
@@ -657,6 +666,12 @@ MUTANTS = [
              "      positions_ = other.positions_;\n"
              "      Compare = other.Compare;\n"
              "      RebindPositions();"),
+    dict(id="k4", what="context: Clear() drops the entries and keeps the "
+                       "start, the counter and the attributes of the "
+                       "last search",
+         file="search/search_context.hpp",
+         old="    Reset();\n    search_data_.clear();",
+         new="    touched_.clear();\n    search_data_.clear();"),
     dict(id="k3", what="context: a slot is flagged as listed before it is "
                        "listed, so a failed listing hides it from Reset()",
          file="search/search_context.hpp",

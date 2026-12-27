@@ -104,13 +104,16 @@ public:
      *
      * Taken only for a temporary. A named value, const or not, is copied by
      * the form above. Neither form takes an array, so a string literal is
-     * passed as a std::string.
+     * passed as a std::string. A const temporary is stored under its type
+     * without the const, the type GetAttribute() is asked for; it is
+     * copied, since a const value cannot be moved from.
      */
     template<typename T,
              typename std::enable_if<!std::is_lvalue_reference<T>::value>::type* = nullptr>
     void SetAttribute(const std::string& key, T&& value) {
         Store(key, std::unique_ptr<AttributeBase>(
-            new AttributeHolder<T>(std::move(value))));
+            new AttributeHolder<typename std::remove_cv<T>::type>(
+                std::move(value))));
     }
     
     /**

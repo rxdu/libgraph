@@ -60,6 +60,13 @@ struct ContextModel {
         start = -1;
         has_note = false;
     }
+
+    // Clear leaves what a new context holds: no entry, and nothing of the
+    // last search.
+    void Clear() {
+        Reset();
+        infos.clear();
+    }
 };
 
 const int kIdRange = 16;
@@ -215,7 +222,7 @@ std::string ApplyRandomOperation(std::mt19937& rng, ContextType& context,
     } else {
         what << "Clear";
         context.Clear();
-        model.infos.clear();
+        model.Clear();
     }
     return what.str();
 }
@@ -293,6 +300,37 @@ TEST(SearchVertexInfoTest, MovedAndCopiedInfoReadTheirOwnData) {
     EXPECT_EQ(move_assigned.GetParent(), 3);
     EXPECT_TRUE(copied.GetChecked());
     EXPECT_EQ(copied.GetParent(), 9);
+}
+
+// A cleared context is as a new one: a path rebuilt from parents written
+// after Clear() does not stop at the start of the search before it.
+TEST(SearchContextClearTest, ClearLeavesNothingOfTheLastSearch) {
+    Graph<ContextNode, double> graph;
+    graph.AddEdge(ContextNode{1}, ContextNode{5}, 1.0);
+    graph.AddEdge(ContextNode{5}, ContextNode{9}, 1.0);
+
+    ContextType context;
+    context.SetStartVertexId(5);
+    context.SetMultiGoalSearch(true);
+    context.IncrementNodesExpanded();
+    context.SetContextAttribute("note", 3);
+    context.GetSearchInfo(5).SetGCost(2.0);
+
+    context.Clear();
+    EXPECT_EQ(context.Size(), 0u);
+    EXPECT_FALSE(context.HasStartVertex());
+    EXPECT_FALSE(context.IsMultiGoalSearch());
+    EXPECT_EQ(context.GetNodesExpanded(), 0u);
+    EXPECT_FALSE(context.HasContextAttribute("note"));
+
+    context.GetSearchInfo(1).SetParent(-1);
+    context.GetSearchInfo(5).SetParent(1);
+    context.GetSearchInfo(9).SetParent(5);
+    const auto path = context.ReconstructPath(&graph, 9);
+    ASSERT_EQ(path.size(), 3u);
+    EXPECT_EQ(path[0].id, 1);
+    EXPECT_EQ(path[1].id, 5);
+    EXPECT_EQ(path[2].id, 9);
 }
 
 }  // namespace

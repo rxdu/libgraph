@@ -52,6 +52,10 @@ Release 4.0.0 removes the interfaces that 3.x deprecated or labelled as legacy. 
 - **The docs no longer present a reversed comparator as a way to find maximum-cost paths.** `std::greater` makes a search return no path, and the call shown did not compile. `docs/guides/advanced_features.md` states what a comparator of costs must satisfy.
 - **An `AttributeMap` is as it was after a copy assignment that ran out of memory.** It was left empty or with part of the source. `SetAttribute()` now makes the value before it asks the map for the name's place; C++11 allowed the other order, which would leave a name with no value.
 - **No library header shadows a member with a parameter or a local.** A program built with `-Wshadow -Werror` compiles; the build checks it.
+- **`SearchContext::Clear()` leaves what a new context holds.** It kept the start vertex, the count of expanded vertices, the multi-goal flag and the context attributes of the last search, so a path rebuilt from parents written after it could stop at the old start.
+- **`DefaultIndexer` takes a state that has both `id` and `id_`**, and uses `id`, as its comment said. Such a state did not compile.
+- **An attribute set from a const temporary reads back.** It was stored under the const type, which `GetAttribute<T>()` never finds.
+- **The docs state that every path cost must be smaller than `CostTraits<T>::infinity()`.** A path whose cost is exactly that value is not found; the wording of the comparator's conditions allowed it.
 - **`Tree::RemoveSubtree()` changes nothing if it runs out of memory.** It removed the edge above the subtree before it listed the subtree.
 - **`SearchContext::GetGCost<T>(vertex_id)` returns `CostTraits<T>::infinity()` for a vertex the context holds nothing for.** It returned `std::numeric_limits<T>::max()`, which for a cost type that is not arithmetic is a default-made value, so a vertex no search had reached read as one reached at no cost.
 

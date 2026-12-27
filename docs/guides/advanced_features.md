@@ -139,7 +139,7 @@ A comparator orders a cost type that has no `operator<`, or that a search should
 The comparator says which of two costs is the smaller. A search relies on three things:
 
 - It is a strict weak ordering, as `std::less` is.
-- `CostTraits<Cost>::infinity()` is not smaller than any cost a path can have. A vertex the search has not reached holds that value.
+- Every cost a path can have is smaller than `CostTraits<Cost>::infinity()`. A vertex the search has not reached holds that value, so a path whose cost is exactly `infinity()` is not found. For an arithmetic cost type `infinity()` is the largest value of the type, and a build with assertions stops at a path cost that reaches it.
 - Adding an edge cost to a path cost never gives a smaller cost.
 
 A comparator that reverses the order, such as `std::greater`, breaks the second: no cost is then smaller than the value of an unreached vertex, and the search returns no path. The searches do not find a path of largest cost.

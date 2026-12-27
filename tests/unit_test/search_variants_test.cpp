@@ -214,6 +214,33 @@ TEST(SearchVariantsTest, IntegerCosts) {
     }
 }
 
+// The largest cost a path may have is one below CostTraits<T>::infinity(),
+// which is the value of a vertex no path has reached. A path of exactly
+// that largest cost is found, by an edge sum and by a single edge.
+TEST(SearchVariantsTest, APathOneBelowInfinityIsFound) {
+    using Cost = std::uint8_t;
+    using GraphType = Graph<VarNode, Cost>;
+    using ContextType = SearchContext<VarNode, Cost, DefaultIndexer<VarNode>>;
+    ASSERT_EQ(CostTraits<Cost>::infinity(), 255);
+
+    GraphType graph;
+    graph.AddEdge(VarNode{0}, VarNode{1}, Cost{200});
+    graph.AddEdge(VarNode{1}, VarNode{2}, Cost{54});
+    graph.AddEdge(VarNode{0}, VarNode{3}, Cost{254});
+
+    for (int64_t goal : {int64_t{2}, int64_t{3}}) {
+        ContextType context;
+        auto dijkstra = Dijkstra::Search(&graph, context, int64_t{0}, goal);
+        EXPECT_EQ(dijkstra.size(), goal == 2 ? 3u : 2u) << "Dijkstra, goal " << goal;
+        EXPECT_EQ(context.GetSearchInfo(goal).GetGCost<Cost>(), 254);
+
+        ContextType astar_context;
+        auto astar = AStar::Search(&graph, astar_context, int64_t{0}, goal,
+                                   [](VarNode, VarNode) { return Cost{0}; });
+        EXPECT_EQ(astar.size(), goal == 2 ? 3u : 2u) << "A*, goal " << goal;
+    }
+}
+
 // The level of an arc is its cost modulo 3, so the path with the lowest level
 // sum is rarely the path with the lowest weight sum.
 TEST(SearchVariantsTest, LexicographicCosts) {

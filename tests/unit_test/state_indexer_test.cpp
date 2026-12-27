@@ -151,6 +151,34 @@ TEST_F(IndexerTest, HasGetId) {
   }
 }
 
+// A state with more than one of the three members: GetId() comes first, then
+// id, then id_.
+struct StateWithIdAndId_ {
+  int64_t id;
+  int64_t id_;
+};
+struct StateWithAllThree {
+  int64_t id;
+  int64_t id_;
+  int64_t GetId() const { return 30; }
+};
+
+TEST(StateIndexerPrecedenceTest, GetIdComesBeforeIdAndIdBeforeId_) {
+  EXPECT_EQ(DefaultIndexer<StateWithIdAndId_>()(StateWithIdAndId_{10, 20}), 10);
+  EXPECT_EQ(DefaultIndexer<StateWithAllThree>()(StateWithAllThree{10, 20}), 30);
+
+  StateWithIdAndId_ held{11, 21};
+  EXPECT_EQ(DefaultIndexer<StateWithIdAndId_*>()(&held), 11);
+  EXPECT_EQ(DefaultIndexer<std::shared_ptr<StateWithIdAndId_>>()(
+                std::make_shared<StateWithIdAndId_>(held)),
+            11);
+
+  Graph<StateWithIdAndId_> graph;
+  graph.AddEdge(StateWithIdAndId_{1, 100}, StateWithIdAndId_{2, 100}, 1.0);
+  EXPECT_EQ(graph.GetVertexCount(), 2u);
+  EXPECT_TRUE(graph.HasVertex(1));
+}
+
 // An indexer that does not return the state itself, for a state that is an
 // integer. A function that takes a state must not take it for a vertex id.
 struct OffsetIndexer {

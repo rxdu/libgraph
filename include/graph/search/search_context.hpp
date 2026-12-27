@@ -60,6 +60,10 @@ namespace xmotion {
  * 
  * Default implementation for arithmetic types uses std::numeric_limits::max().
  * For custom cost types, specialize this template explicitly.
+ *
+ * infinity() is the cost of a vertex that no path has reached. The cost of
+ * every path must be smaller: Dijkstra and A* do not find a path whose cost
+ * is infinity() itself.
  * 
  * Example specialization:
  * template<>
@@ -859,10 +863,14 @@ public:
 
   /**
    * @brief Clear all search information
+   *
+   * Leaves what a new context holds: no entry for a vertex, no start
+   * vertex, no expanded vertices counted, no context attribute. It frees
+   * the entries, which Reset() keeps.
    */
   void Clear() {
+    Reset();
     search_data_.clear();
-    touched_.clear();
   }
 
   /**

@@ -241,6 +241,7 @@ Finding R4.
 
 - **Found (second probe, with UBSan):** With an `int` cost, the search reports "signed integer overflow: 2000000000 + 2000000000" at `include/graph/search/dijkstra.hpp:75` and `include/graph/search/astar.hpp:88`, on a branch the answer does not use. Signed overflow is undefined behaviour.
 - **Found (second probe):** With an unsigned cost, the sum wraps and the search returns a wrong path.
+- **Found (probe of the third review, 2026-12-28):** A path whose cost is exactly `CostTraits<T>::infinity()` is not found, with no overflow: one `uint8_t` edge of 255, or `int` edges that sum to the largest `int`. A build with assertions stops there (`include/graph/impl/debug_checks.hpp`, `AssertCostNotOverflowed`). The headers and the guide state the precondition that every path cost is smaller than `infinity()`. Option A would refuse a sum that reaches `infinity()` as it refuses one that passes it.
 - **Options:**
   - **A.** For an integer cost type, the search throws `InvalidArgumentError` when a sum would pass the largest value. One comparison for each relaxed edge; a floating-point cost needs none.
   - **B.** Such a sum counts as "cannot be reached". A path that exists and is too long to represent is then reported as no path.
