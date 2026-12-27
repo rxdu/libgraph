@@ -5,7 +5,9 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [3.6.0] - 2026-12-27
+
+No entry changes the result of a search. The fourth template parameter of `DynamicPriorityQueue` stops two uses of the queue from compiling: a forward declaration of it with three template parameters, and, under C++11 or C++14, passing it as a template template argument that takes three parameters. Both need the fourth parameter.
 
 ### Added
 - **`DynamicPriorityQueue` takes a position store as a fourth template parameter.** The store keeps the slot number of each element. The default, `MapPositions`, is the hash map the queue had, so a queue declared with three arguments or fewer is unchanged. A store of another kind can keep the numbers outside the queue ([Priority Queue](docs/design/priority-queue.md#position-store)).
