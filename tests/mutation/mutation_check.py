@@ -612,6 +612,12 @@ MUTANTS = [
              "  /// Set the parent a search keeps for a vertex",
          new="    return std::numeric_limits<T>::max();\n  }\n\n"
              "  /// Set the parent a search keeps for a vertex"),
+    dict(id="n1", what="search: a function that copies a cost is noexcept, so "
+                       "a copy that throws ends the program",
+         file="search/search_strategy.hpp",
+         old="    inline Transition GetPriority(const SearchInfo& info) const {",
+         new="    inline Transition GetPriority(const SearchInfo& info) const "
+             "noexcept {"),
     # --- What a function of Graph leaves behind when it fails
     dict(id="x1", what="graph: a failed AddEdge leaves the edge without the "
                        "entry in its destination",

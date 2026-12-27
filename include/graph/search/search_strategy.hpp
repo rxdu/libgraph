@@ -64,8 +64,11 @@ public:
      * @brief Calculate priority for vertex in open list
      * @param info Search information for the vertex
      * @return Priority value (lower values have higher priority in min-heap)
+     *
+     * Not noexcept: it returns a Transition by value, and the copy of a
+     * caller's cost type may throw.
      */
-    inline Transition GetPriority(const SearchInfo& info) const noexcept {
+    inline Transition GetPriority(const SearchInfo& info) const {
         return static_cast<const Derived*>(this)->GetPriorityImpl(info);
     }
     
@@ -97,7 +100,7 @@ public:
      * @param goal Goal vertex
      * @return True if goal is reached
      */
-    inline bool IsGoalReached(vertex_iterator current, vertex_iterator goal) const noexcept {
+    inline bool IsGoalReached(vertex_iterator current, vertex_iterator goal) const {
         return static_cast<const Derived*>(this)->IsGoalReachedImpl(current, goal);
     }
     

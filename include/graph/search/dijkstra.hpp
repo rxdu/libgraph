@@ -47,7 +47,7 @@ public:
     DijkstraStrategy() = default;
     explicit DijkstraStrategy(const TransitionComparator& comp) : Base(comp) {}
     
-    Transition GetPriorityImpl(const SearchInfo& info) const noexcept {
+    Transition GetPriorityImpl(const SearchInfo& info) const {
         // Return the g_cost directly - priority queue will use custom comparator
         return info.template GetGCost<Transition>();
     }

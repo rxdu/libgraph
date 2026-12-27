@@ -49,13 +49,13 @@ public:
     using vertex_iterator = typename Base::vertex_iterator;
     using SearchInfo = typename Base::SearchInfo;
     
-    explicit AStarStrategy(HeuristicFunc heuristic) noexcept
+    explicit AStarStrategy(HeuristicFunc heuristic)
         : heuristic_(std::move(heuristic)) {}
     
-    AStarStrategy(HeuristicFunc heuristic, const TransitionComparator& comp) noexcept
+    AStarStrategy(HeuristicFunc heuristic, const TransitionComparator& comp)
         : Base(comp), heuristic_(std::move(heuristic)) {}
     
-    Transition GetPriorityImpl(const SearchInfo& info) const noexcept {
+    Transition GetPriorityImpl(const SearchInfo& info) const {
         return info.template GetFCost<Transition>();
     }
     

@@ -77,6 +77,34 @@ struct OpaqueCostLess {
     }
 };
 
+// A cost whose copy fails: the copy that brings the countdown to zero
+// throws. A countdown of zero never throws.
+struct FragileCost {
+    static long countdown;
+    double value;
+
+    FragileCost(double v = 0.0) : value(v) {}
+    FragileCost(const FragileCost& other) : value(other.value) { Count(); }
+    FragileCost& operator=(const FragileCost& other) {
+        Count();
+        value = other.value;
+        return *this;
+    }
+
+    FragileCost operator+(const FragileCost& other) const {
+        return FragileCost(value + other.value);
+    }
+    bool operator<(const FragileCost& other) const { return value < other.value; }
+
+   private:
+    static void Count() {
+        if (countdown > 0 && --countdown == 0) {
+            throw std::runtime_error("copy of a cost failed");
+        }
+    }
+};
+long FragileCost::countdown = 0;
+
 }  // namespace
 
 namespace xmotion {
@@ -91,6 +119,12 @@ template <>
 struct CostTraits<OpaqueCost> {
     static OpaqueCost infinity() {
         return OpaqueCost(std::numeric_limits<double>::max());
+    }
+};
+template <>
+struct CostTraits<FragileCost> {
+    static FragileCost infinity() {
+        return FragileCost(std::numeric_limits<double>::max());
     }
 };
 }  // namespace xmotion
@@ -327,6 +361,51 @@ TEST(SearchVariantsTest, AContextIsUsableAfterAComparatorThrew) {
         const auto ids = IdsOfValues(Algorithm::Search(
             &graph, context, graph.FindVertex(kStart), graph.FindVertex(goal),
             strategy));
+        if (test_support::WalkedCost(ids, costs, kStart, goal) != shortest[goal]) {
+            ++wrong;
+        }
+    }
+    EXPECT_GT(thrown, 100);
+    EXPECT_EQ(wrong, 0);
+}
+
+// An exception from the copy of a caller's cost type leaves a search as that
+// exception, at whichever copy it happens: when a cost is read from an edge,
+// kept for a vertex, or handed to the open list as a priority. The context
+// is then used again and gives a shortest path.
+TEST(SearchVariantsTest, AContextIsUsableAfterACostCopyThrew) {
+    using Indexer = DefaultIndexer<VarNode>;
+    using GraphType = Graph<VarNode, FragileCost, Indexer>;
+    using ContextType = SearchContext<VarNode, FragileCost, Indexer>;
+
+    const ReferenceGraph reference = GeneratedGraphs(8u).front();
+    const auto costs = reference.CostMap();
+    const auto shortest = test_support::ShortestDistances(reference, kStart);
+    GraphType graph;
+    for (int i = 0; i < reference.vertex_count; ++i) graph.AddVertex(VarNode{i});
+    for (const auto& arc : reference.arcs) {
+        graph.AddEdge(VarNode{arc.src}, VarNode{arc.dst}, FragileCost(arc.cost));
+    }
+
+    ContextType context;
+    int thrown = 0;
+    int wrong = 0;
+    for (long copies = 1; copies <= 1500; ++copies) {
+        const int64_t goal = 1 + copies % (reference.vertex_count - 1);
+        FragileCost::countdown = copies;
+        try {
+            if (copies % 2 == 0) {
+                Dijkstra::Search(&graph, context, kStart, goal);
+            } else {
+                AStar::Search(&graph, context, kStart, goal,
+                              [](VarNode, VarNode) { return FragileCost(); });
+            }
+        } catch (const std::runtime_error&) {
+            ++thrown;
+        }
+        FragileCost::countdown = 0;
+        const auto ids =
+            IdsOfValues(Dijkstra::Search(&graph, context, kStart, goal));
         if (test_support::WalkedCost(ids, costs, kStart, goal) != shortest[goal]) {
             ++wrong;
         }
