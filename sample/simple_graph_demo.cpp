@@ -48,6 +48,11 @@ struct SimpleStateIndexer {
   }
 };
 
+// Cost of an edge between two cells that share a corner. It is the distance
+// the heuristic below gives for such a pair, so the heuristic never exceeds
+// the cost of an edge and A* returns a shortest path.
+const double kDiagonal = std::sqrt(2.0);
+
 double CalcHeuristic(SimpleState *node1, SimpleState *node2) {
   int32_t dist_row = node1->row - node2->row;
   int32_t dist_col = node1->col - node2->col;
@@ -70,25 +75,25 @@ int main(int argc, char **argv) {
   graph.AddEdge(nodes[0], nodes[1], 1.0);
   graph.AddEdge(nodes[1], nodes[0], 1.0);
   graph.AddEdge(nodes[1], nodes[2], 1.0);
-  graph.AddEdge(nodes[1], nodes[6], 1.414);
+  graph.AddEdge(nodes[1], nodes[6], kDiagonal);
   graph.AddEdge(nodes[2], nodes[1], 1.0);
   graph.AddEdge(nodes[2], nodes[3], 1.0);
   graph.AddEdge(nodes[2], nodes[6], 1.0);
   graph.AddEdge(nodes[3], nodes[2], 1.0);
-  graph.AddEdge(nodes[3], nodes[6], 1.414);
-  graph.AddEdge(nodes[6], nodes[1], 1.414);
+  graph.AddEdge(nodes[3], nodes[6], kDiagonal);
+  graph.AddEdge(nodes[6], nodes[1], kDiagonal);
   graph.AddEdge(nodes[6], nodes[2], 1.0);
-  graph.AddEdge(nodes[6], nodes[3], 1.414);
-  graph.AddEdge(nodes[6], nodes[9], 1.414);
+  graph.AddEdge(nodes[6], nodes[3], kDiagonal);
+  graph.AddEdge(nodes[6], nodes[9], kDiagonal);
   graph.AddEdge(nodes[6], nodes[10], 1.0);
-  graph.AddEdge(nodes[9], nodes[6], 1.414);
+  graph.AddEdge(nodes[9], nodes[6], kDiagonal);
   graph.AddEdge(nodes[9], nodes[10], 1.0);
   graph.AddEdge(nodes[9], nodes[13], 1.0);
   graph.AddEdge(nodes[10], nodes[6], 1.0);
   graph.AddEdge(nodes[10], nodes[9], 1.0);
-  graph.AddEdge(nodes[10], nodes[13], 1.414);
+  graph.AddEdge(nodes[10], nodes[13], kDiagonal);
   graph.AddEdge(nodes[13], nodes[9], 1.0);
-  graph.AddEdge(nodes[13], nodes[10], 1.414);
+  graph.AddEdge(nodes[13], nodes[10], kDiagonal);
 
   auto all_edges = graph.GetAllEdges();
 

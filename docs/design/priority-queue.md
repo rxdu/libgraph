@@ -39,7 +39,7 @@ The queue uses a number from the store only after checking it against `position_
 
 `MapPositions`, the default, is a `std::unordered_map<int64_t, std::size_t>` of the queue's own. `ItemIndexer` gives each element the `int64_t` that is its key. Two elements with the same index are the same element; pushing the second replaces the first.
 
-A store of another kind decides itself which elements are the same, and `ItemIndexer` is then not used. The open list of a search keeps a vertex's number in that vertex's `SearchVertexInfo`, so a push or a pop allocates nothing and looks nothing up; [ADR 0012](../adr/0012-the-open-list-keeps-a-vertex-s-slot-number-in-its-search-info.md) records why. With such a store an object can be in one queue at a time, and the queue cannot be copied.
+A store of another kind decides itself which elements are the same, and `ItemIndexer` is then not used. The open list of a search keeps a vertex's number in that vertex's `SearchVertexInfo`, so a push or a pop looks nothing up, and allocates only when the heap's arrays grow; [ADR 0012](../adr/0012-the-open-list-keeps-a-vertex-s-slot-number-in-its-search-info.md) records why. With such a store an object can be in one queue at a time, and the queue cannot be copied.
 
 ## Invariants
 

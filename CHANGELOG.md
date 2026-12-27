@@ -18,7 +18,10 @@ Release 4.0.0 removes the interfaces that 3.x deprecated or labelled as legacy. 
 - **`Tree`'s public inheritance from `Graph`.** A `Tree` converts to no `Graph` that could change it, and a search takes `tree.AsGraph()`. `Tree::BaseType`, `Tree::TreeType` and `Tree::VertexMapType` go with it. See [ADR 0015](docs/adr/0015-a-tree-is-built-on-a-graph-and-is-not-one.md).
 - **The `std::shared_ptr<Graph>` overloads of `Dijkstra`, `AStar`, `BFS` and `DFS`.** Pass the graph by reference (`*graph`) or by pointer (`graph.get()`).
 
+- **The compile definition `MINIMAL_PRINTOUT`**, which the CMake target passed to every project that linked it. No header reads it.
+
 ### Changed
+- **The library leaves the settings of a project that adds it with `add_subdirectory` alone.** It forced the build type to `Release` in that project's cache, defined `BUILD_TESTING` as `OFF` before the project's own `include(CTest)`, and wrote its own CPack settings into the project's build. All three now happen only when the library is the project being built.
 - **The search overloads without a `SearchContext` are no longer called legacy or unsafe for threads.** Each makes a context for the call, and concurrent calls on a graph that no thread changes are safe. The headers, `docs/design/api.md` and the README said otherwise.
 
 ### Added
@@ -27,6 +30,10 @@ Release 4.0.0 removes the interfaces that 3.x deprecated or labelled as legacy. 
 - **`Tree::AsGraph()`**, the tree as a `const Graph&`, and **`Tree::swap(Tree&)`**, which exchanges the roots with the vertices.
 
 ### Fixed
+- **A strategy's own stop condition gives the path to the vertex it accepted.** `SearchAlgorithm` stopped where `IsGoalReachedImpl` said, and then rebuilt the path to the goal it had been given: a strategy that stops elsewhere got no path, or a path that was not the one searched. `Dijkstra` and `AStar` use the default condition and are not affected.
+- **Each public header includes the standard headers of the names it uses.** Nine headers used `std::tuple`, `std::less`, `std::hash`, `std::vector`, `std::move`, `int64_t` or `size_t` through another header's includes.
+- **`make install` and `cpack` in a build with tests no longer install GoogleTest.**
+- **A build with `CMAKE_INSTALL_INCLUDEDIR` set installs a package that can be found.** The exported target named `include/` whatever the headers' directory. The `INSTALL_LIBDIR`, `INSTALL_BINDIR`, `INSTALL_INCLUDEDIR` and `INSTALL_CMAKEDIR` cache entries, which no install rule read, are gone with the report that printed them.
 - **The installed package states its version.** `graphConfigVersion.cmake` held the version `..`, so `find_package(graph 3.6 REQUIRED)` found no compatible package; only a `find_package` without a version worked.
 - **A search does not copy a cost of a class type for its debug checks.** `Dijkstra` and `AStar` copied the cost three times for each edge they relaxed, in every build, for checks that apply to arithmetic types only.
 - **`Tree::GetParentVertex()` returns `vertex_end()` for the top of a detached branch.** It read the first element of an empty list, which crashed.

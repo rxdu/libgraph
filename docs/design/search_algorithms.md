@@ -17,7 +17,7 @@ This comprehensive guide covers all search algorithms available in libgraph, the
 
 ## Algorithm Overview
 
-libgraph provides four core search algorithms implemented with a unified framework. All algorithms share the same interface while providing specialized optimizations for different use cases.
+libgraph provides four core search algorithms. `Dijkstra` and `AStar` share one loop, `SearchAlgorithm`; `BFS` and `DFS` each have their own. All four offer the same entry points and keep their state in a `SearchContext`.
 
 ### Common Interface
 
@@ -300,7 +300,7 @@ This section used to show a bidirectional A* built on a member `SearchContext::p
 
 BFS finds the shortest path by number of edges (unweighted shortest path) using systematic level-by-level exploration.
 
-`BFS` runs on its own queue and never reads an edge cost, so it works with every cost type. After a `BFS` search, each vertex reached is checked in the `SearchContext` and has the vertex it was first reached from as its parent; its costs are unset. `SearchContext::ReconstructPath(graph, goal_id, path_cost)` gives the cost of a path it found. [ADR 0011](../adr/0011-bfs-and-dfs-leave-no-costs-in-the-context.md) records why.
+`BFS` runs on its own queue and never reads an edge cost, so it asks of the cost type only what a `SearchContext` asks: a default constructor and a copy assignment. After a `BFS` search, each vertex reached is checked in the `SearchContext` and has the vertex it was first reached from as its parent; its costs are unset. `SearchContext::ReconstructPath(graph, goal_id, path_cost)` gives the cost of a path it found. [ADR 0011](../adr/0011-bfs-and-dfs-leave-no-costs-in-the-context.md) records why.
 
 ### When to Use BFS
 
@@ -430,7 +430,7 @@ DFS explores as far as possible along each branch before backtracking, useful fo
 
 `DFS` takes a vertex's edges in the order they were added to the graph, so it reaches vertices in the order a recursive depth-first search does. `DFS::Search` returns the first path found in that order, which is not the shortest in general. For the fewest edges, use `BFS::Search`.
 
-`DFS` runs on its own stack and never reads an edge cost, so it works with every cost type. After `DFS::TraverseAll`, each vertex reached is checked in the `SearchContext` and has the vertex it was first reached from as its parent. [ADR 0004](../adr/0004-dfs-runs-on-its-own-stack.md) records why.
+`DFS` runs on its own stack and never reads an edge cost, so it asks of the cost type only what a `SearchContext` asks: a default constructor and a copy assignment. After `DFS::TraverseAll`, each vertex reached is checked in the `SearchContext` and has the vertex it was first reached from as its parent. [ADR 0004](../adr/0004-dfs-runs-on-its-own-stack.md) records why.
 
 ### When to Use DFS
 

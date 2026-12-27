@@ -72,7 +72,7 @@ auto limits = SearchLimits::MaxExpansions(1000);  // Stop after 1000 nodes
 auto limits = SearchLimits::Timeout(50);  // Stop after 50ms
 
 auto result = SearchAlgorithm<...>::SearchWithLimits(
-    &graph, context, start, goal, strategy, limits);
+    &graph, context, graph.FindVertex(start), graph.FindVertex(goal), strategy, limits);
 ~~~
 
 ### Multi-Goal Search

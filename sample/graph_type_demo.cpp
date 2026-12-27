@@ -4,8 +4,7 @@
  *  Created on: Mar 30, 2016
  *      Author: rdu
  *
- *  Description: demo on how to create different types of graphs and perform A*
- * search on each.
+ *  Description: demo on how to create different types of graphs.
  *
  */
 

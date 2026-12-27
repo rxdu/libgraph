@@ -14,7 +14,6 @@
 #include <iostream>
 #include <thread>
 #include <vector>
-#include <chrono>
 #include <mutex>
 #include <memory>
 
@@ -101,13 +100,6 @@ void ThreadSafeSearchWorker(const Graph<GridNode, double>* graph,
     
     // Each thread gets its own SearchContext for thread safety
     SearchContext<GridNode, double, DefaultIndexer<GridNode>> context;
-    
-    // Add custom attributes to track thread-specific data
-    auto& start_info = context.GetSearchInfo(start.id);
-    start_info.SetAttribute("thread_id", thread_id);
-    start_info.SetAttribute("algorithm", algorithm);
-    start_info.SetAttribute("start_time", 
-                           std::chrono::steady_clock::now().time_since_epoch().count());
     
     Path<GridNode> path;
     
@@ -204,7 +196,7 @@ void DemoSearchWithAndWithoutAContext() {
     SearchContext<GridNode, double, DefaultIndexer<GridNode>> context;
     auto context_path = Dijkstra::Search(&graph, context, start, goal);
     std::cout << "   Path length: " << context_path.size() << " nodes\n";
-    std::cout << "   Nodes explored: " << context.Size() << "\n";
+    std::cout << "   Nodes expanded: " << context.GetNodesExpanded() << "\n";
     
     // Show context capabilities
     std::cout << "\n3. SearchContext capabilities:\n";
@@ -228,7 +220,7 @@ void DemoSearchWithAndWithoutAContext() {
     context.Reset();  // Reset for reuse (more efficient than Clear)
     auto reused_path = AStar::Search(&graph, context, GridNode(1, 1), GridNode(3, 3), ManhattanHeuristic);
     std::cout << "   Second search path length: " << reused_path.size() << " nodes\n";
-    std::cout << "   Nodes explored in second search: " << context.Size() << "\n";
+    std::cout << "   Nodes expanded in second search: " << context.GetNodesExpanded() << "\n";
 }
 
 int main() {

@@ -374,28 +374,6 @@ private:
         report_ << "  Peak memory: " << MemoryTracker::FormatBytes(final_memory) << "\n";
         report_ << "  Total allocated: " << MemoryTracker::FormatBytes(final_memory - initial_memory_) << "\n\n";
         
-        report_ << "Performance Optimization Targets:\n";
-        report_ << "----------------------------------\n";
-        report_ << "1. EDGE LOOKUP OPTIMIZATION\n";
-        report_ << "   Current: O(n) linear search through edge lists\n";
-        report_ << "   Target: O(1) hash-based lookup\n";
-        report_ << "   Expected improvement: 10-100x faster edge operations\n\n";
-        
-        report_ << "2. VERTEX REMOVAL OPTIMIZATION\n";
-        report_ << "   Current: O(m²) - scan all vertices for incoming edges\n";
-        report_ << "   Target: O(m) - maintain bidirectional edge references\n";
-        report_ << "   Expected improvement: 2-10x faster removal operations\n\n";
-        
-        report_ << "3. MEMORY POOLING\n";
-        report_ << "   Current: Dynamic allocation per search context\n";
-        report_ << "   Target: Pre-allocated memory pools\n";
-        report_ << "   Expected improvement: 20-50% faster context operations\n\n";
-        
-        report_ << "4. CONTEXT REUSE\n";
-        report_ << "   Current: Limited reuse awareness\n";
-        report_ << "   Target: Systematic context reuse patterns\n";
-        report_ << "   Expected improvement: 30-70% faster repeated searches\n\n";
-        
         report_ << "Benchmarking Notes:\n";
         report_ << "-------------------\n";
         report_ << "- Use this report as baseline for optimization evaluation\n";
@@ -405,9 +383,6 @@ private:
         
         report_ << "System Recommendations:\n";
         report_ << "------------------------\n";
-        report_ << "- 4GB RAM: Up to 100K vertices\n";
-        report_ << "- 8GB RAM: Up to 500K vertices\n";
-        report_ << "- 16GB RAM: Up to 1M+ vertices\n";
         report_ << "- Use Release build for production measurements\n";
         report_ << "- Monitor memory usage during large-scale tests\n\n";
         

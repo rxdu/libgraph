@@ -139,7 +139,7 @@ public:
 
 A search keeps its state in its context, so the memory of a search is O(visited vertices) for each context, and concurrent searches share only the graph, which they read.
 
-This section used to give a search overhead, a gain from context reuse and a table of speedups by thread count; no measurement in the repository supports them, and they are withdrawn. The timing programs in `tests/benchmark/` measure them on the target machine.
+This section used to give a search overhead, a gain from context reuse and a table of speedups by thread count; no measurement in the repository supports them, and they are withdrawn. `tests/devel_test/test_unified_benchmarks.cpp` measures concurrent searches by thread count on the target machine; [Performance](../guides/performance.md) says how to run it.
 
 ## Best Practices
 

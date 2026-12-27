@@ -10,7 +10,7 @@ A modern, header-only C++11 library for graph construction and pathfinding algor
 - **High Performance**: O(m+n) space complexity, a priority queue with decrease-key, search state kept in a reusable context
 - **Thread-Safe**: Concurrent searches using external SearchContext, no race conditions
 - **Generic**: Custom cost types, comparators, and state indexing - works with any data structure
-- **Complete Algorithm Suite**: A*, Dijkstra, BFS, DFS with unified framework
+- **Complete Algorithm Suite**: A*, Dijkstra, BFS, DFS with the same entry points
 - **Robust**: Comprehensive exception handling, structure validation, memory safety via RAII
 - **Well-Documented**: Extensive API reference, tutorials, and working examples
 
@@ -91,7 +91,9 @@ void worker_thread(const Graph<Location>* graph) {
 
 **Rich search results** with cost and diagnostics:
 ```cpp
-auto result = SearchAlgorithm<...>::SearchWithResult(graph, context, start, goal, strategy);
+// SearchAlgorithm takes the graph by pointer and the two vertices as iterators
+auto result = SearchAlgorithm<...>::SearchWithResult(
+    &graph, context, graph.FindVertex(start), graph.FindVertex(goal), strategy);
 if (result.found) {
     std::cout << "Cost: " << result.total_cost << ", Expanded: " << result.nodes_expanded;
 }
@@ -100,7 +102,8 @@ if (result.found) {
 **Bounded search** for real-time systems:
 ```cpp
 auto limits = SearchLimits::MaxExpansions(1000);  // or SearchLimits::Timeout(50)
-auto result = SearchAlgorithm<...>::SearchWithLimits(graph, context, start, goal, strategy, limits);
+auto result = SearchAlgorithm<...>::SearchWithLimits(
+    &graph, context, graph.FindVertex(start), graph.FindVertex(goal), strategy, limits);
 ```
 
 **Multi-goal search** (find nearest goal):

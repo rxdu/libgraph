@@ -13,7 +13,7 @@
  * - Negative edge costs (invalid for Dijkstra/A*)
  * - NaN or Inf costs (undefined behavior in comparisons)
  * - Negative heuristic values (violates non-negativity assumption)
- * - Inadmissible heuristics (optional, can be checked separately)
+ * No check tells whether a heuristic is admissible.
  */
 
 #ifndef XMOTION_GRAPH_IMPL_DEBUG_CHECKS_HPP

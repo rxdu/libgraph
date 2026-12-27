@@ -44,8 +44,9 @@ private:
      * @brief Breadth-first search from start_it on a queue
      *
      * Uses std::queue for O(1) enqueue/dequeue operations. The search never
-     * reads an edge cost and leaves no costs in the context, so it works
-     * with every cost type.
+     * reads an edge cost and leaves no costs in the context, so it asks of
+     * the cost type only what SearchContext asks: a default constructor and
+     * a copy assignment.
      *
      * Marks every vertex it reaches as checked and records the vertex it was
      * first reached from as its parent. Counts as expanded each vertex it

@@ -14,7 +14,7 @@ A review of the public headers for 4.0.0 found defects whose fix changes what a 
 
 Background that every question shares:
 
-- The library reports an error by throwing a class derived from `GraphException` (`include/graph/exceptions.hpp`). `InvalidArgumentError` and `ElementNotFoundError` are two of them.
+- The library reports an error by throwing a class derived from `GraphException` (`include/graph/exceptions.hpp`). `InvalidArgumentError` and `ElementNotFoundError` are two of them. The attribute getters are the exception: they throw `std::out_of_range` for a name that is not set and `std::bad_cast` for a type that does not match (`include/graph/attributes.hpp`).
 - Inferred: the agent knows of no program outside this repository that uses the library. Where a "Flips if" names an existing caller, only the owner can say whether one exists.
 - Every option keeps the library on C++11.
 

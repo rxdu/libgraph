@@ -333,8 +333,9 @@ private:
 ```cpp
 class OptimizedPathfinder {
 private:
-    Graph<GameState> game_world_;
-    SearchContext<GameState> reusable_context_;
+    // GameState and GameStateIndexer are defined under Complex State Indexing
+    Graph<GameState, double, GameStateIndexer> game_world_;
+    SearchContext<GameState, double, GameStateIndexer> reusable_context_;
     
 public:
     OptimizedPathfinder(size_t expected_world_size) {
@@ -882,7 +883,11 @@ Get detailed search results including path cost and diagnostics:
 
 ```cpp
 auto strategy = MakeDijkstraStrategy<State, double, Indexer>();
-auto result = SearchAlgorithm<...>::SearchWithResult(graph, context, start, goal, strategy);
+// SearchAlgorithm takes the graph by pointer and the two vertices as iterators.
+// <...> stands for the strategy's type and the graph's three template arguments;
+// the API reference shows the call in full.
+auto result = SearchAlgorithm<...>::SearchWithResult(
+    &graph, context, graph.FindVertex(start), graph.FindVertex(goal), strategy);
 
 if (result.found) {
     std::cout << "Path cost: " << result.total_cost << "\n";
@@ -900,11 +905,13 @@ Bound search execution for real-time systems:
 ```cpp
 // Limit by number of node expansions
 auto limits = SearchLimits::MaxExpansions(1000);
-auto result = SearchAlgorithm<...>::SearchWithLimits(graph, context, start, goal, strategy, limits);
+auto result = SearchAlgorithm<...>::SearchWithLimits(
+    &graph, context, graph.FindVertex(start), graph.FindVertex(goal), strategy, limits);
 
 // Limit by time (milliseconds)
 auto limits = SearchLimits::Timeout(50);  // 50ms max
-auto result = SearchAlgorithm<...>::SearchWithLimits(graph, context, start, goal, strategy, limits);
+auto result = SearchAlgorithm<...>::SearchWithLimits(
+    &graph, context, graph.FindVertex(start), graph.FindVertex(goal), strategy, limits);
 
 // A search that reaches a limit before the goal returns no path
 if (result.limit_reached) {

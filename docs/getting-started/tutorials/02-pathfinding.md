@@ -271,11 +271,11 @@ for (const auto& dest : destinations) {
 }
 ```
 
-### 2. Bidirectional Search Setup
+### 2. Roads in Both Directions
 ```cpp
-// For very large graphs, consider adding reverse edges
+// An edge leads one way. For a road that can be travelled both ways, add
+// the edge in both directions with one call
 city_map.AddUndirectedEdge(locationA, locationB, travel_time);
-// This enables more efficient pathfinding in both directions
 ```
 
 ### 3. Path Validation

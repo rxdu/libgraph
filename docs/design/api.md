@@ -136,13 +136,17 @@ struct CostTraits {
 
 **Custom Specialization:**
 ```cpp
+namespace xmotion {
 template<>
 struct CostTraits<MyCustomCost> {
     static MyCustomCost infinity() {
         return MyCustomCost::max();
     }
 };
+}  // namespace xmotion
 ```
+
+The specialization has to be in namespace `xmotion`.
 
 ---
 
@@ -260,7 +264,7 @@ bool RemoveVertexWithResult(State state);
 ### Validation and Maintenance
 
 ```cpp
-void ClearAll();               // Clear entire graph
+void ClearAll() noexcept;      // Clear entire graph
 void ValidateStructure() const; // Throws DataCorruptionError if issues found
 void ValidateEdgeWeight(Transition weight) const; // Throws for invalid weights
 ```
@@ -529,7 +533,8 @@ public:
         SearchContext<...>& context,
         VertexIdentifier start,
         VertexIdentifier goal,
-        HeuristicFunc heuristic);
+        HeuristicFunc heuristic,
+        const TransitionComparator& comp = TransitionComparator{});
 
     // With a SearchContext made for the call
     template<..., typename HeuristicFunc>
@@ -537,7 +542,8 @@ public:
         const Graph<...>* graph,
         VertexIdentifier start,
         VertexIdentifier goal,
-        HeuristicFunc heuristic);
+        HeuristicFunc heuristic,
+        const TransitionComparator& comp = TransitionComparator{});
 
     // Multi-goal search with heuristic
     template<..., typename HeuristicFunc>
@@ -546,7 +552,8 @@ public:
         SearchContext<...>& context,
         VertexIdentifier start,
         const std::vector<VertexIdentifier>& goals,
-        HeuristicFunc heuristic);
+        HeuristicFunc heuristic,
+        const TransitionComparator& comp = TransitionComparator{});
 };
 ```
 

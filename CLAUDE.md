@@ -99,6 +99,7 @@ Dijkstra and A* keep their open list in a priority queue with decrease-key; BFS 
 - **Test Support** (`tests/support/`): Graph generators and reference algorithms that share no code with the library, used to check search results
 - **Development Programs** (`tests/devel_test/`): Programs that print their results; CTest runs them as smoke tests, except `test_unified_benchmarks`, which measures time
 - **Package Tests** (`tests/package/`): A small project that CTest configures, builds and runs against the library, once added with `add_subdirectory` and once installed and found by version
+- **C++11 Program** (`tests/cxx11/instantiation.cpp`): Instantiates the public templates and calls each search entry point as C++11 with warnings as errors; the unit tests compile as C++17 because GoogleTest requires it
 - **Documentation Check** (`tests/docs/check_doc_snippets.py`): Compiles the docs' code blocks that include a library header, and compares a program's output with the output its page claims
 - **Mutation Check** (`tests/mutation/mutation_check.py`): Plants known bugs one at a time and reports any that no test notices
 

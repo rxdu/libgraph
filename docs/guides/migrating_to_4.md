@@ -1,6 +1,6 @@
 # Migrating from 3.x to 4.0
 
-Release 4.0.0 removes the interfaces that 3.x deprecated or labelled as legacy. This page lists each one with its replacement. A program that uses none of them, and none of the names under "Names the Headers No Longer Leak", compiles against 4.0.0 unchanged.
+Release 4.0.0 removes the interfaces that 3.x deprecated or labelled as legacy. This page lists each one with its replacement. A program that uses none of them, and none of the names under "Names the Headers No Longer Leak", compiles against 4.0.0 unchanged, provided it includes the standard headers of the names it uses itself; that section names the one a library header no longer passes on.
 
 ## Removed and Replaced
 
@@ -41,7 +41,7 @@ The two aliases are removed. Write `BFS` and `DFS`.
 | `context.SetParent(id, parent, false)` | `context.SetVertexAttribute(id, "parent", parent)` |
 | `context.GetParent(id, false)` | `context.GetVertexAttributeOr<int64_t>(id, "parent", -1)` |
 
-With `false` the two functions kept the parent in a vertex attribute named `"parent"`. No search reads that attribute: a path is rebuilt from the parent that `SetParent(id, parent)` writes.
+The attribute is read back under the type it was written with: write the parent as an `int64_t`, since a parent written as an `int` reads as the default, -1. With `false` the two functions kept the parent in a vertex attribute named `"parent"`. No search reads that attribute: a path is rebuilt from the parent that `SetParent(id, parent)` writes.
 
 ### The `std::shared_ptr<Graph>` overloads of `Dijkstra`, `AStar`, `BFS` and `DFS`
 
@@ -65,7 +65,7 @@ With `graph.get()` in place of `*graph`, a null pointer gives an empty path or `
 | `info.is_in_openlist = true;` | `info.SetInOpenList(true);` |
 | `info.parent_id = 7;` | `info.SetParent(7);` |
 | `int64_t p = info.parent_id;` | `int64_t p = info.GetParent();` |
-| `info.g_cost = 2.5;` | `info.SetGCost(2.5);` |
+| `info.g_cost = 2.5;` | `info.SetGCost(2.5);` The argument must have the cost type of the context: `SetGCost(0)` on a context of `double` costs stores an `int` attribute and leaves the field unset, where the assignment converted. Write `SetGCost(0.0)` |
 | `double g = info.g_cost;` | `double g = info.GetGCost<double>();` |
 
 `h_cost` and `f_cost` follow `g_cost`, with `SetHCost`, `GetHCost`, `SetFCost` and `GetFCost`. The members read and wrote a cost as `double` whatever the context's `Transition` was; the functions take the cost type. The names still work with the attribute functions: `info.GetAttribute<double>("g_cost")`.
@@ -86,6 +86,10 @@ A `Tree` no longer converts to a `Graph`. [ADR 0015](../adr/0015-a-tree-is-built
 
 `tree.swap(other)` now exchanges the roots too. The members of `Graph` that read or remove are still members of a `Tree`; `include/graph/tree.hpp` lists them under "From Graph".
 
+### The compile definition `MINIMAL_PRINTOUT` and the `INSTALL_*DIR` cache entries
+
+The CMake target no longer defines `MINIMAL_PRINTOUT` for the projects that link it; no header read it. `INSTALL_LIBDIR`, `INSTALL_BINDIR`, `INSTALL_INCLUDEDIR` and `INSTALL_CMAKEDIR` had no effect and are gone: set `CMAKE_INSTALL_INCLUDEDIR` to move the headers.
+
 ## Names the Headers No Longer Leak
 
 These were helpers of `include/graph/impl/default_indexer.hpp`, never an interface. A program that used one through a library header now declares its own.
@@ -96,6 +100,7 @@ These were helpers of `include/graph/impl/default_indexer.hpp`, never an interfa
 | `std::enable_if_t`, which the header added to namespace `std` for C++11 | none: write `typename std::enable_if<...>::type`, or use the standard's own from C++14 |
 | the macros `GENERATE_HAS_MEM_VAR` and `GENERATE_HAS_MEM_FUNC` | none: they are undefined at the end of the header |
 | `xmotion::is_shared_ptr` | none |
+| `std::numeric_limits`, through `graph/graph.hpp`, which no longer includes `<limits>` | include `<limits>` |
 
 ## Kept and Relabelled
 

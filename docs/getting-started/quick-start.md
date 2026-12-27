@@ -103,19 +103,19 @@ Your `State` class needs a unique identifier. The **default indexer** automatica
 
 ```cpp
 struct MyState {
-    int64_t id;        // ✅ Works automatically
+    int64_t id;        // Works automatically
     // ... other data
 };
 
 // OR
 struct MyState {
-    int64_t id_;       // ✅ Works automatically  
+    int64_t id_;       // Works automatically  
     // ... other data
 };
 
 // OR  
 struct MyState {
-    int64_t GetId() const { return some_unique_value; }  // ✅ Works automatically
+    int64_t GetId() const { return some_unique_value; }  // Works automatically
 };
 ```
 

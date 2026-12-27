@@ -49,7 +49,8 @@ docs/
 └── guides/                   # Advanced usage and examples
     ├── advanced_features.md  # Custom costs, threading, production features
     ├── performance.md        # Benchmarking and optimization
-    └── examples.md           # Real-world applications
+    ├── examples.md           # Real-world applications
+    └── migrating_to_4.md     # What 4.0.0 removes and what replaces it
 ```
 
 ## Quick Example

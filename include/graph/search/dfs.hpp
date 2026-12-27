@@ -38,8 +38,9 @@ namespace xmotion {
  * it returns is the first one found in that order, which is not the shortest
  * in general.
  *
- * The search runs on its own stack and never reads an edge cost, so it works
- * with every cost type. Time is O(V + E); the stack holds one entry per
+ * The search runs on its own stack and never reads an edge cost, so it asks
+ * of the cost type only what SearchContext asks: a default constructor and a
+ * copy assignment. Time is O(V + E); the stack holds one entry per
  * vertex on the current branch.
  */
 class DFS final {

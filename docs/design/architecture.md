@@ -30,7 +30,7 @@ template <typename State, typename Transition = double,
 class Graph;
 ```
 
-`Tree`, `SearchContext` and the search classes take the same three parameters.
+`Tree` and `SearchContext` take the same three parameters. The search classes `Dijkstra`, `AStar`, `BFS` and `DFS` are not templates: their functions deduce the three from the graph.
 
 ### State
 
@@ -70,7 +70,7 @@ using CellGraph = Graph<Cell, double, CellIndexer>;
 | Search | Requirements on `Transition` |
 |---|---|
 | `Dijkstra`, `AStar` | `operator+`, an ordering, and `CostTraits<Transition>::infinity()` |
-| `BFS`, `DFS`: `Search`, `TraverseAll`, `IsReachable` | none: they read no edge cost |
+| `BFS`, `DFS`: `Search`, `TraverseAll`, `IsReachable` | a default constructor and a copy assignment, which `SearchContext` needs; they read no edge cost |
 | `BFS`, `DFS`: `SearchWithResult`, `SearchWithLimits`, `SearchMultiGoal` | `operator+`: they sum the costs of the path's edges |
 
 The ordering is `operator<` by default. A caller can pass another comparator to the strategy; see [Custom search strategy](#custom-search-strategy).
@@ -153,7 +153,7 @@ The strategy supplies the parts that differ. `SearchStrategy` (`search/search_st
 | `ProcessVertex` | `ProcessVertexImpl` (optional) | a hook run when a vertex is expanded |
 | `IsGoalReached` | `IsGoalReachedImpl` (optional) | the stop condition; the default compares with the goal |
 
-The open list is a `DynamicPriorityQueue` with one entry per vertex. [Priority Queue](priority-queue.md) describes it, and [ADR 0001](../adr/0001-open-list-is-a-dynamic-priority-queue.md) records why. It keeps each vertex's slot number in that vertex's `SearchVertexInfo`, so a push or a pop allocates nothing; [ADR 0012](../adr/0012-the-open-list-keeps-a-vertex-s-slot-number-in-its-search-info.md) records why.
+The open list is a `DynamicPriorityQueue` with one entry per vertex. [Priority Queue](priority-queue.md) describes it, and [ADR 0001](../adr/0001-open-list-is-a-dynamic-priority-queue.md) records why. It keeps each vertex's slot number in that vertex's `SearchVertexInfo`, so a push or a pop looks nothing up and allocates only when the heap's arrays grow; [ADR 0012](../adr/0012-the-open-list-keeps-a-vertex-s-slot-number-in-its-search-info.md) records why.
 
 `BFS` and `DFS` need no priority, so they do not use `SearchAlgorithm`. [ADR 0004](../adr/0004-dfs-runs-on-its-own-stack.md) records why for `DFS`. Each has one loop, which takes its goal test and its limit test as template parameters (`search/traversal_support.hpp`); every entry point of the class runs it ([ADR 0013](../adr/0013-bfs-and-dfs-offer-the-result-limit-and-multi-goal-searches.md)). The limit test is `traversal::SearchBudget`, which the limit loop of `SearchAlgorithm` asks too ([ADR 0014](../adr/0014-every-search-loop-asks-one-limit-test.md)).
 
@@ -271,7 +271,7 @@ Addition must keep the order: if `a < b`, then `b + c < a + c` must not hold. Di
 
 ### Custom heuristic
 
-A* takes any callable that returns the estimated cost from one state to another. [Heuristic Requirements](search_algorithms.md#heuristic-requirements) says what the estimate must satisfy for the path to be a shortest one.
+A* takes a callable that returns the estimated cost from one state to another. The search calls it through a `const` reference, so a lambda marked `mutable` or a functor whose call operator is not `const` does not compile. [Heuristic Requirements](search_algorithms.md#heuristic-requirements) says what the estimate must satisfy for the path to be a shortest one.
 
 ```cpp
 #include <cmath>
