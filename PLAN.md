@@ -338,3 +338,34 @@ Each finding is checked against the code before it is acted on.
 Round 6 removed no test and no planted bug. It added 1 test in `utests`, `SearchStrategyTest.AStopConditionGivesThePathToTheVertexItAccepted`, and 1 CTest test, `cxx11_instantiation`. It added 3 planted bugs, `y7` to `y9`, and changed the text of `y1` to `y3` to follow changed lines. Changed, not removed: `ThreadSafeSearchTest.ConcurrentAStarSearches` and `HighConcurrencyStressTest`, which now expect more than they did.
 
 Round 6 is not a clean round, and it is the last. The loop ends without two clean rounds in a row. What it changed in round 6 has been checked by the tests and the checks below, and by no reviewer.
+
+Checks of round 6, run on 2026-12-28 at the commit `598b8a8`; the commit after it changes only `PLAN.md`:
+
+| Check | Result |
+|---|---|
+| Coverage build, `make test` | 516 of 516 tests passed; no warning from a library header |
+| ASan and UBSan, Debug | `utests` 483 passed, `allocation_tests` 16 passed |
+| TSan, Debug | `utests` 483 passed |
+| Docs check | 22 blocks compiled, 4 outputs compared, 0 failures; 138 fragments not compiled |
+| Mutation check, 6 jobs, 45 minutes | 158 of 159 planted bugs killed; the one survivor is `s2`, which the check lists as expected; none stale |
+
+Not run: the Clang build, which CI runs. CI on the commit `e7193ef`, the end of round 5, passed every job, the Clang build included.
+
+## Where the work stands
+
+The six rounds are used. The work stopped on 2026-12-28, as the terms say, and this section says what is left.
+
+Against the four conditions of "Done":
+
+1. **Met.** Every item of the removal list is removed. [ADR 0016](docs/adr/0016-release-4-removes-the-deprecated-and-legacy-interfaces.md) records the decision.
+2. **Met in part.** Every public header was read whole in each of the six rounds. Each finding is fixed or is an item of `TODO.md`; the owner has not yet accepted those items.
+3. **Not met.** Every round found defects, so there were never two clean rounds in a row. Rounds 1 to 4 each found a defect in what a search or a structure returns. Round 5 found none of that kind. Round 6 found one, in a strategy of the caller's own, and none through `Dijkstra`, `AStar`, `BFS`, `DFS`, `Graph` or `Tree`. No reviewer has read the changes of round 6.
+4. **Met.** The checks pass at `598b8a8`, and the one surviving planted bug is the known `s2`.
+
+What is left, in the order it would be done:
+
+1. **A review of round 6's changes**, and rounds after it until two in a row are clean, if the owner wants the third condition met. The diff is `e7193ef..598b8a8`.
+2. **The owner's decisions.** The 24 questions of `docs/design/v4_api_review.md`, each with the agent's recommendation; Q3, Q5 and Q15 gained findings in rounds 4 and 5. The items of `TODO.md` under "Open Findings" that wait for the owner say so. The undecided question under "Decisions" above. Each decided question moves to an ADR.
+3. **Release 3.7.0 first.** Pull request 45 holds its three fixes and waits for the owner's word to merge. `main` is then merged into this branch; history is not rewritten.
+4. **The release step of 4.0.0**, on the owner's word: the version in `CMakeLists.txt` and the package name in `README.md`, which still say 3.6.0; the `[Unreleased]` section of `CHANGELOG.md`, which sits below `[4.0.0]`; the date of `[4.0.0]`; the pull request, the tag and the release.
+5. **This file is deleted** by the last commit of the branch. What a later reader needs from it is in the ADRs, `CHANGELOG.md`, `docs/guides/migrating_to_4.md`, `TODO.md` and `docs/LESSONS.md`.
