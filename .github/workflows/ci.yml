@@ -135,7 +135,7 @@ jobs:
       env:
         ASAN_OPTIONS: detect_leaks=1:abort_on_error=1
         UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
-      run: cd build && ./bin/utests
+      run: cd build && ./bin/utests && ./bin/allocation_tests
 
   # ThreadSanitizer (separate job - incompatible with ASAN)
   sanitize-tsan:

@@ -123,6 +123,18 @@ else()
     message(WARNING "python3 not found: the doc_snippets test is not registered")
 endif()
 
+# The library as C++11. This program does not link GoogleTest, which makes
+# the targets that link it compile as C++17.
+add_executable(cxx11_instantiation cxx11/instantiation.cpp)
+target_link_libraries(cxx11_instantiation PRIVATE graph)
+set_target_properties(cxx11_instantiation PROPERTIES
+    CXX_STANDARD 11 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(cxx11_instantiation PRIVATE
+        -pedantic-errors -Wall -Wextra -Wshadow -Werror)
+endif()
+add_test(NAME cxx11_instantiation COMMAND cxx11_instantiation)
+
 # The library as another project uses it: as a subdirectory, and as an
 # installed package asked for by version. Each test configures, builds and runs
 # tests/package. The second installs the library into the build tree first.
