@@ -69,7 +69,7 @@ target_link_libraries(utests PRIVATE gtest gmock gtest_main graph)
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     set_source_files_properties(unit_test/header_warnings_test.cpp
         unit_test/graph_reference_overload_test.cpp
-        PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-Wmismatched-tags;-Werror")
+        PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-Wshadow;-Wmismatched-tags;-Werror")
 endif()
 # tests/support holds reference implementations shared by the tests
 target_include_directories(utests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
@@ -99,7 +99,7 @@ endforeach()
 add_library(headers_alone OBJECT ${HEADER_ALONE_SOURCES})
 target_include_directories(headers_alone PRIVATE ${PROJECT_SOURCE_DIR}/include)
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
-    target_compile_options(headers_alone PRIVATE -Wall -Wextra -Werror)
+    target_compile_options(headers_alone PRIVATE -Wall -Wextra -Wshadow -Werror)
 endif()
 
 # Allocations of a search on a reused context. It replaces the global

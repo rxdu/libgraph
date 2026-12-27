@@ -33,8 +33,8 @@ struct Edge {
   using GraphType = Graph<State, Transition, StateIndexer>;
   using VertexType = Vertex<State, Transition, StateIndexer>;
 
-  Edge(VertexType* src, VertexType* dst, Transition c)
-      : src(src), dst(dst), cost(c) {}
+  Edge(VertexType* source, VertexType* destination, Transition c)
+      : src(source), dst(destination), cost(c) {}
 
   /// Source vertex pointer (stable across graph modifications)
   VertexType* src;

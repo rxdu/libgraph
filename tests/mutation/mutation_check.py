@@ -623,6 +623,23 @@ MUTANTS = [
              "            return start;\n"
              "        }\n"
              "        // Main search loop. A start that is itself a goal is the first\n"),
+    dict(id="u1", what="attributes: the name gets its place in the map "
+                       "before its value is made",
+         file="attributes.hpp",
+         old="        Store(key, std::unique_ptr<AttributeBase>(\n"
+             "            new AttributeHolder<T>(std::move(value))));",
+         new="        std::unique_ptr<AttributeBase>& place = attributes_[key];\n"
+             "        place = std::unique_ptr<AttributeBase>(\n"
+             "            new AttributeHolder<T>(std::move(value)));"),
+    dict(id="u2", what="attributes: copy assignment empties the target "
+                       "before the copy is complete",
+         file="attributes.hpp",
+         old="            AttributeMap copy(other);\n"
+             "            attributes_.swap(copy.attributes_);",
+         new="            attributes_.clear();\n"
+             "            for (const auto& pair : other.attributes_) {\n"
+             "                Store(pair.first, pair.second->clone());\n"
+             "            }"),
     dict(id="q13", what="queue: Push grows the element array before the "
                         "array of positions, so a failed second growth "
                         "leaves the first one longer",
@@ -739,8 +756,8 @@ MUTANTS = [
          new="if (tree_empty || (dst_is_root && false)) {"),
     dict(id="t5", what="tree: GetSubtreeSize leaves out the vertex itself",
          file="impl/tree_impl.hpp",
-         old="  size_t size = 1; // Count the root of the subtree",
-         new="  size_t size = 0; // Count the root of the subtree"),
+         old="  size_t count = 1; // Count the root of the subtree",
+         new="  size_t count = 0; // Count the root of the subtree"),
     dict(id="t6", what="tree: a second parent is accepted",
          file="impl/tree_impl.hpp",
          old="    if (!dst->vertices_from.empty()) {",

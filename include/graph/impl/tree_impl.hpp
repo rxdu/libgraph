@@ -295,7 +295,7 @@ size_t Tree<State, Transition, StateIndexer>::GetSubtreeSize(int64_t vertex_id) 
   auto vtx = this->FindVertex(vertex_id);
   if (vtx == this->vertex_end()) return 0;
 
-  size_t size = 1; // Count the root of the subtree
+  size_t count = 1; // Count the root of the subtree
   // Use Vertex* pointers for BFS traversal
   std::queue<const Vertex*> queue;
   queue.push(&(*vtx));
@@ -309,14 +309,14 @@ size_t Tree<State, Transition, StateIndexer>::GetSubtreeSize(int64_t vertex_id) 
 
     for (const auto& edge : node->edges_to) {
       if (visited.find(edge.dst->vertex_id) == visited.end()) {
-        size++;
+        count++;
         queue.push(edge.dst);
         visited.insert(edge.dst->vertex_id);
       }
     }
   }
 
-  return size;
+  return count;
 }
 
 template <typename State, typename Transition, typename StateIndexer>

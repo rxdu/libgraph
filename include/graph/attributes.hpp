@@ -54,6 +54,14 @@ private:
     };
     
     std::unordered_map<std::string, std::unique_ptr<AttributeBase>> attributes_;
+
+    // Puts a value under a name. The value exists before the map is asked
+    // for the name's place, so a value that could not be made leaves no
+    // name with a null pointer behind. Written as one assignment, C++11
+    // lets the compiler look the name up first.
+    void Store(const std::string& key, std::unique_ptr<AttributeBase> holder) {
+        attributes_[key] = std::move(holder);
+    }
     
 public:
     AttributeMap() = default;
@@ -61,17 +69,16 @@ public:
     // Deep copy constructor
     AttributeMap(const AttributeMap& other) {
         for (const auto& pair : other.attributes_) {
-            attributes_[pair.first] = pair.second->clone();
+            Store(pair.first, pair.second->clone());
         }
     }
     
-    // Copy assignment
+    // Copy assignment. The copy is made first, so one that runs out of
+    // memory leaves this map as it was.
     AttributeMap& operator=(const AttributeMap& other) {
         if (this != &other) {
-            attributes_.clear();
-            for (const auto& pair : other.attributes_) {
-                attributes_[pair.first] = pair.second->clone();
-            }
+            AttributeMap copy(other);
+            attributes_.swap(copy.attributes_);
         }
         return *this;
     }
@@ -88,21 +95,22 @@ public:
      */
     template<typename T>
     void SetAttribute(const std::string& key, const T& value) {
-        attributes_[key] = std::unique_ptr<AttributeBase>(
-            new AttributeHolder<T>(value));
+        Store(key, std::unique_ptr<AttributeBase>(
+            new AttributeHolder<T>(value)));
     }
     
     /**
      * @brief Set an attribute value from a temporary, which is moved from
      *
      * Taken only for a temporary. A named value, const or not, is copied by
-     * the form above.
+     * the form above. Neither form takes an array, so a string literal is
+     * passed as a std::string.
      */
     template<typename T,
              typename std::enable_if<!std::is_lvalue_reference<T>::value>::type* = nullptr>
     void SetAttribute(const std::string& key, T&& value) {
-        attributes_[key] = std::unique_ptr<AttributeBase>(
-            new AttributeHolder<T>(std::move(value)));
+        Store(key, std::unique_ptr<AttributeBase>(
+            new AttributeHolder<T>(std::move(value))));
     }
     
     /**

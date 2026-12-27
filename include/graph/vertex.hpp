@@ -98,8 +98,8 @@ struct Vertex {
   bool CheckNeighbour(T state_or_vertex_id) const;
 
   /// Find the edge connecting to a vertex with given state or id
-  edge_iterator FindEdge(int64_t vertex_id);
-  const_edge_iterator FindEdge(int64_t vertex_id) const;
+  edge_iterator FindEdge(int64_t dst_id);
+  const_edge_iterator FindEdge(int64_t dst_id) const;
   
   template <class T = State,
             typename std::enable_if<!std::is_integral<T>::value>::type* = nullptr>

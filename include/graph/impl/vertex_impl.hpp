@@ -45,10 +45,10 @@ Vertex<State, Transition, StateIndexer>::FindEdge(T dst_state) {
 
 template <typename State, typename Transition, typename StateIndexer>
 typename Vertex<State, Transition, StateIndexer>::const_edge_iterator 
-Vertex<State, Transition, StateIndexer>::FindEdge(int64_t vertex_id) const {
+Vertex<State, Transition, StateIndexer>::FindEdge(int64_t dst_id) const {
   auto it = edge_begin();
   for (it = edge_begin(); it != edge_end(); ++it) {
-    if (it->dst->GetVertexID() == vertex_id) return it;
+    if (it->dst->GetVertexID() == dst_id) return it;
   }
   return it;
 }

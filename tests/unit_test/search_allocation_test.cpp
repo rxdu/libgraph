@@ -23,6 +23,7 @@
 #include <string>
 #include <vector>
 
+#include "graph/attributes.hpp"
 #include "graph/graph.hpp"
 #include "graph/impl/dynamic_priority_queue.hpp"
 #include "graph/search/astar.hpp"
@@ -416,6 +417,50 @@ TEST(AllocationFailureTest, AQueueIsUnchangedByACopyAssignmentThatRanOutOfMemory
       [](ItemQueue& queue) {
         return queue.size() == 1u && queue.Contains(QueueItem{7, 0.0}) &&
                queue.Pop().id == 7 && queue.Empty();
+      });
+  EXPECT_GT(failures, 1);
+}
+
+// A SetAttribute that runs out of memory adds no name without a value: a
+// copy of the map would then read through a null pointer. The name is long
+// so that the key allocates too.
+TEST(AllocationFailureTest, AnAttributeMapHoldsNoNameWithoutAValueWhenOutOfMemory) {
+  const std::string name(64, 'n');
+  const int failures = FailEachAllocationOf<AttributeMap>(
+      [] {
+        AttributeMap attributes;
+        attributes.SetAttribute("kept", 5);
+        return attributes;
+      },
+      [&name](AttributeMap& attributes) {
+        attributes.SetAttribute(name, std::string(64, 'v'));
+      },
+      [&name](AttributeMap& attributes) {
+        if (attributes.HasAttribute(name)) return false;
+        const AttributeMap copy(attributes);
+        return copy.GetAttribute<int>("kept") == 5 &&
+               copy.GetAttributeKeys().size() == 1u;
+      });
+  EXPECT_GT(failures, 1);
+}
+
+// A copy assignment that runs out of memory leaves the target as it was
+TEST(AllocationFailureTest, AnAttributeMapIsUnchangedByACopyAssignmentThatRanOutOfMemory) {
+  AttributeMap source;
+  for (int i = 0; i < 8; ++i) {
+    source.SetAttribute(std::string(64, static_cast<char>('a' + i)), i);
+  }
+  const int failures = FailEachAllocationOf<AttributeMap>(
+      [] {
+        AttributeMap attributes;
+        attributes.SetAttribute("kept", 5);
+        return attributes;
+      },
+      [&source](AttributeMap& attributes) { attributes = source; },
+      [](AttributeMap& attributes) {
+        const AttributeMap copy(attributes);
+        return copy.AttributeCount() == 1u &&
+               copy.GetAttribute<int>("kept") == 5;
       });
   EXPECT_GT(failures, 1);
 }

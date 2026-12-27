@@ -50,6 +50,8 @@ Release 4.0.0 removes the interfaces that 3.x deprecated or labelled as legacy. 
 - **A `Tree` that was moved from is a tree.** After a move assignment it held the target's old vertices under its own old root id, so its root could have a parent. Move assignment now exchanges the two trees, and a tree moved from by construction is empty.
 - **`Tree::IsValidTree()` reports a cycle that the root does not reach**, and a tree whose vertices form a cycle and that has no root. Each vertex of such a cycle has its one parent, so both were reported as valid.
 - **The docs no longer present a reversed comparator as a way to find maximum-cost paths.** `std::greater` makes a search return no path, and the call shown did not compile. `docs/guides/advanced_features.md` states what a comparator of costs must satisfy.
+- **An `AttributeMap` is as it was after a copy assignment that ran out of memory.** It was left empty or with part of the source. `SetAttribute()` now makes the value before it asks the map for the name's place; C++11 allowed the other order, which would leave a name with no value.
+- **No library header shadows a member with a parameter or a local.** A program built with `-Wshadow -Werror` compiles; the build checks it.
 - **`Tree::RemoveSubtree()` changes nothing if it runs out of memory.** It removed the edge above the subtree before it listed the subtree.
 - **`SearchContext::GetGCost<T>(vertex_id)` returns `CostTraits<T>::infinity()` for a vertex the context holds nothing for.** It returned `std::numeric_limits<T>::max()`, which for a cost type that is not arithmetic is a default-made value, so a vertex no search had reached read as one reached at no cost.
 

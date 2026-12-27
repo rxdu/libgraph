@@ -1,6 +1,6 @@
 # Decisions pending for 4.0.0
 
-Status: **open**. Twenty-three questions wait for the project owner. Nothing below is implemented.
+Status: **open**. Twenty-four questions wait for the project owner. Nothing below is implemented.
 
 ## How to read this note
 
@@ -313,3 +313,15 @@ Finding S4 of the table "Round 2" in `PLAN.md`.
   - **A.** A search throws `InvalidArgumentError` at its start when the comparator calls `infinity()` smaller than the cost of the empty path. One comparison for each search.
   - **B.** Keep the stated precondition.
 - **Recommendation (the agent's):** A. A planner that is given the wrong comparator then says so, and does not report "no path".
+
+### Q24 (easy to change): A string literal as an attribute value
+
+Finding S12 of the table "Round 2" in `PLAN.md`.
+
+- **Found (read, `include/graph/attributes.hpp`):** `SetAttribute("name", "text")` does not compile, because the value type is deduced as an array of characters. A caller writes `std::string("text")`.
+- **Options:**
+  - **A.** Leave it. The comment says a literal is passed as a `std::string`.
+  - **B.** Store a literal as a `std::string`. `GetAttribute<std::string>()` then reads it.
+  - **C.** Store a literal as a `const char*`, as `std::any` decays its argument. A pointer to a buffer that goes away is then left in the map.
+- **Recommendation (the agent's):** B. It is the type a caller reads back, and it keeps no pointer to memory the map does not own.
+
