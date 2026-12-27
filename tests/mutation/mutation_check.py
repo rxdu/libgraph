@@ -53,7 +53,8 @@ BFS_VISIT_NEW = """                neighbor_info.SetParent(current->vertex_id);
                 }
 """
 
-# The loops of BFS and DFS ask the budget in the same words.
+# The loops of BFS and DFS and the limit loop of SearchAlgorithm ask the
+# budget in the same words.
 ASK_BUDGET = ("            if (budget.Exhausted(context.GetNodesExpanded())) {\n"
               "                limit_reached = true;\n"
               "                break;\n"
@@ -190,10 +191,14 @@ MUTANTS = [
              "      open_list_slot_ = other.open_list_slot_;\n"
              "      g_cost_ = other.g_cost_;\n"),
     # --- search framework
-    dict(id="s1", what="search: expansion limit off by one",
+    dict(id="s5", what="search: the limit is not asked",
+         file="search/search_algorithm.hpp", old=ASK_BUDGET,
+         new="            (void)budget;\n\n"),
+    dict(id="s6", what="search: the timeout is not passed to the budget",
          file="search/search_algorithm.hpp",
-         old="context.GetNodesExpanded() >= limits.max_expansions",
-         new="context.GetNodesExpanded() > limits.max_expansions"),
+         old="const traversal::SearchBudget<> budget(limits);",
+         new="const traversal::SearchBudget<> budget(\n"
+             "            SearchLimits::MaxExpansions(limits.max_expansions));"),
     dict(id="s4", what="search: a limit stop is not reported",
          file="search/search_algorithm.hpp",
          old="                limit_reached = true;\n",
