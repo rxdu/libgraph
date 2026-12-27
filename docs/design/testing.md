@@ -27,7 +27,7 @@ A model-based test applies a seeded sequence of random operations to the library
 
 `allocation_tests` replaces the global `operator new` to count, so it is a program of its own. CTest runs it; the mutation check, which runs `utests`, does not.
 
-`DFS` is compared with a recursive depth-first reference: the path `DFS::Search` returns, and the parent `DFS::TraverseAll` leaves for every vertex. `TODO.md` ("Open Findings") lists what no test covers yet.
+`DFS` is compared with a recursive depth-first reference: the path `DFS::Search` returns, and the parent `DFS::TraverseAll` leaves for every vertex. `SearchWithResult`, `SearchWithLimits` and `SearchMultiGoal` of `BFS` and `DFS` are compared with the breadth-first and depth-first references, with a limit one below, at and one above the expansions the search needs. The timeout of those searches is tested on a clock the test sets (`traversal_search_test.cpp`). `TODO.md` ("Open Findings") lists what no test covers yet.
 
 ## Rules
 

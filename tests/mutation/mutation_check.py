@@ -45,18 +45,41 @@ TEST_MEMORY_LIMIT_KB = 4 << 20
 BFS_VISIT_OLD = """                if (neighbor_info.GetChecked()) {
                     continue;
                 }
-
-                // Mark as visited and set parent
-                neighbor_info.SetChecked(true);
-                neighbor_info.SetParent(current->vertex_id);"""
+"""
 
 BFS_VISIT_NEW = """                neighbor_info.SetParent(current->vertex_id);
                 if (neighbor_info.GetChecked()) {
                     continue;
                 }
+"""
 
-                // Mark as visited and set parent
-                neighbor_info.SetChecked(true);"""
+# The loops of BFS and DFS ask the budget in the same words.
+ASK_BUDGET = ("            if (budget.Exhausted(context.GetNodesExpanded())) {\n"
+              "                limit_reached = true;\n"
+              "                break;\n"
+              "            }\n\n")
+
+LIMITS_PATH = ("            result.path = context.template "
+               "ReconstructPath<State>(\n"
+               "                graph, reached->vertex_id%s);\n"
+               "            result.found = true;")
+
+MULTI_GOAL_PATH = ("        result.path = context.template "
+                   "ReconstructPath<State>(\n"
+                   "            graph, reached->vertex_id%s);\n"
+                   "        for (")
+
+LIMITS_COUNT = ("        result.nodes_expanded = context.GetNodesExpanded();\n"
+                "        if (reached != graph->vertex_end()) {")
+
+MULTI_GOAL_COUNT = ("        result.nodes_expanded = context.GetNodesExpanded();\n"
+                    "        if (reached == graph->vertex_end()) return result;")
+
+GOAL_INDEX = ("                result.goal_index = i;\n"
+              "                break;\n")
+
+REFERENCE_LIMITS = ("return SearchWithLimits(&graph, context, start, goal, "
+                    "%s);")
 
 # file: relative to include/graph. survives: why no test is expected to fail.
 MUTANTS = [
@@ -225,9 +248,9 @@ MUTANTS = [
          new="            queue.pop();\n"),
     dict(id="b3", what="BFS: the goal is not counted as expanded",
          file="search/bfs.hpp",
-         old="                if (neighbor == goal_it) {\n"
+         old="                if (goal_reached) {\n"
              "                    context.IncrementNodesExpanded();\n",
-         new="                if (neighbor == goal_it) {\n"),
+         new="                if (goal_reached) {\n"),
     dict(id="r3", what="context: path reconstruction follows a parent cycle "
                        "without end",
          file="search/search_context.hpp",
@@ -351,6 +374,113 @@ MUTANTS = [
          old="            next_info.SetParent(frame.first->vertex_id);\n",
          new="            next_info.SetParent(frame.first->vertex_id);\n"
              "            next_info.SetGCost(Transition{});\n"),
+    # --- BFS and DFS: result, limit and multi-goal searches
+    dict(id="l1", what="BFS: a search at its limit still counts the goal",
+         file="search/bfs.hpp",
+         old="                if (goal_reached &&\n"
+             "                    budget.Exhausted(context.GetNodesExpanded())) {",
+         new="                if (false) {"),
+    dict(id="l2", what="BFS: the limit is not asked before a vertex leaves "
+                       "the queue",
+         file="search/bfs.hpp",
+         old=ASK_BUDGET + "            vertex_iterator current = queue.front();",
+         new="            vertex_iterator current = queue.front();"),
+    dict(id="l3", what="BFS: a limit stop at the queue is not reported",
+         file="search/bfs.hpp",
+         old="                limit_reached = true;\n                break;\n",
+         new="                limit_reached = false;\n                break;\n"),
+    dict(id="l4", what="BFS: a limit stop at the goal is not reported",
+         file="search/bfs.hpp",
+         old="                    limit_reached = true;\n"
+             "                    return graph->vertex_end();",
+         new="                    limit_reached = false;\n"
+             "                    return graph->vertex_end();"),
+    dict(id="l5", what="BFS: a search stopped at the goal leaves it reached",
+         file="search/bfs.hpp",
+         old="                    limit_reached = true;\n"
+             "                    return graph->vertex_end();",
+         new="                    neighbor_info.SetChecked(true);\n"
+             "                    limit_reached = true;\n"
+             "                    return graph->vertex_end();"),
+    dict(id="l6", what="DFS: the limit is not asked",
+         file="search/dfs.hpp", old=ASK_BUDGET,
+         new="            (void)budget;\n\n"),
+    dict(id="l7", what="DFS: a limit stop is not reported",
+         file="search/dfs.hpp",
+         old="                limit_reached = true;\n",
+         new="                limit_reached = false;\n"),
+    dict(id="l8", what="DFS: a search stopped at a vertex leaves it reached",
+         file="search/dfs.hpp",
+         old="                limit_reached = true;\n                break;\n",
+         new="                next_info.SetChecked(true);\n"
+             "                limit_reached = true;\n                break;\n"),
+    dict(id="l9", what="budget: one expansion more than the maximum",
+         file="search/traversal_support.hpp",
+         old="nodes_expanded >= max_expansions_",
+         new="nodes_expanded > max_expansions_"),
+    dict(id="l10", what="budget: the timeout is ignored",
+         file="search/traversal_support.hpp",
+         old="has_timeout_(limits.timeout_ms > 0)",
+         new="has_timeout_(false)"),
+    dict(id="l11", what="budget: the clock is read at every expansion",
+         file="search/traversal_support.hpp",
+         old="has_timeout_ && nodes_expanded % kClockPeriod == 0 &&",
+         new="has_timeout_ &&"),
+    dict(id="l12", what="budget: the timeout counts from the clock's epoch",
+         file="search/traversal_support.hpp",
+         old="start_(Clock::now())", new="start_()"),
+    dict(id="l13", what="budget: the timeout stops one tick late",
+         file="search/traversal_support.hpp",
+         old="Clock::now() - start_ >= timeout_",
+         new="Clock::now() - start_ > timeout_"),
+    dict(id="l14", what="BFS::SearchWithLimits reports no cost",
+         file="search/bfs.hpp",
+         old=LIMITS_PATH % ", result.total_cost", new=LIMITS_PATH % ""),
+    dict(id="l15", what="BFS::SearchMultiGoal reports no cost",
+         file="search/bfs.hpp",
+         old=MULTI_GOAL_PATH % ", result.total_cost",
+         new=MULTI_GOAL_PATH % ""),
+    dict(id="l16", what="DFS::SearchWithLimits reports no cost",
+         file="search/dfs.hpp",
+         old=LIMITS_PATH % ", result.total_cost", new=LIMITS_PATH % ""),
+    dict(id="l17", what="DFS::SearchMultiGoal reports no cost",
+         file="search/dfs.hpp",
+         old=MULTI_GOAL_PATH % ", result.total_cost",
+         new=MULTI_GOAL_PATH % ""),
+    dict(id="l18", what="BFS::SearchMultiGoal: goal_index is the last place "
+                        "that names the goal",
+         file="search/bfs.hpp", old=GOAL_INDEX,
+         new="                result.goal_index = i;\n"),
+    dict(id="l19", what="DFS::SearchMultiGoal: goal_index is the last place "
+                        "that names the goal",
+         file="search/dfs.hpp", old=GOAL_INDEX,
+         new="                result.goal_index = i;\n"),
+    dict(id="l20", what="BFS::SearchWithLimits reports no expansions",
+         file="search/bfs.hpp", old=LIMITS_COUNT,
+         new="        if (reached != graph->vertex_end()) {"),
+    dict(id="l21", what="DFS::SearchWithLimits reports no expansions",
+         file="search/dfs.hpp", old=LIMITS_COUNT,
+         new="        if (reached != graph->vertex_end()) {"),
+    dict(id="l22", what="BFS::SearchMultiGoal reports no expansions",
+         file="search/bfs.hpp", old=MULTI_GOAL_COUNT,
+         new="        if (reached == graph->vertex_end()) return result;"),
+    dict(id="l23", what="DFS::SearchMultiGoal reports no expansions",
+         file="search/dfs.hpp", old=MULTI_GOAL_COUNT,
+         new="        if (reached == graph->vertex_end()) return result;"),
+    dict(id="l24", what="reference form: BFS::SearchWithLimits drops the "
+                        "limits",
+         file="search/bfs.hpp", old=REFERENCE_LIMITS % "limits",
+         new=REFERENCE_LIMITS % "SearchLimits::Unlimited()"),
+    dict(id="l25", what="reference form: DFS::SearchWithLimits drops the "
+                        "limits",
+         file="search/dfs.hpp", old=REFERENCE_LIMITS % "limits",
+         new=REFERENCE_LIMITS % "SearchLimits::Unlimited()"),
+    dict(id="l26", what="BFS: a start that is a goal is not found",
+         file="search/bfs.hpp",
+         old="        if (is_goal(start_it)) {", new="        if (false) {"),
+    dict(id="l27", what="DFS: a start that is a goal is not found",
+         file="search/dfs.hpp",
+         old="        if (is_goal(start_it)) return start_it;\n", new=""),
     # --- Graph
     dict(id="e1", what="reference form: Dijkstra with a context searches "
                        "from the goal to the start",

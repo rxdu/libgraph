@@ -1,0 +1,479 @@
+/*
+ * traversal_search_test.cpp
+ *
+ * BFS and DFS through SearchWithResult, SearchWithLimits and SearchMultiGoal,
+ * at the places a generated graph does not put a search: no graph, a vertex
+ * that is not in it, a start that is the goal, a goal list with nothing to
+ * find, and the moment a limit stops a search. search_reference_test.cpp
+ * compares the same entry points with a reference on generated graphs.
+ *
+ * SearchBudget, which decides when a limit stops BFS and DFS, runs here on a
+ * clock the test sets, so the timeout is tested without waiting.
+ *
+ * Copyright (c) 2026 Ruixiang Du (rdu)
+ */
+
+#include <gtest/gtest.h>
+
+#include <chrono>
+#include <cstddef>
+#include <cstdint>
+#include <limits>
+#include <vector>
+
+#include "graph/graph.hpp"
+#include "graph/search/bfs.hpp"
+#include "graph/search/dfs.hpp"
+#include "graph/search/search_context.hpp"
+#include "graph/search/traversal_support.hpp"
+
+using namespace xmotion;
+
+namespace traversal_search_test {
+
+// A cost type that is not arithmetic and cannot be made from a number
+class PairCost {
+public:
+    PairCost() = default;
+    PairCost(int major, int minor) : major_(major), minor_(minor) {}
+    friend PairCost operator+(PairCost a, PairCost b) {
+        return PairCost(a.major_ + b.major_, a.minor_ + b.minor_);
+    }
+    friend bool operator<(PairCost a, PairCost b) {
+        return a.major_ < b.major_ ||
+               (a.major_ == b.major_ && a.minor_ < b.minor_);
+    }
+    friend bool operator==(PairCost a, PairCost b) {
+        return a.major_ == b.major_ && a.minor_ == b.minor_;
+    }
+
+private:
+    int major_ = 0;
+    int minor_ = 0;
+};
+
+}  // namespace traversal_search_test
+
+namespace xmotion {
+template <>
+struct CostTraits<traversal_search_test::PairCost> {
+    static traversal_search_test::PairCost infinity() {
+        return traversal_search_test::PairCost(std::numeric_limits<int>::max(),
+                                               std::numeric_limits<int>::max());
+    }
+};
+}  // namespace xmotion
+
+namespace {
+
+using traversal_search_test::PairCost;
+
+struct Node {
+    int64_t id;
+};
+
+using Indexer = DefaultIndexer<Node>;
+using GraphType = Graph<Node, double, Indexer>;
+using ContextType = SearchContext<Node, double, Indexer>;
+
+std::vector<int64_t> Ids(const Path<Node>& path) {
+    std::vector<int64_t> ids;
+    for (const auto& node : path) ids.push_back(node.id);
+    return ids;
+}
+
+// 0 -> 1 -> 2 -> 3 with edge costs 10, 20 and 30, and vertex 9 with no edge.
+// BFS and DFS both count four expansions on the way from 0 to 3: BFS takes
+// 0, 1 and 2 from its queue and counts 3 when it reaches it; DFS counts each
+// of the four as it reaches it.
+GraphType MakeChain() {
+    GraphType graph;
+    graph.AddEdge(Node{0}, Node{1}, 10.0);
+    graph.AddEdge(Node{1}, Node{2}, 20.0);
+    graph.AddEdge(Node{2}, Node{3}, 30.0);
+    graph.AddVertex(Node{9});
+    return graph;
+}
+
+bool Reached(const ContextType& context, int64_t id) {
+    return context.HasSearchInfo(id) && context.GetSearchInfo(id).GetChecked();
+}
+
+template <typename Traversal>
+class TraversalSearchTest : public ::testing::Test {};
+
+using Traversals = ::testing::Types<BFS, DFS>;
+TYPED_TEST_SUITE(TraversalSearchTest, Traversals);
+
+TYPED_TEST(TraversalSearchTest, ResultCarriesThePathItsCostAndTheExpansions) {
+    const GraphType graph = MakeChain();
+    ContextType context;
+    const auto result =
+        TypeParam::SearchWithResult(&graph, context, int64_t{0}, int64_t{3});
+    EXPECT_TRUE(result.found);
+    EXPECT_FALSE(result.limit_reached);
+    EXPECT_EQ(Ids(result.path), (std::vector<int64_t>{0, 1, 2, 3}));
+    EXPECT_EQ(result.total_cost, 60.0);
+    EXPECT_EQ(result.nodes_expanded, 4u);
+}
+
+TYPED_TEST(TraversalSearchTest, NoGraphGivesAnEmptyResult) {
+    const GraphType* none = nullptr;
+    ContextType context;
+    const std::vector<int64_t> goals{3};
+
+    const auto result =
+        TypeParam::SearchWithResult(none, context, int64_t{0}, int64_t{3});
+    EXPECT_FALSE(result.found);
+    EXPECT_FALSE(result.limit_reached);
+    EXPECT_TRUE(result.path.empty());
+    EXPECT_EQ(result.nodes_expanded, 0u);
+
+    const auto limited = TypeParam::SearchWithLimits(
+        none, context, int64_t{0}, int64_t{3}, SearchLimits::MaxExpansions(1));
+    EXPECT_FALSE(limited.found);
+    EXPECT_FALSE(limited.limit_reached);
+
+    const auto multi =
+        TypeParam::SearchMultiGoal(none, context, int64_t{0}, goals);
+    EXPECT_FALSE(multi.found);
+    EXPECT_EQ(multi.goal_vertex_id, -1);
+}
+
+TYPED_TEST(TraversalSearchTest, AVertexOutsideTheGraphGivesAnEmptyResult) {
+    const GraphType graph = MakeChain();
+    ContextType context;
+
+    const auto no_start =
+        TypeParam::SearchWithResult(&graph, context, int64_t{7}, int64_t{3});
+    EXPECT_FALSE(no_start.found);
+    EXPECT_EQ(no_start.nodes_expanded, 0u);
+
+    const auto no_goal = TypeParam::SearchWithLimits(
+        &graph, context, int64_t{0}, int64_t{7}, SearchLimits::MaxExpansions(2));
+    EXPECT_FALSE(no_goal.found);
+    EXPECT_FALSE(no_goal.limit_reached);
+    EXPECT_EQ(no_goal.nodes_expanded, 0u);
+
+    const std::vector<int64_t> goals{3};
+    const auto multi =
+        TypeParam::SearchMultiGoal(&graph, context, int64_t{7}, goals);
+    EXPECT_FALSE(multi.found);
+    EXPECT_EQ(multi.nodes_expanded, 0u);
+}
+
+// The start is always expanded, so a limit of one expansion finds a goal
+// that is the start.
+TYPED_TEST(TraversalSearchTest, AStartThatIsTheGoalIsFoundWithOneExpansion) {
+    const GraphType graph = MakeChain();
+    for (const SearchLimits& limits :
+         {SearchLimits::Unlimited(), SearchLimits::MaxExpansions(1)}) {
+        ContextType context;
+        const auto result = TypeParam::SearchWithLimits(
+            &graph, context, int64_t{2}, int64_t{2}, limits);
+        EXPECT_TRUE(result.found);
+        EXPECT_FALSE(result.limit_reached);
+        EXPECT_EQ(Ids(result.path), (std::vector<int64_t>{2}));
+        EXPECT_EQ(result.total_cost, 0.0);
+        EXPECT_EQ(result.nodes_expanded, 1u);
+        EXPECT_TRUE(Reached(context, 2));
+    }
+}
+
+TYPED_TEST(TraversalSearchTest, AGoalOutOfReachIsNotALimitStop) {
+    const GraphType graph = MakeChain();
+    ContextType context;
+    // Four vertices can be reached from 0. A limit of four lets the search
+    // reach all of them, so it ends because nothing is left, not at the limit.
+    const auto result = TypeParam::SearchWithLimits(
+        &graph, context, int64_t{0}, int64_t{9}, SearchLimits::MaxExpansions(4));
+    EXPECT_FALSE(result.found);
+    EXPECT_FALSE(result.limit_reached);
+    EXPECT_TRUE(result.path.empty());
+    EXPECT_EQ(result.total_cost, 0.0);
+    EXPECT_EQ(result.nodes_expanded, 4u);
+}
+
+TYPED_TEST(TraversalSearchTest, AGoalOutOfReachBeyondTheLimitIsALimitStop) {
+    const GraphType graph = MakeChain();
+    ContextType context;
+    const auto result = TypeParam::SearchWithLimits(
+        &graph, context, int64_t{0}, int64_t{9}, SearchLimits::MaxExpansions(3));
+    EXPECT_FALSE(result.found);
+    EXPECT_TRUE(result.limit_reached);
+    EXPECT_EQ(result.nodes_expanded, 3u);
+}
+
+// The search needs four expansions. With four it finds the goal.
+TYPED_TEST(TraversalSearchTest, ALimitOfTheExpansionsNeededFindsTheGoal) {
+    const GraphType graph = MakeChain();
+    ContextType context;
+    const auto result = TypeParam::SearchWithLimits(
+        &graph, context, int64_t{0}, int64_t{3}, SearchLimits::MaxExpansions(4));
+    EXPECT_TRUE(result.found);
+    EXPECT_FALSE(result.limit_reached);
+    EXPECT_EQ(result.nodes_expanded, 4u);
+    EXPECT_EQ(result.total_cost, 60.0);
+}
+
+// With three, the search stops when the goal is the next vertex to count.
+// It reports the limit, counts no more than the limit, and leaves the goal
+// unreached in the context.
+TYPED_TEST(TraversalSearchTest, ALimitOneBelowStopsBeforeTheGoalIsCounted) {
+    const GraphType graph = MakeChain();
+    ContextType context;
+    const auto result = TypeParam::SearchWithLimits(
+        &graph, context, int64_t{0}, int64_t{3}, SearchLimits::MaxExpansions(3));
+    EXPECT_FALSE(result.found);
+    EXPECT_TRUE(result.limit_reached);
+    EXPECT_TRUE(result.path.empty());
+    EXPECT_EQ(result.total_cost, 0.0);
+    EXPECT_EQ(result.nodes_expanded, 3u);
+    EXPECT_TRUE(Reached(context, 2));
+    EXPECT_FALSE(Reached(context, 3));
+}
+
+TYPED_TEST(TraversalSearchTest, AnUnlimitedSearchWithLimitsIsSearchWithResult) {
+    const GraphType graph = MakeChain();
+    ContextType context;
+    const auto result = TypeParam::SearchWithLimits(
+        &graph, context, int64_t{0}, int64_t{3}, SearchLimits::Unlimited());
+    EXPECT_TRUE(result.found);
+    EXPECT_FALSE(result.limit_reached);
+    EXPECT_EQ(result.nodes_expanded, 4u);
+}
+
+// Whether a 1 ms timeout stops this search depends on the machine, so the
+// test asserts only what holds either way: the goal can be reached, so the
+// search either finds it or reports that the limit stopped it.
+TYPED_TEST(TraversalSearchTest, ATimeoutEitherFindsTheGoalOrReportsTheLimit) {
+    const int length = 20000;
+    GraphType graph;
+    for (int i = 0; i + 1 < length; ++i) {
+        graph.AddEdge(Node{i}, Node{i + 1}, 1.0);
+    }
+    ContextType context;
+    const auto result = TypeParam::SearchWithLimits(
+        &graph, context, int64_t{0}, int64_t{length - 1},
+        SearchLimits::Timeout(1));
+    EXPECT_NE(result.found, result.limit_reached);
+    if (result.found) {
+        EXPECT_EQ(result.path.size(), static_cast<std::size_t>(length));
+    } else {
+        EXPECT_TRUE(result.path.empty());
+        EXPECT_LT(result.nodes_expanded, static_cast<std::size_t>(length));
+    }
+}
+
+TYPED_TEST(TraversalSearchTest, MultiGoalReportsThePlaceOfTheGoalInTheList) {
+    const GraphType graph = MakeChain();
+    ContextType context;
+    // 7 is not in the graph, 9 cannot be reached, and 2 is named twice
+    const std::vector<int64_t> goals{7, 9, 2, 3, 2};
+    const auto result =
+        TypeParam::SearchMultiGoal(&graph, context, int64_t{0}, goals);
+    EXPECT_TRUE(result.found);
+    EXPECT_EQ(result.goal_vertex_id, 2);
+    EXPECT_EQ(result.goal_index, 2u);
+    EXPECT_EQ(Ids(result.path), (std::vector<int64_t>{0, 1, 2}));
+    EXPECT_EQ(result.total_cost, 30.0);
+    EXPECT_EQ(result.nodes_expanded, 3u);
+}
+
+TYPED_TEST(TraversalSearchTest, MultiGoalFindsAStartThatIsAGoal) {
+    const GraphType graph = MakeChain();
+    ContextType context;
+    const std::vector<int64_t> goals{3, 0};
+    const auto result =
+        TypeParam::SearchMultiGoal(&graph, context, int64_t{0}, goals);
+    EXPECT_TRUE(result.found);
+    EXPECT_EQ(result.goal_vertex_id, 0);
+    EXPECT_EQ(result.goal_index, 1u);
+    EXPECT_EQ(Ids(result.path), (std::vector<int64_t>{0}));
+    EXPECT_EQ(result.total_cost, 0.0);
+    EXPECT_EQ(result.nodes_expanded, 1u);
+}
+
+TYPED_TEST(TraversalSearchTest, MultiGoalWithNothingToFindGivesAnEmptyResult) {
+    const GraphType graph = MakeChain();
+    ContextType context;
+
+    const std::vector<int64_t> none;
+    const auto no_goals =
+        TypeParam::SearchMultiGoal(&graph, context, int64_t{0}, none);
+    EXPECT_FALSE(no_goals.found);
+    EXPECT_EQ(no_goals.nodes_expanded, 0u);
+
+    const std::vector<int64_t> outside{7, 8};
+    const auto no_vertex =
+        TypeParam::SearchMultiGoal(&graph, context, int64_t{0}, outside);
+    EXPECT_FALSE(no_vertex.found);
+    EXPECT_EQ(no_vertex.nodes_expanded, 0u);
+
+    const std::vector<int64_t> out_of_reach{9};
+    const auto unreachable =
+        TypeParam::SearchMultiGoal(&graph, context, int64_t{0}, out_of_reach);
+    EXPECT_FALSE(unreachable.found);
+    EXPECT_EQ(unreachable.goal_vertex_id, -1);
+    EXPECT_TRUE(unreachable.path.empty());
+    EXPECT_EQ(unreachable.total_cost, 0.0);
+    EXPECT_EQ(unreachable.nodes_expanded, 4u);
+}
+
+TYPED_TEST(TraversalSearchTest, TheReferenceFormsGiveTheResultsOfThePointerForms) {
+    const GraphType graph = MakeChain();
+    const std::vector<int64_t> goals{9, 3};
+    ContextType by_pointer;
+    ContextType by_reference;
+
+    const auto result = TypeParam::SearchWithResult(graph, by_reference,
+                                                    int64_t{0}, int64_t{3});
+    const auto want = TypeParam::SearchWithResult(&graph, by_pointer,
+                                                  int64_t{0}, int64_t{3});
+    EXPECT_EQ(Ids(result.path), Ids(want.path));
+    EXPECT_EQ(result.total_cost, want.total_cost);
+    EXPECT_EQ(result.nodes_expanded, want.nodes_expanded);
+    EXPECT_TRUE(result.found);
+
+    const auto limited = TypeParam::SearchWithLimits(
+        graph, by_reference, int64_t{0}, int64_t{3},
+        SearchLimits::MaxExpansions(2));
+    EXPECT_FALSE(limited.found);
+    EXPECT_TRUE(limited.limit_reached);
+    EXPECT_EQ(limited.nodes_expanded, 2u);
+
+    const auto multi =
+        TypeParam::SearchMultiGoal(graph, by_reference, int64_t{0}, goals);
+    EXPECT_TRUE(multi.found);
+    EXPECT_EQ(multi.goal_vertex_id, 3);
+    EXPECT_EQ(multi.goal_index, 1u);
+    EXPECT_EQ(multi.total_cost, 60.0);
+}
+
+// total_cost is a sum of edge costs, so it needs only operator+ of the cost
+// type: no number is converted to a cost.
+TYPED_TEST(TraversalSearchTest, TheCostOfThePathIsSummedForACostThatIsNoNumber) {
+    Graph<Node, PairCost, Indexer> graph;
+    graph.AddEdge(Node{0}, Node{1}, PairCost(1, 10));
+    graph.AddEdge(Node{1}, Node{2}, PairCost(2, 20));
+    SearchContext<Node, PairCost, Indexer> context;
+
+    const auto result =
+        TypeParam::SearchWithResult(&graph, context, int64_t{0}, int64_t{2});
+    EXPECT_TRUE(result.found);
+    EXPECT_TRUE(result.total_cost == PairCost(3, 30));
+
+    const std::vector<int64_t> goals{2};
+    const auto multi =
+        TypeParam::SearchMultiGoal(&graph, context, int64_t{0}, goals);
+    EXPECT_TRUE(multi.found);
+    EXPECT_TRUE(multi.total_cost == PairCost(3, 30));
+}
+
+// BFS stops at a goal with the fewest edges from the start; DFS stops at the
+// first goal on the branch it follows first.
+//
+//   0 -> 1 -> 2 -> 3      edges of 0 in this order: to 1, then to 4
+//   0 -> 4
+TEST(TraversalMultiGoalTest, BfsStopsAtTheNearestGoalAndDfsAtTheFirstOnItsBranch) {
+    GraphType graph;
+    graph.AddEdge(Node{0}, Node{1}, 1.0);
+    graph.AddEdge(Node{0}, Node{4}, 1.0);
+    graph.AddEdge(Node{1}, Node{2}, 1.0);
+    graph.AddEdge(Node{2}, Node{3}, 1.0);
+    const std::vector<int64_t> goals{3, 4};
+
+    ContextType context;
+    const auto breadth = BFS::SearchMultiGoal(&graph, context, int64_t{0}, goals);
+    EXPECT_EQ(breadth.goal_vertex_id, 4);
+    EXPECT_EQ(breadth.goal_index, 1u);
+    EXPECT_EQ(Ids(breadth.path), (std::vector<int64_t>{0, 4}));
+
+    const auto depth = DFS::SearchMultiGoal(&graph, context, int64_t{0}, goals);
+    EXPECT_EQ(depth.goal_vertex_id, 3);
+    EXPECT_EQ(depth.goal_index, 0u);
+    EXPECT_EQ(Ids(depth.path), (std::vector<int64_t>{0, 1, 2, 3}));
+}
+
+// A clock the test sets. It counts how often it is read.
+struct SetClock {
+    using duration = std::chrono::milliseconds;
+    using rep = duration::rep;
+    using period = duration::period;
+    using time_point = std::chrono::time_point<SetClock>;
+    static const bool is_steady = true;
+
+    static time_point now() {
+        ++reads;
+        return time_point(duration(now_ms));
+    }
+
+    static void Set(rep ms) {
+        now_ms = ms;
+        reads = 0;
+    }
+
+    static rep now_ms;
+    static int reads;
+};
+
+SetClock::rep SetClock::now_ms = 0;
+int SetClock::reads = 0;
+
+using Budget = traversal::SearchBudget<SetClock>;
+
+TEST(SearchBudgetTest, WithoutLimitsItIsNeverExhausted) {
+    SetClock::Set(0);
+    const Budget budget(SearchLimits::Unlimited());
+    SetClock::Set(1000000);
+    for (std::size_t count : {0u, 1u, 100u, 1000000u}) {
+        EXPECT_FALSE(budget.Exhausted(count)) << count;
+    }
+    EXPECT_EQ(SetClock::reads, 0);
+    EXPECT_FALSE(traversal::NoBudget().Exhausted(1000000));
+}
+
+TEST(SearchBudgetTest, ItIsExhaustedWhenTheCountReachesTheMaximum) {
+    SetClock::Set(0);
+    const Budget budget(SearchLimits::MaxExpansions(5));
+    SetClock::reads = 0;
+    EXPECT_FALSE(budget.Exhausted(0));
+    EXPECT_FALSE(budget.Exhausted(4));
+    EXPECT_TRUE(budget.Exhausted(5));
+    EXPECT_TRUE(budget.Exhausted(6));
+    EXPECT_EQ(SetClock::reads, 0);
+}
+
+TEST(SearchBudgetTest, ItIsExhaustedWhenTheTimeoutHasPassed) {
+    SetClock::Set(500);
+    const Budget budget(SearchLimits::Timeout(10));
+    SetClock::Set(509);
+    EXPECT_FALSE(budget.Exhausted(100));
+    SetClock::Set(510);
+    EXPECT_TRUE(budget.Exhausted(100));
+    EXPECT_TRUE(budget.Exhausted(0));
+}
+
+TEST(SearchBudgetTest, TheClockIsReadOnlyEveryHundredthExpansion) {
+    SetClock::Set(0);
+    const Budget budget(SearchLimits::Timeout(10));
+    SetClock::Set(1000);  // long past the timeout
+    for (std::size_t count : {1u, 99u, 101u, 199u}) {
+        EXPECT_FALSE(budget.Exhausted(count)) << count;
+    }
+    EXPECT_EQ(SetClock::reads, 0);
+    EXPECT_TRUE(budget.Exhausted(200));
+    EXPECT_EQ(SetClock::reads, 1);
+}
+
+TEST(SearchBudgetTest, EitherLimitExhaustsIt) {
+    SetClock::Set(0);
+    const Budget budget(SearchLimits(5, 10));
+    EXPECT_FALSE(budget.Exhausted(0));
+    EXPECT_TRUE(budget.Exhausted(5));
+    SetClock::Set(10);
+    EXPECT_TRUE(budget.Exhausted(0));
+    EXPECT_FALSE(budget.Exhausted(1));
+}
+
+}  // namespace
