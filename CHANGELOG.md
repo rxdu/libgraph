@@ -23,9 +23,11 @@ Release 4.0.0 removes the interfaces that 3.x deprecated or labelled as legacy. 
 
 ### Added
 - **`DefaultIndexer` takes an integer state**, which is its own vertex id, so `Graph<int>` compiles with the default indexer.
+- **The CMake target `xmotion::graph` in the source tree.** A project that adds the library with `add_subdirectory` links the name an installed package gives it; the README named it, and CMake stopped with "target was not found".
 - **`Tree::AsGraph()`**, the tree as a `const Graph&`, and **`Tree::swap(Tree&)`**, which exchanges the roots with the vertices.
 
 ### Fixed
+- **The installed package states its version.** `graphConfigVersion.cmake` held the version `..`, so `find_package(graph 3.6 REQUIRED)` found no compatible package; only a `find_package` without a version worked.
 - **`Tree::GetParentVertex()` returns `vertex_end()` for the top of a detached branch.** It read the first element of an empty list, which crashed.
 - **`Tree::GetVertexDepth()` returns `-1` for a vertex with no path from the root.** It returned the depth inside the detached branch. The function is now `const`.
 - **`Tree::IsValidTree()` and `Tree::GetTreeHeight()` no longer call themselves once for each level.** Both overflowed the call stack on a chain of 300,000 vertices. `GetTreeHeight()` returns `-1` when the edge lists hold a cycle, where it did not return.

@@ -92,6 +92,9 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/${CMAKE_INSTALL_BINDIR}
 ## Build library
 # Add libraries
 add_library(graph INTERFACE)
+# The name an installed package gives the target, so that a project links the
+# same name whether it adds this directory or finds the package
+add_library(xmotion::graph ALIAS graph)
 target_compile_definitions(graph INTERFACE -DMINIMAL_PRINTOUT)
 target_include_directories(graph INTERFACE
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
@@ -150,7 +153,7 @@ install(DIRECTORY include/graph
 include(CMakePackageConfigHelpers)
 write_basic_package_version_file(
     graphConfigVersion.cmake
-    VERSION "${VERSION_MAJOR}.${VERSION_MINOR}.${VERSION_PATCH}"
+    VERSION ${PROJECT_VERSION}
     COMPATIBILITY SameMajorVersion)
 
 install(EXPORT graphTargets

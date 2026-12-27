@@ -120,6 +120,34 @@ else()
     message(WARNING "python3 not found: the doc_snippets test is not registered")
 endif()
 
+# The library as another project uses it: as a subdirectory, and as an
+# installed package asked for by version. Each test configures, builds and runs
+# tests/package. The second installs the library into the build tree first.
+set(PACKAGE_TEST_PREFIX ${CMAKE_CURRENT_BINARY_DIR}/package_prefix)
+add_test(NAME package_as_subdirectory
+    COMMAND ${CMAKE_CTEST_COMMAND} --build-and-test
+        ${CMAKE_CURRENT_SOURCE_DIR}/package
+        ${CMAKE_CURRENT_BINARY_DIR}/package_as_subdirectory
+        --build-generator ${CMAKE_GENERATOR}
+        --build-options -DCMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER}
+            -DLIBGRAPH_SOURCE=${PROJECT_SOURCE_DIR}
+        --test-command consumer)
+add_test(NAME package_install
+    COMMAND ${CMAKE_COMMAND} -DCMAKE_INSTALL_PREFIX=${PACKAGE_TEST_PREFIX}
+        -P ${PROJECT_BINARY_DIR}/cmake_install.cmake)
+add_test(NAME package_as_installed
+    COMMAND ${CMAKE_CTEST_COMMAND} --build-and-test
+        ${CMAKE_CURRENT_SOURCE_DIR}/package
+        ${CMAKE_CURRENT_BINARY_DIR}/package_as_installed
+        --build-generator ${CMAKE_GENERATOR}
+        --build-options -DCMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER}
+            -DCMAKE_PREFIX_PATH=${PACKAGE_TEST_PREFIX}
+            -DLIBGRAPH_VERSION=${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}
+        --test-command consumer)
+set_tests_properties(package_install PROPERTIES FIXTURES_SETUP package_prefix)
+set_tests_properties(package_as_installed PROPERTIES
+    FIXTURES_REQUIRED package_prefix)
+
 # Timing and scaling measurements. They assert on wall-clock time, so they
 # are built with the tests and registered with CTest under no name: a loaded
 # machine must not fail a build. Run ./bin/timing_tests by hand.
