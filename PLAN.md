@@ -190,6 +190,21 @@ Not run: the Clang build, which CI runs. `AllocationFailureTest.AnAttributeMapHo
 
 ### Round 3, in progress
 
-A fresh reviewer reads all 21 public headers and the diff `6ed019b..4ba275f` at the commit `4ba275f`, in a snapshot worktree, and leaves its probes outside the repository. Its findings go in a table here, each checked against the code before it is acted on.
+A fresh reviewer read all 21 public headers and the diff `6ed019b..4ba275f` at the commit `4ba275f`, in a snapshot worktree, and left its probes outside the repository. It found defects, so this round does not count as a clean round. It ran the eight planted bugs of round 2 one at a time and each was caught by its own new test; it found no test or planted bug removed or weakened. It reported 16 headers as "looked, found nothing", and two probes that found nothing: 43359 checks of the four searches on one reused context against a reference, and 180000 steps of tree operations against a model, both under ASan and UBSan.
+
+Each finding is checked against the code before it is acted on.
+
+| Id | Finding | Site | The reviewer's evidence | State |
+|---|---|---|---|---|
+| T1 | Dijkstra and A* report no path when the cheapest path costs exactly `CostTraits<T>::infinity()`, and a debug build aborts on an assertion. The precondition written in round 2 says "not smaller than", which allows equality. | `search/dijkstra.hpp`, `search/astar.hpp`, `impl/debug_checks.hpp` | probe | to check |
+| T2 | `DefaultIndexer` does not compile for a state with both `id` and `id_`; its comment says `id` comes first. | `impl/default_indexer.hpp` | probe: compile error | to check |
+| T3 | `SearchContext::Clear()` leaves the start vertex, the expansion count, the multi-goal flag and the context attributes of the last search. `ReconstructPath` on parents written after it stops at the stale start. The model test pins this. | `search/search_context.hpp`, `Clear` | probe | to check |
+| T4 | An attribute set from a const temporary is stored under the const type and cannot be read back. | `attributes.hpp` | probe | to check |
+| T5 | Tutorial 01 says a second `AddVertex` with the same id overwrites the first; the code keeps the first, and the same page says so elsewhere. | `docs/getting-started/tutorials/01-basic-graph.md` | probe | to check |
+| T6 | `docs/guides/performance.md` names scripts, a program and a class the repository does not hold, and still shows figures no measurement supports. | `docs/guides/performance.md` | `git ls-files`, `git grep` | to check |
+| T7 | `README.md` gives Add Edge as O(1). | `README.md` | read | to check |
+| T8 | Counts that round 2 left stale: "fourteen bugs" of the queue in `priority-queue.md`, "117 planted bugs" and "26 minutes" in `testing.md`. | `docs/design/priority-queue.md`, `docs/design/testing.md` | listing of the planted bugs | to check |
+| T9 | The migration guide says a program using none of the listed names compiles unchanged, and omits `xmotion::is_shared_ptr`, the global `void_t`, `std::enable_if_t` and two macros that the changelog records as removed. | `docs/guides/migrating_to_4.md` | read | to check |
+| T10 | Fragments that need C++14 or C++17 without saying so: `std::make_unique`, `std::shared_mutex`, structured bindings. | `docs/guides/advanced_features.md`, `docs/design/search_algorithms.md` | read | to check |
 
 Renamed before the review, with the same bodies: `DFSComprehensiveTest.CustomTransitionComparator` and `BFSComprehensiveTest.CustomTransitionComparator` are each `IntegerCostType`.
