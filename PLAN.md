@@ -1,0 +1,60 @@
+# Plan: libgraph 4.0.0
+
+This branch prepares the next major release. The last commit of the branch deletes this file.
+
+## Goal
+
+Release 4.0.0 removes stale APIs and dead code. Its data structures and algorithms follow commonly accepted conventions. The library is fit for use on real robots.
+
+## Terms
+
+The project owner accepted these on 2026-12-27, on the agent's proposal.
+
+- **Done** when all four hold:
+  1. Every item of the removal list is removed, or the owner has declined it.
+  2. Every public header has been reviewed. Each finding is fixed, or recorded in `TODO.md` as accepted by the owner.
+  3. Two consecutive review rounds find no defect.
+  4. The checks below pass, and the mutation check reports no survivor that is not listed as known.
+- **A test or a planted bug is removed only with the API it covers.** The round's report lists each one removed.
+- **An API break that is not on the removal list is not implemented.** It gets an ADR with `Status: Proposed`, and the work goes on with the rest.
+- **At most six review-and-revise rounds.** After the sixth, the work stops and the report says what is left.
+- **No pull request, merge, tag or release without the owner's word.** The branch is pushed when its checks pass.
+- The agent makes the revisions. A fresh reviewer agent does each round's review and reads the round's diff, test deletions included.
+
+## Decisions
+
+Decided by the project owner on 2026-12-27, on the agent's recommendation. Each gets an ADR when its change is made.
+
+- 4.0.0 stays on C++11.
+- The search overloads that take no `SearchContext` stay. Their "legacy" label goes.
+- Release 3.7.0 carries the fixes of `fix/multi-goal-index-and-timeout` before 4.0.0. This branch starts from that branch's tip, `af3c4f4`.
+
+Not decided: whether 4.0.0 adds a search that writes its path into storage the caller gives it, which a search without allocation needs (`TODO.md`, "Open Findings"). The agent asked and gave no recommendation.
+
+## Removal list
+
+| # | What | Record | State |
+|---|---|---|---|
+| 1 | `BfsStrategy`, `DfsStrategy`, `MakeBfsStrategy`, `MakeDfsStrategy` | ADR 0007, ADR 0013 | open |
+| 2 | The field-like members of `SearchVertexInfo`: `is_checked`, `is_in_openlist`, `parent_id`, `g_cost`, `h_cost`, `f_cost` | `TODO.md` | open |
+| 3 | `Graph::GetTotalVertexNumber()` and `Graph::GetTotalEdgeNumber()`, marked deprecated in `include/graph/graph.hpp` | none yet | open |
+| 4 | The `use_legacy` flag of `SearchContext::SetParent` and `SearchContext::GetParent` | none yet | open |
+| 5 | The compatibility typedefs at the end of `include/graph/search/bfs.hpp` and `dfs.hpp` | none yet | open |
+| 6 | The `shared_ptr` overloads of `Dijkstra`, `AStar`, `BFS` and `DFS` | none yet | open |
+| 7 | `Tree` deriving publicly from `Graph` | `TODO.md` | open |
+
+## Checks
+
+Run before each push, from a build folder outside the source tree.
+
+1. Coverage build and `make test`: `cmake -DBUILD_TESTING=ON -DCOVERAGE_CHECK=on`.
+2. ASan and UBSan, Debug: `-DENABLE_ASAN=ON -DENABLE_UBSAN=ON`, with `ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1`, on `utests` and `allocation_tests`.
+3. TSan, Debug: `-DENABLE_TSAN=ON`, built and run under `setarch "$(uname -m)" -R`, with `TSAN_OPTIONS=halt_on_error=1:second_deadlock_stack=1`.
+4. `python3 tests/docs/check_doc_snippets.py`.
+5. `python3 tests/mutation/mutation_check.py`.
+
+CI runs the Clang build; no Clang is installed on the development machine.
+
+## Rounds
+
+None finished yet.
