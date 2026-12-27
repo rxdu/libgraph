@@ -19,10 +19,13 @@ Each layer has one kind of oracle. A test with no oracle from this table is not 
 | Warnings | every public entry point, called once | the compiler: the file builds with `-Wall -Wextra -Wmismatched-tags -Werror`, under g++ and under Clang | `header_warnings_test.cpp` |
 | Smoke | the programs in `tests/devel_test/`, except `test_unified_benchmarks`, which measures time | none: each must run to its end | CTest runs them as `devel_*` |
 | Concurrency | concurrent searches on one graph | ThreadSanitizer, and the counts each test expects | `thread_safety_test.cpp`, `threadsafe_search_test.cpp`, `concurrent_stress_test.cpp` |
+| Allocation | a search on a context that an earlier search has filled | a count of the calls to `operator new`, against a limit that does not grow with the graph | `search_allocation_test.cpp`, built as `allocation_tests` |
 
 The references live in `tests/support/reference_graph.hpp`. They include no library header.
 
 A model-based test applies a seeded sequence of random operations to the library object and to the model, and compares the two after every operation. A reference-checked test generates graphs from a fixed seed, runs every search from one start to every goal, and compares cost, path and expansion count with the reference.
+
+`allocation_tests` replaces the global `operator new` to count, so it is a program of its own. CTest runs it; the mutation check, which runs `utests`, does not.
 
 `DFS` is compared with a recursive depth-first reference: the path `DFS::Search` returns, and the parent `DFS::TraverseAll` leaves for every vertex. `TODO.md` ("Open Findings") lists what no test covers yet.
 
@@ -89,6 +92,6 @@ python3 tests/mutation/mutation_check.py --only s3 q2
 
 The one known survivor is `s2`, which reverses the order among equal priorities. ADR 0003 says why that order is not a contract.
 
-A run of all 81 planted bugs took 18.9 minutes with 6 compile jobs (`--jobs 6`) on a 14-core machine. Run the check before pushing a change to a search, a container or the tests of either. CI runs it on pushes to `main`.
+A run of all 90 planted bugs took 20.8 minutes with 6 compile jobs (`--jobs 6`) on a 14-core machine. Run the check before pushing a change to a search, a container or the tests of either. CI runs it on pushes to `main`.
 
 To add a planted bug, add an entry to `MUTANTS` with the exact text to replace and its replacement. The text must occur once in the file, so that the check fails when the code moves away from it. The replacement keeps every variable and parameter in use, for example with `&& false`: `header_warnings_test.cpp` builds with `-Werror`, and a planted bug that does not compile counts as one that no longer applies.

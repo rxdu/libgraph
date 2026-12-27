@@ -231,15 +231,20 @@ public:
 
 private:
     /**
-     * @brief Open-list entry: a vertex and its priority
+     * @brief Open-list entry: a vertex, its priority and its search info
      *
      * The priority is a copy, not a view of the SearchContext. The queue
      * orders entries by the priority they hold, so the order can only change
      * through Push, which restores it.
+     *
+     * `info` is the vertex's info in the context of this search. A context
+     * keeps an info where it is until Clear(), so the pointer holds for the
+     * search.
      */
     struct OpenListEntry {
         Transition priority;
         vertex_iterator vertex;
+        SearchInfo* info;
     };
 
     /**
@@ -275,13 +280,46 @@ private:
     };
 
     /**
+     * @brief Position store of the open list: the slot number of a vertex
+     *        is kept in its search info
+     *
+     * The search has the info of every vertex it pushes, so the open list
+     * needs no map of its own, and a push or a pop allocates nothing and
+     * looks nothing up. The store cannot be copied: two open lists would
+     * write the same numbers. It has no Find(), which only Update() and
+     * Contains() of the queue need. See docs/adr/0012.
+     */
+    struct OpenListPositions {
+        OpenListPositions() = default;
+        OpenListPositions(const OpenListPositions&) = delete;
+        OpenListPositions& operator=(const OpenListPositions&) = delete;
+        OpenListPositions(OpenListPositions&&) = default;
+        OpenListPositions& operator=(OpenListPositions&&) = default;
+
+        std::size_t* Obtain(const OpenListEntry& entry) {
+            return entry.info->OpenListSlot();
+        }
+
+        void Release(const OpenListEntry&, std::size_t* position) {
+            *position = 0;
+        }
+
+        void ReleaseAll(const std::vector<std::size_t*>& positions,
+                        std::size_t count) {
+            for (std::size_t i = 1; i <= count; ++i) {
+                *positions[i] = 0;
+            }
+        }
+    };
+
+    /**
      * @brief Open list: a priority queue with decrease-key
      *
      * Holds at most one entry per vertex. Pushing a vertex that is already in
      * the list replaces its priority and moves the entry to its new position.
      */
     using OpenList = DynamicPriorityQueue<OpenListEntry, OpenListComparator,
-                                          OpenListIndexer>;
+                                          OpenListIndexer, OpenListPositions>;
 
     /// Number of entries the open list holds before it first grows
     static constexpr std::size_t kOpenListInitialCapacity = 128;
@@ -290,7 +328,7 @@ private:
     /// the vertex is in the open list already
     static void PushToOpenList(OpenList& openlist, const SearchStrategy& strategy,
                                SearchInfo& info, vertex_iterator vertex) {
-        openlist.Push(OpenListEntry{strategy.GetPriority(info), vertex});
+        openlist.Push(OpenListEntry{strategy.GetPriority(info), vertex, &info});
         info.SetInOpenList(true);
     }
 

@@ -77,6 +77,12 @@ target_include_directories(utests PRIVATE ${PRIVATE_HEADERS})
 gtest_discover_tests(utests)
 add_test(NAME gtest_all COMMAND utests)
 
+# Allocations of a search on a reused context. It replaces the global
+# operator new to count, so it is a program of its own.
+add_executable(allocation_tests unit_test/search_allocation_test.cpp)
+target_link_libraries(allocation_tests PRIVATE gtest gtest_main graph)
+gtest_discover_tests(allocation_tests)
+
 # Compiles each code block in README.md and docs/ that includes a library
 # header. docs/design/testing.md says what the check covers.
 find_program(PYTHON3_EXECUTABLE python3)
