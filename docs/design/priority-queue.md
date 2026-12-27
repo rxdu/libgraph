@@ -54,6 +54,8 @@ A member-wise copy would break invariant 2: the copy's pointers would point into
 
 If the comparator or an assignment of `T` throws during a sift, the element being moved is lost, and a store outside the queue keeps its number. The queue is then fit only to be destroyed. The check above makes that number harmless to a later queue.
 
+A lack of memory is different: a `Push` or a copy assignment that cannot get memory leaves the queue as it was. `Push` grows `position_` before `array_`, so `array_` is never the longer of the two, and the copy assignment makes its copy before it changes the target.
+
 ## Operations
 
 | Operation | What it does | Time | Lookups in `MapPositions` |

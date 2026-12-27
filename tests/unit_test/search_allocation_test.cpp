@@ -24,6 +24,7 @@
 #include <vector>
 
 #include "graph/graph.hpp"
+#include "graph/impl/dynamic_priority_queue.hpp"
 #include "graph/search/astar.hpp"
 #include "graph/search/dijkstra.hpp"
 #include "graph/search/search_context.hpp"
@@ -349,6 +350,74 @@ TEST(AllocationFailureTest, AContextIsUsableAfterASearchRanOutOfMemory) {
         return shortest(context) && shortest(context);
       });
   EXPECT_GT(failures, 3);
+}
+
+struct QueueItem {
+  int64_t id;
+  double priority;
+};
+struct QueueItemLess {
+  bool operator()(const QueueItem& a, const QueueItem& b) const {
+    return a.priority < b.priority;
+  }
+};
+using ItemQueue = DynamicPriorityQueue<QueueItem, QueueItemLess>;
+
+// Pushes ids first..last at falling priorities and pops everything. True if
+// the queue then gave every element it holds, in order of priority.
+bool PushesAndPopsInOrder(ItemQueue& queue, int64_t first, int64_t last) {
+  for (int64_t id = first; id <= last; ++id) {
+    queue.Push(QueueItem{id, static_cast<double>(1000 - id)});
+  }
+  const std::size_t held = queue.size();
+  double previous = -1.0;
+  std::size_t popped = 0;
+  while (!queue.Empty()) {
+    const QueueItem item = queue.Pop();
+    if (item.priority < previous) return false;
+    previous = item.priority;
+    ++popped;
+  }
+  return popped == held;
+}
+
+// A Push that cannot grow the queue leaves a queue that still works. The
+// queue has two arrays of one length; if only one of them grew, a later
+// Push wrote past the other, which the ASan job reports.
+TEST(AllocationFailureTest, AQueueIsUsableAfterAPushRanOutOfMemory) {
+  const int failures = FailEachAllocationOf<ItemQueue>(
+      [] {
+        ItemQueue queue(4);
+        for (int64_t id = 1; id <= 3; ++id) {
+          queue.Push(QueueItem{id, static_cast<double>(1000 - id)});
+        }
+        return queue;
+      },
+      [](ItemQueue& queue) { queue.Push(QueueItem{4, 996.0}); },
+      [](ItemQueue& queue) {
+        return queue.size() == 3u && PushesAndPopsInOrder(queue, 4, 60);
+      });
+  EXPECT_GT(failures, 1);
+}
+
+// A copy assignment that runs out of memory leaves the target as it was.
+TEST(AllocationFailureTest, AQueueIsUnchangedByACopyAssignmentThatRanOutOfMemory) {
+  ItemQueue source(4);
+  for (int64_t id = 1; id <= 500; ++id) {
+    source.Push(QueueItem{id, static_cast<double>(id)});
+  }
+  const int failures = FailEachAllocationOf<ItemQueue>(
+      [] {
+        ItemQueue queue(0);
+        queue.Push(QueueItem{7, 7.0});
+        return queue;
+      },
+      [&source](ItemQueue& queue) { queue = source; },
+      [](ItemQueue& queue) {
+        return queue.size() == 1u && queue.Contains(QueueItem{7, 0.0}) &&
+               queue.Pop().id == 7 && queue.Empty();
+      });
+  EXPECT_GT(failures, 1);
 }
 
 using CellTree = Tree<Cell, double>;

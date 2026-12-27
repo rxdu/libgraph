@@ -152,14 +152,12 @@ class DynamicPriorityQueue {
     RebindPositions();
   }
 
+  /// Copies first and then takes the copy over, so a copy that runs out of
+  /// memory leaves this queue as it was.
   DynamicPriorityQueue& operator=(const DynamicPriorityQueue& other) {
     if (this != &other) {
-      element_num_ = other.element_num_;
-      array_ = other.array_;
-      position_.assign(other.position_.size(), nullptr);
-      positions_ = other.positions_;
-      Compare = other.Compare;
-      RebindPositions();
+      DynamicPriorityQueue copy(other);
+      *this = std::move(copy);
     }
     return *this;
   }
@@ -200,8 +198,11 @@ class DynamicPriorityQueue {
     if (element_num_ + 1 >= array_.size()) {
       const std::size_t size =
           std::max<std::size_t>(array_.size() * 2, element_num_ + 2);
-      array_.resize(size);
+      // position_ first: the test above reads the length of array_, so
+      // array_ must never be the longer of the two. If the second growth
+      // runs out of memory, the next Push grows both again.
       position_.resize(size);
+      array_.resize(size);
     }
 
     // The store finds the element's slot number or makes room for it

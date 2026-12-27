@@ -623,6 +623,23 @@ MUTANTS = [
              "            return start;\n"
              "        }\n"
              "        // Main search loop. A start that is itself a goal is the first\n"),
+    dict(id="q13", what="queue: Push grows the element array before the "
+                        "array of positions, so a failed second growth "
+                        "leaves the first one longer",
+         file="impl/dynamic_priority_queue.hpp",
+         old="      position_.resize(size);\n      array_.resize(size);",
+         new="      array_.resize(size);\n      position_.resize(size);"),
+    dict(id="q14", what="queue: copy assignment changes the target before "
+                        "the copy is complete",
+         file="impl/dynamic_priority_queue.hpp",
+         old="      DynamicPriorityQueue copy(other);\n"
+             "      *this = std::move(copy);",
+         new="      element_num_ = other.element_num_;\n"
+             "      array_ = other.array_;\n"
+             "      position_.assign(other.position_.size(), nullptr);\n"
+             "      positions_ = other.positions_;\n"
+             "      Compare = other.Compare;\n"
+             "      RebindPositions();"),
     dict(id="k3", what="context: a slot is flagged as listed before it is "
                        "listed, so a failed listing hides it from Reset()",
          file="search/search_context.hpp",
