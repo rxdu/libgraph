@@ -14,10 +14,6 @@
  * [1] https://en.wikibooks.org/wiki/More_C%2B%2B_Idioms/Member_Detector
  * [2] https://jguegant.github.io/blogs/tech/sfinae-introduction.html
  *
- * Check std::shared_ptr
- * [3]
- * https://stackoverflow.com/questions/10539305/generic-way-to-test-if-a-type-is-a-smart-pointer
- *
  * Access value/pointer types
  * [4]
  * https://stackoverflow.com/questions/14466620/c-template-specialization-calling-methods-on-types-that-could-be-pointers-or/14466705
@@ -30,22 +26,27 @@
 #ifndef DEFAULT_INDEXER_HPP
 #define DEFAULT_INDEXER_HPP
 
-#include <type_traits>
+#include <cstdint>
 #include <memory>
-
-#if __cplusplus <= 201703L
-template <class...>
-using void_t = void;
-#endif
-
-#if __cplusplus < 201402L
-namespace std {
-template <bool B, class T = void>
-using enable_if_t = typename enable_if<B, T>::type;
-}
-#endif
+#include <type_traits>
+#include <utility>
 
 namespace xmotion {
+// The two helpers below exist in the standard library from C++14 and C++17.
+// The library is C++11, so it has its own, in its own namespace: a header
+// must not add a name to the global namespace or to namespace std.
+namespace indexer_detail {
+template <class... Ts>
+struct make_void {
+  typedef void type;
+};
+template <class... Ts>
+using void_t = typename make_void<Ts...>::type;
+
+template <bool B, class T = void>
+using enable_if_t = typename std::enable_if<B, T>::type;
+}  // namespace indexer_detail
+
 #define GENERATE_HAS_MEM_VAR(member)                   \
                                                        \
   template <class T>                                   \
@@ -80,18 +81,16 @@ namespace xmotion {
                                                                \
   template <typename T>                                        \
   struct has_memfunc_##member<                                 \
-      T, void_t<decltype(std::declval<T>().member() == true)>> \
+      T, indexer_detail::void_t<                              \
+             decltype(std::declval<T>().member() == true)>>   \
       : std::true_type {};
 
 GENERATE_HAS_MEM_VAR(id);
 GENERATE_HAS_MEM_VAR(id_);
 GENERATE_HAS_MEM_FUNC(GetId);
 
-template <typename T>
-struct is_shared_ptr : std::false_type {};
-
-template <typename T>
-struct is_shared_ptr<std::shared_ptr<T>> : std::true_type {};
+#undef GENERATE_HAS_MEM_VAR
+#undef GENERATE_HAS_MEM_FUNC
 
 template <typename T>
 T *get_ptr(T &obj) {
@@ -99,7 +98,7 @@ T *get_ptr(T &obj) {
 }
 
 template <typename T>
-T *get_ptr(const T &obj) {
+const T *get_ptr(const T &obj) {
   return &obj;
 }
 
@@ -130,31 +129,42 @@ using check_id_ =
     has_memvar_id_<typename std::remove_pointer<typename std::remove_const<
         typename std::remove_reference<T>::type>::type>::type>;
 
+/**
+ * @brief The vertex id of a state: its GetId(), else its member id, else
+ *        its member id_
+ *
+ * Works for a state held by value, by pointer or by std::shared_ptr. The
+ * state must be a class type that can be derived from; an integer, a
+ * std::string or a final class needs an indexer of its own.
+ *
+ * A pointer or a shared_ptr must not be null: it is dereferenced. The id is
+ * converted to int64_t, so it must have a value an int64_t can hold.
+ */
 template <typename State>
 struct DefaultIndexer {
   // check GetId()
   template <typename T = State,
-            std::enable_if_t<check_GetId<T>::value, bool> = true>
+            indexer_detail::enable_if_t<check_GetId<T>::value, bool> = true>
   int64_t operator()(T state) const {
     return static_cast<int64_t>(get_ptr(state)->GetId());
   }
 
   template <typename T = State,
-            std::enable_if_t<check_GetId<T>::value, bool> = true>
+            indexer_detail::enable_if_t<check_GetId<T>::value, bool> = true>
   int64_t operator()(std::shared_ptr<T> state) const {
     return static_cast<int64_t>(get_ptr(state)->GetId());
   }
 
   // check id
   template <typename T = State,
-            std::enable_if_t<!check_GetId<T>::value && check_id<T>::value,
+            indexer_detail::enable_if_t<!check_GetId<T>::value && check_id<T>::value,
                              bool> = true>
   int64_t operator()(T state) const {
     return static_cast<int64_t>(get_ptr(state)->id);
   }
 
   template <typename T = State,
-            std::enable_if_t<!check_GetId<T>::value && check_id<T>::value,
+            indexer_detail::enable_if_t<!check_GetId<T>::value && check_id<T>::value,
                              bool> = true>
   int64_t operator()(std::shared_ptr<T> state) const {
     return static_cast<int64_t>(get_ptr(state)->id);
@@ -162,14 +172,14 @@ struct DefaultIndexer {
 
   // check id_
   template <typename T = State,
-            std::enable_if_t<!check_GetId<T>::value && check_id_<T>::value,
+            indexer_detail::enable_if_t<!check_GetId<T>::value && check_id_<T>::value,
                              bool> = true>
   int64_t operator()(T state) const {
     return static_cast<int64_t>(get_ptr(state)->id_);
   }
 
   template <typename T = State,
-            std::enable_if_t<!check_GetId<T>::value && check_id_<T>::value,
+            indexer_detail::enable_if_t<!check_GetId<T>::value && check_id_<T>::value,
                              bool> = true>
   int64_t operator()(std::shared_ptr<T> state) const {
     return static_cast<int64_t>(get_ptr(state)->id_);
@@ -177,4 +187,4 @@ struct DefaultIndexer {
 };
 }  // namespace xmotion
 
-#endif /* STATE_INDEXER_HPP */
+#endif /* DEFAULT_INDEXER_HPP */

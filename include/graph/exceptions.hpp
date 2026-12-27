@@ -10,9 +10,10 @@
 #ifndef GRAPH_EXCEPTIONS_HPP
 #define GRAPH_EXCEPTIONS_HPP
 
+#include <cstddef>
+#include <cstdint>
 #include <stdexcept>
 #include <string>
-#include <cstdint>
 
 namespace xmotion {
 

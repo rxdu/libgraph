@@ -98,8 +98,11 @@ TEST_F(VertexIndependentTest, FindEdgeFunctionality) {
   auto no_edge_it = vertex1->FindEdge(999);
   EXPECT_EQ(no_edge_it, vertex1->edge_end()) << "Should not find non-existent edge";
   
-  // Note: Skipping state-based FindEdge test due to template ambiguity
-  // The ID-based tests above cover the core functionality
+  // By state
+  auto by_state = vertex1->FindEdge(TestState(3));
+  ASSERT_NE(by_state, vertex1->edge_end());
+  EXPECT_EQ(by_state->dst->vertex_id, 3);
+  EXPECT_EQ(vertex1->FindEdge(TestState(999)), vertex1->edge_end());
 }
 
 TEST_F(VertexIndependentTest, CheckNeighbourFunctionality) {
@@ -109,8 +112,13 @@ TEST_F(VertexIndependentTest, CheckNeighbourFunctionality) {
   EXPECT_TRUE(vertex1->CheckNeighbour(4)) << "Vertex 1 should have vertex 4 as neighbor";
   EXPECT_FALSE(vertex1->CheckNeighbour(999)) << "Vertex 1 should not have non-existent neighbor";
   
-  // Note: Skipping state-based CheckNeighbour tests due to template ambiguity
-  // The ID-based tests above cover the core functionality
+  // By state, and on a vertex that cannot be changed
+  EXPECT_TRUE(vertex1->CheckNeighbour(TestState(2)));
+  EXPECT_FALSE(vertex1->CheckNeighbour(TestState(999)));
+  EXPECT_FALSE(vertex2->CheckNeighbour(TestState(1))) << "the edge is 1 -> 2";
+  const Graph<TestState>& read_only = *graph;
+  EXPECT_TRUE(read_only.FindVertex(1)->CheckNeighbour(4));
+  EXPECT_TRUE(read_only.FindVertex(1)->CheckNeighbour(TestState(4)));
 }
 
 TEST_F(VertexIndependentTest, GetNeighboursFunctionality) {

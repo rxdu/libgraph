@@ -93,13 +93,10 @@ struct Vertex {
   /// Returns the id of current vertex
   int64_t GetVertexID() const noexcept { return vertex_id; }
 
-  /// Check if a vertex with given state or id is a neighbor of current vertex
-  template <class T = State,
-            typename std::enable_if<!std::is_integral<T>::value>::type* = nullptr>
-  bool CheckNeighbour(T state);
-  
+  /// True if this vertex has an edge to the vertex with the given state or
+  /// vertex id
   template <typename T>
-  bool CheckNeighbour(T vertex_id);
+  bool CheckNeighbour(T state_or_vertex_id) const;
 
   /// Find the edge connecting to a vertex with given state or id
   edge_iterator FindEdge(int64_t vertex_id);

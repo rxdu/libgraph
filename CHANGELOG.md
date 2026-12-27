@@ -34,6 +34,10 @@ Release 4.0.0 removes the interfaces that 3.x deprecated or labelled as legacy. 
 - **`Graph::AddEdge()` on a graph whose state is an integer and whose indexer is not the identity no longer adds a second edge between two vertices.** It looked for the existing edge with the state taken as a vertex id.
 - **`Graph::ValidateStructure()` also reports** a vertex that lists a source with no edge to it, a source listed twice, two edges from one vertex to another, and an edge that names another vertex as its source.
 - **A cost type whose copy throws no longer ends the program during a search.** `SearchStrategy::GetPriority()`, the `GetPriorityImpl()` of `DijkstraStrategy` and `AStarStrategy`, `SearchStrategy::IsGoalReached()` and the constructors of `AStarStrategy` were `noexcept` and copy a caller's type, so the exception called `std::terminate`. They are no longer `noexcept`.
+- **`include/graph/attributes.hpp` compiles as the only include of a file.** It used `std::vector` without including `<vector>`.
+- **`AttributeMap::SetAttribute()` takes a named value that is not `const`.** The form for a temporary matched it and did not compile.
+- **The headers no longer declare `void_t` in the global namespace or `enable_if_t` in namespace `std`**, and no longer leave the macros `GENERATE_HAS_MEM_VAR` and `GENERATE_HAS_MEM_FUNC` defined. A program with its own `void_t` did not compile. The unused `xmotion::is_shared_ptr` is removed.
+- **`Vertex::CheckNeighbour()` takes a state.** Two overloads matched a state and one had no definition, so the call was ambiguous. The function is now `const`.
 - **`Tree::RemoveSubtree()` changes nothing if it runs out of memory.** It removed the edge above the subtree before it listed the subtree.
 - **`SearchContext::GetGCost<T>(vertex_id)` returns `CostTraits<T>::infinity()` for a vertex the context holds nothing for.** It returned `std::numeric_limits<T>::max()`, which for a cost type that is not arithmetic is a default-made value, so a vertex no search had reached read as one reached at no cost.
 

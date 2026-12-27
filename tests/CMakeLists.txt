@@ -57,8 +57,9 @@ add_executable(utests
     unit_test/thread_safety_test.cpp
     unit_test/threadsafe_search_test.cpp
     unit_test/concurrent_stress_test.cpp
-    # Header warnings
+    # Header warnings and what the headers leave in a program
     unit_test/header_warnings_test.cpp
+    unit_test/header_hygiene_test.cpp
     unit_test/graph_reference_overload_test.cpp)
 target_link_libraries(utests PRIVATE gtest gmock gtest_main graph)
 
@@ -77,6 +78,29 @@ target_include_directories(utests PRIVATE ${PRIVATE_HEADERS})
 
 gtest_discover_tests(utests)
 add_test(NAME gtest_all COMMAND utests)
+
+# Each public header compiles as the only include of a file, with the
+# warnings on. The *_impl.hpp files are parts of the header that includes
+# them and are not meant to stand alone.
+file(GLOB_RECURSE GRAPH_PUBLIC_HEADERS
+    RELATIVE ${PROJECT_SOURCE_DIR}/include
+    ${PROJECT_SOURCE_DIR}/include/graph/*.hpp)
+set(HEADER_ALONE_SOURCES)
+foreach(header ${GRAPH_PUBLIC_HEADERS})
+    if(NOT header MATCHES "_impl\\.hpp$")
+        string(MAKE_C_IDENTIFIER ${header} header_name)
+        set(header_source
+            ${CMAKE_CURRENT_BINARY_DIR}/header_alone/${header_name}.cpp)
+        file(GENERATE OUTPUT ${header_source}
+            CONTENT "#include \"${header}\"\n")
+        list(APPEND HEADER_ALONE_SOURCES ${header_source})
+    endif()
+endforeach()
+add_library(headers_alone OBJECT ${HEADER_ALONE_SOURCES})
+target_include_directories(headers_alone PRIVATE ${PROJECT_SOURCE_DIR}/include)
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(headers_alone PRIVATE -Wall -Wextra -Werror)
+endif()
 
 # Allocations of a search on a reused context. It replaces the global
 # operator new to count, so it is a program of its own.

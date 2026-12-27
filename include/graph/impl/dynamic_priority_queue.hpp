@@ -25,7 +25,8 @@
 #ifndef DYNAMIC_PRIORITY_QUEUE_HPP
 #define DYNAMIC_PRIORITY_QUEUE_HPP
 
-#include <list>
+#include <cstddef>
+#include <cstdint>
 #include <vector>
 #include <unordered_map>
 #include <algorithm>

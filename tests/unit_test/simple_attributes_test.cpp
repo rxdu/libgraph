@@ -111,6 +111,30 @@ TEST_F(SimpleAttributeTest, SearchContextFlexibleAttributes) {
     EXPECT_EQ(info.GetParent(), 2);
 }
 
+// A value is stored by its own type whether it is handed over as a named
+// value, a const one or a temporary.
+TEST(AttributeMapTest, StoresANamedValueAConstValueAndATemporary) {
+    AttributeMap attributes;
+    int named = 3;
+    const double fixed = 2.5;
+    std::string text = "abc";
+
+    attributes.SetAttribute("named", named);
+    attributes.SetAttribute("fixed", fixed);
+    attributes.SetAttribute("temporary", std::string("xyz"));
+    attributes.SetAttribute("text", text);
+
+    EXPECT_EQ(attributes.GetAttribute<int>("named"), 3);
+    EXPECT_DOUBLE_EQ(attributes.GetAttribute<double>("fixed"), 2.5);
+    EXPECT_EQ(attributes.GetAttribute<std::string>("temporary"), "xyz");
+    EXPECT_EQ(attributes.GetAttribute<std::string>("text"), "abc");
+    EXPECT_EQ(text, "abc") << "a named value was moved from";
+
+    // Another type under the name reads as the default
+    EXPECT_DOUBLE_EQ(attributes.GetAttributeOr<double>("named", -1.0), -1.0);
+    EXPECT_THROW(attributes.GetAttribute<double>("named"), std::bad_cast);
+}
+
 TEST_F(SimpleAttributeTest, SearchContextClearAndReset) {
     using TestSearchContext = SearchContext<SimpleTestState, double, DefaultIndexer<SimpleTestState>>;
     TestSearchContext context;

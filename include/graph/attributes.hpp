@@ -10,11 +10,14 @@
 #ifndef GRAPH_ATTRIBUTES_HPP
 #define GRAPH_ATTRIBUTES_HPP
 
-#include <unordered_map>
-#include <string>
 #include <memory>
-#include <typeinfo>
 #include <stdexcept>
+#include <string>
+#include <type_traits>
+#include <typeinfo>
+#include <unordered_map>
+#include <utility>
+#include <vector>
 
 namespace xmotion {
 
@@ -90,9 +93,13 @@ public:
     }
     
     /**
-     * @brief Set an attribute value (move version)
+     * @brief Set an attribute value from a temporary, which is moved from
+     *
+     * Taken only for a temporary. A named value, const or not, is copied by
+     * the form above.
      */
-    template<typename T>
+    template<typename T,
+             typename std::enable_if<!std::is_lvalue_reference<T>::value>::type* = nullptr>
     void SetAttribute(const std::string& key, T&& value) {
         attributes_[key] = std::unique_ptr<AttributeBase>(
             new AttributeHolder<T>(std::move(value)));
@@ -125,7 +132,8 @@ public:
      * @brief Get an attribute value with default
      * @tparam T Expected type of the attribute
      * @param key Attribute name
-     * @param default_value Default value if attribute doesn't exist
+     * @param default_value What to return if no attribute has this name, or
+     *        if the attribute under this name holds another type
      * @return Attribute value or default
      */
     template<typename T>

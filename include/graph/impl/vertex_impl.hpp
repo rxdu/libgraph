@@ -69,10 +69,8 @@ Vertex<State, Transition, StateIndexer>::FindEdge(T dst_state) const {
 
 template <typename State, typename Transition, typename StateIndexer>
 template <typename T>
-bool Vertex<State, Transition, StateIndexer>::CheckNeighbour(T dst) {
-  auto res = FindEdge(dst);
-  if (res != edge_end()) return true;
-  return false;
+bool Vertex<State, Transition, StateIndexer>::CheckNeighbour(T dst) const {
+  return FindEdge(dst) != edge_end();
 }
 
 template <typename State, typename Transition, typename StateIndexer>
