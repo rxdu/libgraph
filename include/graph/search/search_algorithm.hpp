@@ -18,6 +18,8 @@
 
 #include <vector>
 #include <unordered_set>
+#include <cstddef>
+#include <cstdint>
 
 #include "graph/graph.hpp"
 #include "graph/impl/dynamic_priority_queue.hpp"
@@ -80,10 +82,14 @@ public:
         // never reads it, so its search expands what it can and returns no
         // path. A strategy that reads the goal, as AStarStrategy does for
         // its heuristic, must not be given vertex_end().
-        if (!PerformSearch(graph, context, start, goal, strategy)) {
+        // The path leads to the vertex at which the strategy stopped. That
+        // is the goal, unless the strategy has a stop condition of its own.
+        const vertex_iterator reached =
+            PerformSearch(graph, context, start, goal, strategy);
+        if (reached == graph->vertex_end()) {
             return Path<State>();
         }
-        return ReconstructPath(graph, context, goal->vertex_id);
+        return ReconstructPath(graph, context, reached->vertex_id);
     }
 
     /**
@@ -115,9 +121,11 @@ public:
             return result;
         }
 
-        if (PerformSearch(graph, context, start, goal, strategy)) {
+        const vertex_iterator reached =
+            PerformSearch(graph, context, start, goal, strategy);
+        if (reached != graph->vertex_end()) {
             result.path = ReconstructPath(graph, context,
-                                          goal->vertex_id, result.total_cost);
+                                          reached->vertex_id, result.total_cost);
         }
         result.nodes_expanded = context.GetNodesExpanded();
         result.found = !result.path.empty();
@@ -161,10 +169,11 @@ public:
             return SearchWithResult(graph, context, start, goal, strategy);
         }
 
-        if (PerformSearchWithLimits(graph, context, start, goal, strategy, limits,
-                                    result.limit_reached)) {
+        const vertex_iterator reached = PerformSearchWithLimits(
+            graph, context, start, goal, strategy, limits, result.limit_reached);
+        if (reached != graph->vertex_end()) {
             result.path = ReconstructPath(graph, context,
-                                          goal->vertex_id, result.total_cost);
+                                          reached->vertex_id, result.total_cost);
         }
         result.nodes_expanded = context.GetNodesExpanded();
         result.found = !result.path.empty();
@@ -327,7 +336,8 @@ private:
     using OpenList = DynamicPriorityQueue<OpenListEntry, OpenListComparator,
                                           OpenListIndexer, OpenListPositions>;
 
-    /// Number of entries the open list holds before it first grows
+    /// Number of slots the open list starts with. Slot 0 is not used, so the
+    /// list holds one entry fewer before it first grows.
     static constexpr std::size_t kOpenListInitialCapacity = 128;
 
     /// Insert a vertex with its current priority, or update its priority if
@@ -341,10 +351,11 @@ private:
     /**
      * @brief Main search algorithm implementation
      *
-     * @return True if the search expanded the goal. The parent links in the
-     *         context then lead from the goal back to the start.
+     * @return The vertex at which the strategy's stop condition held, or
+     *         vertex_end() if the open list ran empty first. The parent
+     *         links in the context lead from that vertex back to the start.
      */
-    static bool PerformSearch(
+    static vertex_iterator PerformSearch(
         const GraphType* graph,
         SearchContextType& context, 
         vertex_iterator start,
@@ -383,7 +394,7 @@ private:
 
             // Check termination condition
             if (strategy.IsGoalReached(current, goal)) {
-                return true;
+                return current;
             }
 
             // Expand neighbors
@@ -391,7 +402,7 @@ private:
         }
         
         // No path found
-        return false;
+        return graph->vertex_end();
     }
 
     /**
@@ -400,9 +411,11 @@ private:
      * Asks traversal::SearchBudget before each expansion, stops when a
      * limit is reached, and sets limit_reached if it stopped for that reason.
      *
-     * @return True if the search expanded the goal
+     * @return The vertex at which the strategy's stop condition held, or
+     *         vertex_end() if the open list ran empty or a limit stopped
+     *         the search first
      */
-    static bool PerformSearchWithLimits(
+    static vertex_iterator PerformSearchWithLimits(
         const GraphType* graph,
         SearchContextType& context,
         vertex_iterator start,
@@ -450,7 +463,7 @@ private:
 
             // Check termination condition
             if (strategy.IsGoalReached(current, goal)) {
-                return true;
+                return current;
             }
 
             // Expand neighbors
@@ -458,7 +471,7 @@ private:
         }
 
         // The open list ran empty, or a limit stopped the search
-        return false;
+        return graph->vertex_end();
     }
 
     /**

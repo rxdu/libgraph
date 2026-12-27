@@ -314,26 +314,66 @@ MUTANTS = [
     # --- total_cost
     dict(id="y1", what="SearchWithResult reports no cost",
          file="search/search_algorithm.hpp",
-         old="start, goal, strategy)) {\n"
+         old="start, goal, strategy);\n"
+             "        if (reached != graph->vertex_end()) {\n"
              "            result.path = ReconstructPath(graph, context,\n"
-             "                                          goal->vertex_id, "
+             "                                          reached->vertex_id, "
              "result.total_cost);",
-         new="start, goal, strategy)) {\n"
+         new="start, goal, strategy);\n"
+             "        if (reached != graph->vertex_end()) {\n"
              "            result.path = ReconstructPath(graph, context,\n"
-             "                                          goal->vertex_id);"),
+             "                                          reached->vertex_id);"),
     dict(id="y2", what="SearchWithLimits reports no cost",
          file="search/search_algorithm.hpp",
-         old="result.limit_reached)) {\n"
+         old="result.limit_reached);\n"
+             "        if (reached != graph->vertex_end()) {\n"
              "            result.path = ReconstructPath(graph, context,\n"
-             "                                          goal->vertex_id, "
+             "                                          reached->vertex_id, "
              "result.total_cost);",
-         new="result.limit_reached)) {\n"
+         new="result.limit_reached);\n"
+             "        if (reached != graph->vertex_end()) {\n"
              "            result.path = ReconstructPath(graph, context,\n"
-             "                                          goal->vertex_id);"),
+             "                                          reached->vertex_id);"),
     dict(id="y3", what="SearchMultiGoal reports no cost",
          file="search/search_algorithm.hpp",
-         old="reached->vertex_id, result.total_cost);",
-         new="reached->vertex_id);"),
+         old="            result.goal_vertex_id = reached->vertex_id;\n"
+             "            result.path = ReconstructPath(graph, context,\n"
+             "                                          reached->vertex_id, "
+             "result.total_cost);",
+         new="            result.goal_vertex_id = reached->vertex_id;\n"
+             "            result.path = ReconstructPath(graph, context,\n"
+             "                                          reached->vertex_id);"),
+    dict(id="y7", what="Search rebuilds the path to the goal it was given, "
+                       "not to the vertex at which the strategy stopped",
+         file="search/search_algorithm.hpp",
+         old="        return ReconstructPath(graph, context, reached->vertex_id);",
+         new="        return ReconstructPath(graph, context, goal->vertex_id);"),
+    dict(id="y8", what="SearchWithResult rebuilds the path to the goal it "
+                       "was given",
+         file="search/search_algorithm.hpp",
+         old="start, goal, strategy);\n"
+             "        if (reached != graph->vertex_end()) {\n"
+             "            result.path = ReconstructPath(graph, context,\n"
+             "                                          reached->vertex_id, "
+             "result.total_cost);",
+         new="start, goal, strategy);\n"
+             "        if (reached != graph->vertex_end()) {\n"
+             "            result.path = ReconstructPath(graph, context,\n"
+             "                                          goal->vertex_id, "
+             "result.total_cost);"),
+    dict(id="y9", what="SearchWithLimits rebuilds the path to the goal it "
+                       "was given",
+         file="search/search_algorithm.hpp",
+         old="result.limit_reached);\n"
+             "        if (reached != graph->vertex_end()) {\n"
+             "            result.path = ReconstructPath(graph, context,\n"
+             "                                          reached->vertex_id, "
+             "result.total_cost);",
+         new="result.limit_reached);\n"
+             "        if (reached != graph->vertex_end()) {\n"
+             "            result.path = ReconstructPath(graph, context,\n"
+             "                                          goal->vertex_id, "
+             "result.total_cost);"),
     dict(id="y4", what="path cost: adds the cost of a vertex's first edge",
          file="search/search_context.hpp",
          old="const auto edge = previous->FindEdge(*it);",

@@ -329,6 +329,85 @@ TEST(SearchVariantsTest, AnFCostOfTheLargestValueIsInOrder) {
     EXPECT_EQ(context.GetSearchInfo(2).template GetGCost<Cost>(), Cost{200});
 }
 
+// A strategy of the caller's with its own stop condition: it accepts the
+// vertex one before the goal it is given. Its costs are Dijkstra's.
+template <typename State, typename Cost, typename Indexer>
+class StopOneBeforeGoal
+    : public SearchStrategy<StopOneBeforeGoal<State, Cost, Indexer>, State,
+                            Cost, Indexer> {
+public:
+    using Base = SearchStrategy<StopOneBeforeGoal<State, Cost, Indexer>,
+                                State, Cost, Indexer>;
+    using vertex_iterator = typename Base::vertex_iterator;
+    using SearchInfo = typename Base::SearchInfo;
+
+    Cost GetPriorityImpl(const SearchInfo& info) const {
+        return info.template GetGCost<Cost>();
+    }
+    void InitializeVertexImpl(SearchInfo& info, vertex_iterator,
+                              vertex_iterator,
+                              typename Base::SearchContextType&) const {
+        info.SetGCost(Cost{});
+        info.SetParent(-1);
+    }
+    bool RelaxVertexImpl(SearchInfo& current, SearchInfo& successor,
+                         vertex_iterator, vertex_iterator, const Cost& cost,
+                         typename Base::SearchContextType&) const {
+        const Cost through = current.template GetGCost<Cost>() + cost;
+        if (through < successor.template GetGCost<Cost>()) {
+            successor.SetGCost(through);
+            return true;
+        }
+        return false;
+    }
+    bool IsGoalReachedImpl(vertex_iterator current,
+                           vertex_iterator goal) const {
+        return current->vertex_id == goal->vertex_id - 1;
+    }
+};
+
+// IsGoalReachedImpl is the stop condition of a strategy. A search that stops
+// at a vertex returns the path to that vertex, whichever vertex the caller
+// named as the goal: here 0 1 2 3 on the chain 0 to 4, also when a costly
+// edge leads from 0 to 4.
+TEST(SearchStrategyTest, AStopConditionGivesThePathToTheVertexItAccepted) {
+    using Indexer = DefaultIndexer<VarNode>;
+    using Strategy = StopOneBeforeGoal<VarNode, double, Indexer>;
+    using Algorithm = SearchAlgorithm<Strategy, VarNode, double, Indexer>;
+    const std::vector<int64_t> expected{0, 1, 2, 3};
+
+    for (bool shortcut : {false, true}) {
+        Graph<VarNode> graph;
+        for (int64_t i = 0; i < 4; ++i) {
+            graph.AddEdge(VarNode{i}, VarNode{i + 1}, 1.0);
+        }
+        if (shortcut) graph.AddEdge(VarNode{0}, VarNode{4}, 100.0);
+        const auto start = graph.FindVertex(int64_t{0});
+        const auto goal = graph.FindVertex(int64_t{4});
+        const Strategy strategy;
+        SearchContext<VarNode, double, Indexer> context;
+
+        const auto path =
+            Algorithm::Search(&graph, context, start, goal, strategy);
+        EXPECT_EQ(IdsOfValues(path), expected) << "Search, " << shortcut;
+
+        const auto result = Algorithm::SearchWithResult(&graph, context, start,
+                                                        goal, strategy);
+        EXPECT_TRUE(result.found) << "SearchWithResult, " << shortcut;
+        EXPECT_EQ(IdsOfValues(result.path), expected)
+            << "SearchWithResult, " << shortcut;
+        EXPECT_DOUBLE_EQ(result.total_cost, 3.0);
+
+        const auto limited = Algorithm::SearchWithLimits(
+            &graph, context, start, goal, strategy,
+            SearchLimits::MaxExpansions(100));
+        EXPECT_TRUE(limited.found) << "SearchWithLimits, " << shortcut;
+        EXPECT_EQ(IdsOfValues(limited.path), expected)
+            << "SearchWithLimits, " << shortcut;
+        EXPECT_FALSE(limited.limit_reached);
+    }
+}
+
 // A cost of a class type that counts its copies.
 struct CountedCost {
     static int copies;
