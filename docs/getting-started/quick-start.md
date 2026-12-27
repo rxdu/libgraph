@@ -15,6 +15,7 @@ cp -r libgraph/include/graph /path/to/your/project/
 **Option B: CMake Integration**
 ```bash
 git clone https://github.com/rxdu/libgraph.git
+cd libgraph
 mkdir build && cd build
 cmake ..
 sudo make install

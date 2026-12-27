@@ -127,8 +127,9 @@ struct PathResult {
 /**
  * @brief Multi-goal search result with path, cost, and goal identification
  *
- * Extends PathResult to identify which goal was reached when searching
- * for the nearest of multiple possible goals.
+ * Holds what PathResult holds, except limit_reached, and says which goal
+ * was reached when searching for the nearest of several goals. It is a type
+ * of its own and does not convert to PathResult.
  *
  * @tparam State The state type stored in the path
  * @tparam Cost The cost type (defaults to double)

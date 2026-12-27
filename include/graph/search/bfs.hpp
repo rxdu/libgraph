@@ -52,7 +52,10 @@ private:
      * takes from the queue, and the goal when it reaches it. Stops as soon as
      * it reaches a vertex that passes is_goal.
      *
-     * Asks the budget before it counts an expansion, except for the start.
+     * Asks the budget before it counts an expansion. The one exception is a
+     * start that is a goal, which is counted without a question. Before the
+     * start is taken from the queue the count is 0, where only a timeout that
+     * has already passed stops the search.
      * A search the budget stops sets limit_reached. It leaves a goal it was
      * about to count neither checked nor counted.
      *

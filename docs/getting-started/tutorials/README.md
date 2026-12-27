@@ -30,7 +30,7 @@ Before starting the tutorials, set up your environment:
 
 ```bash
 # Clone and build the library
-git clone https://github.com/rxdu/libgraph.git
+git clone --recursive https://github.com/rxdu/libgraph.git
 cd libgraph
 mkdir build && cd build
 cmake -DBUILD_TESTING=ON ..

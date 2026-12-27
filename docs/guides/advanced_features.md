@@ -27,7 +27,10 @@ struct TravelCost {
     double monetary_cost;
     double comfort_level;
     
-    TravelCost(double t = 0, double d = 0, double c = 0, double comfort = 0)
+    // TravelCost{} is the cost of a path with no edge, which a search gives
+    // its start. Its comfort is the highest level, 10: operator+ keeps the
+    // lower of two levels, so any other default would cap every path.
+    TravelCost(double t = 0, double d = 0, double c = 0, double comfort = 10)
         : time_hours(t), distance_km(d), monetary_cost(c), comfort_level(comfort) {}
     
     // Lexicographic comparison: time > distance > cost > comfort
@@ -139,8 +142,10 @@ A comparator orders a cost type that has no `operator<`, or that a search should
 The comparator says which of two costs is the smaller. A search relies on three things:
 
 - It is a strict weak ordering, as `std::less` is.
-- Every cost a path can have is smaller than `CostTraits<Cost>::infinity()`. A vertex the search has not reached holds that value, so a path whose cost is exactly `infinity()` is not found. For an arithmetic cost type `infinity()` is the largest value of the type, and a build with assertions stops at a path cost that reaches it.
+- Every cost a path can have is smaller than `CostTraits<Cost>::infinity()`. A vertex the search has not reached holds that value, so a path whose cost is exactly `infinity()` is not found. For an arithmetic cost type `infinity()` is the largest value of the type. A build with assertions stops at an integer path cost that reaches it, and at a floating-point path cost that is infinite.
 - Adding an edge cost to a path cost never gives a smaller cost.
+
+`AStar` also adds a heuristic value to a path cost, for every vertex it reaches. That sum has to fit the cost type; for a signed integer type a larger sum is undefined behaviour. The sum may equal the largest value of the type.
 
 A comparator that reverses the order, such as `std::greater`, breaks the second: no cost is then smaller than the value of an unreached vertex, and the search returns no path. The searches do not find a path of largest cost.
 
@@ -212,7 +217,7 @@ public:
     
     bool RemoveVertex(const State& state) {
         std::unique_lock<std::shared_mutex> lock(mutex_);
-        return graph_.RemoveVertex(state);
+        return graph_.RemoveVertexWithResult(state);
     }
     
     // Shared read operations (concurrent access)
@@ -734,7 +739,9 @@ public:
                             const State& start,
                             const State& goal) const {
         
-        auto adaptive_heuristic = [this, &goal](const State& current) -> double {
+        // A* calls the heuristic with a state and the goal
+        auto adaptive_heuristic = [this](const State& current,
+                                         const State& target) -> double {
             int64_t current_id = DefaultIndexer<State>{}(current);
             
             auto it = heuristic_cache_.find(current_id);
@@ -743,7 +750,7 @@ public:
             }
             
             // Compute base heuristic
-            double h = EuclideanDistance(current, goal);
+            double h = EuclideanDistance(current, target);
             
             // Adapt based on search experience
             // (This is simplified - real implementation would use learning)
@@ -855,7 +862,7 @@ public:
     }
     
     bool RemoveVertex(const State& state) {
-        bool removed = graph_.RemoveVertex(state);
+        bool removed = graph_.RemoveVertexWithResult(state);
         if (removed) {
             NotifyObservers([&state](Observer* obs) { obs->OnVertexRemoved(state); });
         }
@@ -960,7 +967,7 @@ This is critical for:
 
 **New Types:**
 - `PathResult<State, Cost>` - Rich search result with path, cost, nodes_expanded
-- `MultiGoalResult<State, Cost>` - Extends PathResult with goal_vertex_id, goal_index
+- `MultiGoalResult<State, Cost>` - The path, cost and nodes_expanded of a `PathResult`, with goal_vertex_id and goal_index. It is a type of its own and has no `limit_reached`
 - `SearchLimits` - Early termination configuration
 
 **New Methods:**

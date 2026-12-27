@@ -84,6 +84,11 @@ struct TravelCost {
     double time_hours;
     double fuel_cost;
     double comfort_level;
+
+    // TravelCost{} is the cost of a path with no edge. Its comfort is the
+    // highest level, 10, so that operator+ keeps the comfort of the edges.
+    TravelCost(double time = 0, double fuel = 0, double comfort = 10)
+        : time_hours(time), fuel_cost(fuel), comfort_level(comfort) {}
     
     bool operator<(const TravelCost& other) const {
         // Lexicographic comparison: time > cost > comfort
@@ -93,9 +98,9 @@ struct TravelCost {
     }
     
     TravelCost operator+(const TravelCost& other) const {
-        return {time_hours + other.time_hours, 
-                fuel_cost + other.fuel_cost,
-                std::min(comfort_level, other.comfort_level)};
+        return TravelCost(time_hours + other.time_hours,
+                          fuel_cost + other.fuel_cost,
+                          std::min(comfort_level, other.comfort_level));
     }
 };
 
@@ -655,7 +660,7 @@ The rules:
 
 - **Cost.** `total_cost` is the sum of the costs of the path's edges, so the cost type needs `operator+`. `Search` does not need it. The search leaves no costs in the context.
 - **Expansions.** `BFS` counts each vertex it takes from its queue, and the goal when it reaches it. `DFS` counts each vertex it reaches.
-- **Limit.** A search asks its limits before it counts an expansion, except for the start, so `nodes_expanded` never exceeds `SearchLimits::max_expansions`. A search that a limit stops returns no path and sets `limit_reached`. A `BFS` that reaches the goal with no expansion left reports the limit. With `found` and `limit_reached` both false, the goal cannot be reached.
+- **Limit.** A search asks its limits before it counts an expansion, so `nodes_expanded` never exceeds `SearchLimits::max_expansions`. `DFS` counts its start without asking, and so does `BFS` when the start is the goal; otherwise `BFS` asks before the start too, where only a timeout that has already passed stops it. A search that a limit stops returns no path and sets `limit_reached`. A `BFS` that reaches the goal with no expansion left reports the limit. With `found` and `limit_reached` both false, the goal cannot be reached.
 - **Several goals.** `BFS` stops at a goal with the fewest edges from the start; of several that have as few, at the one it reaches first. `DFS` stops at the first goal in depth-first order, which is not the nearest in general. For the goal of the lowest path cost, use `Dijkstra::SearchMultiGoal`.
 - **Goal list.** An identifier that names no vertex of the graph is skipped. `goal_index` is the position in the list of the first identifier that names the goal reached.
 

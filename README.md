@@ -159,6 +159,7 @@ sudo dpkg -i graph_3.6.0_amd64.deb  # Adjust version as needed
 ### Build Examples and Tests
 ```bash
 git clone --recursive https://github.com/rxdu/libgraph.git
+cd libgraph
 mkdir build && cd build
 cmake -DBUILD_TESTING=ON ..
 cmake --build .

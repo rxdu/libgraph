@@ -33,6 +33,9 @@ namespace xmotion {
  * - g(n) is the actual cost from start to node n
  * - h(n) is the heuristic estimate from node n to goal
  * - f(n) is the estimated total cost through node n
+ *
+ * f(n) is computed for every vertex the search reaches and has to fit
+ * Transition: for a signed integer type a larger sum is undefined behaviour.
  */
 template<typename State, typename Transition, typename StateIndexer, typename HeuristicFunc,
          typename TransitionComparator = std::less<Transition>>

@@ -214,7 +214,7 @@ auto path = AStar::Search(city_map, home, mall, EuclideanDistance);
 **A* Characteristics:**
 - **Optimal** if heuristic is consistent
 - **Faster than Dijkstra** with good heuristics
-- **Requires heuristic function** as third parameter
+- **Requires heuristic function**, the argument after the goal
 - Best for problems with clear "goal direction"
 
 ### 5. Path Analysis

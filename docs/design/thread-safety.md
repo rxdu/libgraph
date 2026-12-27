@@ -129,7 +129,7 @@ public:
     template<typename... Args>
     auto Search(Args&&... args) const {
         std::shared_lock<std::shared_mutex> lock(mutex_);
-        SearchContext<State> context;
+        SearchContext<State, Transition> context;
         return Dijkstra::Search(graph_, context, std::forward<Args>(args)...);
     }
 };

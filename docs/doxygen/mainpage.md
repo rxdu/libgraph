@@ -186,7 +186,7 @@ Working examples in `sample/`:
 
 - **Path<State>** - Simple vector of states
 - **PathResult<State, Cost>** - Path + cost + nodes_expanded
-- **MultiGoalResult<State, Cost>** - PathResult + goal_index
+- **MultiGoalResult<State, Cost>** - Path + cost + nodes_expanded + the goal reached; a type of its own, without `limit_reached`
 - **SearchLimits** - Early termination configuration
 
 ### Key Methods
