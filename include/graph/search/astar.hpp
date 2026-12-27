@@ -69,8 +69,13 @@ public:
             h_cost = heuristic_(vertex->state, goal_vertex->state);
         }
 
+        // A sum is brought back to Transition before it is stored: for a
+        // cost type narrower than int the sum is an int, and a cost set
+        // with another type is kept as a named attribute, not as the field
+        // the open list reads.
+        const Transition f_cost = Transition{} + h_cost;
         info.SetHCost(h_cost);
-        info.SetFCost(Transition{} + h_cost);
+        info.SetFCost(f_cost);
         info.SetChecked(false);
         info.SetInOpenList(false);
         info.SetParent(-1);
@@ -102,8 +107,10 @@ public:
                 debug::AssertValidHeuristic(h_cost, "A* RelaxVertex: heuristic value");
             }
 
+            // As in InitializeVertexImpl: the sum is stored as a Transition
+            const Transition f_cost = new_g_cost + h_cost;
             successor_info.SetHCost(h_cost);
-            successor_info.SetFCost(new_g_cost + h_cost);
+            successor_info.SetFCost(f_cost);
             return true;
         }
 

@@ -250,12 +250,12 @@ MUTANTS = [
          new="Transition new_cost = edge_cost; (void)current_g_cost;"),
     dict(id="a1", what="A*: heuristic counted twice in f",
          file="search/astar.hpp",
-         old="successor_info.SetFCost(new_g_cost + h_cost);",
-         new="successor_info.SetFCost(new_g_cost + h_cost + h_cost);"),
+         old="const Transition f_cost = new_g_cost + h_cost;",
+         new="const Transition f_cost = new_g_cost + h_cost + h_cost;"),
     dict(id="a2", what="A*: f ignores g (greedy best-first)",
          file="search/astar.hpp",
-         old="successor_info.SetFCost(new_g_cost + h_cost);",
-         new="successor_info.SetFCost(h_cost);"),
+         old="const Transition f_cost = new_g_cost + h_cost;",
+         new="const Transition f_cost = h_cost;"),
     dict(id="b1", what="BFS: parent overwritten by later discoverers",
          file="search/bfs.hpp", old=BFS_VISIT_OLD, new=BFS_VISIT_NEW),
     dict(id="b2", what="BFS: a vertex taken from the queue is not counted",
@@ -666,6 +666,13 @@ MUTANTS = [
              "      positions_ = other.positions_;\n"
              "      Compare = other.Compare;\n"
              "      RebindPositions();"),
+    dict(id="a9", what="A*: the f cost of a successor is stored with the "
+                       "type of the sum, which is int for a narrower "
+                       "cost type",
+         file="search/astar.hpp",
+         old="            successor_info.SetFCost(f_cost);",
+         new="            successor_info.SetFCost(new_g_cost + h_cost);\n"
+             "            (void)f_cost;"),
     dict(id="k4", what="context: Clear() drops the entries and keeps the "
                        "start, the counter and the attributes of the "
                        "last search",

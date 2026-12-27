@@ -214,6 +214,64 @@ TEST(SearchVariantsTest, IntegerCosts) {
     }
 }
 
+// A cost type narrower than int: the sum of two such costs is an int, which
+// a search must bring back to the cost type before it stores it. Stored as
+// an int, the f cost of A* was kept under another name and every priority
+// read as infinity().
+template <typename Cost>
+void ExpectShortestPathsWithCostType(const char* name) {
+    using GraphType = Graph<VarNode, Cost>;
+    using ContextType = SearchContext<VarNode, Cost, DefaultIndexer<VarNode>>;
+    int index = 0;
+    for (const auto& reference : GeneratedGraphs(8u)) {
+        GraphType graph;
+        for (int i = 0; i < reference.vertex_count; ++i) graph.AddVertex(VarNode{i});
+        for (const auto& arc : reference.arcs) {
+            graph.AddEdge(VarNode{arc.src}, VarNode{arc.dst},
+                          static_cast<Cost>(arc.cost));
+        }
+        EXPECT_EQ(CompareWithReference(reference, [&](int64_t goal) {
+            ContextType context;
+            return IdsOfValues(Dijkstra::Search(&graph, context, kStart, goal));
+        }), "") << "Dijkstra, " << name << ", graph " << index;
+        EXPECT_EQ(CompareWithReference(reference, [&](int64_t goal) {
+            ContextType context;
+            return IdsOfValues(AStar::Search(
+                &graph, context, kStart, goal,
+                [](VarNode, VarNode) { return Cost{0}; }));
+        }), "") << "A*, " << name << ", graph " << index;
+        ++index;
+    }
+}
+
+TEST(SearchVariantsTest, CostTypesNarrowerThanInt) {
+    // A path of the generated graphs costs at most 29 edges of 1000
+    ExpectShortestPathsWithCostType<short>("short");
+    ExpectShortestPathsWithCostType<std::uint16_t>("uint16_t");
+}
+
+// The same for the two one-byte types, on a graph small enough for them:
+// the direct edge costs 10 and the way round costs 2.
+template <typename Cost>
+void ExpectTheCheaperOfTwoRoutes(const char* name) {
+    Graph<VarNode, Cost> graph;
+    graph.AddEdge(VarNode{0}, VarNode{1}, Cost{10});
+    graph.AddEdge(VarNode{0}, VarNode{2}, Cost{1});
+    graph.AddEdge(VarNode{2}, VarNode{1}, Cost{1});
+    SearchContext<VarNode, Cost, DefaultIndexer<VarNode>> context;
+    const auto path = AStar::Search(&graph, context, int64_t{0}, int64_t{1},
+                                    [](VarNode, VarNode) { return Cost{0}; });
+    EXPECT_EQ(IdsOfValues(path), (std::vector<int64_t>{0, 2, 1})) << name;
+    const auto& info = context.GetSearchInfo(1);
+    EXPECT_EQ(info.template GetFCost<Cost>(), Cost{2})
+        << name << ": the f cost is not stored as the cost type";
+}
+
+TEST(SearchVariantsTest, OneByteCostTypes) {
+    ExpectTheCheaperOfTwoRoutes<std::uint8_t>("uint8_t");
+    ExpectTheCheaperOfTwoRoutes<std::int8_t>("int8_t");
+}
+
 // The largest cost a path may have is one below CostTraits<T>::infinity(),
 // which is the value of a vertex no path has reached. A path of exactly
 // that largest cost is found, by an edge sum and by a single edge.
