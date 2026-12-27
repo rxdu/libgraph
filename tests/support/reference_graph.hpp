@@ -186,6 +186,26 @@ inline std::size_t BreadthFirstExpansions(const ReferenceGraph& graph,
     return queue.size();
 }
 
+/// The vertices a breadth-first search from `source` reaches, in the order it
+/// first reaches them. A vertex's arcs are taken in the order `graph.arcs`
+/// lists them.
+inline std::vector<int64_t> BreadthFirstOrder(const ReferenceGraph& graph,
+                                              int64_t source) {
+    std::vector<std::vector<int64_t>> successors(graph.vertex_count);
+    for (const auto& arc : graph.arcs) successors[arc.src].push_back(arc.dst);
+    std::vector<bool> seen(graph.vertex_count, false);
+    std::vector<int64_t> order{source};  // read from `head`, never shrinks
+    seen[source] = true;
+    for (std::size_t head = 0; head < order.size(); ++head) {
+        for (int64_t next : successors[order[head]]) {
+            if (seen[next]) continue;
+            seen[next] = true;
+            order.push_back(next);
+        }
+    }
+    return order;
+}
+
 /// The tree a depth-first search from one vertex leaves behind
 struct DepthFirstTree {
     /// Vertices in the order the search first reached them

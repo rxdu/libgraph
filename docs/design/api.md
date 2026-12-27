@@ -601,11 +601,38 @@ public:
         const Graph<...>* graph,
         VertexIdentifier start,
         VertexIdentifier target);
+
+    // Search that also returns the cost of the path and the expansions
+    template<...>
+    static PathResult<State, Transition> SearchWithResult(
+        const Graph<...>* graph,
+        SearchContext<...>& context,
+        VertexIdentifier start,
+        VertexIdentifier goal);
+
+    // The same, stopped at a number of expansions or a timeout
+    template<...>
+    static PathResult<State, Transition> SearchWithLimits(
+        const Graph<...>* graph,
+        SearchContext<...>& context,
+        VertexIdentifier start,
+        VertexIdentifier goal,
+        const SearchLimits& limits);
+
+    // Search to the first of several goals the search reaches
+    template<...>
+    static MultiGoalResult<State, Transition> SearchMultiGoal(
+        const Graph<...>* graph,
+        SearchContext<...>& context,
+        VertexIdentifier start,
+        const std::vector<VertexIdentifier>& goals);
 };
 
 // Alias
 using BreadthFirstSearch = BFS;
 ```
+
+[Results, Limits and Several Goals with BFS and DFS](search_algorithms.md#results-limits-and-several-goals-with-bfs-and-dfs) gives the rules of `SearchWithResult`, `SearchWithLimits` and `SearchMultiGoal`.
 
 ### DFS (Depth-First Search)
 
@@ -642,11 +669,38 @@ public:
         const Graph<...>* graph,
         VertexIdentifier start,
         VertexIdentifier goal);
+
+    // Search that also returns the cost of the path and the expansions
+    template<...>
+    static PathResult<State, Transition> SearchWithResult(
+        const Graph<...>* graph,
+        SearchContext<...>& context,
+        VertexIdentifier start,
+        VertexIdentifier goal);
+
+    // The same, stopped at a number of expansions or a timeout
+    template<...>
+    static PathResult<State, Transition> SearchWithLimits(
+        const Graph<...>* graph,
+        SearchContext<...>& context,
+        VertexIdentifier start,
+        VertexIdentifier goal,
+        const SearchLimits& limits);
+
+    // Search to the first of several goals the search reaches
+    template<...>
+    static MultiGoalResult<State, Transition> SearchMultiGoal(
+        const Graph<...>* graph,
+        SearchContext<...>& context,
+        VertexIdentifier start,
+        const std::vector<VertexIdentifier>& goals);
 };
 
 // Alias
 using DepthFirstSearch = DFS;
 ```
+
+[Results, Limits and Several Goals with BFS and DFS](search_algorithms.md#results-limits-and-several-goals-with-bfs-and-dfs) gives the rules of `SearchWithResult`, `SearchWithLimits` and `SearchMultiGoal`.
 
 ### SearchAlgorithm (Base Template)
 
