@@ -1,6 +1,6 @@
 # ADR 0004: DFS runs on its own stack
 
-- **Status:** Accepted
+- **Status:** Accepted. [ADR 0016](0016-release-4-removes-the-deprecated-and-legacy-interfaces.md) supersedes what this record says of `DfsStrategy`, which 4.0.0 removed with the planted bugs `f3` and `f4`. `QueueBasedSearch` went with the change of [ADR 0013](0013-bfs-and-dfs-offer-the-result-limit-and-multi-goal-searches.md).
 - **Decided:** 2026-12-25, by the project owner, except where a section names the agent
 
 ## Decision

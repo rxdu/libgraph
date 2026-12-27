@@ -1,6 +1,6 @@
 # ADR 0001: The search open list is a DynamicPriorityQueue
 
-- **Status:** Accepted
+- **Status:** Accepted. [ADR 0004](0004-dfs-runs-on-its-own-stack.md) supersedes the part about DFS, and [ADR 0012](0012-the-open-list-keeps-a-vertex-s-slot-number-in-its-search-info.md) the way the open list finds an entry.
 - **Decided:** 2026-12-24, by the project owner
 
 ## Decision

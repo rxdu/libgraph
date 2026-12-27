@@ -1,6 +1,6 @@
 # ADR 0008: A vertex's search fields are stored in place
 
-- **Status:** Accepted
+- **Status:** Accepted. [ADR 0016](0016-release-4-removes-the-deprecated-and-legacy-interfaces.md) supersedes the sentence that the field-like members still work.
 - **Decided:** 2026-12-25. The project owner approved plain members for the search fields, with the attribute map kept for a caller's own data, after seeing that reading a field by its name would otherwise break. The agent decided the rule for names under "Decision" and the alternatives below.
 
 ## Decision
