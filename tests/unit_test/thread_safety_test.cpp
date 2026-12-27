@@ -19,6 +19,8 @@
 #include "graph/graph.hpp"
 #include "graph/tree.hpp"
 #include "graph/search/astar.hpp"
+#include "graph/search/bfs.hpp"
+#include "graph/search/dfs.hpp"
 #include "graph/search/dijkstra.hpp"
 #include "graph/search/search_context.hpp"
 
@@ -239,6 +241,38 @@ TEST_F(ThreadSafetyTest, ConcurrentDijkstraSearches) {
   
   EXPECT_FALSE(error_occurred) << "Exception during concurrent Dijkstra searches";
   EXPECT_EQ(successful_searches, 40) << "Not all searches found a path";
+}
+
+// An overload without a SearchContext makes one for the call, so several
+// threads may call it on one graph that none of them changes.
+TEST_F(ThreadSafetyTest, ConcurrentBfsAndDfsSearchesWithoutAContext) {
+  Graph<ThreadSafeState> graph;
+  const int PATH_LENGTH = 20;
+  for (int i = 0; i < PATH_LENGTH - 1; ++i) {
+    graph.AddEdge(ThreadSafeState(i), ThreadSafeState(i + 1), 1.0);
+  }
+  const Graph<ThreadSafeState>& shared = graph;
+
+  std::atomic<int> successful_searches(0);
+
+  auto search_operation = [&]() {
+    for (int i = 0; i < 10; ++i) {
+      const auto breadth = BFS::Search(shared, ThreadSafeState(0),
+                                       ThreadSafeState(PATH_LENGTH - 1));
+      const auto depth = DFS::Search(shared, ThreadSafeState(0),
+                                     ThreadSafeState(PATH_LENGTH - 1));
+      if (breadth.size() == static_cast<size_t>(PATH_LENGTH) &&
+          depth.size() == static_cast<size_t>(PATH_LENGTH) &&
+          BFS::IsReachable(shared, ThreadSafeState(0), ThreadSafeState(5)) &&
+          DFS::IsReachable(shared, ThreadSafeState(0), ThreadSafeState(5))) {
+        successful_searches++;
+      }
+    }
+  };
+
+  DetectDataRace(search_operation, 4);
+
+  EXPECT_EQ(successful_searches, 40);
 }
 
 TEST_F(ThreadSafetyTest, ConcurrentAStarSearches) {

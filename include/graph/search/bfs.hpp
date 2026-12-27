@@ -10,8 +10,9 @@
  * - BFS keeps all search state in the SearchContext
  * - For concurrent searches, each thread must use its own SearchContext
  * - Graph must be read-only during all concurrent searches
- * - Use the overloads that accept SearchContext& for thread-safe operation
- * - Legacy overloads without SearchContext are NOT thread-safe
+ * - An overload without a SearchContext makes one for the call, so it may
+ *   run concurrently too. A caller that searches repeatedly passes its own
+ *   context, which keeps its memory between searches
  */
 
 #ifndef BFS_HPP
@@ -19,7 +20,6 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <memory>
 #include <queue>
 #include <unordered_set>
 #include <vector>
@@ -174,21 +174,7 @@ public:
     }
     
     /**
-     * @brief Convenience overload with shared_ptr graph
-     */
-    template<typename State, typename Transition, typename StateIndexer,
-             typename VertexIdentifier>
-    static Path<State> Search(
-        std::shared_ptr<Graph<State, Transition, StateIndexer>> graph,
-        SearchContext<State, Transition, StateIndexer>& context,
-        VertexIdentifier start,
-        VertexIdentifier goal) {
-        
-        return Search(graph.get(), context, start, goal);
-    }
-    
-    /**
-     * @brief Legacy-compatible search that manages its own context (non-thread-safe)
+     * @brief Search with a SearchContext made for this call
      */
     template<typename State, typename Transition, typename StateIndexer,
              typename VertexIdentifier>
@@ -199,20 +185,6 @@ public:
         
         SearchContext<State, Transition, StateIndexer> context;
         return Search(graph, context, start, goal);
-    }
-    
-    /**
-     * @brief Legacy-compatible search with shared_ptr (non-thread-safe)
-     */
-    template<typename State, typename Transition, typename StateIndexer,
-             typename VertexIdentifier>
-    static Path<State> Search(
-        std::shared_ptr<Graph<State, Transition, StateIndexer>> graph,
-        VertexIdentifier start,
-        VertexIdentifier goal) {
-        
-        SearchContext<State, Transition, StateIndexer> context;
-        return Search(graph.get(), context, start, goal);
     }
     
     /**
@@ -244,19 +216,6 @@ public:
             traversal::NoBudget(), limit_reached);
 
         return true;
-    }
-    
-    /**
-     * @brief Convenience overload for TraverseAll with shared_ptr
-     */
-    template<typename State, typename Transition, typename StateIndexer,
-             typename VertexIdentifier>
-    static bool TraverseAll(
-        std::shared_ptr<Graph<State, Transition, StateIndexer>> graph,
-        SearchContext<State, Transition, StateIndexer>& context,
-        VertexIdentifier start) {
-        
-        return TraverseAll(graph.get(), context, start);
     }
     
     /**
@@ -293,19 +252,6 @@ public:
         return !path.empty();
     }
     
-    /**
-     * @brief Convenience overload for IsReachable with shared_ptr
-     */
-    template<typename State, typename Transition, typename StateIndexer,
-             typename VertexIdentifier>
-    static bool IsReachable(
-        std::shared_ptr<Graph<State, Transition, StateIndexer>> graph,
-        VertexIdentifier start,
-        VertexIdentifier target) {
-        
-        return IsReachable(graph.get(), start, target);
-    }
-
     /**
      * @brief Search that also returns the cost of the path and the number
      *        of vertices expanded

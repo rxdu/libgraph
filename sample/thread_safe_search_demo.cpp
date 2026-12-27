@@ -7,7 +7,7 @@
  * This example shows how to:
  * 1. Use SearchContext for thread-safe searches
  * 2. Run concurrent searches on the same graph
- * 3. Compare modern vs legacy search APIs
+ * 3. Search with and without a SearchContext of your own
  * 4. Work with custom attributes in search context
  */
 
@@ -184,8 +184,8 @@ void DemoThreadSafeSearch() {
     std::cout << "\nAll concurrent searches completed successfully!\n";
 }
 
-void DemoLegacyVsModernAPI() {
-    std::cout << "\n=== Legacy vs Modern API Demo ===\n";
+void DemoSearchWithAndWithoutAContext() {
+    std::cout << "\n=== Search With and Without a Context Demo ===\n";
     
     auto graph = CreateGridGraph();
     GridNode start(0, 0);
@@ -193,16 +193,17 @@ void DemoLegacyVsModernAPI() {
     
     std::cout << "Comparing search from " << start << " to " << goal << ":\n\n";
     
-    // Legacy API (non-thread-safe but simpler)
-    std::cout << "1. Legacy API (simple but non-thread-safe):\n";
-    auto legacy_path = Dijkstra::Search(&graph, start, goal);
-    std::cout << "   Path length: " << legacy_path.size() << " nodes\n";
+    // Without a context: the search makes one for the call
+    std::cout << "1. Without a context (the search makes one for the call):\n";
+    auto simple_path = Dijkstra::Search(&graph, start, goal);
+    std::cout << "   Path length: " << simple_path.size() << " nodes\n";
     
-    // Modern API (thread-safe with context)
-    std::cout << "\n2. Modern API (thread-safe with SearchContext):\n";
+    // With a context of the caller's: it can be read after the search and
+    // reused for the next one
+    std::cout << "\n2. With a SearchContext of your own:\n";
     SearchContext<GridNode, double, DefaultIndexer<GridNode>> context;
-    auto modern_path = Dijkstra::Search(&graph, context, start, goal);
-    std::cout << "   Path length: " << modern_path.size() << " nodes\n";
+    auto context_path = Dijkstra::Search(&graph, context, start, goal);
+    std::cout << "   Path length: " << context_path.size() << " nodes\n";
     std::cout << "   Nodes explored: " << context.Size() << "\n";
     
     // Show context capabilities
@@ -287,7 +288,7 @@ int main() {
     std::cout << "==================================\n";
     
     DemoThreadSafeSearch();
-    DemoLegacyVsModernAPI();
+    DemoSearchWithAndWithoutAContext();
     // DemoAdvancedSearchContext();  // Disabled due to attribute access issues
     
     std::cout << "\n=== Key Takeaways ===\n";
@@ -295,7 +296,7 @@ int main() {
     std::cout << "2. Each thread should have its own SearchContext instance\n";
     std::cout << "3. SearchContext enables custom attributes and persistent data\n";
     std::cout << "4. Reset() vs Clear(): Reset preserves custom attributes\n";
-    std::cout << "5. Modern API provides same results as legacy API with added safety\n";
+    std::cout << "5. A search gives the same path with or without a context of your own\n";
     std::cout << "6. Context reuse is more efficient than creating new contexts\n";
     
     return 0;

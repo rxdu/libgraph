@@ -42,3 +42,18 @@ The two aliases are removed. Write `BFS` and `DFS`.
 | `context.GetParent(id, false)` | `context.GetVertexAttributeOr<int64_t>(id, "parent", -1)` |
 
 With `false` the two functions kept the parent in a vertex attribute named `"parent"`. No search reads that attribute: a path is rebuilt from the parent that `SetParent(id, parent)` writes.
+
+### The `std::shared_ptr<Graph>` overloads of `Dijkstra`, `AStar`, `BFS` and `DFS`
+
+`Search` of the four classes, and `TraverseAll` and `IsReachable` of `BFS`, took the graph as a `std::shared_ptr`. Pass the graph by reference or by pointer.
+
+| 3.x, with `graph` a `std::shared_ptr<Graph<...>>` | 4.0 |
+|---|---|
+| `Dijkstra::Search(graph, context, start, goal)` | `Dijkstra::Search(*graph, context, start, goal)` |
+| `BFS::IsReachable(graph, start, goal)` | `BFS::IsReachable(*graph, start, goal)` |
+
+With `graph.get()` in place of `*graph`, a null pointer gives an empty path or `false`, as the removed overloads did.
+
+## Kept and Relabelled
+
+The overloads that take no `SearchContext` stay. 3.x called them "legacy" and "not thread-safe". Each makes a context for the call, so several threads may call them on a graph that no thread changes. A caller that searches repeatedly passes a context of its own, which keeps its memory between searches.

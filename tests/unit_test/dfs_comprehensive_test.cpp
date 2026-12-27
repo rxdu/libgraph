@@ -183,24 +183,6 @@ TEST_F(DFSComprehensiveTest, IsReachableMethod) {
   EXPECT_TRUE(DFS::IsReachable(graph_.get(), DFSTestState(1), DFSTestState(1)));
 }
 
-// Test DFS with shared_ptr graph overloads
-TEST_F(DFSComprehensiveTest, SharedPtrGraphOverloads) {
-  auto shared_graph = std::make_shared<Graph<DFSTestState, double>>();
-  SearchContext<DFSTestState, double, DefaultIndexer<DFSTestState>> context;
-  
-  shared_graph->AddVertex(DFSTestState(1));
-  shared_graph->AddVertex(DFSTestState(2));
-  shared_graph->AddEdge(DFSTestState(1), DFSTestState(2), 1.0);
-  
-  // Test shared_ptr overload with context
-  auto path1 = DFS::Search(shared_graph, context, DFSTestState(1), DFSTestState(2));
-  EXPECT_EQ(path1.size(), 2);
-  
-  // Test shared_ptr overload without context (legacy)
-  auto path2 = DFS::Search(shared_graph, DFSTestState(1), DFSTestState(2));
-  EXPECT_EQ(path2.size(), 2);
-}
-
 // Test DFS with complex branching structure
 TEST_F(DFSComprehensiveTest, ComplexBranchingStructure) {
   SearchContext<DFSTestState, double, DefaultIndexer<DFSTestState>> context;

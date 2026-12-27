@@ -457,7 +457,6 @@ Every entry point of `Dijkstra`, `AStar`, `BFS` and `DFS` takes the graph in one
 |---|---|---|
 | `const Graph<...>&` | all | cannot occur |
 | `const Graph<...>*` | all | an empty path, `false`, or a result with `found == false` |
-| `std::shared_ptr<Graph<...>>` | `Search` of all four, and `TraverseAll` and `IsReachable` of `BFS` | as the pointer form |
 
 The reference form forwards to the pointer form. A `Tree` is passed the same way. [ADR 0006](../adr/0006-search-entry-points-take-the-graph-by-reference.md) records why the reference form exists.
 
@@ -476,7 +475,7 @@ public:
         VertexIdentifier start,
         VertexIdentifier goal);
 
-    // Legacy search (non-thread-safe, creates internal context)
+    // With a SearchContext made for the call
     template<...>
     static Path<State> Search(
         const Graph<...>* graph,
@@ -533,7 +532,7 @@ public:
         VertexIdentifier goal,
         HeuristicFunc heuristic);
 
-    // Legacy search (non-thread-safe)
+    // With a SearchContext made for the call
     template<..., typename HeuristicFunc>
     static Path<State> Search(
         const Graph<...>* graph,
@@ -579,7 +578,7 @@ public:
         VertexIdentifier start,
         VertexIdentifier goal);
 
-    // Legacy search (non-thread-safe)
+    // With a SearchContext made for the call
     template<...>
     static Path<State> Search(
         const Graph<...>* graph,
@@ -644,7 +643,7 @@ public:
         VertexIdentifier start,
         VertexIdentifier goal);
 
-    // Legacy search (non-thread-safe)
+    // With a SearchContext made for the call
     template<...>
     static Path<State> Search(
         const Graph<...>* graph,
@@ -871,13 +870,13 @@ try {
 ### Safe Operations (No Synchronization Required)
 
 - Multiple concurrent searches using separate `SearchContext` instances
+- Concurrent searches through the overloads without a `SearchContext`, each of which makes one for the call
 - Read-only graph queries (vertex/edge lookup, statistics)
 - Graph structure validation
 
 ### Unsafe Operations (Require External Synchronization)
 
 - Graph modifications (adding/removing vertices or edges)
-- Legacy search methods without `SearchContext` parameter
 - Sharing a `SearchContext` between threads
 
 ### Recommended Pattern

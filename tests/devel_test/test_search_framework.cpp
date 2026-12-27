@@ -85,7 +85,7 @@ int main() {
     std::cout << "1. Testing Dijkstra...\n";
     {
         SearchContext context;
-        auto path = xmotion::Dijkstra::Search(graph, context, 
+        auto path = xmotion::Dijkstra::Search(*graph, context, 
                                                 Point2D(0.0, 0.0, 0), 
                                                 Point2D(2.0, 0.0, 2));
         
@@ -106,7 +106,7 @@ int main() {
         SearchContext context;
         EuclideanHeuristic heuristic;
         
-        auto path = xmotion::AStar::Search(graph, context,
+        auto path = xmotion::AStar::Search(*graph, context,
                                             Point2D(0.0, 0.0, 0),
                                             Point2D(1.0, 1.0, 4),
                                             heuristic);
@@ -128,12 +128,12 @@ int main() {
         SearchContext context1, context2;
         
         // Simulate concurrent searches
-        auto path1 = xmotion::Dijkstra::Search(graph, context1,
+        auto path1 = xmotion::Dijkstra::Search(*graph, context1,
                                                 Point2D(0.0, 0.0, 0),
                                                 Point2D(2.0, 0.0, 2));
         
         EuclideanHeuristic heuristic;
-        auto path2 = xmotion::AStar::Search(graph, context2,
+        auto path2 = xmotion::AStar::Search(*graph, context2,
                                              Point2D(0.0, 0.0, 0),
                                              Point2D(1.0, 1.0, 4),
                                              heuristic);
@@ -165,7 +165,7 @@ int main() {
     std::cout << "\n5. Testing BFS...\n";
     {
         SearchContext context;
-        auto path = xmotion::BFS::Search(graph, context,
+        auto path = xmotion::BFS::Search(*graph, context,
                                          Point2D(0.0, 0.0, 0),
                                          Point2D(1.0, 1.0, 4));
         
@@ -188,7 +188,7 @@ int main() {
         // Add isolated vertex
         graph->AddVertex(Point2D(10.0, 10.0, 5));
         
-        auto path = xmotion::Dijkstra::Search(graph, context,
+        auto path = xmotion::Dijkstra::Search(*graph, context,
                                                Point2D(0.0, 0.0, 0),
                                                Point2D(10.0, 10.0, 5));
         

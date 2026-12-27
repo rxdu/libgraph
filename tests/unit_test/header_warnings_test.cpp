@@ -164,22 +164,6 @@ TEST(HeaderWarningsTest, SearchEntryPoints) {
   EXPECT_TRUE(DFS::IsReachable(&graph, Node{0}, Node{3}));
 }
 
-TEST(HeaderWarningsTest, SharedPointerEntryPoints) {
-  auto graph = std::make_shared<GraphType>(MakeGraph());
-  ContextType context;
-
-  EXPECT_EQ(Dijkstra::Search(graph, context, Node{0}, Node{3}).size(), 4u);
-  EXPECT_EQ(Dijkstra::Search(graph, Node{0}, Node{3}).size(), 4u);
-  EXPECT_EQ(AStar::Search(graph, context, Node{0}, Node{3}, ZeroHeuristic)
-                .size(),
-            4u);
-  EXPECT_EQ(AStar::Search(graph, Node{0}, Node{3}, ZeroHeuristic).size(), 4u);
-  EXPECT_EQ(BFS::Search(graph, context, Node{0}, Node{3}).size(), 2u);
-  EXPECT_EQ(BFS::Search(graph, Node{0}, Node{3}).size(), 2u);
-  EXPECT_EQ(DFS::Search(graph, context, Node{0}, Node{3}).size(), 4u);
-  EXPECT_EQ(DFS::Search(graph, Node{0}, Node{3}).size(), 4u);
-}
-
 TEST(HeaderWarningsTest, StrategyEntryPoints) {
   const GraphType graph = MakeGraph();
   const auto start = graph.FindVertex(Node{0});

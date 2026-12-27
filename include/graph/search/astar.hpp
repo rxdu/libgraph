@@ -11,8 +11,9 @@
  * - AStarStrategy is stateless (heuristic function is const) and can be shared
  * - For concurrent searches, each thread must use its own SearchContext
  * - Graph must be read-only during all concurrent searches
- * - Use the overloads that accept SearchContext& for thread-safe operation
- * - Legacy overloads without SearchContext are NOT thread-safe
+ * - An overload without a SearchContext makes one for the call, so it may
+ *   run concurrently too. A caller that searches repeatedly passes its own
+ *   context, which keeps its memory between searches
  */
 
 #ifndef ASTAR_HPP
@@ -170,24 +171,7 @@ public:
     }
     
     /**
-     * @brief Convenience overload with shared_ptr graph
-     */
-    template<typename State, typename Transition, typename StateIndexer,
-             typename VertexIdentifier, typename HeuristicFunc, 
-             typename TransitionComparator = std::less<Transition>>
-    static Path<State> Search(
-        std::shared_ptr<Graph<State, Transition, StateIndexer>> graph,
-        SearchContext<State, Transition, StateIndexer>& context,
-        VertexIdentifier start,
-        VertexIdentifier goal,
-        HeuristicFunc heuristic,
-        const TransitionComparator& comp = TransitionComparator{}) {
-        
-        return Search(graph.get(), context, start, goal, std::move(heuristic), comp);
-    }
-    
-    /**
-     * @brief Legacy-compatible search that manages its own context (non-thread-safe)
+     * @brief Search with a SearchContext made for this call
      */
     template<typename State, typename Transition, typename StateIndexer,
              typename VertexIdentifier, typename HeuristicFunc, 
@@ -203,23 +187,6 @@ public:
         return Search(graph, context, start, goal, std::move(heuristic), comp);
     }
     
-    /**
-     * @brief Legacy-compatible search with shared_ptr (non-thread-safe)
-     */
-    template<typename State, typename Transition, typename StateIndexer,
-             typename VertexIdentifier, typename HeuristicFunc, 
-             typename TransitionComparator = std::less<Transition>>
-    static Path<State> Search(
-        std::shared_ptr<Graph<State, Transition, StateIndexer>> graph,
-        VertexIdentifier start,
-        VertexIdentifier goal,
-        HeuristicFunc heuristic,
-        const TransitionComparator& comp = TransitionComparator{}) {
-        
-        SearchContext<State, Transition, StateIndexer> context;
-        return Search(graph.get(), context, start, goal, std::move(heuristic), comp);
-    }
-
     /**
      * @brief Search to the nearest of multiple goals using A* with min-heuristic
      *

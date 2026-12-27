@@ -294,7 +294,7 @@ void TestDFSSharedPtr() {
     graph->AddEdge(s0, s1, 1.0);
     
     SearchContext<SimpleState, double, SimpleStateIndexer> context;
-    auto path = DFS::Search(graph, context, s0.GetId(), s1.GetId());
+    auto path = DFS::Search(*graph, context, s0.GetId(), s1.GetId());
     
     if (!path.empty() && path.size() == 2) {
         std::cout << "✓ DFS shared_ptr test PASSED" << std::endl;

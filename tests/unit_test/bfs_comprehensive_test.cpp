@@ -208,24 +208,6 @@ TEST_F(BFSComprehensiveTest, IsReachableMethod) {
   EXPECT_TRUE(BFS::IsReachable(graph_.get(), BFSTestState(1), BFSTestState(1)));
 }
 
-// Test BFS with shared_ptr graph overloads
-TEST_F(BFSComprehensiveTest, SharedPtrGraphOverloads) {
-  auto shared_graph = std::make_shared<Graph<BFSTestState, double>>();
-  SearchContext<BFSTestState, double, DefaultIndexer<BFSTestState>> context;
-  
-  shared_graph->AddVertex(BFSTestState(1));
-  shared_graph->AddVertex(BFSTestState(2));
-  shared_graph->AddEdge(BFSTestState(1), BFSTestState(2), 1.0);
-  
-  // Test shared_ptr overload with context
-  auto path1 = BFS::Search(shared_graph, context, BFSTestState(1), BFSTestState(2));
-  EXPECT_EQ(path1.size(), 2);
-  
-  // Test shared_ptr overload without context (legacy)
-  auto path2 = BFS::Search(shared_graph, BFSTestState(1), BFSTestState(2));
-  EXPECT_EQ(path2.size(), 2);
-}
-
 // Test BFS with disconnected components
 TEST_F(BFSComprehensiveTest, DisconnectedComponents) {
   SearchContext<BFSTestState, double, DefaultIndexer<BFSTestState>> context;
