@@ -1,8 +1,20 @@
 cmake_minimum_required(VERSION 3.10.2)
 project(graph VERSION 3.6.0)
 
+## True when this is the project being built, false when another project
+## adds it with add_subdirectory. Settings that reach beyond the library are
+## made only in the first case: the build type, BUILD_TESTING and packaging
+## belong to the project that is being built.
+if (CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
+  set(GRAPH_IS_TOP_LEVEL ON)
+else ()
+  set(GRAPH_IS_TOP_LEVEL OFF)
+endif ()
+
 ## Project Options
-option(BUILD_TESTING "Build tests" OFF)
+if (GRAPH_IS_TOP_LEVEL)
+  option(BUILD_TESTING "Build tests" OFF)
+endif ()
 option(BUILD_SAMPLES "Build samples" ON)
 option(STATIC_CHECK "Perform static check" OFF)
 option(COVERAGE_CHECK "Perform coverage check" OFF)
@@ -71,7 +83,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 ## Choose build type
 set(default_build_type "Release")
-if (NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+if (GRAPH_IS_TOP_LEVEL AND NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
   message(STATUS "Setting build type to '${default_build_type}' as none was specified.")
   set(CMAKE_BUILD_TYPE "${default_build_type}" CACHE
       STRING "Choose the type of build." FORCE)
@@ -95,10 +107,9 @@ add_library(graph INTERFACE)
 # The name an installed package gives the target, so that a project links the
 # same name whether it adds this directory or finds the package
 add_library(xmotion::graph ALIAS graph)
-target_compile_definitions(graph INTERFACE -DMINIMAL_PRINTOUT)
 target_include_directories(graph INTERFACE
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-    $<INSTALL_INTERFACE:include>)
+    $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
 
 if (BUILD_SAMPLES)
   add_subdirectory(sample)
@@ -107,7 +118,7 @@ endif ()
 # Shared_ptr support validation completed - tests integrated into main test suite
 
 # Build tests
-if (CMAKE_PROJECT_NAME STREQUAL PROJECT_NAME AND BUILD_TESTING)
+if (GRAPH_IS_TOP_LEVEL AND BUILD_TESTING)
   message(STATUS "Tests will be built")
   enable_testing()
   include(GoogleTest)
@@ -120,31 +131,13 @@ endif ()
 # Show installation path
 message(STATUS "Project will be installed to ${CMAKE_INSTALL_PREFIX} with 'make install'")
 
-# Offer the user the choice of overriding the installation directories
-set(INSTALL_LIBDIR ${CMAKE_INSTALL_LIBDIR} CACHE PATH "Installation directory for libraries")
-set(INSTALL_BINDIR ${CMAKE_INSTALL_BINDIR} CACHE PATH "Installation directory for executables")
-set(INSTALL_INCLUDEDIR ${CMAKE_INSTALL_INCLUDEDIR} CACHE PATH "Installation directory for header files")
-if (WIN32 AND NOT CYGWIN)
-  set(DEF_INSTALL_CMAKEDIR CMake)
-else ()
-  set(DEF_INSTALL_CMAKEDIR share/cmake/${PROJECT_NAME})
-endif ()
-set(INSTALL_CMAKEDIR ${DEF_INSTALL_CMAKEDIR} CACHE PATH "Installation directory for CMake files")
-
-# Report to user
-foreach (p LIB BIN INCLUDE CMAKE)
-  file(TO_NATIVE_PATH ${CMAKE_INSTALL_PREFIX}/${INSTALL_${p}DIR} _path)
-  message(STATUS " - To install ${p} components to ${_path}")
-  unset(_path)
-endforeach ()
-
 # targets to install
 install(TARGETS graph
     EXPORT graphTargets
     LIBRARY DESTINATION lib
     ARCHIVE DESTINATION lib
     RUNTIME DESTINATION bin
-    INCLUDES DESTINATION include)
+    INCLUDES DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
 
 install(DIRECTORY include/graph
     DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
@@ -166,19 +159,21 @@ install(FILES "${CMAKE_CURRENT_BINARY_DIR}/graphConfig.cmake"
     "${CMAKE_CURRENT_BINARY_DIR}/graphConfigVersion.cmake"
     DESTINATION lib/cmake/graph)
 
-# Packaging support
-set(CPACK_PACKAGE_VENDOR "Ruixiang Du")
-set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "C++ class templates for graph construction and search.")
-set(CPACK_PACKAGE_VERSION_MAJOR ${PROJECT_VERSION_MAJOR})
-set(CPACK_PACKAGE_VERSION_MINOR ${PROJECT_VERSION_MINOR})
-set(CPACK_PACKAGE_VERSION_PATCH ${PROJECT_VERSION_PATCH})
-set(CPACK_PACKAGING_INSTALL_PREFIX "/usr/local")
-set(CPACK_RESOURCE_FILE_LICENSE "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE")
-set(CPACK_RESOURCE_FILE_README "${CMAKE_CURRENT_SOURCE_DIR}/README.md")
+# Packaging support, for the library built by itself
+if (GRAPH_IS_TOP_LEVEL)
+  set(CPACK_PACKAGE_VENDOR "Ruixiang Du")
+  set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "C++ class templates for graph construction and search.")
+  set(CPACK_PACKAGE_VERSION_MAJOR ${PROJECT_VERSION_MAJOR})
+  set(CPACK_PACKAGE_VERSION_MINOR ${PROJECT_VERSION_MINOR})
+  set(CPACK_PACKAGE_VERSION_PATCH ${PROJECT_VERSION_PATCH})
+  set(CPACK_PACKAGING_INSTALL_PREFIX "/usr/local")
+  set(CPACK_RESOURCE_FILE_LICENSE "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE")
+  set(CPACK_RESOURCE_FILE_README "${CMAKE_CURRENT_SOURCE_DIR}/README.md")
 
-set(CPACK_GENERATOR "DEB")
-set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
-set(CPACK_DEBIAN_PACKAGE_MAINTAINER "Ruixiang Du (ruixiang.du@gmail.com)")
-# set(CPACK_DEBIAN_PACKAGE_DEPENDS "libasio-dev")
-set(CPACK_SOURCE_IGNORE_FILES /.git /dist /.*build.* /\\\\.DS_Store)
-include(CPack)
+  set(CPACK_GENERATOR "DEB")
+  set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
+  set(CPACK_DEBIAN_PACKAGE_MAINTAINER "Ruixiang Du (ruixiang.du@gmail.com)")
+  # set(CPACK_DEBIAN_PACKAGE_DEPENDS "libasio-dev")
+  set(CPACK_SOURCE_IGNORE_FILES /.git /dist /.*build.* /\\\\.DS_Store)
+  include(CPack)
+endif ()

@@ -1,5 +1,8 @@
 # Google tests
 message(STATUS "Build unit tests with Google Test.")
+# GoogleTest is for the tests of this build. It is not installed or packaged
+# with the library.
+set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
 add_subdirectory(googletest)
 
 # reference: https://cliutils.gitlab.io/modern-cmake/chapters/testing/googletest.html
