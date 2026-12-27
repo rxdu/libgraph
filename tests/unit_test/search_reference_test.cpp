@@ -10,6 +10,10 @@
  *   each vertex on it equals the reference shortest distance
  * - A* under three heuristics: zero, half the remaining distance, and the
  *   exact remaining distance (the largest admissible heuristic)
+ * - Dijkstra::SearchMultiGoal and AStar::SearchMultiGoal: the path costs what
+ *   the nearest goal costs in the reference, and goal_index is the position
+ *   of the goal reached in the list the caller gave, with and without an id
+ *   in that list that names no vertex
  * - BFS: the path has the reference hop count, and the search expands the
  *   reference number of vertices
  * - DFS: the path is the one a recursive depth-first search returns when it
@@ -280,26 +284,12 @@ public:
         }
 
         // Multi-goal: the nearest of three goals, none of them the start
+        ExpectNearestGoalReached(ThreeGoals());
+        // An id outside the graph first, then one goal named twice
         {
             const std::vector<int64_t> goals = ThreeGoals();
-            double nearest = test_support::Unreachable();
-            for (int64_t candidate : goals) {
-                if (shortest_[candidate] < nearest) nearest = shortest_[candidate];
-            }
-            ContextType context;
-            auto result =
-                Dijkstra::SearchMultiGoal(&case_.graph, context, kStart, goals);
-            ++searches_;
-            const bool expect_found = nearest != test_support::Unreachable();
-            if (result.found != expect_found) {
-                Add("SearchMultiGoal found flag", result.found, expect_found);
-            } else if (result.found) {
-                const double cost = test_support::WalkedCost(
-                    Ids(result.path), case_.costs, kStart, result.goal_vertex_id);
-                if (cost != nearest || result.total_cost != nearest) {
-                    Add("SearchMultiGoal path cost", result.total_cost, nearest);
-                }
-            }
+            ExpectNearestGoalReached({case_.reference.vertex_count + 5, goals[0],
+                                      goals[1], goals[1], goals[2]});
         }
 
         // BFS and DFS
@@ -541,6 +531,56 @@ private:
             ExpectCostOfPath(name + ", SearchMultiGoal", result, context,
                              any_reachable, result.goal_vertex_id,
                              g_cost_is_path_cost);
+        }
+    }
+
+    // SearchMultiGoal of Dijkstra and of A*: the path costs what the nearest
+    // of `goals` costs in the reference, and goal_index is the first place
+    // in `goals` that names the goal reached. Ids outside the graph name no
+    // vertex and keep their place in the list.
+    void ExpectNearestGoalReached(const std::vector<int64_t>& goals) {
+        double nearest = test_support::Unreachable();
+        for (int64_t candidate : goals) {
+            if (candidate >= case_.reference.vertex_count) continue;
+            if (shortest_[candidate] < nearest) nearest = shortest_[candidate];
+        }
+        {
+            ContextType context;
+            ExpectNearestGoal(
+                "Dijkstra::SearchMultiGoal", goals, nearest,
+                Dijkstra::SearchMultiGoal(&case_.graph, context, kStart, goals));
+        }
+        {
+            ContextType context;
+            ExpectNearestGoal("AStar::SearchMultiGoal", goals, nearest,
+                              AStar::SearchMultiGoal(&case_.graph, context,
+                                                     kStart, goals,
+                                                     ZeroHeuristic));
+        }
+    }
+
+    void ExpectNearestGoal(const std::string& entry,
+                           const std::vector<int64_t>& goals, double nearest,
+                           const MultiGoalResult<RefNode, double>& result) {
+        ++searches_;
+        const bool expect_found = nearest != test_support::Unreachable();
+        if (result.found != expect_found) {
+            Add(entry + ": found flag", result.found, expect_found);
+            return;
+        }
+        if (!result.found) return;
+        const double cost = test_support::WalkedCost(
+            Ids(result.path), case_.costs, kStart, result.goal_vertex_id);
+        if (cost != nearest || result.total_cost != nearest) {
+            Add(entry + ": path cost", result.total_cost, nearest);
+        }
+        std::size_t index = 0;
+        while (index < goals.size() && goals[index] != result.goal_vertex_id) {
+            ++index;
+        }
+        if (result.goal_index != index) {
+            Add(entry + ": goal_index", static_cast<double>(result.goal_index),
+                static_cast<double>(index));
         }
     }
 

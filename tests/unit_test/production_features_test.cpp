@@ -295,6 +295,63 @@ TEST_F(ProductionFeaturesTest, MultiGoalWithAStarHeuristic) {
     EXPECT_EQ(result.goal_index, 1u);
 }
 
+// goal_index is a place in the list the caller passed. A goal that is not in
+// the graph keeps its place in that list, so the goals after it keep theirs.
+TEST_F(ProductionFeaturesTest, MultiGoalIndexCountsTheGoalsThatAreNotInTheGraph) {
+    const Point start{0, 0};
+    const Point nearest{2, 0};
+    const std::vector<Point> goals = {
+        {10, 10},  // not in the graph
+        {4, 4},
+        {20, 20},  // not in the graph
+        nearest,
+        nearest,   // named twice: the first place is reported
+    };
+    const auto zero = [](const Point&, const Point&) { return 0.0; };
+
+    {
+        ContextType context;
+        const auto result =
+            Dijkstra::SearchMultiGoal(graph.get(), context, start, goals);
+        ASSERT_TRUE(result.found);
+        EXPECT_EQ(result.goal_vertex_id, nearest.GetId());
+        EXPECT_EQ(result.goal_index, 3u);
+    }
+    {
+        ContextType context;
+        const auto result = Dijkstra::SearchMultiGoal(*graph, context, start, goals);
+        ASSERT_TRUE(result.found);
+        EXPECT_EQ(result.goal_index, 3u);
+    }
+    {
+        ContextType context;
+        const auto result =
+            AStar::SearchMultiGoal(graph.get(), context, start, goals, zero);
+        ASSERT_TRUE(result.found);
+        EXPECT_EQ(result.goal_vertex_id, nearest.GetId());
+        EXPECT_EQ(result.goal_index, 3u);
+    }
+    {
+        ContextType context;
+        const auto result =
+            AStar::SearchMultiGoal(*graph, context, start, goals, zero);
+        ASSERT_TRUE(result.found);
+        EXPECT_EQ(result.goal_index, 3u);
+    }
+}
+
+// With every goal outside the graph there is nothing to reach.
+TEST_F(ProductionFeaturesTest, MultiGoalWithAStarAndNoGoalInTheGraphFindsNothing) {
+    ContextType context;
+    const std::vector<Point> goals = {{10, 10}, {20, 20}};
+    const auto result = AStar::SearchMultiGoal(
+        graph.get(), context, Point{0, 0}, goals,
+        [](const Point&, const Point&) { return 0.0; });
+    EXPECT_FALSE(result.found);
+    EXPECT_TRUE(result.path.empty());
+    EXPECT_EQ(result.nodes_expanded, 0u);
+}
+
 // ============================================================================
 // Nodes Expanded Counter Tests
 // ============================================================================
