@@ -224,8 +224,10 @@ bool Tree<State, Transition, StateIndexer>::IsValidTree() const {
   }
 
   // A walk over the edges from the root meets each vertex of a tree once.
-  // A second meeting means a cycle, or two edges into one vertex.
-  return LevelsBelowRoot() >= 0;
+  // A second meeting means a cycle, or two edges into one vertex. A vertex
+  // the walk never meets is in a detached branch, or in a cycle the root
+  // does not reach, whose vertices each have their one parent.
+  return LevelsBelowRoot() >= 0 && IsConnected();
 }
 
 template <typename State, typename Transition, typename StateIndexer>

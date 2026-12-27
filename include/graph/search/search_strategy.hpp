@@ -49,6 +49,11 @@ public:
     using CostComparator = TransitionComparator;
 
 protected:
+    /// Says which of two costs is the smaller. A search needs it to be a
+    /// strict weak ordering under which CostTraits<Transition>::infinity()
+    /// is not smaller than the cost of any path, and under which adding an
+    /// edge cost never gives a smaller cost. A comparator that reverses
+    /// the order, such as std::greater, makes a search return no path.
     TransitionComparator cost_comparator_;
 
 public:

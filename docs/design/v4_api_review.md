@@ -1,6 +1,6 @@
 # Decisions pending for 4.0.0
 
-Status: **open**. Twenty-two questions wait for the project owner. Nothing below is implemented.
+Status: **open**. Twenty-three questions wait for the project owner. Nothing below is implemented.
 
 ## How to read this note
 
@@ -302,3 +302,14 @@ Finding R27.
 - **Found (read, ADR 0012):** A Dijkstra search on a reused context over 22,500 vertices allocates 17 times: 6 for the growth of the open list and 11 for the path.
 - **Options:** **A.** Add an entry point that writes the path into a vector the caller passes, and keep the open list's arrays in the context. **B.** Leave it for a 4.x release.
 - **Recommendation (the agent's):** B. It is an addition and needs a design of its own. Inferred: if Q16 adds entry points that return a result by value, each would later need a second form for this.
+
+### Q23 (easy to change): A comparator that reverses the order of costs
+
+Finding S4 of the table "Round 2" in `PLAN.md`.
+
+- **Found (second probe):** `AStar::Search` with `std::greater<double>` returns no path where one exists, and so does a `DijkstraStrategy` made with it. An unreached vertex holds `CostTraits<Cost>::infinity()`, which is then the best cost, so no vertex is ever improved.
+- **Found (read, `docs/guides/advanced_features.md`):** In this branch the guide states what a comparator must satisfy. Nothing checks it.
+- **Options:**
+  - **A.** A search throws `InvalidArgumentError` at its start when the comparator calls `infinity()` smaller than the cost of the empty path. One comparison for each search.
+  - **B.** Keep the stated precondition.
+- **Recommendation (the agent's):** A. A planner that is given the wrong comparator then says so, and does not report "no path".

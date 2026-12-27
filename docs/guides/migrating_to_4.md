@@ -102,4 +102,6 @@ These calls compile as before and return something else.
 | `AddEdgeWithResult()` and `AddUndirectedEdgeWithResult()` of `Graph`, and `Tree::AddEdgeWithResult()`, when the call runs out of memory or a copy throws | `false` | the exception |
 | `Graph::RemoveUndirectedEdge(a, a)` when the graph holds the edge from `a` to itself | removed it and returned `false` | removes it and returns `true` |
 | `AStar::SearchMultiGoal()` and `Dijkstra::SearchMultiGoal()` when the start is one of the goals | left the start marked as in the open list and not checked | leaves it checked, as any expanded vertex |
+| `Tree::IsValidTree()` when the edge lists hold a cycle that the root does not reach | `true` | `false` |
+| `b` after `a = std::move(b)` on two trees | `a`'s old vertices under `b`'s old root id | `a`'s old tree, root included |
 | `Graph::ValidateStructure()` on a graph whose edge lists were changed directly | reported a missing back reference only | also reports a back reference without an edge, one listed twice, parallel edges and a wrong edge source |

@@ -73,8 +73,10 @@ public:
             return Path<State>();
         }
 
-        // A goal of vertex_end() is a vertex no search reaches: the search
-        // expands what it can and returns no path.
+        // A goal of vertex_end() is passed on to the strategy. Dijkstra's
+        // never reads it, so its search expands what it can and returns no
+        // path. A strategy that reads the goal, as AStarStrategy does for
+        // its heuristic, must not be given vertex_end().
         if (!PerformSearch(graph, context, start, goal, strategy)) {
             return Path<State>();
         }

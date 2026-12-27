@@ -28,10 +28,9 @@ auto path = Algorithm::Search(graph, start, goal);
 // Thread-safe usage (external SearchContext)
 SearchContext<State> context;
 auto path = Algorithm::Search(graph, context, start, goal);
-
-// Custom comparator
-auto path = Algorithm::Search(graph, context, start, goal, comparator);
 ```
+
+`AStar::Search` also takes a comparator of costs after its heuristic. [Advanced Features](../guides/advanced_features.md#custom-comparators) says what the comparator must satisfy.
 
 ### Unified Framework Benefits
 
@@ -80,17 +79,6 @@ Path<Location> ShortestRoute(const Graph<Location>& city_map,
 ### Advanced Usage
 
 ```cpp
-// Custom cost comparison (for maximum instead of minimum paths)
-struct MaxComparator {
-    template<typename T>
-    bool operator()(const T& a, const T& b) const {
-        return a > b;  // Reverse comparison for maximum paths
-    }
-};
-
-SearchContext<Location> context;
-auto max_path = Dijkstra::Search(city_map, context, start, goal, MaxComparator{});
-
 // Multi-criteria optimization with custom cost type
 struct TravelCost {
     double time_hours;

@@ -82,6 +82,27 @@ class Tree : private Graph<State, Transition, StateIndexer> {
   using vertex_range = typename GraphType::vertex_range;
   using const_vertex_range = typename GraphType::const_vertex_range;
 
+  Tree() = default;
+  Tree(const Tree&) = default;
+  Tree& operator=(const Tree&) = default;
+
+  /// The tree moved from is left empty, with no root. With an empty vertex
+  /// map a root id that stayed set would find no vertex, so clearing the
+  /// flag changes no answer; it keeps the two members in step.
+  Tree(Tree&& other) noexcept
+      : GraphType(std::move(other)),
+        has_root_(other.has_root_),
+        root_id_(other.root_id_) {
+    other.has_root_ = false;
+  }
+
+  /// The two trees exchange their contents, as Graph's move assignment
+  /// exchanges the vertices. Each is a tree afterwards.
+  Tree& operator=(Tree&& other) noexcept {
+    if (this != &other) swap(other);
+    return *this;
+  }
+
   /// The tree as a graph that cannot be changed. A search takes this.
   const GraphType& AsGraph() const noexcept { return *this; }
 
@@ -214,8 +235,8 @@ class Tree : private Graph<State, Transition, StateIndexer> {
   /** @name Tree Validation and Query Methods */
   ///@{
   /// True if the root has no parent, every other vertex has exactly one, and
-  /// a walk over the edges from the root meets no vertex twice. A tree with
-  /// a detached branch, or with vertices and no root, is not valid.
+  /// a walk over the edges from the root meets every vertex once. A tree
+  /// with a detached branch, or with vertices and no root, is not valid.
   bool IsValidTree() const;
 
   /// The largest number of edges from the root to a vertex below it; 0 for
@@ -254,7 +275,8 @@ class Tree : private Graph<State, Transition, StateIndexer> {
   // copied or moved and when the vertex map rehashes. When the root vertex
   // is removed the lookup finds no vertex, so the tree has no root; AddEdge()
   // then clears has_root_ before it adds vertices. Only AddRoot() and
-  // AddEdge() add vertices, and only they and swap() set these two members.
+  // AddEdge() add vertices. They, swap() and the copy and move operations
+  // set these two members, and each keeps them in step with the vertices.
   bool has_root_{false};
   int64_t root_id_{0};
 

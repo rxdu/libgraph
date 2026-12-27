@@ -716,6 +716,42 @@ TEST(TreeInvariantTest, AVertexWithNoPathFromTheRootHasNoDepth) {
 }
 
 // swap() exchanges the roots with the vertices.
+// A tree that was moved from is still a tree: its root, if it has one, is a
+// vertex it holds and has no parent.
+TEST(TreeRootTest, AMovedFromTreeIsAValidTree) {
+    TreeType target;
+    target.AddEdge(TreeNode{1}, TreeNode{2}, 1.0);
+    target.AddEdge(TreeNode{2}, TreeNode{3}, 1.0);
+    TreeType source;
+    source.AddEdge(TreeNode{2}, TreeNode{9}, 1.0);
+
+    target = std::move(source);
+    ASSERT_NE(target.GetRootVertex(), target.vertex_end());
+    EXPECT_EQ(target.GetRootVertex()->vertex_id, 2);
+    EXPECT_EQ(target.GetVertexCount(), 2u);
+    EXPECT_TRUE(target.IsValidTree());
+
+    // What the source holds is not specified, but it is a tree
+    EXPECT_TRUE(source.IsValidTree());
+    if (source.GetRootVertex() != source.vertex_end()) {
+        EXPECT_EQ(source.GetInDegree(source.GetRootVertex()->vertex_id), 0u);
+    } else {
+        EXPECT_TRUE(source.empty());
+    }
+
+    TreeType built(std::move(target));
+    EXPECT_EQ(built.GetVertexCount(), 2u);
+    ASSERT_NE(built.GetRootVertex(), built.vertex_end());
+    EXPECT_EQ(built.GetRootVertex()->vertex_id, 2);
+    EXPECT_TRUE(target.empty());
+    EXPECT_EQ(target.GetRootVertex(), target.vertex_end());
+    // A vertex with the old root's id is not taken for the root
+    target.AddEdge(TreeNode{5}, TreeNode{2}, 1.0);
+    ASSERT_NE(target.GetRootVertex(), target.vertex_end());
+    EXPECT_EQ(target.GetRootVertex()->vertex_id, 5);
+    EXPECT_TRUE(target.IsValidTree());
+}
+
 TEST(TreeRootTest, SwapExchangesTheRoots) {
     TreeType first;
     first.AddEdge(TreeNode{1}, TreeNode{2}, 1.0);
@@ -772,6 +808,30 @@ TEST(TreeInvariantTest, ACycleMadeInTheEdgeListsIsReported) {
 
     EXPECT_FALSE(tree.IsValidTree());
     EXPECT_EQ(tree.GetTreeHeight(), -1);
+}
+
+// A cycle that the root does not reach: each of its vertices has exactly one
+// parent, so only a count of the vertices the walk met can find it.
+TEST(TreeInvariantTest, ACycleTheRootDoesNotReachIsReported) {
+    TreeType tree;
+    tree.AddEdge(TreeNode{1}, TreeNode{2}, 1.0);
+    tree.AddEdge(TreeNode{2}, TreeNode{3}, 1.0);
+    tree.AddEdge(TreeNode{3}, TreeNode{4}, 1.0);
+    tree.RemoveEdge(TreeNode{2}, TreeNode{3});
+    auto* third = tree.GetVertex(3);
+    auto* fourth = tree.GetVertex(4);
+    fourth->edges_to.emplace_back(fourth, third, 1.0);
+    third->vertices_from.push_back(fourth);
+
+    EXPECT_FALSE(tree.IsConnected());
+    EXPECT_FALSE(tree.IsValidTree());
+
+    // The same cycle in a tree that has lost its root
+    tree.RemoveVertex(2);
+    tree.RemoveVertex(1);
+    ASSERT_EQ(tree.GetVertexCount(), 2u);
+    EXPECT_EQ(tree.GetRootVertex(), tree.vertex_end());
+    EXPECT_FALSE(tree.IsValidTree());
 }
 
 // A tree converts to no Graph that could change it: the functions of Graph

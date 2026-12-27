@@ -47,6 +47,9 @@ Release 4.0.0 removes the interfaces that 3.x deprecated or labelled as legacy. 
 - **A `SearchContext` is usable after a search ran out of memory.** An entry could be left that no `Reset()` cleared, and a later search on the context then returned a longer path or none.
 - **`Tree::RemoveSubtree()` assigns no cost of an edge it keeps.** With a cost whose assignment throws, it left the tree with a duplicated edge.
 - **`DynamicPriorityQueue` is as it was after a `Push` or a copy assignment that ran out of memory.** A later `Push` could write past the end of an array, and a failed copy assignment left a count of elements the queue did not hold.
+- **A `Tree` that was moved from is a tree.** After a move assignment it held the target's old vertices under its own old root id, so its root could have a parent. Move assignment now exchanges the two trees, and a tree moved from by construction is empty.
+- **`Tree::IsValidTree()` reports a cycle that the root does not reach**, and a tree whose vertices form a cycle and that has no root. Each vertex of such a cycle has its one parent, so both were reported as valid.
+- **The docs no longer present a reversed comparator as a way to find maximum-cost paths.** `std::greater` makes a search return no path, and the call shown did not compile. `docs/guides/advanced_features.md` states what a comparator of costs must satisfy.
 - **`Tree::RemoveSubtree()` changes nothing if it runs out of memory.** It removed the edge above the subtree before it listed the subtree.
 - **`SearchContext::GetGCost<T>(vertex_id)` returns `CostTraits<T>::infinity()` for a vertex the context holds nothing for.** It returned `std::numeric_limits<T>::max()`, which for a cost type that is not arithmetic is a default-made value, so a vertex no search had reached read as one reached at no cost.
 

@@ -134,20 +134,17 @@ struct NetworkCost {
 
 ### Custom Comparators
 
-Override default comparison behavior:
+A comparator orders a cost type that has no `operator<`, or that a search should order another way. `AStar::Search` takes one after its heuristic. For Dijkstra, pass one to `MakeDijkstraStrategy()` and run `SearchAlgorithm::Search` with that strategy.
 
-```cpp
-// Reverse comparison for maximum-cost paths
-struct MaxCostComparator {
-    template<typename T>
-    bool operator()(const T& a, const T& b) const {
-        return a > b;  // Reverse normal comparison
-    }
-};
+The comparator says which of two costs is the smaller. A search relies on three things:
 
-// Usage with Dijkstra
-auto path = Dijkstra::Search(graph, context, start, goal, MaxCostComparator{});
-```
+- It is a strict weak ordering, as `std::less` is.
+- `CostTraits<Cost>::infinity()` is not smaller than any cost a path can have. A vertex the search has not reached holds that value.
+- Adding an edge cost to a path cost never gives a smaller cost.
+
+A comparator that reverses the order, such as `std::greater`, breaks the second: no cost is then smaller than the value of an unreached vertex, and the search returns no path. The searches do not find a path of largest cost.
+
+This section used to show such a reversed comparator as a way to find maximum-cost paths, with a call to `Dijkstra::Search` that does not compile. That was wrong and is withdrawn.
 
 ## Thread-Safe Concurrent Operations
 

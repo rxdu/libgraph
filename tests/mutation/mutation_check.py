@@ -645,6 +645,16 @@ MUTANTS = [
          file="search/search_context.hpp",
          old="      touched_.push_back(&slot);\n      slot.listed = true;",
          new="      slot.listed = true;\n      touched_.push_back(&slot);"),
+    dict(id="t19", what="IsValidTree: a vertex the root does not reach is "
+                        "not looked for",
+         file="impl/tree_impl.hpp",
+         old="  return LevelsBelowRoot() >= 0 && IsConnected();",
+         new="  return LevelsBelowRoot() >= 0;"),
+    dict(id="t18", what="tree: move assignment exchanges the vertices and "
+                        "not the root",
+         file="tree.hpp",
+         old="    if (this != &other) swap(other);",
+         new="    if (this != &other) GraphType::swap(other);"),
     dict(id="t17", what="RemoveSubtree: the edges a parent keeps are assigned",
          file="impl/tree_impl.hpp",
          old="    parent_vertex->edges_to.remove_if([top_id](const Edge& edge) {\n"

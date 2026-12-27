@@ -56,7 +56,9 @@ namespace xmotion {
  *   the call had added are taken out again before the exception leaves.
  * - AddEdge() and AddUndirectedEdge() for an edge that exists assign the new
  *   cost to it. If the assignment of a Transition throws, that edge holds
- *   what the assignment left, and nothing else has changed.
+ *   what the assignment left. AddUndirectedEdge() assigns to the two
+ *   directions in turn, so the first may hold the new cost when the second
+ *   assignment throws. Nothing else has changed.
  * - AddVertexWithResult(), AddEdgeWithResult() and
  *   AddUndirectedEdgeWithResult(): as the forms above. What they return says
  *   what the call found in the graph, never that the call failed.
