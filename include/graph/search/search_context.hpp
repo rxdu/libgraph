@@ -252,8 +252,7 @@ public:
     }
 
     // A move takes the fields and the attributes and leaves the source with
-    // every field unset. The field-like members below (is_checked, g_cost,
-    // ...) hold a pointer to their owner, so each object keeps its own.
+    // every field unset.
     SearchVertexInfo(SearchVertexInfo&& other) { MoveFrom(other); }
 
     SearchVertexInfo& operator=(SearchVertexInfo&& other) {
@@ -340,44 +339,6 @@ public:
     /// is. See docs/adr/0012.
     std::size_t* OpenListSlot() noexcept { return &open_list_slot_; }
     const std::size_t* OpenListSlot() const noexcept { return &open_list_slot_; }
-
-    // === LEGACY COMPATIBILITY PROPERTIES ===
-    // These provide backward compatibility for existing code that accesses fields directly
-
-    // Property-like accessors that can be used as lvalues for assignment
-    struct BoolProperty {
-      SearchVertexInfo* info;
-      const char* key;
-      operator bool() const { return info->GetAttributeOr<bool>(key, false); }
-      BoolProperty& operator=(bool value) { info->SetAttribute(key, value); return *this; }
-    };
-
-    template<typename T = double>
-    struct CostProperty {
-      SearchVertexInfo* info;
-      const char* key;
-      operator T() const { return info->GetAttributeOr<T>(key, CostTraits<T>::infinity()); }
-      CostProperty& operator=(const T& value) { info->SetAttribute(key, value); return *this; }
-    };
-
-    struct ParentProperty {
-      SearchVertexInfo* info;
-      const char* key;
-      operator VertexId() const { return info->GetAttributeOr<VertexId>(key, -1); }
-      ParentProperty& operator=(VertexId value) { info->SetAttribute(key, value); return *this; }
-    };
-
-    // Legacy field accessors that behave like the old direct field access.
-    // They go through the attribute functions; the Get and Set functions
-    // above are faster.
-    BoolProperty is_checked{this, "is_checked"};
-    BoolProperty is_in_openlist{this, "is_in_openlist"};
-    ParentProperty parent_id{this, "parent_id"};
-
-    // Cost properties for backward compatibility (default to double for legacy code)
-    CostProperty<double> g_cost{this, "g_cost"};
-    CostProperty<double> h_cost{this, "h_cost"};
-    CostProperty<double> f_cost{this, "f_cost"};
 
     // === ATTRIBUTES BY NAME ===
 

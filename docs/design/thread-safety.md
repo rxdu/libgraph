@@ -31,25 +31,7 @@ By moving all search state to an external, thread-local SearchContext:
 
 ### SearchContext
 
-```cpp
-template <typename State, typename Transition, typename StateIndexer>
-class SearchContext {
-private:
-  std::unordered_map<int64_t, SearchVertexInfo> search_data_;
-
-public:
-  struct SearchVertexInfo {
-    bool is_checked = false;
-    bool is_in_openlist = false;
-    double f_cost, g_cost, h_cost;
-    int64_t parent_id = -1;
-  };
-
-  SearchVertexInfo& GetSearchInfo(int64_t vertex_id);
-  void Reset();
-  void Reserve(size_t estimated_vertices);
-};
-```
+A `SearchContext` maps a vertex id to a `SearchVertexInfo`, which holds what one search knows about that vertex. [API Reference](./api.md#searchcontext-class) lists the members of both.
 
 ### Thread-Safe Search Pattern
 

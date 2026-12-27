@@ -54,6 +54,24 @@ With `false` the two functions kept the parent in a vertex attribute named `"par
 
 With `graph.get()` in place of `*graph`, a null pointer gives an empty path or `false`, as the removed overloads did.
 
+### The field-like members of `SearchVertexInfo`
+
+`is_checked`, `is_in_openlist`, `parent_id`, `g_cost`, `h_cost` and `f_cost` read and wrote a search field through an object that converted on each use. The functions of the field replace them.
+
+| 3.x | 4.0 |
+|---|---|
+| `info.is_checked = true;` | `info.SetChecked(true);` |
+| `if (info.is_checked)` | `if (info.GetChecked())` |
+| `info.is_in_openlist = true;` | `info.SetInOpenList(true);` |
+| `info.parent_id = 7;` | `info.SetParent(7);` |
+| `int64_t p = info.parent_id;` | `int64_t p = info.GetParent();` |
+| `info.g_cost = 2.5;` | `info.SetGCost(2.5);` |
+| `double g = info.g_cost;` | `double g = info.GetGCost<double>();` |
+
+`h_cost` and `f_cost` follow `g_cost`, with `SetHCost`, `GetHCost`, `SetFCost` and `GetFCost`. The members read and wrote a cost as `double` whatever the context's `Transition` was; the functions take the cost type. The names still work with the attribute functions: `info.GetAttribute<double>("g_cost")`.
+
+`sizeof(SearchVertexInfo)` goes from 152 to 56 bytes with `double` costs on x86-64 with g++ 13.3.
+
 ## Kept and Relabelled
 
 The overloads that take no `SearchContext` stay. 3.x called them "legacy" and "not thread-safe". Each makes a context for the call, so several threads may call them on a graph that no thread changes. A caller that searches repeatedly passes a context of its own, which keeps its memory between searches.

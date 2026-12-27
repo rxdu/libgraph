@@ -64,18 +64,18 @@ struct ContextModel {
 
 const int kIdRange = 16;
 
-// Reads one vertex's data through the accessor functions and through the
-// field-like members, and compares both with the model.
+// Reads one vertex's data through the accessor functions and by the name of
+// each field, and compares both with the model.
 ::testing::AssertionResult InfoMatches(const InfoType& info,
                                        const InfoModel& want, int64_t id) {
-    // The field-like members convert on read; they are not const-callable
-    // through a const reference to their owner's data, so read by value.
-    const bool checked_field = info.is_checked;
-    const bool in_openlist_field = info.is_in_openlist;
-    const double g_field = info.g_cost;
-    const double h_field = info.h_cost;
-    const double f_field = info.f_cost;
-    const int64_t parent_field = info.parent_id;
+    const bool checked_field = info.GetAttributeOr<bool>("is_checked", false);
+    const bool in_openlist_field =
+        info.GetAttributeOr<bool>("is_in_openlist", false);
+    const double g_field = info.GetAttributeOr<double>("g_cost", kUnsetCost);
+    const double h_field = info.GetAttributeOr<double>("h_cost", kUnsetCost);
+    const double f_field = info.GetAttributeOr<double>("f_cost", kUnsetCost);
+    const int64_t parent_field =
+        info.GetAttributeOr<int64_t>("parent_id", int64_t{-1});
 
     if (info.GetChecked() != want.checked || checked_field != want.checked) {
         return ::testing::AssertionFailure() << "vertex " << id << ": is_checked";
@@ -151,39 +151,39 @@ std::string ApplyRandomOperation(std::mt19937& rng, ContextType& context,
     const double cost = static_cast<double>(rng() % 1000);
     const int number = static_cast<int>(rng() % 1000);
     const bool flag = rng() % 2 == 0;
-    const bool through_field = rng() % 2 == 0;
+    const bool by_name = rng() % 2 == 0;
     const unsigned choice = rng() % 100;
     std::ostringstream what;
-    what << (through_field ? "field: " : "function: ");
+    what << (by_name ? "name: " : "function: ");
 
     if (choice < 12) {
         what << "g cost of " << id << " = " << cost;
-        if (through_field) context.GetSearchInfo(id).g_cost = cost;
+        if (by_name) context.GetSearchInfo(id).SetAttribute("g_cost", cost);
         else context.GetSearchInfo(id).SetGCost(cost);
         model.infos[id].g = cost;
     } else if (choice < 22) {
         what << "h cost of " << id << " = " << cost;
-        if (through_field) context.GetSearchInfo(id).h_cost = cost;
+        if (by_name) context.GetSearchInfo(id).SetAttribute("h_cost", cost);
         else context.GetSearchInfo(id).SetHCost(cost);
         model.infos[id].h = cost;
     } else if (choice < 32) {
         what << "f cost of " << id << " = " << cost;
-        if (through_field) context.GetSearchInfo(id).f_cost = cost;
+        if (by_name) context.GetSearchInfo(id).SetAttribute("f_cost", cost);
         else context.GetSearchInfo(id).SetFCost(cost);
         model.infos[id].f = cost;
     } else if (choice < 44) {
         what << "parent of " << id << " = " << number;
-        if (through_field) context.GetSearchInfo(id).parent_id = number;
+        if (by_name) context.GetSearchInfo(id).SetAttribute("parent_id", int64_t{number});
         else context.GetSearchInfo(id).SetParent(number);
         model.infos[id].parent = number;
     } else if (choice < 56) {
         what << "is_checked of " << id << " = " << flag;
-        if (through_field) context.GetSearchInfo(id).is_checked = flag;
+        if (by_name) context.GetSearchInfo(id).SetAttribute("is_checked", flag);
         else context.GetSearchInfo(id).SetChecked(flag);
         model.infos[id].checked = flag;
     } else if (choice < 66) {
         what << "is_in_openlist of " << id << " = " << flag;
-        if (through_field) context.GetSearchInfo(id).is_in_openlist = flag;
+        if (by_name) context.GetSearchInfo(id).SetAttribute("is_in_openlist", flag);
         else context.GetSearchInfo(id).SetInOpenList(flag);
         model.infos[id].in_openlist = flag;
     } else if (choice < 74) {
@@ -286,9 +286,9 @@ TEST(SearchVertexInfoTest, MovedAndCopiedInfoReadTheirOwnData) {
     EXPECT_TRUE(InfoMatches(copy_assigned, want, 0));
     EXPECT_TRUE(InfoMatches(move_assigned, want, 0));
 
-    // Writing through a field of the new object changes the new object.
-    moved.is_checked = false;
-    move_assigned.parent_id = 3;
+    // A write to the new object changes the new object.
+    moved.SetChecked(false);
+    move_assigned.SetParent(3);
     EXPECT_FALSE(moved.GetChecked());
     EXPECT_EQ(move_assigned.GetParent(), 3);
     EXPECT_TRUE(copied.GetChecked());

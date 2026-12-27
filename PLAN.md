@@ -36,7 +36,7 @@ Not decided: whether 4.0.0 adds a search that writes its path into storage the c
 | # | What | Record | State |
 |---|---|---|---|
 | 1 | `BfsStrategy`, `DfsStrategy`, `MakeBfsStrategy`, `MakeDfsStrategy` | ADR 0007, ADR 0013 | removed |
-| 2 | The field-like members of `SearchVertexInfo`: `is_checked`, `is_in_openlist`, `parent_id`, `g_cost`, `h_cost`, `f_cost` | `TODO.md` | open |
+| 2 | The field-like members of `SearchVertexInfo`: `is_checked`, `is_in_openlist`, `parent_id`, `g_cost`, `h_cost`, `f_cost` | `TODO.md` | removed |
 | 3 | `Graph::GetTotalVertexNumber()` and `Graph::GetTotalEdgeNumber()`, marked deprecated in `include/graph/graph.hpp` | none yet | removed |
 | 4 | The `use_legacy` flag of `SearchContext::SetParent` and `SearchContext::GetParent` | none yet | removed |
 | 5 | The compatibility typedefs at the end of `include/graph/search/bfs.hpp` and `dfs.hpp` | none yet | removed; no test used them |
@@ -64,6 +64,7 @@ Tests and planted bugs removed with the API they covered:
 - With the strategies (item 1): `StrategyCostTest.BfsStrategyKeepsTheFirstParentAtTheLargestCost`, `StrategyCostTest.BfsStrategyReportsThePathCostOfANonArithmeticCost`, `StrategyCostTest.DfsStrategyReportsThePathCostOfANonArithmeticCost` and `StrategyCostTest.BfsStrategyAndDfsStrategyNeedNoConstructorFromANumber`; the checks of `SearchAlgorithm` with `BfsStrategy` and `DfsStrategy` in `search_reference_test.cpp` and `header_warnings_test.cpp`; planted bugs `f3`, `f4` and `x1` to `x7`.
 - With the count functions (item 3): the two assertions of `GraphModificationTest.StandardizedCountingMethods` that compared a count function with its deprecated form. Every other call in the tests now calls `GetVertexCount()` or `GetEdgeCount()` and checks what it checked.
 - With the `use_legacy` flag (item 4): the two assertions of `SearchContextComprehensiveTest.ConvenienceMethods` that passed `false`.
+- With the field-like members (item 2): `SearchContextComprehensiveTest.LegacyPropertyAccessors`, and the assertions that read or wrote a member in `SimpleAttributeTest`, `SearchVertexInfoTest`, `GenericCostFrameworkTest` and `ThreadSafeSearchTest`, which now call the functions. The model test `search_context_model_test.cpp` wrote and read through the members on half its steps; it now uses the attribute functions with the field's name there, which is the path the members took.
 - With the `shared_ptr` overloads (item 6): `BFSComprehensiveTest.SharedPtrGraphOverloads`, `DFSComprehensiveTest.SharedPtrGraphOverloads` and `HeaderWarningsTest.SharedPointerEntryPoints`.
 - Rewritten, not removed: `DFSComprehensiveTest.ConcurrentSearchesWithSharedStrategy` is now `ConcurrentSearchesWithOneContextPerThread` on `DFS::Search`. `DFSComprehensiveTest.ContextAttributeResetBetweenSearches` is now `ContextCounterIsClearedByReset`, which calls `SearchContext::IncrementContextCounter` itself. `TotalCostTest.ASearchThatReportsACostNeedsNoConstructorFromANumber` keeps the check of a cost type with no constructor from a number, on `DijkstraStrategy`.
 

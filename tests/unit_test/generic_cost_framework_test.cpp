@@ -327,11 +327,9 @@ TEST_F(GenericCostFrameworkTest, BackwardCompatibility) {
     auto threadsafe_path = Dijkstra::Search(&graph, context, nodes[0], nodes[2]);
     EXPECT_EQ(threadsafe_path.size(), 3);
     
-    // Legacy property access should work
     auto& info = context.GetSearchInfo(0);
-    info.g_cost = 5.0;  // Property-based assignment
-    EXPECT_EQ(info.g_cost, 5.0);  // Property-based access
-    EXPECT_EQ(info.GetGCost<double>(), 5.0);  // Modern API
+    info.SetGCost(5.0);
+    EXPECT_EQ(info.GetGCost<double>(), 5.0);
 }
 
 TEST_F(GenericCostFrameworkTest, EdgeCasesAndErrorConditions) {

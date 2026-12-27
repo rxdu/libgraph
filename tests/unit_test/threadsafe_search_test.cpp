@@ -79,23 +79,23 @@ TEST_F(ThreadSafeSearchTest, SearchContextBasicOperations) {
   
   auto& info = context.GetSearchInfo(123);
   EXPECT_EQ(info.GetGCost<double>(), std::numeric_limits<double>::max());
-  EXPECT_FALSE(info.is_checked);
+  EXPECT_FALSE(info.GetChecked());
   
   EXPECT_FALSE(context.Empty());
   EXPECT_EQ(context.Size(), 1);
   EXPECT_TRUE(context.HasSearchInfo(123));
   
   info.SetGCost(5.0);
-  info.is_checked = true;
+  info.SetChecked(true);
   
   const auto& const_info = context.GetSearchInfo(123);
   EXPECT_EQ(const_info.GetGCost<double>(), 5.0);
-  EXPECT_TRUE(const_info.is_checked);
+  EXPECT_TRUE(const_info.GetChecked());
   
   context.Reset();
   EXPECT_EQ(context.Size(), 1);
   EXPECT_EQ(context.GetSearchInfo(123).GetGCost<double>(), std::numeric_limits<double>::max());
-  EXPECT_FALSE(context.GetSearchInfo(123).is_checked);
+  EXPECT_FALSE(context.GetSearchInfo(123).GetChecked());
   
   context.Clear();
   EXPECT_TRUE(context.Empty());

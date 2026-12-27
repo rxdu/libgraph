@@ -187,7 +187,7 @@ TEST(SearchVertexInfoTest, CopiesAndMovesCarryEveryField) {
 
   // A copy has fields of its own
   copied.SetGCost(9.0);
-  copied.is_checked = false;
+  copied.SetChecked(false);
   EXPECT_DOUBLE_EQ(info.GetGCost<double>(), 1.5);
   EXPECT_TRUE(info.GetChecked());
 
@@ -209,9 +209,9 @@ TEST(SearchVertexInfoTest, CopiesAndMovesCarryEveryField) {
   EXPECT_DOUBLE_EQ(move_assigned.GetHCost<double>(), 2.5);
   EXPECT_EQ(move_assigned.GetAttribute<int>("mine"), 7);
 
-  // The legacy accessors of the new object write to the new object
-  move_assigned.g_cost = 8.0;
-  move_assigned.parent_id = 3;
+  // A write to the new object stays in the new object
+  move_assigned.SetGCost(8.0);
+  move_assigned.SetParent(3);
   EXPECT_DOUBLE_EQ(move_assigned.GetGCost<double>(), 8.0);
   EXPECT_EQ(move_assigned.GetParent(), 3);
 }
@@ -309,8 +309,6 @@ TEST(SearchVertexInfoTest, AFieldIsWrittenByItsName) {
   EXPECT_DOUBLE_EQ(info.GetGCost<double>(), 2.0);
   EXPECT_DOUBLE_EQ(info.GetHCost<double>(), 3.0);
   EXPECT_DOUBLE_EQ(info.GetFCost<double>(), 5.0);
-  EXPECT_TRUE(static_cast<bool>(info.is_checked));
-  EXPECT_DOUBLE_EQ(static_cast<double>(info.g_cost), 2.0);
 }
 
 TEST(SearchVertexInfoTest, AFieldIsRemovedByItsName) {

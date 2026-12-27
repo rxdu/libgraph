@@ -102,13 +102,13 @@ TEST_F(SimpleAttributeTest, SearchContextFlexibleAttributes) {
     EXPECT_EQ(context.GetVertexAttribute<double>(1, "g_cost"), 10.0);
     EXPECT_EQ(context.GetVertexAttribute<std::string>(1, "algorithm"), "dijkstra");
     
-    // Test traditional fields still work
+    // The functions of a search field write what the name reads
     auto& info = context.GetSearchInfo(1);
-    info.g_cost = 20.0;
-    info.parent_id = 2;
-    
-    EXPECT_EQ(info.g_cost, 20.0);
-    EXPECT_EQ(info.parent_id, 2);
+    info.SetGCost(20.0);
+    info.SetParent(2);
+
+    EXPECT_EQ(context.GetVertexAttribute<double>(1, "g_cost"), 20.0);
+    EXPECT_EQ(info.GetParent(), 2);
 }
 
 TEST_F(SimpleAttributeTest, SearchContextClearAndReset) {
@@ -154,18 +154,6 @@ TEST_F(SimpleAttributeTest, ModernizedSearchVertexInfoUsage) {
     EXPECT_TRUE(info.GetChecked());
     EXPECT_FALSE(info.GetInOpenList());
     EXPECT_EQ(info.GetParent(), 42);
-    
-    // Test backward compatibility - legacy field access still works
-    EXPECT_EQ(info.g_cost, 10.5);  // Property-based access
-    EXPECT_EQ(info.h_cost, 5.2);
-    EXPECT_EQ(info.f_cost, 15.7);
-    EXPECT_TRUE(info.is_checked);
-    EXPECT_FALSE(info.is_in_openlist);
-    EXPECT_EQ(info.parent_id, 42);
-    
-    // Test that legacy assignment still works
-    info.g_cost = 20.0;
-    EXPECT_EQ(info.GetGCost(), 20.0);
     
     // Test custom attributes beyond the standard search fields
     info.SetAttribute("custom_algorithm_data", std::string("dijkstra"));

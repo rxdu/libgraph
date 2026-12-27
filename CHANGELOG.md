@@ -14,6 +14,7 @@ Release 4.0.0 removes the interfaces that 3.x deprecated or labelled as legacy. 
 - **`Graph::GetTotalVertexNumber()` and `Graph::GetTotalEdgeNumber()`**, which 3.x marks `[[deprecated]]`. `GetVertexCount()` and `GetEdgeCount()` replace them and return `size_t`.
 - **The aliases `BreadthFirstSearch` and `DepthFirstSearch`.** The classes are `BFS` and `DFS`.
 - **The `use_legacy` argument of `SearchContext::SetParent` and `SearchContext::GetParent`.** Both now always use the parent a search keeps for a vertex. With `false` they kept it in a vertex attribute that no search reads.
+- **The field-like members of `SearchVertexInfo`**: `is_checked`, `is_in_openlist`, `parent_id`, `g_cost`, `h_cost` and `f_cost`. `GetChecked()`, `SetGCost()` and the other functions of each field replace them. `sizeof(SearchVertexInfo)` goes from 152 to 56 bytes with `double` costs on x86-64 with g++ 13.3.
 - **The `std::shared_ptr<Graph>` overloads of `Dijkstra`, `AStar`, `BFS` and `DFS`.** Pass the graph by reference (`*graph`) or by pointer (`graph.get()`).
 
 ### Changed

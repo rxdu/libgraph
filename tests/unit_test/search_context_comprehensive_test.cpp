@@ -107,38 +107,6 @@ TEST_F(SearchContextComprehensiveTest, SearchVertexInfoBasicFunctionality) {
   EXPECT_DOUBLE_EQ(info.GetFCost<double>(), 5.85);
 }
 
-// Test legacy property accessors
-TEST_F(SearchContextComprehensiveTest, LegacyPropertyAccessors) {
-  typename SearchContext<ContextTestState, double, DefaultIndexer<ContextTestState>>::SearchVertexInfo info;
-  
-  // Test legacy field access
-  info.is_checked = true;
-  info.is_in_openlist = true;
-  info.parent_id = 123;
-  info.g_cost = 1.5;
-  info.h_cost = 2.5;
-  info.f_cost = 4.0;
-  
-  // Verify through getters
-  EXPECT_TRUE(info.GetChecked());
-  EXPECT_TRUE(info.GetInOpenList());
-  EXPECT_EQ(info.GetParent(), 123);
-  EXPECT_DOUBLE_EQ(info.GetGCost<double>(), 1.5);
-  EXPECT_DOUBLE_EQ(info.GetHCost<double>(), 2.5);
-  EXPECT_DOUBLE_EQ(info.GetFCost<double>(), 4.0);
-  
-  // Test implicit conversions
-  bool checked = info.is_checked;
-  bool in_openlist = info.is_in_openlist;
-  int64_t parent = info.parent_id;
-  double g = info.g_cost;
-  
-  EXPECT_TRUE(checked);
-  EXPECT_TRUE(in_openlist);
-  EXPECT_EQ(parent, 123);
-  EXPECT_DOUBLE_EQ(g, 1.5);
-}
-
 // Test custom attributes functionality
 TEST_F(SearchContextComprehensiveTest, CustomAttributesFunctionality) {
   typename SearchContext<ContextTestState, double, DefaultIndexer<ContextTestState>>::SearchVertexInfo info;
@@ -349,8 +317,6 @@ TEST_F(SearchContextComprehensiveTest, ResetVertexInfoReadsAsUnset) {
   EXPECT_EQ(info.GetParent(), -1);
   EXPECT_DOUBLE_EQ(info.GetGCost<double>(), std::numeric_limits<double>::max());
   EXPECT_EQ(info.GetAttributeOr<int>("custom_int", 5), 5);
-  EXPECT_FALSE(info.is_checked);
-  EXPECT_EQ(static_cast<int64_t>(info.parent_id), -1);
 }
 
 // Reset() clears the entries handed out since the last Reset(), and the tests
@@ -467,19 +433,19 @@ TEST_F(SearchContextComprehensiveTest, ReconstructPathStopsOnAParentCycle) {
 
   // 1 is the start; 2, 3 and 4 point at each other in a ring.
   context_->SetStartVertexId(1);
-  context_->GetSearchInfo(1).parent_id = -1;
-  context_->GetSearchInfo(2).parent_id = 4;
-  context_->GetSearchInfo(3).parent_id = 2;
-  context_->GetSearchInfo(4).parent_id = 3;
+  context_->GetSearchInfo(1).SetParent(-1);
+  context_->GetSearchInfo(2).SetParent(4);
+  context_->GetSearchInfo(3).SetParent(2);
+  context_->GetSearchInfo(4).SetParent(3);
 
   EXPECT_THROW(context_->ReconstructPath(graph_.get(), 4), DataCorruptionError);
 
   // The same ring when no start vertex was recorded
-  SearchContext<ContextTestState, double, DefaultIndexer<ContextTestState>> legacy;
-  legacy.GetSearchInfo(2).parent_id = 4;
-  legacy.GetSearchInfo(3).parent_id = 2;
-  legacy.GetSearchInfo(4).parent_id = 3;
-  EXPECT_THROW(legacy.ReconstructPath(graph_.get(), 4), DataCorruptionError);
+  SearchContext<ContextTestState, double, DefaultIndexer<ContextTestState>> no_start;
+  no_start.GetSearchInfo(2).SetParent(4);
+  no_start.GetSearchInfo(3).SetParent(2);
+  no_start.GetSearchInfo(4).SetParent(3);
+  EXPECT_THROW(no_start.ReconstructPath(graph_.get(), 4), DataCorruptionError);
 }
 
 // Test ReconstructPath functionality
@@ -495,16 +461,16 @@ TEST_F(SearchContextComprehensiveTest, ReconstructPathFunctionality) {
   
   // Set up search context as if a search was performed: 1 -> 2 -> 3 -> 4
   auto& info1 = context_->GetSearchInfo(1);
-  info1.parent_id = -1; // Start vertex
+  info1.SetParent(-1); // Start vertex
   
   auto& info2 = context_->GetSearchInfo(2);
-  info2.parent_id = 1;
+  info2.SetParent(1);
   
   auto& info3 = context_->GetSearchInfo(3);
-  info3.parent_id = 2;
+  info3.SetParent(2);
   
   auto& info4 = context_->GetSearchInfo(4);
-  info4.parent_id = 3;
+  info4.SetParent(3);
   
   // Reconstruct path
   auto path = context_->ReconstructPath(graph_.get(), 4);
@@ -520,7 +486,7 @@ TEST_F(SearchContextComprehensiveTest, ReconstructPathFunctionality) {
   
   // Test with unreachable goal (no parent chain)
   auto& info5 = context_->GetSearchInfo(5);
-  info5.parent_id = -1; // Isolated
+  info5.SetParent(-1); // Isolated
   
   auto empty_path = context_->ReconstructPath(graph_.get(), 5);
   EXPECT_TRUE(empty_path.empty());
