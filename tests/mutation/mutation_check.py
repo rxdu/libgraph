@@ -74,14 +74,16 @@ MUTANTS = [
     dict(id="q8", what="queue: the vector constructor gives a repeated id "
                        "a second slot",
          file="impl/dynamic_priority_queue.hpp",
-         old="      if (inserted.second) {\n        ++element_num_;\n"
-             "        array_[element_num_] = element;\n"
-             "        position_[element_num_] = &inserted.first->second;\n"
-             "      } else {\n",
-         new="      if (true) {\n        ++element_num_;\n"
-             "        array_[element_num_] = element;\n"
-             "        position_[element_num_] = &inserted.first->second;\n"
-             "      } else {\n"),
+         old="      if (!Holds(position)) {\n"
+             "        array_[element_num_ + 1] = element;\n"
+             "        position_[element_num_ + 1] = position;\n"
+             "        ++element_num_;\n"
+             "        *position = element_num_;\n",
+         new="      if (true) {\n"
+             "        array_[element_num_ + 1] = element;\n"
+             "        position_[element_num_ + 1] = position;\n"
+             "        ++element_num_;\n"
+             "        *position = element_num_;\n"),
     dict(id="q7", what="queue: a copy keeps the source's position map",
          file="impl/dynamic_priority_queue.hpp",
          old="        Compare(other.Compare) {\n    RebindPositions();\n",
@@ -98,10 +100,65 @@ MUTANTS = [
          file="impl/dynamic_priority_queue.hpp",
          old="Compare(array_[child + 1], array_[child])",
          new="Compare(array_[child], array_[child + 1])"),
-    dict(id="q5", what="queue: Pop leaves the element in the position map",
+    dict(id="q5", what="queue: Pop leaves the element in the position store",
          file="impl/dynamic_priority_queue.hpp",
-         old="    element_map_.erase(min_index);\n",
-         new="    (void)min_index;\n"),
+         old="    positions_.Release(array_[1], position_[1]);\n",
+         new=""),
+    dict(id="h1", what="queue: the map store keeps a popped element",
+         file="impl/dynamic_priority_queue.hpp",
+         old="    map_.erase(GetItemIndex(element));\n",
+         new="    (void)element;\n"),
+    dict(id="h2", what="queue: a destroyed queue leaves its slot numbers in "
+                       "the position store",
+         file="impl/dynamic_priority_queue.hpp",
+         old="  ~DynamicPriorityQueue() { positions_.ReleaseAll(position_, "
+             "element_num_); }\n",
+         new="  ~DynamicPriorityQueue() {}\n"),
+    dict(id="h3", what="queue: a move assignment keeps the elements it "
+                       "replaces in the position store",
+         file="impl/dynamic_priority_queue.hpp",
+         old="    if (this != &other) {\n      Clear();\n",
+         new="    if (this != &other) {\n"),
+    dict(id="h4", what="queue: Clear leaves the slot numbers in the position "
+                       "store",
+         file="impl/dynamic_priority_queue.hpp",
+         old="  void Clear() {\n"
+             "    positions_.ReleaseAll(position_, element_num_);\n",
+         new="  void Clear() {\n"),
+    dict(id="h8", what="queue: a slot number in the store is used without "
+                       "checking it against the queue's own record",
+         file="impl/dynamic_priority_queue.hpp",
+         old="    return slot != 0 && slot <= element_num_ && "
+             "position_[slot] == position;\n",
+         new="    return slot != 0 && (true || (slot <= element_num_ && "
+             "position_[slot] == position));\n"),
+    dict(id="h9", what="queue: a slot number past the last element is "
+                       "looked up",
+         file="impl/dynamic_priority_queue.hpp",
+         old="    return slot != 0 && slot <= element_num_ && "
+             "position_[slot] == position;\n",
+         new="    return slot != 0 && (true || slot <= element_num_) && "
+             "position_[slot] == position;\n"),
+    dict(id="h5", what="open list: a popped vertex keeps its slot number",
+         file="search/search_algorithm.hpp",
+         old="        void Release(const OpenListEntry&, std::size_t* position) {\n"
+             "            *position = 0;\n",
+         new="        void Release(const OpenListEntry&, std::size_t* position) {\n"
+             "            (void)position;\n"),
+    dict(id="h6", what="open list: a search that stops with vertices waiting "
+                       "leaves their slot numbers",
+         file="search/search_algorithm.hpp",
+         old="            for (std::size_t i = 1; i <= count; ++i) {\n"
+             "                *positions[i] = 0;\n",
+         new="            for (std::size_t i = 1; i <= count; ++i) {\n"
+             "                (void)positions;\n"),
+    dict(id="h7", what="search info: a copy takes the open-list slot number "
+                       "of its source",
+         file="search/search_context.hpp",
+         old="      parent_ = other.parent_;\n      g_cost_ = other.g_cost_;\n",
+         new="      parent_ = other.parent_;\n"
+             "      open_list_slot_ = other.open_list_slot_;\n"
+             "      g_cost_ = other.g_cost_;\n"),
     # --- search framework
     dict(id="s1", what="search: expansion limit off by one",
          file="search/search_algorithm.hpp",
