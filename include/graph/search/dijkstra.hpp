@@ -123,6 +123,9 @@ public:
         SearchContext<State, Transition, StateIndexer>& context,
         VertexIdentifier start,
         VertexIdentifier goal) {
+        // Reset first, so that a search that cannot start leaves nothing of
+        // the search before it in the context
+        context.Reset();
         
         if (!graph) return Path<State>();
         
@@ -161,6 +164,7 @@ public:
         const Graph<State, Transition, StateIndexer>* graph,
         SearchContext<State, Transition, StateIndexer>& context,
         VertexIdentifier start) {
+        context.Reset();  // also when the search cannot start
         
         if (!graph) return false;
         
@@ -196,6 +200,7 @@ public:
         SearchContext<State, Transition, StateIndexer>& context,
         VertexIdentifier start,
         const std::vector<VertexIdentifier>& goals) {
+        context.Reset();  // also when the search cannot start
 
         using GraphType = Graph<State, Transition, StateIndexer>;
         using vertex_iterator = typename GraphType::const_vertex_iterator;

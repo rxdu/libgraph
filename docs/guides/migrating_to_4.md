@@ -115,6 +115,7 @@ These calls compile as before and return something else.
 | `Graph::RemoveUndirectedEdge(a, a)` when the graph holds the edge from `a` to itself | removed it and returned `false` | removes it and returns `true` |
 | `AStar::SearchMultiGoal()` and `Dijkstra::SearchMultiGoal()` when the start is one of the goals | left the start marked as in the open list and not checked | leaves it checked, as any expanded vertex |
 | `AStar::Search` on a graph whose cost type is narrower than `int` | a path, not always a shortest one | a shortest path |
+| the context after a search that returned at once: a null graph, a start or goal not in the graph, no goal | what the search before it left | reset, as after any search |
 | `context.HasStartVertex()`, `GetNodesExpanded()` and the context attributes after `context.Clear()` | those of the last search | none, as in a new context |
 | `Tree::IsValidTree()` when the edge lists hold a cycle that the root does not reach | `true` | `false` |
 | `b` after `a = std::move(b)` on two trees | `a`'s old vertices under `b`'s old root id | `a`'s old tree, root included |

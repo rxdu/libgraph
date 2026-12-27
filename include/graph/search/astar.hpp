@@ -158,6 +158,9 @@ public:
         VertexIdentifier goal,
         HeuristicFunc heuristic,
         const TransitionComparator& comp = TransitionComparator{}) {
+        // Reset first, so that a search that cannot start leaves nothing of
+        // the search before it in the context
+        context.Reset();
         
         if (!graph) return Path<State>();
         
@@ -219,6 +222,7 @@ public:
         const std::vector<VertexIdentifier>& goals,
         HeuristicFunc heuristic,
         const TransitionComparator& comp = TransitionComparator{}) {
+        context.Reset();  // also when the search cannot start
 
         using GraphType = Graph<State, Transition, StateIndexer>;
         using vertex_iterator = typename GraphType::const_vertex_iterator;

@@ -26,6 +26,7 @@
 
 #include "graph/graph.hpp"
 #include "graph/search/astar.hpp"
+#include "graph/search/bfs.hpp"
 #include "graph/search/dfs.hpp"
 #include "graph/search/dijkstra.hpp"
 #include "graph/search/search_context.hpp"
@@ -677,6 +678,142 @@ TEST(SearchVariantsTest, GraphEditedBetweenSearches) {
                                              [](VarNode, VarNode) { return 0.0; }));
         }), "") << "A*, round " << round;
     }
+}
+
+// A search that cannot start still resets its context: the vertex it was
+// asked for is not in the graph, the graph is null, or there is no goal.
+// A context that kept the search before it would answer for this one.
+struct StaleContext {
+    using GraphType = Graph<VarNode, double>;
+    using ContextType = SearchContext<VarNode, double, DefaultIndexer<VarNode>>;
+
+    GraphType graph;
+    ContextType context;
+
+    StaleContext() {
+        graph.AddEdge(VarNode{0}, VarNode{1}, 1.0);
+        graph.AddEdge(VarNode{1}, VarNode{2}, 1.0);
+    }
+
+    // Fills the context with a search, runs `call`, and says what the
+    // context still holds of the search before; empty if nothing.
+    template <typename Call>
+    std::string LeftAfter(Call call) {
+        context.Reset();
+        const auto path = Dijkstra::Search(&graph, context, int64_t{0}, int64_t{2});
+        if (path.size() != 3u || context.GetNodesExpanded() == 0u) {
+            return "the search that fills the context did not run";
+        }
+        call(context);
+        std::ostringstream left;
+        if (context.GetNodesExpanded() != 0u) left << "expanded count; ";
+        if (context.HasStartVertex()) left << "start vertex; ";
+        if (context.IsMultiGoalSearch()) left << "multi-goal flag; ";
+        if (context.GetSearchInfo(2).GetGCost<double>() !=
+            CostTraits<double>::infinity()) {
+            left << "g cost of vertex 2; ";
+        }
+        if (context.GetSearchInfo(2).GetParent() != -1) left << "parent of vertex 2; ";
+        return left.str();
+    }
+};
+
+TEST(SearchEntryPointTest, ASearchThatCannotStartResetsTheContext) {
+    using GraphType = StaleContext::GraphType;
+    using ContextType = StaleContext::ContextType;
+    using Strategy = DijkstraStrategy<VarNode, double, DefaultIndexer<VarNode>>;
+    using Algorithm = SearchAlgorithm<Strategy, VarNode, double, DefaultIndexer<VarNode>>;
+    using VertexIt = GraphType::const_vertex_iterator;
+    StaleContext stale;
+    const GraphType* graph = &stale.graph;
+    const GraphType* none = nullptr;
+    const int64_t missing = 99;
+    const int64_t here = 0;
+    const auto zero = [](VarNode, VarNode) { return 0.0; };
+    const std::vector<int64_t> no_goals;
+    const std::vector<int64_t> goals{2};
+
+#define EXPECT_RESET(what, expression)                                  \
+    EXPECT_EQ(stale.LeftAfter([&](ContextType& context) {               \
+        (void)(expression);                                             \
+    }), "") << what
+
+    // A start that is not in the graph
+    EXPECT_RESET("Dijkstra::Search", Dijkstra::Search(graph, context, missing, here));
+    EXPECT_RESET("Dijkstra::SearchAll", Dijkstra::SearchAll(graph, context, missing));
+    EXPECT_RESET("Dijkstra::SearchMultiGoal",
+                 Dijkstra::SearchMultiGoal(graph, context, missing, goals));
+    EXPECT_RESET("AStar::Search", AStar::Search(graph, context, missing, here, zero));
+    EXPECT_RESET("AStar::SearchMultiGoal",
+                 AStar::SearchMultiGoal(graph, context, missing, goals, zero));
+    EXPECT_RESET("BFS::Search", BFS::Search(graph, context, missing, here));
+    EXPECT_RESET("BFS::TraverseAll", BFS::TraverseAll(graph, context, missing));
+    EXPECT_RESET("BFS::SearchWithResult",
+                 BFS::SearchWithResult(graph, context, missing, here));
+    EXPECT_RESET("BFS::SearchMultiGoal",
+                 BFS::SearchMultiGoal(graph, context, missing, goals));
+    EXPECT_RESET("DFS::Search", DFS::Search(graph, context, missing, here));
+    EXPECT_RESET("DFS::TraverseAll", DFS::TraverseAll(graph, context, missing));
+    EXPECT_RESET("DFS::SearchWithResult",
+                 DFS::SearchWithResult(graph, context, missing, here));
+    EXPECT_RESET("DFS::SearchMultiGoal",
+                 DFS::SearchMultiGoal(graph, context, missing, goals));
+
+    // A goal that is not in the graph
+    EXPECT_RESET("Dijkstra::Search, goal", Dijkstra::Search(graph, context, here, missing));
+    EXPECT_RESET("AStar::Search, goal", AStar::Search(graph, context, here, missing, zero));
+    EXPECT_RESET("BFS::Search, goal", BFS::Search(graph, context, here, missing));
+    EXPECT_RESET("DFS::Search, goal", DFS::Search(graph, context, here, missing));
+    EXPECT_RESET("BFS::SearchWithLimits, goal",
+                 BFS::SearchWithLimits(graph, context, here, missing,
+                                       SearchLimits::Unlimited()));
+    EXPECT_RESET("DFS::SearchWithLimits, goal",
+                 DFS::SearchWithLimits(graph, context, here, missing,
+                                       SearchLimits::Unlimited()));
+
+    // No goal
+    EXPECT_RESET("Dijkstra::SearchMultiGoal, no goal",
+                 Dijkstra::SearchMultiGoal(graph, context, here, no_goals));
+    EXPECT_RESET("AStar::SearchMultiGoal, no goal",
+                 AStar::SearchMultiGoal(graph, context, here, no_goals, zero));
+    EXPECT_RESET("BFS::SearchMultiGoal, no goal",
+                 BFS::SearchMultiGoal(graph, context, here, no_goals));
+    EXPECT_RESET("DFS::SearchMultiGoal, no goal",
+                 DFS::SearchMultiGoal(graph, context, here, no_goals));
+
+    // A null graph
+    EXPECT_RESET("Dijkstra::Search, null", Dijkstra::Search(none, context, here, here));
+    EXPECT_RESET("Dijkstra::SearchAll, null", Dijkstra::SearchAll(none, context, here));
+    EXPECT_RESET("AStar::Search, null", AStar::Search(none, context, here, here, zero));
+    EXPECT_RESET("BFS::Search, null", BFS::Search(none, context, here, here));
+    EXPECT_RESET("DFS::Search, null", DFS::Search(none, context, here, here));
+    EXPECT_RESET("BFS::TraverseAll, null", BFS::TraverseAll(none, context, here));
+    EXPECT_RESET("DFS::TraverseAll, null", DFS::TraverseAll(none, context, here));
+
+    // SearchAlgorithm, which the classes above run on, called by itself
+    const Strategy strategy;
+    const VertexIt end = graph->vertex_end();
+    const VertexIt first = graph->FindVertex(here);
+    EXPECT_RESET("SearchAlgorithm::Search",
+                 Algorithm::Search(graph, context, end, first, strategy));
+    EXPECT_RESET("SearchAlgorithm::SearchWithResult",
+                 Algorithm::SearchWithResult(graph, context, end, first, strategy));
+    EXPECT_RESET("SearchAlgorithm::SearchWithLimits",
+                 Algorithm::SearchWithLimits(graph, context, end, first, strategy,
+                                             SearchLimits::Unlimited()));
+    EXPECT_RESET("SearchAlgorithm::SearchMultiGoal",
+                 Algorithm::SearchMultiGoal(graph, context, end,
+                                            std::vector<VertexIt>{first}, strategy));
+    EXPECT_RESET("SearchAlgorithm::SearchMultiGoal, no goal",
+                 Algorithm::SearchMultiGoal(graph, context, first,
+                                            std::vector<VertexIt>(), strategy));
+    EXPECT_RESET("SearchAlgorithm::SearchWithResult, null",
+                 Algorithm::SearchWithResult(none, context, first, first, strategy));
+    EXPECT_EQ(stale.LeftAfter([&](ContextType& context) {
+        EXPECT_THROW(Algorithm::Search(none, context, first, first, strategy),
+                     InvalidArgumentError);
+    }), "") << "SearchAlgorithm::Search, null";
+#undef EXPECT_RESET
 }
 
 }  // namespace

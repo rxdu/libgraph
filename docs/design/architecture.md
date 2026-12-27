@@ -161,7 +161,7 @@ The open list is a `DynamicPriorityQueue` with one entry per vertex. [Priority Q
 
 `SearchContext` (`search/search_context.hpp`) maps a vertex id to a `SearchVertexInfo`. The info holds what a search knows about that vertex: whether it was expanded, its parent on the path, and its costs. It keeps these fields in place, so a search reads and writes them without an allocation or a lookup; [ADR 0008](../adr/0008-search-fields-are-stored-in-place.md) records why. A caller can add attributes of its own under a name, which the info keeps in an `AttributeMap` (`attributes.hpp`).
 
-The context also holds the start vertex id and the number of vertices expanded. `Reset()` clears the values and keeps the entries; every search calls it first. It clears only the entries handed out since the last `Reset()`; [ADR 0005](../adr/0005-reset-clears-what-the-last-search-touched.md) records why.
+The context also holds the start vertex id and the number of vertices expanded. `Reset()` clears the values and keeps the entries. Every search calls it before anything else, also a search that then returns at once because its graph is null or its start is not in the graph. It clears only the entries handed out since the last `Reset()`; [ADR 0005](../adr/0005-reset-clears-what-the-last-search-touched.md) records why.
 
 After a search, `ReconstructPath` follows the parent links from the goal back to the start. Its three-parameter form also sums the costs of the path's edges.
 

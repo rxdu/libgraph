@@ -72,8 +72,8 @@ private:
 
         limit_reached = false;
 
-        // Reset context for fresh search
-        context.Reset();
+        // The context is as Reset() leaves it: every public search of this
+        // class resets it before it does anything else.
 
         // Track start vertex for reliable path reconstruction
         context.SetStartVertexId(start_it->vertex_id);
@@ -153,6 +153,9 @@ public:
         SearchContext<State, Transition, StateIndexer>& context,
         VertexIdentifier start,
         VertexIdentifier goal) {
+        // Reset first, so that a search that cannot start leaves nothing of
+        // the search before it in the context
+        context.Reset();
 
         if (!graph) return Path<State>();
 
@@ -202,6 +205,7 @@ public:
         const Graph<State, Transition, StateIndexer>* graph,
         SearchContext<State, Transition, StateIndexer>& context,
         VertexIdentifier start) {
+        context.Reset();  // also when the search cannot start
         
         if (!graph) return false;
         
@@ -290,6 +294,7 @@ public:
         VertexIdentifier start,
         VertexIdentifier goal,
         const SearchLimits& limits) {
+        context.Reset();  // also when the search cannot start
 
         using vertex_iterator = typename Graph<State, Transition, StateIndexer>::const_vertex_iterator;
 
@@ -337,6 +342,7 @@ public:
         SearchContext<State, Transition, StateIndexer>& context,
         VertexIdentifier start,
         const std::vector<VertexIdentifier>& goals) {
+        context.Reset();  // also when the search cannot start
 
         using vertex_iterator = typename Graph<State, Transition, StateIndexer>::const_vertex_iterator;
 

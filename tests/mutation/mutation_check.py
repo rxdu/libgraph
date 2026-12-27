@@ -220,9 +220,39 @@ MUTANTS = [
              "successor_info.SetParent(current->vertex_id);"),
     dict(id="r1", what="search: context not reset before a search",
          file="search/search_algorithm.hpp",
-         old="        context.Reset();\n", new="", count=3),
+         old="        context.Reset();  // also when the search cannot start\n", new="", count=3),
     dict(id="r2", what="BFS: context not reset before a search",
-         file="search/bfs.hpp", old="        context.Reset();\n", new=""),
+         file="search/bfs.hpp", old="        context.Reset();  // also when the search cannot start\n", new="", count=3),
+    dict(id="r11", what="DFS: context not reset before a search",
+         file="search/dfs.hpp", old="        context.Reset();  // also when the search cannot start\n", new="", count=3),
+    dict(id="r12", what="SearchAlgorithm::Search does not reset the context",
+         file="search/search_algorithm.hpp", old="        // Reset first, so that a search that cannot start leaves nothing of\n"
+             "        // the search before it in the context\n"
+             "        context.Reset();\n", new=""),
+    dict(id="r13", what="BFS::Search does not reset the context",
+         file="search/bfs.hpp", old="        // Reset first, so that a search that cannot start leaves nothing of\n"
+             "        // the search before it in the context\n"
+             "        context.Reset();\n", new=""),
+    dict(id="r14", what="DFS::Search does not reset the context",
+         file="search/dfs.hpp", old="        // Reset first, so that a search that cannot start leaves nothing of\n"
+             "        // the search before it in the context\n"
+             "        context.Reset();\n", new=""),
+    dict(id="r15", what="Dijkstra::Search does not reset the context when "
+                       "the search cannot start",
+         file="search/dijkstra.hpp", old="        // Reset first, so that a search that cannot start leaves nothing of\n"
+             "        // the search before it in the context\n"
+             "        context.Reset();\n", new=""),
+    dict(id="r16", what="Dijkstra::SearchAll and SearchMultiGoal do not reset "
+                       "the context when the search cannot start",
+         file="search/dijkstra.hpp", old="        context.Reset();  // also when the search cannot start\n", new="", count=2),
+    dict(id="r17", what="AStar::Search does not reset the context when the "
+                       "search cannot start",
+         file="search/astar.hpp", old="        // Reset first, so that a search that cannot start leaves nothing of\n"
+             "        // the search before it in the context\n"
+             "        context.Reset();\n", new=""),
+    dict(id="r18", what="AStar::SearchMultiGoal does not reset the context "
+                        "when the search cannot start",
+         file="search/astar.hpp", old="        context.Reset();  // also when the search cannot start\n", new=""),
     dict(id="c2", what="context: Reset leaves each vertex's search data",
          file="search/search_context.hpp",
          old="      slot->info.Reset();\n", new=""),

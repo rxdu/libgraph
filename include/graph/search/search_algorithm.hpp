@@ -64,6 +64,9 @@ public:
         vertex_iterator start,
         vertex_iterator goal,
         const SearchStrategy& strategy) {
+        // Reset first, so that a search that cannot start leaves nothing of
+        // the search before it in the context
+        context.Reset();
 
         if (!graph) {
             throw InvalidArgumentError("Graph pointer cannot be null");
@@ -104,6 +107,7 @@ public:
         vertex_iterator start,
         vertex_iterator goal,
         const SearchStrategy& strategy) {
+        context.Reset();  // also when the search cannot start
 
         PathResult<State, Transition> result;
 
@@ -144,6 +148,7 @@ public:
         vertex_iterator goal,
         const SearchStrategy& strategy,
         const SearchLimits& limits) {
+        context.Reset();  // also when the search cannot start
 
         PathResult<State, Transition> result;
 
@@ -187,6 +192,7 @@ public:
         vertex_iterator start,
         const std::vector<vertex_iterator>& goals,
         const SearchStrategy& strategy) {
+        context.Reset();  // also when the search cannot start
 
         MultiGoalResult<State, Transition> result;
 
@@ -345,8 +351,8 @@ private:
         vertex_iterator goal,
         const SearchStrategy& strategy) {
         
-        // Clear previous search data but preserve allocated memory
-        context.Reset();
+        // The context is as Reset() leaves it: every public function of
+        // this class resets it before it does anything else.
 
         // Single-goal search mode
         context.SetMultiGoalSearch(false);
@@ -407,8 +413,8 @@ private:
 
         limit_reached = false;
 
-        // Clear previous search data but preserve allocated memory
-        context.Reset();
+        // The context is as Reset() leaves it: every public function of
+        // this class resets it before it does anything else.
 
         // Track start vertex for reliable path reconstruction
         context.SetStartVertexId(start->vertex_id);
@@ -468,8 +474,8 @@ private:
         const std::unordered_set<int64_t>& goal_ids,
         const SearchStrategy& strategy) {
 
-        // Clear previous search data but preserve allocated memory
-        context.Reset();
+        // The context is as Reset() leaves it: every public function of
+        // this class resets it before it does anything else.
 
         // Multi-goal search mode - strategies should not dereference goal_vertex
         context.SetMultiGoalSearch(true);
