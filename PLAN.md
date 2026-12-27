@@ -142,7 +142,7 @@ A reviewer agent read all 21 headers under `include/graph/` at commit `f218091` 
 | R27 | Include guards without a library prefix; no constructor of `Graph` takes an indexer, and copy, move and `swap` do not carry it; `GetEdgeCount()` is O(V) under a comment that calls it efficient; `exceptions.hpp` and `dynamic_priority_queue.hpp` each use a type whose header they do not include (fixed); `SearchMultiGoal` leaves the start flagged in the open list when the start is a goal (confirmed and fixed: `ProductionFeaturesTest.MultiGoalWithTheStartAsAGoalLeavesTheStartExpanded`, planted bug `n2`). | many | read | include guards: fixed, each starts with `XMOTION_GRAPH_`. `GetEdgeCount()`: the comment now gives its O(V) time. The indexer of a `Graph`: open, a constructor that takes one is an addition to decide with R2b |
 
 
-### Round 2, in progress
+### Round 2
 
 CI on the pushed commit `6ed019b` passed every job, the Clang build included; the mutation job runs on `main` only.
 
@@ -164,3 +164,26 @@ A fresh reviewer read all 21 public headers and the diff `f218091..6ed019b`, and
 | S12 | `AttributeMap::SetAttribute("k", "literal")` does not compile. | `attributes.hpp` | probe | confirmed by reading: neither `SetAttribute` form takes an array. Not a defect of a working call; the comment now says a string literal is passed as a `std::string`. No doc or sample passes a literal. Whether a literal should be accepted, and as which type, is question Q24 of the review note |
 | S13 | `-Wshadow` warns at four places in the headers. | `edge.hpp`, `impl/vertex_impl.hpp`, `impl/tree_impl.hpp` | compile | confirmed and fixed: the four warnings reproduced with `-Wshadow`; names changed in `edge.hpp`, `impl/vertex_impl.hpp`, `vertex.hpp` and `impl/tree_impl.hpp`. `headers_alone` and the two warning-checked test files now build with `-Wshadow -Werror`, and the build failed on the four sites before the change. Planted bug `t5` was updated to the new name |
 | S14 | `attributes_[key] = unique_ptr(new ...)`: if the entry is made before `new` throws, the key keeps a null holder. The reviewer could not make it happen with g++ 13. | `attributes.hpp` | read; not observed | not observed with GCC, as the reviewer said: `AllocationFailureTest.AnAttributeMapHoldsNoNameWithoutAValueWhenOutOfMemory` passed before the change. Fixed by construction: `Store()` takes the finished value. Planted bug `u1` writes the other order out and the test fails on it. Found beside it and fixed: copy assignment emptied the target before copying, `AnAttributeMapIsUnchangedByACopyAssignmentThatRanOutOfMemory` failed at allocations 1 to 3; planted bug `u2` |
+
+The reviewer also noted two things that are not defects of this round:
+
+- `DFSComprehensiveTest.CustomTransitionComparator` passes no comparator, and `DFS` takes none. The test was there before this branch. `TODO.md` holds the rename.
+- The move constructor of `Graph` makes a new `StateIndexer` and does not move the source's. That is the question Q21 of the review note, an indexer that carries data.
+
+Round 2 removed no test and no planted bug. It added 8 tests and 8 planted bugs (`k3`, `t17`, `t18`, `t19`, `q13`, `q14`, `u1`, `u2`), and changed the text of `t5` to follow a renamed local. A planted bug that kept the root flag of a tree moved from by construction was written and dropped in this round, because no call can tell it from the code: the comment on that line says why.
+
+Two questions joined the review note: Q23, a comparator that reverses the order of costs, and Q24, a string literal as an attribute value. Neither is implemented.
+
+Round 2 is not a clean round: the reviewer found defects. Two clean rounds in a row are still to come, and four rounds are left.
+
+Checks of round 2, run on 2026-12-28 at the commit `339d2bf`; the commit after it changes only `PLAN.md` and `TODO.md`:
+
+| Check | Result |
+|---|---|
+| Coverage build, `make test` | 502 of 502 tests passed; no warning from a library header |
+| ASan and UBSan, Debug | `utests` 473 passed, `allocation_tests` 16 passed |
+| TSan, Debug | `utests` 473 passed |
+| Docs check | 22 blocks compiled, 4 outputs compared, 0 failures; 142 fragments not compiled |
+| Mutation check, 6 jobs, 38 minutes | 141 of 142 planted bugs killed; the one survivor is `s2`, which the check lists as expected; none stale |
+
+Not run: the Clang build, which CI runs. `AllocationFailureTest.AnAttributeMapHoldsNoNameWithoutAValueWhenOutOfMemory` matters most there, because Clang may evaluate the two sides of an assignment in the other order.
