@@ -658,7 +658,7 @@ private:
   /// rehashes. See docs/adr/0005-reset-clears-what-the-last-search-touched.md.
   std::vector<Slot*> touched_;
 
-  /// Context-level attributes for algorithm-specific state (e.g., DFS timestamp counter)
+  /// Context-level attributes for algorithm-specific state
   /// This provides thread-safe storage for data that needs to be per-search, not per-vertex
   std::unique_ptr<AttributeMap> context_attributes_;
 
@@ -914,7 +914,7 @@ public:
       slot->listed = false;
     }
     touched_.clear();
-    // Clear context-level attributes (e.g., DFS timestamp counter)
+    // Clear context-level attributes
     if (context_attributes_) {
       context_attributes_->ClearAttributes();
     }
@@ -984,8 +984,8 @@ public:
    * @brief Set a context-level attribute
    *
    * Context-level attributes store algorithm state that is per-search rather
-   * than per-vertex. For example, DFS uses this for its timestamp counter.
-   * This ensures thread-safety when multiple searches share a strategy instance.
+   * than per-vertex. A strategy that keeps such state here, and none in
+   * itself, can be shared by concurrent searches.
    *
    * @tparam T Type of the attribute value
    * @param key Attribute name
@@ -1041,7 +1041,6 @@ public:
   /**
    * @brief Increment a numeric context attribute and return the new value
    *
-   * This is a convenience method primarily for DFS timestamp counters.
    * If the attribute doesn't exist, initializes it to 1.
    *
    * @param key Attribute name

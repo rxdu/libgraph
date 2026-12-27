@@ -8,7 +8,7 @@
  * 1. Use SearchContext for thread-safe searches
  * 2. Run concurrent searches on the same graph
  * 3. Search with and without a SearchContext of your own
- * 4. Work with custom attributes in search context
+ * 4. Read a vertex's search data and set custom attributes after a search
  */
 
 #include <iostream>
@@ -231,71 +231,18 @@ void DemoSearchWithAndWithoutAContext() {
     std::cout << "   Nodes explored in second search: " << context.Size() << "\n";
 }
 
-void DemoAdvancedSearchContext() {
-    std::cout << "\n=== Advanced SearchContext Features ===\n";
-    
-    auto graph = CreateGridGraph();
-    SearchContext<GridNode, double, DefaultIndexer<GridNode>> context;
-    
-    // Demonstrate flexible attribute system
-    std::cout << "1. Flexible attribute system:\n";
-    
-    // Set various types of attributes for different nodes
-    context.SetVertexAttribute(5, "node_type", std::string("waypoint"));
-    context.SetVertexAttribute(5, "priority", 3.14);
-    context.SetVertexAttribute(5, "visited_count", 42);
-    context.SetVertexAttribute(5, "is_landmark", true);
-    
-    std::cout << "   Node 5 attributes:\n";
-    if (context.HasVertexAttribute(5, "node_type")) {
-        std::cout << "     node_type: " << context.GetVertexAttribute<std::string>(5, "node_type") << "\n";
-        std::cout << "     priority: " << context.GetVertexAttribute<double>(5, "priority") << "\n";
-        std::cout << "     visited_count: " << context.GetVertexAttribute<int>(5, "visited_count") << "\n";
-        std::cout << "     is_landmark: " << context.GetVertexAttribute<bool>(5, "is_landmark") << "\n";
-    } else {
-        std::cout << "     Attributes not found (expected for this demo)\n";
-    }
-    
-    // Demonstrate context persistence across searches
-    std::cout << "\n2. Persistent data across searches:\n";
-    
-    // First search - attributes persist
-    auto path1 = Dijkstra::Search(&graph, context, GridNode(0, 0), GridNode(2, 2));
-    std::cout << "   After first search - custom attributes still present: " 
-              << context.HasVertexAttribute(5, "node_type") << "\n";
-    
-    // Reset only clears search-specific data, not custom attributes
-    context.Reset();
-    std::cout << "   After Reset() - search data cleared, custom attributes remain: " 
-              << context.HasVertexAttribute(5, "node_type") << "\n";
-    std::cout << "   Search info cleared (size): " << context.Size() << "\n";
-    
-    // Second search reuses the context efficiently
-    auto path2 = AStar::Search(&graph, context, GridNode(4, 0), GridNode(0, 4), ManhattanHeuristic);
-    std::cout << "   After second search - new search data: " << context.Size() << " nodes\n";
-    std::cout << "   Custom attributes still there: " 
-              << context.GetVertexAttribute<std::string>(5, "node_type") << "\n";
-    
-    // Clear removes everything
-    std::cout << "\n3. Complete cleanup:\n";
-    context.Clear();
-    std::cout << "   After Clear() - everything removed: " << context.Size() << " nodes\n";
-    std::cout << "   Custom attributes removed: " << context.HasVertexAttribute(5, "node_type") << "\n";
-}
-
 int main() {
     std::cout << "Thread-Safe Search Framework Demo\n";
     std::cout << "==================================\n";
     
     DemoThreadSafeSearch();
     DemoSearchWithAndWithoutAContext();
-    // DemoAdvancedSearchContext();  // Disabled due to attribute access issues
     
     std::cout << "\n=== Key Takeaways ===\n";
     std::cout << "1. Use SearchContext for thread-safe concurrent searches\n";
     std::cout << "2. Each thread should have its own SearchContext instance\n";
-    std::cout << "3. SearchContext enables custom attributes and persistent data\n";
-    std::cout << "4. Reset() vs Clear(): Reset preserves custom attributes\n";
+    std::cout << "3. A SearchContext keeps custom attributes of a vertex until the next search or Reset()\n";
+    std::cout << "4. Reset() clears a context and keeps its memory; Clear() releases it\n";
     std::cout << "5. A search gives the same path with or without a context of your own\n";
     std::cout << "6. Context reuse is more efficient than creating new contexts\n";
     

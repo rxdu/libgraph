@@ -73,6 +73,8 @@ Found and fixed:
 
 - The headers, `docs/design/api.md` and the README said the overloads without a `SearchContext` are not thread-safe. Each makes a context for the call. `ThreadSafetyTest.ConcurrentDijkstraSearches` and `ConcurrentAStarSearches` already called them from four threads under TSan; `ThreadSafetyTest.ConcurrentBfsAndDfsSearchesWithoutAContext` is new and does the same for `BFS` and `DFS`. The text is corrected.
 
+- `sample/thread_safe_search_demo.cpp` printed "Reset preserves custom attributes" and held a function that was never called and said the same. `SearchContext::Reset()` clears every vertex attribute (`SearchVertexInfo::Reset`, `include/graph/search/search_context.hpp`). The function is removed and the text corrected.
+
 Found and not acted on:
 
 - `SearchContext::IncrementContextCounter` has no caller in the library now that `DfsStrategy` is gone. Removing it is an API break outside the removal list.
