@@ -332,84 +332,63 @@ TEST_F(ThreadSafetyTest, ConcurrentAStarSearches) {
   EXPECT_EQ(successful_searches, 20) << "Not all A* searches found a path";
 }
 
-// ===== PERFORMANCE UNDER CONTENTION =====
+// ===== MANY THREADS READING ONE GRAPH =====
 
-TEST_F(ThreadSafetyTest, PerformanceUnderHighContention) {
+// The library takes no lock, so these two tests cannot find a deadlock, and
+// they assert no duration. Each compares what a concurrent read returns with
+// what the graph holds. Under TSan they also report a read that writes.
+
+TEST_F(ThreadSafetyTest, SixteenThreadsFindTheVerticesTheyAskFor) {
   Graph<ThreadSafeState> graph;
-  
-  // Pre-populate
   for (int i = 0; i < 1000; ++i) {
     graph.AddVertex(ThreadSafeState(i));
   }
-  
-  auto start_time = std::chrono::high_resolution_clock::now();
-  
-  std::atomic<int> operations_completed(0);
-  
-  auto high_contention_operation = [&]() {
+
+  std::atomic<int> right_vertices(0);
+
+  auto find = [&]() {
     std::mt19937 gen(NextSeed());
-    std::uniform_int_distribution<> dis(0, 999);
-    
+
     for (int i = 0; i < 1000; ++i) {
-      int id = dis(gen);
-      graph.FindVertex(ThreadSafeState(id));
-      operations_completed++;
-    }
-  };
-  
-  // Run with high thread count
-  DetectDataRace(high_contention_operation, 16);
-  
-  auto end_time = std::chrono::high_resolution_clock::now();
-  auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(
-      end_time - start_time);
-  
-  std::cout << "Note: " << operations_completed 
-            << " operations completed in " << duration.count() 
-            << "ms under high contention" << std::endl;
-  
-  EXPECT_EQ(operations_completed, 16000) << "Not all operations completed";
-}
-
-// ===== DEADLOCK DETECTION TEST =====
-
-TEST_F(ThreadSafetyTest, NoDeadlockInBasicOperations) {
-  Graph<ThreadSafeState> graph;
-  
-  // Pre-populate
-  for (int i = 0; i < 10; ++i) {
-    graph.AddVertex(ThreadSafeState(i));
-  }
-  
-  std::atomic<bool> deadlock_detected(false);
-  
-  auto operation_with_timeout = [&]() {
-    auto start = std::chrono::steady_clock::now();
-    
-    // Perform various operations
-    for (int i = 0; i < 100; ++i) {
-      graph.FindVertex(ThreadSafeState(i % 10));
-      graph.GetAllEdges();
-      
-      // Check for timeout (potential deadlock)
-      auto now = std::chrono::steady_clock::now();
-      if (now - start > std::chrono::seconds(5)) {
-        deadlock_detected = true;
-        break;
+      const int id = static_cast<int>(gen() % 1000);
+      auto found = graph.FindVertex(ThreadSafeState(id));
+      if (found != graph.vertex_end() && found->state.id_ == id) {
+        right_vertices++;
       }
     }
   };
-  
-  std::vector<std::thread> threads;
-  for (int i = 0; i < 8; ++i) {
-    threads.emplace_back(operation_with_timeout);
+
+  DetectDataRace(find, 16);
+
+  EXPECT_EQ(right_vertices, 16000);
+}
+
+TEST_F(ThreadSafetyTest, EightThreadsReadTheVerticesAndEdgesOfOneGraph) {
+  Graph<ThreadSafeState> graph;
+  for (int i = 0; i < 10; ++i) {
+    graph.AddVertex(ThreadSafeState(i));
   }
-  
-  for (auto& t : threads) {
-    t.join();
+  for (int i = 0; i < 10; ++i) {
+    graph.AddEdge(ThreadSafeState(i), ThreadSafeState((i + 1) % 10), 1.0);
   }
-  
-  EXPECT_FALSE(deadlock_detected) << "Potential deadlock detected in basic operations";
+
+  std::atomic<int> wrong_reads(0);
+
+  auto read = [&]() {
+    for (int i = 0; i < 100; ++i) {
+      auto found = graph.FindVertex(ThreadSafeState(i % 10));
+      if (found == graph.vertex_end() || found->state.id_ != i % 10) {
+        wrong_reads++;
+      }
+      if (graph.GetAllEdges().size() != 10) {
+        wrong_reads++;
+      }
+    }
+  };
+
+  DetectDataRace(read, 8);
+
+  EXPECT_EQ(wrong_reads, 0);
 }
 
 }  // namespace
