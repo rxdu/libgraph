@@ -59,6 +59,8 @@ void AllSearches(const G& g, C& ctx, A a, B b) {
   Dijkstra::Search(g, ctx, a, b); Dijkstra::Search(&g, ctx, a, b);
   Dijkstra::Search(g, a, b); Dijkstra::Search(&g, a, b);
   Dijkstra::SearchAll(g, ctx, a); Dijkstra::SearchAll(&g, ctx, a);
+  Dijkstra::SearchWithResult(g, ctx, a, b); Dijkstra::SearchWithResult(&g, ctx, a, b);
+  Dijkstra::SearchWithLimits(g, ctx, a, b, SearchLimits::MaxExpansions(3)); Dijkstra::SearchWithLimits(&g, ctx, a, b, SearchLimits::Timeout(5));
   Dijkstra::SearchMultiGoal(g, ctx, a, goals); Dijkstra::SearchMultiGoal(&g, ctx, a, goals);
   BFS::Search(g, ctx, a, b); BFS::Search(&g, ctx, a, b); BFS::Search(g, a, b); BFS::Search(&g, a, b);
   BFS::TraverseAll(g, ctx, a); BFS::TraverseAll(&g, ctx, a);
@@ -89,6 +91,12 @@ int main() {
   std::vector<S> goals{c, a};
   AStar::Search(g, ctx, a, c, hd); AStar::Search(&g, ctx, a, c, hd); AStar::Search(g, a, c, hd); AStar::Search(&g, a, c, hd);
   AStar::Search(g, ctx, a, c, hd, std::less<double>());
+  AStar::SearchWithResult(g, ctx, a, c, hd); AStar::SearchWithResult(&g, ctx, a, c, hd, std::less<double>());
+  AStar::SearchWithLimits(g, ctx, a, c, hd, SearchLimits::MaxExpansions(3)); AStar::SearchWithLimits(&g, ctx, a, c, hd, SearchLimits::Timeout(5), std::less<double>());
+  Dijkstra::Search(g, ctx, a, c, std::less<double>()); Dijkstra::Search(&g, a, c, std::less<double>());
+  Dijkstra::SearchWithResult(g, ctx, a, c, std::less<double>());
+  Dijkstra::SearchWithLimits(&g, ctx, a, c, SearchLimits::MaxExpansions(3), std::less<double>());
+  Dijkstra::SearchAll(g, ctx, a, std::less<double>()); Dijkstra::SearchMultiGoal(&g, ctx, a, goals, std::less<double>());
   AStar::SearchMultiGoal(g, ctx, a, goals, hd); AStar::SearchMultiGoal(&g, ctx, a, goals, hd);
   {
     auto strat = MakeDijkstraStrategy<S, double, DefaultIndexer<S>>();

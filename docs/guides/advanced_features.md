@@ -137,7 +137,7 @@ struct NetworkCost {
 
 ### Custom Comparators
 
-A comparator orders a cost type that has no `operator<`, or that a search should order another way. `AStar::Search` takes one after its heuristic. For Dijkstra, pass one to `MakeDijkstraStrategy()` and run `SearchAlgorithm::Search` with that strategy.
+A comparator orders a cost type that has no `operator<`, or that a search should order another way. Every entry point of `Dijkstra` and `AStar` takes one as its last argument.
 
 The comparator says which of two costs is the smaller. A search relies on three things:
 
@@ -149,7 +149,7 @@ The comparator says which of two costs is the smaller. A search relies on three 
 
 A comparator that reverses the order, such as `std::greater`, breaks the second: no cost is then smaller than the value of an unreached vertex, and the search returns no path. The searches do not find a path of largest cost.
 
-This section used to show such a reversed comparator as a way to find maximum-cost paths, with a call to `Dijkstra::Search` that does not compile. That was wrong and is withdrawn.
+This section used to show such a reversed comparator as a way to find maximum-cost paths, with a call to `Dijkstra::Search` that did not compile at the time. That was wrong and is withdrawn.
 
 ## Thread-Safe Concurrent Operations
 
@@ -882,12 +882,8 @@ public:
 Get detailed search results including path cost and diagnostics:
 
 ```cpp
-auto strategy = MakeDijkstraStrategy<State, double, Indexer>();
-// SearchAlgorithm takes the graph by pointer and the two vertices as iterators.
-// <...> stands for the strategy's type and the graph's three template arguments;
-// the API reference shows the call in full.
-auto result = SearchAlgorithm<...>::SearchWithResult(
-    &graph, context, graph.FindVertex(start), graph.FindVertex(goal), strategy);
+auto result = Dijkstra::SearchWithResult(graph, context, start, goal);
+// AStar::SearchWithResult(graph, context, start, goal, heuristic) for A*
 
 if (result.found) {
     std::cout << "Path cost: " << result.total_cost << "\n";
@@ -905,13 +901,11 @@ Bound search execution for real-time systems:
 ```cpp
 // Limit by number of node expansions
 auto limits = SearchLimits::MaxExpansions(1000);
-auto result = SearchAlgorithm<...>::SearchWithLimits(
-    &graph, context, graph.FindVertex(start), graph.FindVertex(goal), strategy, limits);
+auto result = Dijkstra::SearchWithLimits(graph, context, start, goal, limits);
 
 // Limit by time (milliseconds)
 auto limits = SearchLimits::Timeout(50);  // 50ms max
-auto result = SearchAlgorithm<...>::SearchWithLimits(
-    &graph, context, graph.FindVertex(start), graph.FindVertex(goal), strategy, limits);
+auto result = AStar::SearchWithLimits(graph, context, start, goal, heuristic, limits);
 
 // A search that reaches a limit before the goal returns no path
 if (result.limit_reached) {
@@ -996,10 +990,11 @@ This is critical for:
 - `SearchLimits` - Early termination configuration
 
 **New Methods:**
-- `SearchAlgorithm::SearchWithResult()` - Returns PathResult
-- `SearchAlgorithm::SearchWithLimits()` - Bounded search
+- `SearchWithResult()` of the four search classes - Returns PathResult
+- `SearchWithLimits()` of the four search classes - Bounded search
 - `Dijkstra::SearchMultiGoal()` - Find nearest goal
 - `AStar::SearchMultiGoal()` - Find nearest goal with heuristic
+- `SearchAlgorithm::SearchWithResult()` and `SearchWithLimits()` - The same two for a strategy of the caller's
 - `BFS` and `DFS`: `SearchWithResult()`, `SearchWithLimits()` and `SearchMultiGoal()`, see [Search Algorithms](../design/search_algorithms.md#results-limits-and-several-goals-with-bfs-and-dfs)
 - `context.GetNodesExpanded()` - Diagnostic counter
 

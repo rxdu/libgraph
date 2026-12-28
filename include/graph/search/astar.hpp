@@ -210,7 +210,72 @@ public:
         SearchContext<State, Transition, StateIndexer> context;
         return Search(graph, context, start, goal, std::move(heuristic), comp);
     }
-    
+
+    /**
+     * @brief Search that also returns the cost of the path and the number
+     *        of vertices expanded
+     *
+     * The path is the one Search returns. total_cost is the sum of the costs
+     * of its edges.
+     *
+     * @return A result with found false if either vertex is not in the
+     *         graph, or the goal cannot be reached
+     * @throws InvalidArgumentError if the graph pointer is null
+     */
+    template<typename State, typename Transition, typename StateIndexer,
+             typename VertexIdentifier, typename HeuristicFunc,
+             typename TransitionComparator = std::less<Transition>>
+    static PathResult<State, Transition> SearchWithResult(
+        const Graph<State, Transition, StateIndexer>* graph,
+        SearchContext<State, Transition, StateIndexer>& context,
+        VertexIdentifier start,
+        VertexIdentifier goal,
+        HeuristicFunc heuristic,
+        const TransitionComparator& comp = TransitionComparator{}) {
+
+        return SearchWithLimits(graph, context, start, goal,
+                                std::move(heuristic),
+                                SearchLimits::Unlimited(), comp);
+    }
+
+    /**
+     * @brief SearchWithResult, stopped at a number of expansions or a timeout
+     *
+     * A search that a limit stops returns no path, and its result has
+     * limit_reached set. With found and limit_reached both false, the goal
+     * cannot be reached from the start. SearchLimits says what a limit of
+     * zero does.
+     */
+    template<typename State, typename Transition, typename StateIndexer,
+             typename VertexIdentifier, typename HeuristicFunc,
+             typename TransitionComparator = std::less<Transition>>
+    static PathResult<State, Transition> SearchWithLimits(
+        const Graph<State, Transition, StateIndexer>* graph,
+        SearchContext<State, Transition, StateIndexer>& context,
+        VertexIdentifier start,
+        VertexIdentifier goal,
+        HeuristicFunc heuristic,
+        const SearchLimits& limits,
+        const TransitionComparator& comp = TransitionComparator{}) {
+        context.Reset();  // also when the search cannot start
+
+        traversal::RequireGraph(graph);
+
+        auto start_it = graph->FindVertex(start);
+        auto goal_it = graph->FindVertex(goal);
+
+        if (start_it == graph->vertex_end() || goal_it == graph->vertex_end()) {
+            return PathResult<State, Transition>();
+        }
+
+        auto strategy = MakeAStarStrategy<State, Transition, StateIndexer,
+                                          HeuristicFunc, TransitionComparator>(
+            std::move(heuristic), comp);
+        return SearchAlgorithm<decltype(strategy), State, Transition, StateIndexer>
+            ::SearchWithLimits(graph, context, start_it, goal_it, strategy,
+                               limits);
+    }
+
     /**
      * @brief Search to the nearest of multiple goals using A* with min-heuristic
      *
@@ -294,6 +359,35 @@ public:
         HeuristicFunc heuristic,
         const TransitionComparator& comp = TransitionComparator{}) {
         return Search(&graph, start, goal, std::move(heuristic), comp);
+    }
+
+    template<typename State, typename Transition, typename StateIndexer,
+             typename VertexIdentifier, typename HeuristicFunc,
+             typename TransitionComparator = std::less<Transition>>
+    static PathResult<State, Transition> SearchWithResult(
+        const Graph<State, Transition, StateIndexer>& graph,
+        SearchContext<State, Transition, StateIndexer>& context,
+        VertexIdentifier start,
+        VertexIdentifier goal,
+        HeuristicFunc heuristic,
+        const TransitionComparator& comp = TransitionComparator{}) {
+        return SearchWithResult(&graph, context, start, goal,
+                                std::move(heuristic), comp);
+    }
+
+    template<typename State, typename Transition, typename StateIndexer,
+             typename VertexIdentifier, typename HeuristicFunc,
+             typename TransitionComparator = std::less<Transition>>
+    static PathResult<State, Transition> SearchWithLimits(
+        const Graph<State, Transition, StateIndexer>& graph,
+        SearchContext<State, Transition, StateIndexer>& context,
+        VertexIdentifier start,
+        VertexIdentifier goal,
+        HeuristicFunc heuristic,
+        const SearchLimits& limits,
+        const TransitionComparator& comp = TransitionComparator{}) {
+        return SearchWithLimits(&graph, context, start, goal,
+                                std::move(heuristic), limits, comp);
     }
 
     template<typename State, typename Transition, typename StateIndexer,

@@ -91,9 +91,7 @@ void worker_thread(const Graph<Location>* graph) {
 
 **Rich search results** with cost and diagnostics:
 ```cpp
-// SearchAlgorithm takes the graph by pointer and the two vertices as iterators
-auto result = SearchAlgorithm<...>::SearchWithResult(
-    &graph, context, graph.FindVertex(start), graph.FindVertex(goal), strategy);
+auto result = Dijkstra::SearchWithResult(graph, context, start, goal);
 if (result.found) {
     std::cout << "Cost: " << result.total_cost << ", Expanded: " << result.nodes_expanded;
 }
@@ -102,8 +100,7 @@ if (result.found) {
 **Bounded search** for real-time systems:
 ```cpp
 auto limits = SearchLimits::MaxExpansions(1000);  // or SearchLimits::Timeout(50)
-auto result = SearchAlgorithm<...>::SearchWithLimits(
-    &graph, context, graph.FindVertex(start), graph.FindVertex(goal), strategy, limits);
+auto result = Dijkstra::SearchWithLimits(graph, context, start, goal, limits);
 ```
 
 **Multi-goal search** (find nearest goal):

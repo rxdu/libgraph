@@ -877,9 +877,19 @@ TEST(SearchEntryPointTest, ASearchThatCannotStartResetsTheContext) {
     EXPECT_RESET("Dijkstra::SearchAll", Dijkstra::SearchAll(graph, context, missing));
     EXPECT_RESET("Dijkstra::SearchMultiGoal",
                  Dijkstra::SearchMultiGoal(graph, context, missing, goals));
+    EXPECT_RESET("Dijkstra::SearchWithResult",
+                 Dijkstra::SearchWithResult(graph, context, missing, here));
+    EXPECT_RESET("Dijkstra::SearchWithLimits",
+                 Dijkstra::SearchWithLimits(graph, context, missing, here,
+                                            SearchLimits::MaxExpansions(1)));
     EXPECT_RESET("AStar::Search", AStar::Search(graph, context, missing, here, zero));
     EXPECT_RESET("AStar::SearchMultiGoal",
                  AStar::SearchMultiGoal(graph, context, missing, goals, zero));
+    EXPECT_RESET("AStar::SearchWithResult",
+                 AStar::SearchWithResult(graph, context, missing, here, zero));
+    EXPECT_RESET("AStar::SearchWithLimits",
+                 AStar::SearchWithLimits(graph, context, missing, here, zero,
+                                         SearchLimits::MaxExpansions(1)));
     EXPECT_RESET("BFS::Search", BFS::Search(graph, context, missing, here));
     EXPECT_RESET("BFS::TraverseAll", BFS::TraverseAll(graph, context, missing));
     EXPECT_RESET("BFS::SearchWithResult",
@@ -895,6 +905,10 @@ TEST(SearchEntryPointTest, ASearchThatCannotStartResetsTheContext) {
 
     // A goal that is not in the graph
     EXPECT_RESET("Dijkstra::Search, goal", Dijkstra::Search(graph, context, here, missing));
+    EXPECT_RESET("Dijkstra::SearchWithResult, goal",
+                 Dijkstra::SearchWithResult(graph, context, here, missing));
+    EXPECT_RESET("AStar::SearchWithResult, goal",
+                 AStar::SearchWithResult(graph, context, here, missing, zero));
     EXPECT_RESET("AStar::Search, goal", AStar::Search(graph, context, here, missing, zero));
     EXPECT_RESET("BFS::Search, goal", BFS::Search(graph, context, here, missing));
     EXPECT_RESET("DFS::Search, goal", DFS::Search(graph, context, here, missing));
@@ -927,8 +941,20 @@ TEST(SearchEntryPointTest, ASearchThatCannotStartResetsTheContext) {
                            Dijkstra::SearchAll(none, context, here));
     EXPECT_RESET_AND_THROW("Dijkstra::SearchMultiGoal, null",
                            Dijkstra::SearchMultiGoal(none, context, here, goals));
+    EXPECT_RESET_AND_THROW("Dijkstra::SearchWithResult, null",
+                           Dijkstra::SearchWithResult(none, context, here, here));
+    EXPECT_RESET_AND_THROW("Dijkstra::SearchWithLimits, null",
+                           Dijkstra::SearchWithLimits(
+                               none, context, here, here,
+                               SearchLimits::MaxExpansions(1)));
     EXPECT_RESET_AND_THROW("AStar::Search, null",
                            AStar::Search(none, context, here, here, zero));
+    EXPECT_RESET_AND_THROW("AStar::SearchWithResult, null",
+                           AStar::SearchWithResult(none, context, here, here, zero));
+    EXPECT_RESET_AND_THROW("AStar::SearchWithLimits, null",
+                           AStar::SearchWithLimits(
+                               none, context, here, here, zero,
+                               SearchLimits::MaxExpansions(1)));
     EXPECT_RESET_AND_THROW("AStar::SearchMultiGoal, null",
                            AStar::SearchMultiGoal(none, context, here, goals, zero));
     EXPECT_RESET_AND_THROW("BFS::Search, null",

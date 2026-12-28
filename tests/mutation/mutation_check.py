@@ -242,17 +242,18 @@ MUTANTS = [
          file="search/dijkstra.hpp", old="        // Reset first, so that a search that cannot start leaves nothing of\n"
              "        // the search before it in the context\n"
              "        context.Reset();\n", new=""),
-    dict(id="r16", what="Dijkstra::SearchAll and SearchMultiGoal do not reset "
-                       "the context when the search cannot start",
-         file="search/dijkstra.hpp", old="        context.Reset();  // also when the search cannot start\n", new="", count=2),
+    dict(id="r16", what="Dijkstra::SearchWithLimits, SearchAll and "
+                       "SearchMultiGoal do not reset the context when the "
+                       "search cannot start",
+         file="search/dijkstra.hpp", old="        context.Reset();  // also when the search cannot start\n", new="", count=3),
     dict(id="r17", what="AStar::Search does not reset the context when the "
                        "search cannot start",
          file="search/astar.hpp", old="        // Reset first, so that a search that cannot start leaves nothing of\n"
              "        // the search before it in the context\n"
              "        context.Reset();\n", new=""),
-    dict(id="r18", what="AStar::SearchMultiGoal does not reset the context "
-                        "when the search cannot start",
-         file="search/astar.hpp", old="        context.Reset();  // also when the search cannot start\n", new=""),
+    dict(id="r18", what="AStar::SearchWithLimits and SearchMultiGoal do not "
+                        "reset the context when the search cannot start",
+         file="search/astar.hpp", old="        context.Reset();  // also when the search cannot start\n", new="", count=2),
     dict(id="c2", what="context: Reset leaves each vertex's search data",
          file="search/search_context.hpp",
          old="      slot->info.Reset();\n", new=""),
@@ -546,13 +547,13 @@ MUTANTS = [
     dict(id="e1", what="reference form: Dijkstra with a context searches "
                        "from the goal to the start",
          file="search/dijkstra.hpp",
-         old="return Search(&graph, context, start, goal);",
-         new="return Search(&graph, context, goal, start);"),
+         old="return Search(&graph, context, start, goal, comp);",
+         new="return Search(&graph, context, goal, start, comp);"),
     dict(id="e2", what="reference form: Dijkstra without a context searches "
                        "from the goal to the start",
          file="search/dijkstra.hpp",
-         old="return Search(&graph, start, goal);",
-         new="return Search(&graph, goal, start);"),
+         old="return Search(&graph, start, goal, comp);",
+         new="return Search(&graph, goal, start, comp);"),
     dict(id="e3", what="reference form: A* with a context drops the "
                        "comparator",
          file="search/astar.hpp",
@@ -1094,6 +1095,46 @@ MUTANTS = [
          file="search/traversal_support.hpp",
          old="    if (graph == nullptr) {\n        throw InvalidArgumentError(\"Graph pointer cannot be null\");\n    }",
          new="    (void)graph;"),
+    dict(id="w40", what="Dijkstra::SearchWithLimits does not reset the context when the search cannot start",
+         file="search/dijkstra.hpp",
+         old="        context.Reset();  // also when the search cannot start\n\n        traversal::RequireGraph(graph);\n\n        auto start_it = graph->FindVertex(start);\n        auto goal_it",
+         new="        traversal::RequireGraph(graph);\n\n        auto start_it = graph->FindVertex(start);\n        auto goal_it"),
+    dict(id="w41", what="AStar::SearchWithLimits does not reset the context when the search cannot start",
+         file="search/astar.hpp",
+         old="        context.Reset();  // also when the search cannot start\n\n        traversal::RequireGraph(graph);\n\n        auto start_it = graph->FindVertex(start);\n        auto goal_it",
+         new="        traversal::RequireGraph(graph);\n\n        auto start_it = graph->FindVertex(start);\n        auto goal_it"),
+    dict(id="w42", what="reference form: Dijkstra::SearchWithResult searches from the goal to the start",
+         file="search/dijkstra.hpp",
+         old="        return SearchWithResult(&graph, context, start, goal, comp);",
+         new="        return SearchWithResult(&graph, context, goal, start, comp);"),
+    dict(id="w43", what="reference form: Dijkstra::SearchWithLimits drops the limits",
+         file="search/dijkstra.hpp",
+         old="        return SearchWithLimits(&graph, context, start, goal, limits, comp);",
+         new="        return SearchWithLimits(&graph, context, start, goal, SearchLimits::Unlimited(), comp);"),
+    dict(id="w44", what="reference form: AStar::SearchWithLimits drops the limits",
+         file="search/astar.hpp",
+         old="                                std::move(heuristic), limits, comp);",
+         new="                                std::move(heuristic), SearchLimits::Unlimited(), comp);"),
+    dict(id="w45", what="Dijkstra::SearchWithLimits drops the limits",
+         file="search/dijkstra.hpp",
+         old="            ::SearchWithLimits(graph, context, start_it, goal_it, strategy,\n                               limits);",
+         new="            ::SearchWithLimits(graph, context, start_it, goal_it, strategy,\n                               SearchLimits::Unlimited());"),
+    dict(id="w46", what="AStar::SearchWithLimits drops the limits",
+         file="search/astar.hpp",
+         old="            ::SearchWithLimits(graph, context, start_it, goal_it, strategy,\n                               limits);",
+         new="            ::SearchWithLimits(graph, context, start_it, goal_it, strategy,\n                               SearchLimits::Unlimited());"),
+    dict(id="w47", what="Dijkstra::SearchWithResult searches from the goal to the start",
+         file="search/dijkstra.hpp",
+         old="        return SearchWithLimits(graph, context, start, goal,\n                                SearchLimits::Unlimited(), comp);",
+         new="        return SearchWithLimits(graph, context, goal, start,\n                                SearchLimits::Unlimited(), comp);"),
+    dict(id="w48", what="AStar::SearchWithResult searches from the goal to the start",
+         file="search/astar.hpp",
+         old="        return SearchWithLimits(graph, context, start, goal,\n                                std::move(heuristic),\n                                SearchLimits::Unlimited(), comp);",
+         new="        return SearchWithLimits(graph, context, goal, start,\n                                std::move(heuristic),\n                                SearchLimits::Unlimited(), comp);"),
+    dict(id="w49", what="reference form: AStar::SearchWithResult searches from the goal to the start",
+         file="search/astar.hpp",
+         old="        return SearchWithResult(&graph, context, start, goal,\n                                std::move(heuristic), comp);",
+         new="        return SearchWithResult(&graph, context, goal, start,\n                                std::move(heuristic), comp);"),
 ]
 
 

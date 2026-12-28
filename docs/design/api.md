@@ -498,21 +498,43 @@ public:
         const Graph<...>* graph,
         SearchContext<...>& context,
         VertexIdentifier start,
-        VertexIdentifier goal);
+        VertexIdentifier goal,
+        const TransitionComparator& comp = TransitionComparator{});
 
     // With a SearchContext made for the call
     template<...>
     static Path<State> Search(
         const Graph<...>* graph,
         VertexIdentifier start,
-        VertexIdentifier goal);
+        VertexIdentifier goal,
+        const TransitionComparator& comp = TransitionComparator{});
+
+    // The path with its cost and the number of expansions
+    template<...>
+    static PathResult<State, Transition> SearchWithResult(
+        const Graph<...>* graph,
+        SearchContext<...>& context,
+        VertexIdentifier start,
+        VertexIdentifier goal,
+        const TransitionComparator& comp = TransitionComparator{});
+
+    // The same, stopped at a number of expansions or a timeout
+    template<...>
+    static PathResult<State, Transition> SearchWithLimits(
+        const Graph<...>* graph,
+        SearchContext<...>& context,
+        VertexIdentifier start,
+        VertexIdentifier goal,
+        const SearchLimits& limits,
+        const TransitionComparator& comp = TransitionComparator{});
 
     // Single-source shortest paths to all reachable vertices
     template<...>
     static bool SearchAll(
         const Graph<...>* graph,
         SearchContext<...>& context,
-        VertexIdentifier start);
+        VertexIdentifier start,
+        const TransitionComparator& comp = TransitionComparator{});
 
     // Multi-goal search: find path to nearest goal
     template<...>
@@ -520,9 +542,12 @@ public:
         const Graph<...>* graph,
         SearchContext<...>& context,
         VertexIdentifier start,
-        const std::vector<VertexIdentifier>& goals);
+        const std::vector<VertexIdentifier>& goals,
+        const TransitionComparator& comp = TransitionComparator{});
 };
 ```
+
+`TransitionComparator` defaults to `std::less<Transition>`. [Custom Cost Types](../guides/advanced_features.md) says what a comparator must satisfy.
 
 **Usage:**
 ```cpp
@@ -565,6 +590,27 @@ public:
         VertexIdentifier start,
         VertexIdentifier goal,
         HeuristicFunc heuristic,
+        const TransitionComparator& comp = TransitionComparator{});
+
+    // The path with its cost and the number of expansions
+    template<..., typename HeuristicFunc>
+    static PathResult<State, Transition> SearchWithResult(
+        const Graph<...>* graph,
+        SearchContext<...>& context,
+        VertexIdentifier start,
+        VertexIdentifier goal,
+        HeuristicFunc heuristic,
+        const TransitionComparator& comp = TransitionComparator{});
+
+    // The same, stopped at a number of expansions or a timeout
+    template<..., typename HeuristicFunc>
+    static PathResult<State, Transition> SearchWithLimits(
+        const Graph<...>* graph,
+        SearchContext<...>& context,
+        VertexIdentifier start,
+        VertexIdentifier goal,
+        HeuristicFunc heuristic,
+        const SearchLimits& limits,
         const TransitionComparator& comp = TransitionComparator{});
 
     // Multi-goal search with heuristic

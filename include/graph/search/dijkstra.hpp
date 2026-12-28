@@ -127,67 +127,146 @@ MakeDijkstraStrategy(const TransitionComparator& comp = TransitionComparator{}) 
  */
 class Dijkstra final {
 public:
+    // Every entry point takes, as its last argument, an optional comparator
+    // of costs. SearchStrategy says what a comparator must satisfy.
+
     /**
      * @brief Thread-safe Dijkstra search with external search context
+     *
+     * @return The path, or an empty path if the start or the goal is not in
+     *         the graph, or the goal cannot be reached
+     * @throws InvalidArgumentError if the graph pointer is null
      */
     template<typename State, typename Transition, typename StateIndexer,
-             typename VertexIdentifier>
+             typename VertexIdentifier,
+             typename TransitionComparator = std::less<Transition>>
     static Path<State> Search(
         const Graph<State, Transition, StateIndexer>* graph,
         SearchContext<State, Transition, StateIndexer>& context,
         VertexIdentifier start,
-        VertexIdentifier goal) {
+        VertexIdentifier goal,
+        const TransitionComparator& comp = TransitionComparator{}) {
         // Reset first, so that a search that cannot start leaves nothing of
         // the search before it in the context
         context.Reset();
-        
+
         traversal::RequireGraph(graph);
-        
+
         auto start_it = graph->FindVertex(start);
         auto goal_it = graph->FindVertex(goal);
-        
+
         if (start_it == graph->vertex_end() || goal_it == graph->vertex_end()) {
             return Path<State>();
         }
-        
-        auto strategy = MakeDijkstraStrategy<State, Transition, StateIndexer>();
+
+        auto strategy = MakeDijkstraStrategy<State, Transition, StateIndexer,
+                                             TransitionComparator>(comp);
         return SearchAlgorithm<decltype(strategy), State, Transition, StateIndexer>
             ::Search(graph, context, start_it, goal_it, strategy);
     }
-    
+
     /**
      * @brief Search with a SearchContext made for this call
      */
     template<typename State, typename Transition, typename StateIndexer,
-             typename VertexIdentifier>
+             typename VertexIdentifier,
+             typename TransitionComparator = std::less<Transition>>
     static Path<State> Search(
         const Graph<State, Transition, StateIndexer>* graph,
         VertexIdentifier start,
-        VertexIdentifier goal) {
-        
+        VertexIdentifier goal,
+        const TransitionComparator& comp = TransitionComparator{}) {
+
         SearchContext<State, Transition, StateIndexer> context;
-        return Search(graph, context, start, goal);
+        return Search(graph, context, start, goal, comp);
     }
-    
+
     /**
-     * @brief Single-source shortest paths from start to all reachable vertices
+     * @brief Search that also returns the cost of the path and the number
+     *        of vertices expanded
+     *
+     * The path is the one Search returns. total_cost is the sum of the costs
+     * of its edges.
+     *
+     * @return A result with found false if either vertex is not in the
+     *         graph, or the goal cannot be reached
+     * @throws InvalidArgumentError if the graph pointer is null
      */
     template<typename State, typename Transition, typename StateIndexer,
-             typename VertexIdentifier>
+             typename VertexIdentifier,
+             typename TransitionComparator = std::less<Transition>>
+    static PathResult<State, Transition> SearchWithResult(
+        const Graph<State, Transition, StateIndexer>* graph,
+        SearchContext<State, Transition, StateIndexer>& context,
+        VertexIdentifier start,
+        VertexIdentifier goal,
+        const TransitionComparator& comp = TransitionComparator{}) {
+
+        return SearchWithLimits(graph, context, start, goal,
+                                SearchLimits::Unlimited(), comp);
+    }
+
+    /**
+     * @brief SearchWithResult, stopped at a number of expansions or a timeout
+     *
+     * A search that a limit stops returns no path, and its result has
+     * limit_reached set. With found and limit_reached both false, the goal
+     * cannot be reached from the start. SearchLimits says what a limit of
+     * zero does.
+     */
+    template<typename State, typename Transition, typename StateIndexer,
+             typename VertexIdentifier,
+             typename TransitionComparator = std::less<Transition>>
+    static PathResult<State, Transition> SearchWithLimits(
+        const Graph<State, Transition, StateIndexer>* graph,
+        SearchContext<State, Transition, StateIndexer>& context,
+        VertexIdentifier start,
+        VertexIdentifier goal,
+        const SearchLimits& limits,
+        const TransitionComparator& comp = TransitionComparator{}) {
+        context.Reset();  // also when the search cannot start
+
+        traversal::RequireGraph(graph);
+
+        auto start_it = graph->FindVertex(start);
+        auto goal_it = graph->FindVertex(goal);
+
+        if (start_it == graph->vertex_end() || goal_it == graph->vertex_end()) {
+            return PathResult<State, Transition>();
+        }
+
+        auto strategy = MakeDijkstraStrategy<State, Transition, StateIndexer,
+                                             TransitionComparator>(comp);
+        return SearchAlgorithm<decltype(strategy), State, Transition, StateIndexer>
+            ::SearchWithLimits(graph, context, start_it, goal_it, strategy,
+                               limits);
+    }
+
+    /**
+     * @brief Single-source shortest paths from start to all reachable vertices
+     *
+     * @return false if the start is not in the graph
+     * @throws InvalidArgumentError if the graph pointer is null
+     */
+    template<typename State, typename Transition, typename StateIndexer,
+             typename VertexIdentifier,
+             typename TransitionComparator = std::less<Transition>>
     static bool SearchAll(
         const Graph<State, Transition, StateIndexer>* graph,
         SearchContext<State, Transition, StateIndexer>& context,
-        VertexIdentifier start) {
+        VertexIdentifier start,
+        const TransitionComparator& comp = TransitionComparator{}) {
         context.Reset();  // also when the search cannot start
-        
+
         traversal::RequireGraph(graph);
-        
+
         auto start_it = graph->FindVertex(start);
         if (start_it == graph->vertex_end()) return false;
-        
-        auto strategy = MakeDijkstraStrategy<State, Transition, StateIndexer>();
+
+        auto strategy = MakeDijkstraStrategy<State, Transition, StateIndexer,
+                                             TransitionComparator>(comp);
         auto dummy_goal = graph->vertex_end();
-        
+
         SearchAlgorithm<decltype(strategy), State, Transition, StateIndexer>
             ::Search(graph, context, start_it, dummy_goal, strategy);
 
@@ -205,15 +284,19 @@ public:
      * @param context Search context (will be reset)
      * @param start Starting vertex identifier
      * @param goals Vector of goal vertex identifiers
+     * @param comp Comparator of costs
      * @return MultiGoalResult with path to nearest goal
+     * @throws InvalidArgumentError if the graph pointer is null
      */
     template<typename State, typename Transition, typename StateIndexer,
-             typename VertexIdentifier>
+             typename VertexIdentifier,
+             typename TransitionComparator = std::less<Transition>>
     static MultiGoalResult<State, Transition> SearchMultiGoal(
         const Graph<State, Transition, StateIndexer>* graph,
         SearchContext<State, Transition, StateIndexer>& context,
         VertexIdentifier start,
-        const std::vector<VertexIdentifier>& goals) {
+        const std::vector<VertexIdentifier>& goals,
+        const TransitionComparator& comp = TransitionComparator{}) {
         context.Reset();  // also when the search cannot start
 
         using GraphType = Graph<State, Transition, StateIndexer>;
@@ -236,7 +319,8 @@ public:
             goal_iters.push_back(graph->FindVertex(g));
         }
 
-        auto strategy = MakeDijkstraStrategy<State, Transition, StateIndexer>();
+        auto strategy = MakeDijkstraStrategy<State, Transition, StateIndexer,
+                                             TransitionComparator>(comp);
         return SearchAlgorithm<decltype(strategy), State, Transition, StateIndexer>
             ::SearchMultiGoal(graph, context, start_it, goal_iters, strategy);
     }
@@ -246,41 +330,74 @@ public:
     // reference cannot be null. Each forwards to the pointer form.
     // ------------------------------------------------------------------
     template<typename State, typename Transition, typename StateIndexer,
-             typename VertexIdentifier>
+             typename VertexIdentifier,
+             typename TransitionComparator = std::less<Transition>>
     static Path<State> Search(
         const Graph<State, Transition, StateIndexer>& graph,
         SearchContext<State, Transition, StateIndexer>& context,
         VertexIdentifier start,
-        VertexIdentifier goal) {
-        return Search(&graph, context, start, goal);
+        VertexIdentifier goal,
+        const TransitionComparator& comp = TransitionComparator{}) {
+        return Search(&graph, context, start, goal, comp);
     }
 
     template<typename State, typename Transition, typename StateIndexer,
-             typename VertexIdentifier>
+             typename VertexIdentifier,
+             typename TransitionComparator = std::less<Transition>>
     static Path<State> Search(
         const Graph<State, Transition, StateIndexer>& graph,
         VertexIdentifier start,
-        VertexIdentifier goal) {
-        return Search(&graph, start, goal);
+        VertexIdentifier goal,
+        const TransitionComparator& comp = TransitionComparator{}) {
+        return Search(&graph, start, goal, comp);
     }
 
     template<typename State, typename Transition, typename StateIndexer,
-             typename VertexIdentifier>
+             typename VertexIdentifier,
+             typename TransitionComparator = std::less<Transition>>
+    static PathResult<State, Transition> SearchWithResult(
+        const Graph<State, Transition, StateIndexer>& graph,
+        SearchContext<State, Transition, StateIndexer>& context,
+        VertexIdentifier start,
+        VertexIdentifier goal,
+        const TransitionComparator& comp = TransitionComparator{}) {
+        return SearchWithResult(&graph, context, start, goal, comp);
+    }
+
+    template<typename State, typename Transition, typename StateIndexer,
+             typename VertexIdentifier,
+             typename TransitionComparator = std::less<Transition>>
+    static PathResult<State, Transition> SearchWithLimits(
+        const Graph<State, Transition, StateIndexer>& graph,
+        SearchContext<State, Transition, StateIndexer>& context,
+        VertexIdentifier start,
+        VertexIdentifier goal,
+        const SearchLimits& limits,
+        const TransitionComparator& comp = TransitionComparator{}) {
+        return SearchWithLimits(&graph, context, start, goal, limits, comp);
+    }
+
+    template<typename State, typename Transition, typename StateIndexer,
+             typename VertexIdentifier,
+             typename TransitionComparator = std::less<Transition>>
     static bool SearchAll(
         const Graph<State, Transition, StateIndexer>& graph,
         SearchContext<State, Transition, StateIndexer>& context,
-        VertexIdentifier start) {
-        return SearchAll(&graph, context, start);
+        VertexIdentifier start,
+        const TransitionComparator& comp = TransitionComparator{}) {
+        return SearchAll(&graph, context, start, comp);
     }
 
     template<typename State, typename Transition, typename StateIndexer,
-             typename VertexIdentifier>
+             typename VertexIdentifier,
+             typename TransitionComparator = std::less<Transition>>
     static MultiGoalResult<State, Transition> SearchMultiGoal(
         const Graph<State, Transition, StateIndexer>& graph,
         SearchContext<State, Transition, StateIndexer>& context,
         VertexIdentifier start,
-        const std::vector<VertexIdentifier>& goals) {
-        return SearchMultiGoal(&graph, context, start, goals);
+        const std::vector<VertexIdentifier>& goals,
+        const TransitionComparator& comp = TransitionComparator{}) {
+        return SearchMultiGoal(&graph, context, start, goals, comp);
     }
 };
 

@@ -273,6 +273,82 @@ public:
             }
         }
 
+        // The result and limit searches of Dijkstra and AStar, by pointer
+        // and by reference. Each must return what SearchAlgorithm returns
+        // for the same strategy and limits.
+        {
+            DijkstraStrategyType dijkstra;
+            const auto astar =
+                MakeAStarStrategy<RefNode, double, Indexer>(ZeroHeuristic);
+            using AStarAlgorithm =
+                SearchAlgorithm<decltype(astar), RefNode, double, Indexer>;
+            const auto start_it = case_.graph.FindVertex(kStart);
+            const auto goal_it = case_.graph.FindVertex(goal);
+            ContextType context;
+            ContextType other;
+
+            ExpectSameResult(
+                "Dijkstra::SearchWithResult",
+                Dijkstra::SearchWithResult(&case_.graph, context, kStart, goal),
+                DijkstraAlgorithm::SearchWithResult(&case_.graph, other,
+                                                    start_it, goal_it, dijkstra),
+                reachable);
+            ExpectSameResult(
+                "Dijkstra::SearchWithResult, by reference",
+                Dijkstra::SearchWithResult(case_.graph, context, kStart, goal),
+                DijkstraAlgorithm::SearchWithResult(&case_.graph, other,
+                                                    start_it, goal_it, dijkstra),
+                reachable);
+            ExpectSameResult(
+                "AStar::SearchWithResult",
+                AStar::SearchWithResult(&case_.graph, context, kStart, goal,
+                                        ZeroHeuristic),
+                AStarAlgorithm::SearchWithResult(&case_.graph, other, start_it,
+                                                 goal_it, astar),
+                reachable);
+            ExpectSameResult(
+                "AStar::SearchWithResult, by reference",
+                AStar::SearchWithResult(case_.graph, context, kStart, goal,
+                                        ZeroHeuristic),
+                AStarAlgorithm::SearchWithResult(&case_.graph, other, start_it,
+                                                 goal_it, astar),
+                reachable);
+
+            // A limit that stops most searches, and one that stops none
+            for (std::size_t expansions : {std::size_t{2}, std::size_t{1000000}}) {
+                const SearchLimits limits = SearchLimits::MaxExpansions(expansions);
+                const bool binds = expansions == 2;
+                ExpectSameResult(
+                    "Dijkstra::SearchWithLimits",
+                    Dijkstra::SearchWithLimits(&case_.graph, context, kStart,
+                                               goal, limits),
+                    DijkstraAlgorithm::SearchWithLimits(
+                        &case_.graph, other, start_it, goal_it, dijkstra, limits),
+                    reachable, binds);
+                ExpectSameResult(
+                    "Dijkstra::SearchWithLimits, by reference",
+                    Dijkstra::SearchWithLimits(case_.graph, context, kStart,
+                                               goal, limits),
+                    DijkstraAlgorithm::SearchWithLimits(
+                        &case_.graph, other, start_it, goal_it, dijkstra, limits),
+                    reachable, binds);
+                ExpectSameResult(
+                    "AStar::SearchWithLimits",
+                    AStar::SearchWithLimits(&case_.graph, context, kStart, goal,
+                                            ZeroHeuristic, limits),
+                    AStarAlgorithm::SearchWithLimits(
+                        &case_.graph, other, start_it, goal_it, astar, limits),
+                    reachable, binds);
+                ExpectSameResult(
+                    "AStar::SearchWithLimits, by reference",
+                    AStar::SearchWithLimits(case_.graph, context, kStart, goal,
+                                            ZeroHeuristic, limits),
+                    AStarAlgorithm::SearchWithLimits(
+                        &case_.graph, other, start_it, goal_it, astar, limits),
+                    reachable, binds);
+            }
+        }
+
         // Multi-goal: the nearest of three goals, none of them the start
         ExpectNearestGoalReached(ThreeGoals());
         // An id outside the graph first, then one goal named twice
@@ -689,7 +765,8 @@ private:
         }
 
         // A limit stops the search exactly when it is below the expansions
-        // the search needs. A limit of 0 means none, so it is not tried.
+        // the search needs. A limit of 0 is not tried here: the search still
+        // expands its start, which search_limits_test.cpp covers.
         struct Limit {
             std::size_t expansions;
             const char* label;
@@ -734,6 +811,43 @@ private:
     // The path is empty for an unreachable goal. Otherwise it is a walk from
     // the start to the goal, and its cost up to each vertex on it is that
     // vertex's shortest distance.
+    // `got` comes from an entry point of Dijkstra or AStar and `want` from
+    // SearchAlgorithm with the same strategy and limits. Unless a limit may
+    // have stopped the search, the result is also that of a shortest path.
+    void ExpectSameResult(const std::string& entry,
+                          const PathResult<RefNode, double>& got,
+                          const PathResult<RefNode, double>& want,
+                          bool reachable, bool limit_may_bind = false) {
+        if (Ids(got.path) != Ids(want.path)) {
+            Add(entry + ": another path than SearchAlgorithm returns",
+                static_cast<double>(got.path.size()),
+                static_cast<double>(want.path.size()));
+        }
+        if (got.found != want.found) Add(entry + ": found", got.found, want.found);
+        if (got.limit_reached != want.limit_reached) {
+            Add(entry + ": limit_reached", got.limit_reached, want.limit_reached);
+        }
+        if (got.total_cost != want.total_cost) {
+            Add(entry + ": total_cost", got.total_cost, want.total_cost);
+        }
+        if (got.nodes_expanded != want.nodes_expanded) {
+            Add(entry + ": nodes_expanded",
+                static_cast<double>(got.nodes_expanded),
+                static_cast<double>(want.nodes_expanded));
+        }
+        if (limit_may_bind) {
+            ++searches_;
+            return;
+        }
+        ExpectShortest(entry, got.path);
+        if (got.found != reachable) Add(entry + ": found flag", got.found, reachable);
+        if (got.limit_reached) Add(entry + ": limit_reached without a limit", 1, 0);
+        if (reachable && got.total_cost != shortest_[goal_]) {
+            Add(entry + ": total_cost of a shortest path", got.total_cost,
+                shortest_[goal_]);
+        }
+    }
+
     void ExpectShortest(const std::string& entry, const Path<RefNode>& path) {
         ++searches_;
         const auto ids = Ids(path);
