@@ -137,8 +137,11 @@ class Dijkstra final {
 public:
     // Every entry point takes, as its last argument, an optional comparator
     // of costs. SearchStrategy says what a comparator must satisfy. A search
-    // throws InvalidArgumentError for one that orders
+    // that starts throws InvalidArgumentError for one that orders
     // CostTraits<Transition>::infinity() before the cost of an empty path.
+    // A search that cannot start returns its empty result without a look
+    // at the comparator: its start or its goal is not in the graph, or none
+    // of its goals is.
 
     /**
      * @brief Thread-safe Dijkstra search with external search context

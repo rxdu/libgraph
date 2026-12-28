@@ -141,7 +141,6 @@ These were helpers of `include/graph/impl/default_indexer.hpp`, never an interfa
 | `std::enable_if_t`, which the header added to namespace `std` for C++11 | none: write `typename std::enable_if<...>::type`, or use the standard's own from C++14 |
 | the macros `GENERATE_HAS_MEM_VAR` and `GENERATE_HAS_MEM_FUNC` | none: they are undefined at the end of the header |
 | `xmotion::is_shared_ptr` | none |
-| `std::numeric_limits`, through `graph/graph.hpp`, which no longer includes `<limits>` | include `<limits>` |
 | `std::cout` and `std::endl`, through `graph/graph.hpp` or `graph/impl/dynamic_priority_queue.hpp`, which no longer include `<iostream>` | include `<iostream>` |
 
 ## Kept and Relabelled
@@ -190,7 +189,7 @@ These calls compile as before and return something else.
 | `limits.max_expansions` and `limits.timeout_ms` of a limit that is not set | 0 | `SearchLimits::kNoLimit` |
 | a `Dijkstra` or `AStar` search with limits whose timeout passes before the first expansion | no path, `limit_reached`, 0 expansions | the start is expanded first, which is 1 expansion: the path if the start is the goal, "cannot be reached" if the start has no edge to another vertex, else `limit_reached` |
 | a search called with a null graph pointer, other than `SearchAlgorithm::Search()` | an empty path, `false`, or `found == false` | throws `InvalidArgumentError` |
-| A search with a comparator that reverses the order of costs, such as `std::greater` | returned an empty path | throws `InvalidArgumentError` |
+| A search with a comparator that reverses the order of costs, such as `std::greater` | returned an empty path | throws `InvalidArgumentError`, unless the search cannot start: its start or its goal is not in the graph, or none of its goals is. It then returns its empty result, as before |
 | Dijkstra or A\* with an integer cost type, when a path cost reaches or passes the largest value of the type | undefined behaviour for a signed type, a wrong path for an unsigned one, or no path | throws `InvalidArgumentError` |
 | `SearchWithResult` or `SearchMultiGoal` of `BFS` or `DFS` with an integer cost type, when the sum of the edge costs of the path leaves the range of the type | undefined behaviour for a signed type, a wrapped `total_cost` for an unsigned one | throws `InvalidArgumentError` |
 | `AStar::SearchMultiGoal()` | never called its heuristic | calls it once for each goal at each vertex it estimates; a heuristic that is not consistent can now give a path that is not the shortest |

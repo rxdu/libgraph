@@ -151,7 +151,7 @@ For an integer cost type `Dijkstra` and `AStar` check the second of these as the
 
 The `total_cost` of a `BFS` or `DFS` result is the sum of the edge costs of the path. For an integer cost type the search throws `InvalidArgumentError` if that sum leaves the range of the type; `Search()`, which returns the path alone, adds no costs.
 
-A comparator that reverses the order, such as `std::greater`, breaks the second: no cost is then smaller than the value of an unreached vertex, so no vertex could be reached. `Dijkstra` and `AStar` throw `InvalidArgumentError` when a search starts with a comparator that orders `infinity()` before the cost of an empty path, which is `Cost{}`. The searches do not find a path of largest cost.
+A comparator that reverses the order, such as `std::greater`, breaks the second: no cost is then smaller than the value of an unreached vertex, so no vertex could be reached. `Dijkstra` and `AStar` throw `InvalidArgumentError` when a search starts with a comparator that orders `infinity()` before the cost of an empty path, which is `Cost{}`. A search whose start or goal is not in the graph does not start, and returns its empty result. The searches do not find a path of largest cost.
 
 This section used to show such a reversed comparator as a way to find maximum-cost paths, with a call to `Dijkstra::Search` that did not compile at the time. That was wrong and is withdrawn.
 

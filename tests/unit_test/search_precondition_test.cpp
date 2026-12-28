@@ -249,6 +249,37 @@ TEST(ReversedComparatorTest, DijkstraAndAStarRefuseIt) {
                InvalidArgumentError);
 }
 
+// A search that cannot start returns its empty result, as it does with any
+// comparator: the check belongs to the start of a search.
+TEST(ReversedComparatorTest, ASearchThatCannotStartReturnsItsEmptyResult) {
+  Graph<Node> graph;
+  graph.AddEdge(Node{0}, Node{1}, 1.0);
+  SearchContext<Node> context;
+  const std::greater<double> reversed;
+  const std::vector<Node> absent{Node{7}};
+  const std::vector<Node> none;
+  const SearchLimits limits = SearchLimits::MaxExpansions(10);
+
+  EXPECT_TRUE(Dijkstra::Search(graph, context, Node{7}, Node{1}, reversed).empty());
+  EXPECT_TRUE(Dijkstra::Search(graph, context, Node{0}, Node{7}, reversed).empty());
+  EXPECT_FALSE(Dijkstra::SearchWithResult(graph, context, Node{0}, Node{7},
+                                          reversed).found);
+  EXPECT_FALSE(Dijkstra::SearchWithLimits(graph, context, Node{7}, Node{1},
+                                          limits, reversed).found);
+  EXPECT_FALSE(Dijkstra::SearchAll(graph, context, Node{7}, reversed));
+  EXPECT_FALSE(
+      Dijkstra::SearchMultiGoal(graph, context, Node{0}, absent, reversed).found);
+  EXPECT_FALSE(
+      Dijkstra::SearchMultiGoal(graph, context, Node{0}, none, reversed).found);
+
+  EXPECT_TRUE(AStar::Search(graph, context, Node{0}, Node{7}, ZeroHeuristic,
+                            reversed).empty());
+  EXPECT_FALSE(AStar::SearchWithLimits(graph, context, Node{7}, Node{1},
+                                       ZeroHeuristic, limits, reversed).found);
+  EXPECT_FALSE(AStar::SearchMultiGoal(graph, context, Node{0}, absent,
+                                      ZeroHeuristic, reversed).found);
+}
+
 TEST(ReversedComparatorTest, AComparatorInTheRightOrderIsAccepted) {
   Graph<Node> graph;
   graph.AddEdge(Node{0}, Node{1}, 1.0);

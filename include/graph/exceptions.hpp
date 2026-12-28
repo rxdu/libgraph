@@ -41,8 +41,9 @@ public:
  *   weight that is negative, NaN or infinite
  * - Dijkstra and AStar, for an edge cost that is negative or NaN on an edge
  *   out of a vertex the search expands
- * - Dijkstra and AStar, for a comparator of costs that orders
- *   CostTraits<Cost>::infinity() before the cost of an empty path
+ * - Dijkstra and AStar, when a search starts with a comparator of costs
+ *   that orders CostTraits<Cost>::infinity() before the cost of an empty
+ *   path
  * - Dijkstra and AStar, for an integer cost type, when a path cost would
  *   reach or pass the largest value of the type
  * - SearchContext::ReconstructPath() with a path cost, and the results of
