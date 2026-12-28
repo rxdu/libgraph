@@ -10,6 +10,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - **`BFS` and `DFS` offer `SearchWithResult`, `SearchWithLimits` and `SearchMultiGoal`.** Each runs the loop of `Search` and returns its path with the sum of its edge costs and the number of expansions. `SearchWithLimits` stops at a number of expansions or a timeout, and `nodes_expanded` never exceeds `SearchLimits::max_expansions`. `SearchMultiGoal` stops at the first of several goals the search reaches: for `BFS` a goal with the fewest edges from the start. They replace the same searches run through `SearchAlgorithm` with the deprecated `BfsStrategy` and `DfsStrategy`, and work with every cost type that has `operator+` ([Search Algorithms](docs/design/search_algorithms.md#results-limits-and-several-goals-with-bfs-and-dfs), [ADR 0013](docs/adr/0013-bfs-and-dfs-offer-the-result-limit-and-multi-goal-searches.md)).
 
+### Fixed
+- **`goal_index` of `Dijkstra::SearchMultiGoal` and `AStar::SearchMultiGoal` is the place of the goal in the list the caller passed.** When the list named a vertex that is not in the graph, both reported the place in the list without that vertex, so every goal after it was reported one place too low. The path, its cost and `goal_vertex_id` were right.
+- **A search with a timeout of about 292 years or more no longer stops at once.** `SearchLimits::timeout_ms` was turned into a duration of `std::chrono::steady_clock`, which counts nanoseconds in 64 bits. From 9,223,372,036,855 ms on the conversion overflowed and the timeout counted as passed, so `SearchWithLimits` returned no path and set `limit_reached`. A caller who passed the largest `size_t` to mean "no timeout" was affected. A timeout of any size is now compared in milliseconds.
+
 ## [3.6.0] - 2026-12-27
 
 No entry changes the result of a search. The fourth template parameter of `DynamicPriorityQueue` stops two uses of the queue from compiling: a forward declaration of it with three template parameters, and, under C++11 or C++14, passing it as a template template argument that takes three parameters. Both need the fourth parameter.

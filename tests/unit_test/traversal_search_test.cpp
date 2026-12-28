@@ -7,7 +7,7 @@
  * find, and the moment a limit stops a search. search_reference_test.cpp
  * compares the same entry points with a reference on generated graphs.
  *
- * SearchBudget, which decides when a limit stops BFS and DFS, runs here on a
+ * SearchBudget, which decides when a limit stops a search, runs here on a
  * clock the test sets, so the timeout is tested without waiting.
  *
  * Copyright (c) 2026 Ruixiang Du (rdu)
@@ -24,6 +24,7 @@
 #include "graph/graph.hpp"
 #include "graph/search/bfs.hpp"
 #include "graph/search/dfs.hpp"
+#include "graph/search/dijkstra.hpp"
 #include "graph/search/search_context.hpp"
 #include "graph/search/traversal_support.hpp"
 
@@ -474,6 +475,84 @@ TEST(SearchBudgetTest, EitherLimitExhaustsIt) {
     SetClock::Set(10);
     EXPECT_TRUE(budget.Exhausted(0));
     EXPECT_FALSE(budget.Exhausted(1));
+}
+
+// The time is before the moment the budget was made: no timeout has passed.
+TEST(SearchBudgetTest, ATimeBeforeTheBudgetWasMadeIsNotPastTheTimeout) {
+    SetClock::Set(500);
+    const Budget budget(SearchLimits::Timeout(10));
+    SetClock::Set(400);
+    EXPECT_FALSE(budget.Exhausted(0));
+}
+
+// SearchLimits::timeout_ms is a size_t, which holds more milliseconds than
+// the clock counts. Such a timeout has passed at no time the clock can show.
+// One the clock can just count passes at that tick and not one before.
+TEST(SearchBudgetTest, ATimeoutOfAnySizeIsComparedWithoutOverflow) {
+    const SetClock::rep latest = std::numeric_limits<SetClock::rep>::max();
+    const std::size_t largest = std::numeric_limits<std::size_t>::max();
+    for (std::size_t timeout : {largest, largest / 2 + 1, largest / 2}) {
+        SetClock::Set(0);
+        const Budget budget(SearchLimits::Timeout(timeout));
+        EXPECT_FALSE(budget.Exhausted(0)) << timeout;
+        SetClock::Set(latest - 1);
+        EXPECT_EQ(budget.Exhausted(0),
+                  static_cast<std::uintmax_t>(latest - 1) >= timeout)
+            << timeout;
+        SetClock::Set(latest);
+        EXPECT_EQ(budget.Exhausted(0),
+                  static_cast<std::uintmax_t>(latest) >= timeout)
+            << timeout;
+    }
+}
+
+// The same through the entry points, on the clock they read. The first
+// timeout is one millisecond more than that clock's duration can hold. The
+// path is longer than SearchBudget::kClockPeriod, so each search reads the
+// clock: DFS first asks its budget at its second expansion.
+TEST(SearchBudgetTest, ASearchRunsWithATimeoutLongerThanItsClockCanCount) {
+    const std::size_t beyond_the_clock =
+        static_cast<std::size_t>(
+            std::chrono::duration_cast<std::chrono::milliseconds>(
+                std::chrono::steady_clock::duration::max())
+                .count()) +
+        1;
+    const std::size_t largest = std::numeric_limits<std::size_t>::max();
+    const int64_t last = 2 * traversal::SearchBudget<>::kClockPeriod;
+    GraphType graph;
+    for (int64_t i = 0; i < last; ++i) {
+        graph.AddEdge(Node{i}, Node{i + 1}, 1.0);
+    }
+    const DijkstraStrategy<Node, double, Indexer> strategy;
+
+    for (std::size_t timeout : {beyond_the_clock, largest / 2, largest}) {
+        const SearchLimits limits = SearchLimits::Timeout(timeout);
+        {
+            ContextType context;
+            const auto result = BFS::SearchWithLimits(
+                &graph, context, int64_t{0}, last, limits);
+            EXPECT_TRUE(result.found) << "BFS, " << timeout;
+            EXPECT_FALSE(result.limit_reached) << "BFS, " << timeout;
+        }
+        {
+            ContextType context;
+            const auto result = DFS::SearchWithLimits(
+                &graph, context, int64_t{0}, last, limits);
+            EXPECT_TRUE(result.found) << "DFS, " << timeout;
+            EXPECT_FALSE(result.limit_reached) << "DFS, " << timeout;
+        }
+        {
+            ContextType context;
+            const auto result =
+                SearchAlgorithm<DijkstraStrategy<Node, double, Indexer>, Node,
+                                double, Indexer>::SearchWithLimits(
+                    &graph, context, graph.FindVertex(0), graph.FindVertex(last),
+                    strategy, limits);
+            EXPECT_TRUE(result.found) << "SearchAlgorithm, " << timeout;
+            EXPECT_FALSE(result.limit_reached)
+                << "SearchAlgorithm, " << timeout;
+        }
+    }
 }
 
 }  // namespace

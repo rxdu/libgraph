@@ -53,11 +53,19 @@ BFS_VISIT_NEW = """                neighbor_info.SetParent(current->vertex_id);
                 }
 """
 
-# The loops of BFS and DFS ask the budget in the same words.
+# The loops of BFS and DFS and the limit loop of SearchAlgorithm ask the
+# budget in the same words.
 ASK_BUDGET = ("            if (budget.Exhausted(context.GetNodesExpanded())) {\n"
               "                limit_reached = true;\n"
               "                break;\n"
               "            }\n\n")
+
+# Dijkstra::SearchMultiGoal and AStar::SearchMultiGoal turn the caller's goals
+# into iterators in the same words.
+KEEP_GOAL = "            goal_iters.push_back(graph->FindVertex(g));\n"
+
+DROP_GOAL = ("            auto it = graph->FindVertex(g);\n"
+             "            if (it != graph->vertex_end()) goal_iters.push_back(it);\n")
 
 LIMITS_PATH = ("            result.path = context.template "
                "ReconstructPath<State>(\n"
@@ -183,10 +191,14 @@ MUTANTS = [
              "      open_list_slot_ = other.open_list_slot_;\n"
              "      g_cost_ = other.g_cost_;\n"),
     # --- search framework
-    dict(id="s1", what="search: expansion limit off by one",
+    dict(id="s5", what="search: the limit is not asked",
+         file="search/search_algorithm.hpp", old=ASK_BUDGET,
+         new="            (void)budget;\n\n"),
+    dict(id="s6", what="search: the timeout is not passed to the budget",
          file="search/search_algorithm.hpp",
-         old="context.GetNodesExpanded() >= limits.max_expansions",
-         new="context.GetNodesExpanded() > limits.max_expansions"),
+         old="const traversal::SearchBudget<> budget(limits);",
+         new="const traversal::SearchBudget<> budget(\n"
+             "            SearchLimits::MaxExpansions(limits.max_expansions));"),
     dict(id="s4", what="search: a limit stop is not reported",
          file="search/search_algorithm.hpp",
          old="                limit_reached = true;\n",
@@ -420,19 +432,47 @@ MUTANTS = [
          new="nodes_expanded > max_expansions_"),
     dict(id="l10", what="budget: the timeout is ignored",
          file="search/traversal_support.hpp",
-         old="has_timeout_(limits.timeout_ms > 0)",
-         new="has_timeout_(false)"),
+         old="timeout_ms_(limits.timeout_ms)",
+         new="timeout_ms_(limits.timeout_ms * 0)"),
     dict(id="l11", what="budget: the clock is read at every expansion",
          file="search/traversal_support.hpp",
-         old="has_timeout_ && nodes_expanded % kClockPeriod == 0 &&",
-         new="has_timeout_ &&"),
+         old="timeout_ms_ > 0 && nodes_expanded % kClockPeriod == 0 &&",
+         new="timeout_ms_ > 0 &&"),
     dict(id="l12", what="budget: the timeout counts from the clock's epoch",
          file="search/traversal_support.hpp",
          old="start_(Clock::now())", new="start_()"),
     dict(id="l13", what="budget: the timeout stops one tick late",
          file="search/traversal_support.hpp",
-         old="Clock::now() - start_ >= timeout_",
-         new="Clock::now() - start_ > timeout_"),
+         old="static_cast<std::uintmax_t>(elapsed_ms) >= timeout_ms_",
+         new="static_cast<std::uintmax_t>(elapsed_ms) > timeout_ms_"),
+    dict(id="l28", what="budget: a timeout above the largest signed count "
+                        "has passed at once",
+         file="search/traversal_support.hpp",
+         old="static_cast<std::uintmax_t>(elapsed_ms) >= timeout_ms_",
+         new="elapsed_ms >= static_cast<std::chrono::milliseconds::rep>(\n"
+             "                                 timeout_ms_)"),
+    dict(id="l29", what="budget: the timeout is turned into a duration of "
+                        "the clock, which cannot hold every one",
+         file="search/traversal_support.hpp",
+         old="        const std::chrono::milliseconds::rep elapsed_ms =\n"
+             "            std::chrono::duration_cast<std::chrono::milliseconds>(\n"
+             "                Clock::now() - start_)\n"
+             "                .count();\n"
+             "        return elapsed_ms >= 0 &&\n"
+             "               static_cast<std::uintmax_t>(elapsed_ms) >= "
+             "timeout_ms_;",
+         new="        typedef std::chrono::milliseconds::rep Rep;\n"
+             "        if (timeout_ms_ > static_cast<std::uintmax_t>(INT64_MAX)) {\n"
+             "            return false;\n"
+             "        }\n"
+             "        return Clock::now() - start_ >=\n"
+             "               std::chrono::milliseconds(static_cast<Rep>("
+             "timeout_ms_));"),
+    dict(id="l30", what="budget: a time before the budget was made is past "
+                        "the timeout",
+         file="search/traversal_support.hpp",
+         old="        return elapsed_ms >= 0 &&\n",
+         new="        return (elapsed_ms >= 0 || true) &&\n"),
     dict(id="l14", what="BFS::SearchWithLimits reports no cost",
          file="search/bfs.hpp",
          old=LIMITS_PATH % ", result.total_cost", new=LIMITS_PATH % ""),
@@ -598,6 +638,12 @@ MUTANTS = [
     dict(id="m2", what="multi-goal: goal_index is always 0",
          file="search/search_algorithm.hpp",
          old="result.goal_index = i;", new="result.goal_index = 0;"),
+    dict(id="m3", what="Dijkstra::SearchMultiGoal drops a goal that is not in "
+                       "the graph, and goal_index counts without it",
+         file="search/dijkstra.hpp", old=KEEP_GOAL, new=DROP_GOAL),
+    dict(id="m4", what="AStar::SearchMultiGoal drops a goal that is not in "
+                       "the graph, and goal_index counts without it",
+         file="search/astar.hpp", old=KEEP_GOAL, new=DROP_GOAL),
     # --- cost traits
     dict(id="k1", what="context: an unvisited vertex's cost ignores CostTraits",
          file="search/search_context.hpp",

@@ -4,7 +4,8 @@
  * Created on: Dec 2026
  * Description: What the loops of BFS and DFS share: the test that tells a
  *              goal, and the test that tells a search to stop at a limit.
- *              See docs/adr/0013.
+ *              The limit loop of SearchAlgorithm asks the same limit test.
+ *              See docs/adr/0013 and docs/adr/0014.
  *
  * Copyright (c) 2026 Ruixiang Du (rdu)
  */
@@ -31,6 +32,10 @@ namespace traversal {
  * is a multiple of kClockPeriod, to keep its cost low, so a search can run
  * past its timeout by the time kClockPeriod expansions take.
  *
+ * The timeout is compared in whole milliseconds, the unit the caller gave
+ * it in. It is never turned into a duration of the clock, which cannot hold
+ * every number of milliseconds a size_t can.
+ *
  * @tparam Clock A clock of std::chrono. The tests pass one they can set.
  */
 template <typename Clock = std::chrono::steady_clock>
@@ -41,8 +46,7 @@ public:
 
     explicit SearchBudget(const SearchLimits& limits)
         : max_expansions_(limits.max_expansions),
-          has_timeout_(limits.timeout_ms > 0),
-          timeout_(std::chrono::milliseconds(limits.timeout_ms)),
+          timeout_ms_(limits.timeout_ms),
           start_(Clock::now()) {}
 
     /// @param nodes_expanded The expansions the search has counted so far
@@ -51,14 +55,23 @@ public:
         if (max_expansions_ > 0 && nodes_expanded >= max_expansions_) {
             return true;
         }
-        return has_timeout_ && nodes_expanded % kClockPeriod == 0 &&
-               Clock::now() - start_ >= timeout_;
+        return timeout_ms_ > 0 && nodes_expanded % kClockPeriod == 0 &&
+               TimedOut();
     }
 
 private:
+    /// A time before the budget was made is not past any timeout.
+    bool TimedOut() const {
+        const std::chrono::milliseconds::rep elapsed_ms =
+            std::chrono::duration_cast<std::chrono::milliseconds>(
+                Clock::now() - start_)
+                .count();
+        return elapsed_ms >= 0 &&
+               static_cast<std::uintmax_t>(elapsed_ms) >= timeout_ms_;
+    }
+
     std::size_t max_expansions_;
-    bool has_timeout_;
-    typename Clock::duration timeout_;
+    std::size_t timeout_ms_;  ///< 0 for no timeout
     typename Clock::time_point start_;
 };
 
