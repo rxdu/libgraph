@@ -373,7 +373,7 @@ Progress of the second phase:
 | `main` merged into this branch | done, `3c2fa3b` |
 | The 24 questions | done: one commit for each answer that changes the library, `1edb09e` to `13b3d2f`. Q13 and Q19 are two commits; Q1 and Q20 are one. [ADR 0017](docs/adr/0017-release-4-takes-the-recommended-answer-to-each-interface-question.md) holds the questions, the answers and what an answer holds beyond its option |
 | The items of `TODO.md` | done: `a57e03c` (embedded build, with the new option `GRAPH_INSTALL`), `a799b0c` (CMake 3.10.3 was had and run), `2cb9876` (Doxygen 1.9.8 was had and run), `3d2b976` (the renames) |
-| Review rounds | rounds 7, 8 and 9 done, none clean; the reports are below |
+| Review rounds | rounds 7 to 10 done, none clean; the reports are below |
 | Release step | not yet |
 
 ### Round 7
@@ -449,6 +449,28 @@ A fresh reviewer read the commit `59ddab4` in a snapshot worktree. Its brief poi
 The reviewer read the migration guide row by row and probed more than 30 rows, among them the limit of zero for the four algorithms, the 25 entry points with a null graph and the heuristic call count of `AStar::SearchMultiGoal`; only Z2 and Z3 came of it. It did not read `include/graph/exceptions.hpp` in full, the option texts of Q6 to Q24 in ADR 0017, `docs/design/architecture.md`, `docs/design/thread_safety.md` or `docs/guides/performance.md`, and ran no Clang, TSan or Doxygen check.
 
 Round 9 removed no test and no planted bug. It added 1 test, `ReversedComparatorTest.ASearchThatCannotStartReturnsItsEmptyResult`, extended 3, and added planted bugs `w88` to `w90`: 247 planted bugs, none stale. It is not a clean round: Z1 to Z15 are defects, none of them in the library's code.
+
+### Round 10
+
+A fresh reviewer read the commit `6b21393` in a snapshot worktree. Its brief pointed at round 9's own changes, the docs and the header no round had read in full (`include/graph/exceptions.hpp`, `docs/design/architecture.md`, `docs/design/thread_safety.md`, `docs/guides/performance.md`, the quick start, both tutorials, the Doxygen main page, the docs index, the option texts of ADR 0017), the attribute functions, the copy and move operations of `Graph` and `Tree`, integer costs at their limits, the queue with its map store, and test files not yet read line by line. It ran 160,000 random small graphs over six integer cost types against a wide Bellman-Ford, 3,000 rounds of the queue against a model, and a comparison of the four searches on a grid built three ways; none gave a wrong result. The agent checked each finding against the code before acting on it.
+
+| Id | Finding | Site | The reviewer's evidence | State |
+|---|---|---|---|---|
+| A1 | `IncrementContextCounter()` reads a value that is not an `int64_t` as no counter and replaces it with 1, and overflows at the largest `int64_t`. | `include/graph/search/search_context.hpp` | a probe under UBSan | confirmed: two tests failed. The function throws `std::bad_cast` and `std::overflow_error` and leaves the attribute as it was. No search calls it; Q10 of ADR 0017 keeps it for a caller's algorithm. Planted bugs `w91`, `w92` |
+| A2 | Five public functions can be emptied or made to return a wrong value with every test passing: `SearchContext::Reserve()`, `Graph::reserve()`, `SearchContext::ResetNodesExpanded()`, `Graph::GetVertexSafe()` for a vertex that exists, `AttributeMap::IsEmpty()`. The comment of `ResetNodesExpanded()` says a search calls it. | `include/graph/` | five plants together; 653 of 653 tests passed | confirmed by reading each. Tests added; planted bugs `w93` to `w99` plant each alone and are killed. The comment says what calls the function: nothing in the library |
+| A3 | `DeterminismTest.HashIndependence` cannot fail for the reason its name gives: one graph object, a chain with one path. | `tests/unit_test/determinism_test.cpp` | read; the reviewer's own probe on a grid built three ways found the library sound | confirmed. `HashOrderTest.ASearchDoesNotFollowTheOrderOfTheVertexTable` replaces it; planted bug `w101` (ties ordered by address) is killed by it alone |
+| A4 | The benchmark script prints optimization targets and percentages that its report does not hold and no measurement supports, with emoji, and a build hint under which its own target does not exist. | `scripts/run_unified_benchmarks.sh` | read; `make test_unified_benchmarks` in a build without tests | confirmed; corrected. The report labelled the memory at its end as the peak, which the agent found beside it. The script was not run end to end: the machine was under load |
+| A5 | A line round 9 added to a test sets a context attribute and never reads it. | `tests/unit_test/simple_attributes_test.cpp` | read | confirmed; the test reads it |
+| A6 | "The copy shares nothing with the original" is untrue for a state that is a pointer or a `std::shared_ptr`. | `docs/design/architecture.md` | a probe | confirmed; the sentence says how a state is copied |
+| A7 | The graph of the Doxygen main page has edges cheaper than the straight-line distance, so the A\* heuristic the page gives overestimates on it. | `docs/doxygen/mainpage.md` | Dijkstra returns cost 4, A\* cost 5 | confirmed; the costs are now 5, 5 and 11, and both searches return the path of cost 10 (the agent's probe). The agent looked for the class, a page whose own graph makes its own heuristic overestimate, in every page and sample with a square root: none other |
+| A8 | ADR 0011 speaks of `BfsStrategy` and `DfsStrategy` in the present. | `docs/adr/0011-...md` | read | confirmed; its Status line and the Supersedes line of ADR 0016 point at the removal |
+| A9 | The second tutorial calls the API reference complete. | `docs/getting-started/tutorials/02-pathfinding.md` | `grep` | confirmed; round 9 searched for two phrasings and missed this third |
+| A10 | Suspected: the move constructor tests of `Graph` and `Tree` build from a temporary and may never move. | `tests/unit_test/graph_bigfive_test.cpp`, `tree_bigfive_test.cpp` | read | confirmed by reading; both move a named object and check what it is left with |
+| A11 | Suspected: a copy assignment of `SearchVertexInfo` copies the fields before the allocation that can fail. | `include/graph/search/search_context.hpp` | read | shown by the agent: `AllocationFailureTest.AVertexInfoIsUnchangedByACopyAssignmentThatRanOutOfMemory` failed. The copy of the attributes comes first. Planted bug `w100` |
+
+The reviewer found every "Thrown by" line of `exceptions.hpp` to match the code, round 9's changes to hold, and the shards of the mutation check to be disjoint and complete. It did not read `dfs.hpp`, the second half of `bfs.hpp`, `impl/default_indexer.hpp` and `impl/debug_checks.hpp` line by line, the prose of ADRs 0001 to 0004, 0006 to 0014, 0016 and 0018, or the test files `thread_safety_test.cpp`, `tree_model_test.cpp`, `search_context_interface_test.cpp`, `priority_queue_test.cpp`, `search_variants_test.cpp`, `production_features_test.cpp` and `parameterized_state_test.cpp`. It ran no TSan or Clang check.
+
+Round 10 removed one test, `DeterminismTest.HashIndependence`, which `HashOrderTest` replaces, and no planted bug. `utests` has 618 tests and `allocation_tests` 20; CTest runs 662. The planted bugs are 258, none stale. It is not a clean round: A1 and A11 are defects of the library, the first undefined behaviour in a public function.
 
 ### Checks at `521e1a9`, and the planted bug they removed
 

@@ -126,3 +126,13 @@ Operational lessons from work on this repository. A lesson that a rule, a check 
 - **Pattern:** A change to `tests/mutation/mutation_check.py` was split into three commits by staging hunks of a zero-context diff. Two of the commits held a script whose list closed before its last entries. The last commit was right, so the checks of the working tree passed.
 - **Correction:** Split a file across commits by writing each intermediate version whole, and parse or build the file as each commit has it (`git show <commit>:<file>`) before pushing.
 - **Context:** Any file split across commits; found before the push, so no pushed commit was affected.
+
+### A test that something does not depend on X varies X, and checks that it varied
+- **Pattern:** `DeterminismTest.HashIndependence` was written to find a search that follows the order of the vertex table. It ran one search 500 times on one graph object, whose table never changes, on a chain with one path. No defect of that kind could fail it. The tenth review round found it by reading.
+- **Correction:** Build the thing twice so that X differs, here the insertion order and the bucket count, assert that X does differ, and choose an input with several right answers. Show the test fails with a planted bug that makes the result depend on X.
+- **Context:** `tests/unit_test/determinism_test.cpp`; planted bug `w101`. The same holds for a test of independence from thread timing, allocation addresses or iteration order.
+
+### A public function has a test that fails when its body does nothing
+- **Pattern:** Five public functions could be emptied or made to return a wrong value with every test passing: `SearchContext::Reserve()`, `Graph::reserve()`, `SearchContext::ResetNodesExpanded()`, `Graph::GetVertexSafe()` for a vertex that exists, and `AttributeMap::IsEmpty()`. Each was called by a test, or tested on its throwing path only. The one assertion on a capacity compared it with 1.
+- **Correction:** When adding or reviewing a public function, plant an empty body or a wrong return value and see a test fail. A function whose effect is capacity is tested by counting allocations. `TODO.md` holds the item for a check that lists the functions no planted bug touches.
+- **Context:** `include/graph/`; planted bugs `w93` to `w99`.
