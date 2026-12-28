@@ -13,6 +13,9 @@
 #include <memory>
 #include <random>
 #include <set>
+#include <stdexcept>
+#include <string>
+#include <utility>
 #include <vector>
 
 #include "gtest/gtest.h"
@@ -115,8 +118,8 @@ TEST_F(DynamicPriorityQueueTest, PushPop) {
 TEST_F(DynamicPriorityQueueTest, HeapProperty) {
   // 10, 5, 20, 8, 6, 2, 1, 30
   DynamicPriorityQueue<TestElement, TEComparator> queue;
-  ASSERT_EQ(queue.Peek().id, -1);
-  ASSERT_EQ(queue.Pop().id, -1);
+  ASSERT_THROW(queue.Peek(), std::out_of_range);
+  ASSERT_THROW(queue.Pop(), std::out_of_range);
 
   // add 10
   queue.Push(elements[0]);
@@ -879,4 +882,85 @@ TEST(DynamicPriorityQueueCopyTest, VectorConstructorKeepsOneElementPerId) {
   EXPECT_EQ(popped.id, 2);
   EXPECT_EQ(popped.key, 8.0);
   EXPECT_TRUE(queue.Empty());
+}
+
+// ---------------------------------------------------------------------
+// An empty queue, and the order of the queue
+// ---------------------------------------------------------------------
+
+struct Ticket {
+  int64_t id;
+  int priority;
+};
+
+struct LowerPriorityFirst {
+  bool operator()(const Ticket& a, const Ticket& b) const {
+    return a.priority < b.priority;
+  }
+};
+
+using TicketQueue = DynamicPriorityQueue<Ticket, LowerPriorityFirst>;
+
+void ExpectEmptyAndUsable(TicketQueue& queue, const char* state) {
+  SCOPED_TRACE(state);
+  EXPECT_THROW(queue.Pop(), std::out_of_range);
+  EXPECT_THROW(queue.Peek(), std::out_of_range);
+  EXPECT_TRUE(queue.Empty());
+  EXPECT_EQ(queue.size(), 0u);
+
+  // The throw left the queue as it was: it takes and gives an element
+  queue.Push(Ticket{7, 3});
+  EXPECT_EQ(queue.size(), 1u);
+  EXPECT_EQ(queue.Peek().id, 7);
+  EXPECT_EQ(queue.Pop().id, 7);
+  EXPECT_TRUE(queue.Empty());
+  EXPECT_FALSE(queue.Contains(Ticket{7, 3}));
+}
+
+TEST(DynamicPriorityQueueEmptyTest, PopAndPeekThrow) {
+  TicketQueue fresh;
+  ExpectEmptyAndUsable(fresh, "a new queue");
+
+  TicketQueue drained;
+  drained.Push(Ticket{1, 5});
+  drained.Push(Ticket{2, 4});
+  drained.Pop();
+  drained.Pop();
+  ExpectEmptyAndUsable(drained, "a queue every element has left");
+
+  TicketQueue cleared;
+  cleared.Push(Ticket{1, 5});
+  cleared.Clear();
+  ExpectEmptyAndUsable(cleared, "a cleared queue");
+
+  TicketQueue source;
+  source.Push(Ticket{1, 5});
+  TicketQueue target(std::move(source));
+  ExpectEmptyAndUsable(source, "a queue that was moved from");
+  EXPECT_EQ(target.Pop().id, 1);
+}
+
+TEST(DynamicPriorityQueueEmptyTest, TheMessageNamesTheFunction) {
+  TicketQueue queue;
+  try {
+    queue.Pop();
+    FAIL() << "no exception";
+  } catch (const std::out_of_range& error) {
+    EXPECT_NE(std::string(error.what()).find("Pop"), std::string::npos);
+  }
+  try {
+    queue.Peek();
+    FAIL() << "no exception";
+  } catch (const std::out_of_range& error) {
+    EXPECT_NE(std::string(error.what()).find("Peek"), std::string::npos);
+  }
+}
+
+// One element in the queue is the boundary: Pop gives it and does not throw
+TEST(DynamicPriorityQueueEmptyTest, TheLastElementIsGiven) {
+  TicketQueue queue;
+  queue.Push(Ticket{4, 9});
+  EXPECT_EQ(queue.Peek().id, 4);
+  EXPECT_EQ(queue.Pop().id, 4);
+  EXPECT_THROW(queue.Pop(), std::out_of_range);
 }

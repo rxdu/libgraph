@@ -27,6 +27,8 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <stdexcept>
+#include <string>
 #include <vector>
 #include <unordered_map>
 #include <algorithm>
@@ -219,17 +221,17 @@ class DynamicPriorityQueue {
     }
   }
 
-  /// Peek min/max element without removing it.
-  /// Assumption: default constructed T is assumed to be invalid
+  /// The element the comparator orders first, which stays in the queue
+  /// @throws std::out_of_range if the queue is empty
   T Peek() const {
-    if (Empty()) return T();
+    if (Empty()) ThrowEmpty("Peek");
     return array_[1];
   }
 
-  /// Get min/max element and remove it from queue.
-  /// Assumption: default constructed T is assumed to be invalid
+  /// Removes and returns the element the comparator orders first
+  /// @throws std::out_of_range if the queue is empty; the queue is unchanged
   T Pop() {
-    if (Empty()) return T();
+    if (Empty()) ThrowEmpty("Pop");
     // Release before the move: the store may not know a moved-from element
     positions_.Release(array_[1], position_[1]);
     auto min = std::move(array_[1]);
@@ -277,6 +279,11 @@ class DynamicPriorityQueue {
   Positions positions_;
 
   Comparator Compare;
+
+  [[noreturn]] static void ThrowEmpty(const char* function) {
+    throw std::out_of_range(std::string("DynamicPriorityQueue::") + function +
+                            ": the queue is empty");
+  }
 
   /// Whether the number at `position` is the slot of an element of this
   /// queue. A store may keep the numbers in memory the queue does not own,

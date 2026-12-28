@@ -67,7 +67,7 @@ A lack of memory while the queue grows is different: a `Push` that cannot grow i
 | `Contains(element)` | says whether an element with this index is in the queue | O(1) average | 1 |
 | `Clear()` | removes every element | O(n) | 0 |
 
-`Pop()` and `Peek()` on an empty queue return a default-constructed `T`.
+`Pop()` and `Peek()` on an empty queue throw `std::out_of_range` and leave the queue as it was.
 
 The constructor that takes a vector builds the heap in O(n). Where two elements of the vector have the same index, the later one replaces the earlier, as with `Push()`.
 
