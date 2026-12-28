@@ -542,12 +542,14 @@ public:
         UpdateWithRealTimeData();
         
         // Use A* with multi-criteria heuristic
-        auto heuristic = [&preferences](const TransportationNode& from, 
+        auto heuristic = [](const TransportationNode& from, 
                                        const TransportationNode& to) -> TravelCost {
             double distance_km = HaversineDistance(from.latitude, from.longitude,
                                                  to.latitude, to.longitude);
             
-            // Estimate based on fastest transportation mode available
+            // Estimate based on fastest transportation mode available. It is
+            // consistent only if no edge of the network is faster than the
+            // fastest of these speeds.
             double driving_time = distance_km / 50.0 * 60;  // 50 km/h average, convert to minutes
             double transit_time = distance_km / 30.0 * 60;  // 30 km/h average for transit
             double walking_time = distance_km / 5.0 * 60;   // 5 km/h walking speed
@@ -629,8 +631,9 @@ public:
             double distance = HaversineDistance(from.location.latitude, from.location.longitude,
                                               to.location.latitude, to.location.longitude);
             
-            // Optimistic travel time at free-flow speed
-            double free_flow_time = distance / 60.0;  // 60 km/h average
+            // Travel time at the free-flow speed. It is consistent only if
+            // no edge of the graph is faster than this speed.
+            double free_flow_time = distance / 60.0;  // 60 km/h
             
             return {free_flow_time, 0.0, 0.0};
         };

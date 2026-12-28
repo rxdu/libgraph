@@ -16,7 +16,7 @@ Each layer has one kind of oracle. A test with no oracle from this table is not 
 | Reference-checked | other cost types, a caller's comparator, pointer states, undirected edges, an edited graph | the same reference | `search_variants_test.cpp` |
 | Regression | one fixed case per reported defect | a hand-computed answer | `search_optimality_test.cpp` |
 | Contract | documented preconditions and error paths | the documented outcome | the other files, which `tests/CMakeLists.txt` lists by subject |
-| Warnings | every public entry point, called once | the compiler: the file builds with `-Wall -Wextra -Wshadow -Wmismatched-tags -Werror`, under g++ and under Clang | `header_warnings_test.cpp` |
+| Warnings | every public function, called once; a function of a strategy is reached through the search that uses it | the compiler: the two files build with `-Wall -Wextra -Wshadow -Wmismatched-tags -Werror`, under g++ and under Clang | `header_warnings_test.cpp`, and `graph_reference_overload_test.cpp` for the search functions that take the graph by reference |
 | Header alone | each public header, as the only include of a file; and, for a header whose templates can be used without another header, a file that includes it alone and uses them | the compiler, with `-Wall -Wextra -Wshadow -Werror`. An include alone compiles no template in full, so it does not show that a header brings every definition its templates need | the `headers_alone` target of `tests/CMakeLists.txt`, which the default build makes; the files that use a header are `tests/headers_alone/use_*.cpp` |
 | Header hygiene | every public header, after a program's own `void_t` at global scope | the compiler: the file fails to build if a header declares that name or leaves a helper macro defined | `header_hygiene_test.cpp` |
 | Package | the library as another CMake project uses it: added with `add_subdirectory`, and installed and found by version | CMake and the compiler: `tests/package` must configure, build and run. It also fails if the library changed the project's build type, `BUILD_TESTING` or CPack settings, added its samples to the project, put the options of its own build into the project's cache, enabled a language besides C++, or put its files into the project's install without `GRAPH_INSTALL`, or if the install of the library holds GoogleTest | CTest runs it as `package_as_subdirectory` and `package_as_installed`; `package_install` makes the install the second one finds. `package_embedded_install` and `package_embedded_install_on_request` install a project that added the library, without and with `set(GRAPH_INSTALL ON)`. Each build starts in an empty folder |
@@ -40,13 +40,13 @@ A model-based test applies a seeded sequence of random operations to the library
 ## Rules
 
 - A search result is compared with a reference that shares no code with the library, or with a hand-computed constant.
-- Generated inputs come from raw `std::mt19937` output with a fixed seed. `std::uniform_int_distribution` and `std::shuffle` give different sequences on different standard libraries.
+- Generated inputs of the gating suite come from raw `std::mt19937` output with a fixed seed. `std::uniform_int_distribution` and `std::shuffle` give different sequences on different standard libraries. `test_unified_benchmarks`, which measures time and compares no result, draws from distributions.
 - A reference test's seed is one with which the defect it guards against fails the test. A seed chosen without that check can pass with the defect present.
 - The gating suite asserts no duration. A test may wait so that a timeout passes; what it asserts is then the outcome of the search, which the length of the wait does not change.
-- Every type a test file defines sits in an anonymous namespace. Two files that define one global name in two forms break the one-definition rule, and the linker keeps one silently.
+- Every type that a file of `utests` or `timing_tests` defines sits in an anonymous namespace, or in a namespace named for its file where a specialization in `xmotion` has to name the type. These two programs are linked from several files. Two files that define one global name in two forms break the one-definition rule, and the linker keeps one silently. The one exception is `program_make_void` in `header_hygiene_test.cpp`, which is global to show that the headers leave the name free.
 - Helpers used by more than one file live in `tests/support/`.
 - A new behaviour gets a planted bug in `tests/mutation/mutation_check.py`, and a test that fails with it planted.
-- A header builds without warnings: an entry point added to the library is called in `header_warnings_test.cpp`.
+- A header builds without warnings: a public function added to the library is called in `header_warnings_test.cpp`, and a search function that takes the graph by reference in `graph_reference_overload_test.cpp`.
 
 ## Running the tests
 
@@ -103,4 +103,4 @@ The one known survivor is `s2`, which reverses the order among equal priorities.
 
 A run of 313 planted bugs took 118 minutes with 6 compile jobs (`--jobs 6`) on a 14-core machine, on 2026-12-28. Run the check before pushing a change to a search, a container or the tests of either. CI runs it on pushes to `main`, as four jobs with `--shard 1/4` to `--shard 4/4`, which together run every planted bug once.
 
-To add a planted bug, add an entry to `MUTANTS` with the exact text to replace and its replacement. The text must occur once in the file, so that the check fails when the code moves away from it. The replacement keeps every variable and parameter in use, for example with `&& false`: `header_warnings_test.cpp` builds with `-Werror`, and a planted bug that does not compile counts as one that no longer applies.
+To add a planted bug, add an entry to `MUTANTS` with the exact text to replace and its replacement. The text must occur once in the file, or as many times as the entry's `count` says, so that the check fails when the code moves away from it. The replacement keeps every variable and parameter in use, for example with `&& false`: `header_warnings_test.cpp` builds with `-Werror`, and a planted bug that does not compile counts as one that no longer applies.

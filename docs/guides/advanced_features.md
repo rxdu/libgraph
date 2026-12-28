@@ -41,7 +41,7 @@ struct TravelCost {
         return comfort_level > other.comfort_level;  // Higher comfort is better
     }
     
-    // Required operators
+    // For the caller: a search needs only operator< and operator+
     bool operator>(const TravelCost& other) const { return other < *this; }
     bool operator<=(const TravelCost& other) const { return !(*this > other); }
     bool operator>=(const TravelCost& other) const { return !(*this < other); }
@@ -323,8 +323,6 @@ private:
             } catch (...) {
                 request.result.set_exception(std::current_exception());
             }
-            
-            context.Reset();  // Prepare for next search
         }
     }
 };
@@ -353,7 +351,6 @@ public:
     
     std::vector<GameState> FindPath(const GameState& start, const GameState& goal) {
         // Reuse the context: a later search finds its entries there
-        reusable_context_.Reset();  // Clear previous search state
         return Dijkstra::Search(game_world_, reusable_context_, start, goal);
     }
     
