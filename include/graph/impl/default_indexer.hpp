@@ -47,37 +47,21 @@ template <bool B, class T = void>
 using enable_if_t = typename std::enable_if<B, T>::type;
 }  // namespace indexer_detail
 
-#define GENERATE_HAS_MEM_VAR(member)                   \
-                                                       \
-  template <class T>                                   \
-  class HasMember_##member {                           \
-   private:                                            \
-    using Yes = char[2];                               \
-    using No = char[1];                                \
-                                                       \
-    struct Fallback {                                  \
-      int member;                                      \
-    };                                                 \
-    struct Derived : T, Fallback {};                   \
-                                                       \
-    template <class U>                                 \
-    static No &test(decltype(U::member) *);            \
-    template <typename U>                              \
-    static Yes &test(U *);                             \
-                                                       \
-   public:                                             \
-    static constexpr bool RESULT =                     \
-        sizeof(test<Derived>(nullptr)) == sizeof(Yes); \
-  };                                                   \
-                                                       \
-  /* A type that is not a class has no member, and cannot be derived */ \
-  /* from to look for one */                           \
-  template <class T, bool = std::is_class<T>::value>   \
-  struct has_memvar_##member                           \
-      : public std::integral_constant<bool, HasMember_##member<T>::RESULT> {}; \
-                                                       \
-  template <class T>                                   \
-  struct has_memvar_##member<T, false> : std::false_type {};
+// True where `member` of a T can be read and converted to an int64_t: a
+// data member the indexer may access. A function, a type or a private
+// member of that name is passed over, so that a state with `id_` and an
+// accessor `id()` is indexed by `id_`. The test is an expression, so it
+// also holds for a class marked final.
+#define GENERATE_HAS_MEM_VAR(member)                                    \
+                                                                        \
+  template <typename T, typename = void>                                \
+  struct has_memvar_##member : std::false_type {};                      \
+                                                                        \
+  template <typename T>                                                 \
+  struct has_memvar_##member<                                           \
+      T, indexer_detail::void_t<decltype(static_cast<int64_t>(          \
+             std::declval<const T&>().member))>>                        \
+      : std::true_type {};
 
 #define GENERATE_HAS_MEM_FUNC(member)                          \
                                                                \
@@ -141,7 +125,9 @@ using check_id_ =
  *
  * Works for a state held by value, by pointer or by std::shared_ptr. An
  * integer state is its own id. A class without one of the three members,
- * such as std::string, and a final class need an indexer of their own.
+ * such as std::string, needs an indexer of its own. A data member counts
+ * where the indexer can read it and convert it to int64_t: a function, a
+ * type or a private member named id is passed over.
  *
  * A pointer or a shared_ptr must not be null: it is dereferenced. The id is
  * converted to int64_t, so it must have a value an int64_t can hold.

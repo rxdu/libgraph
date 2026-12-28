@@ -87,6 +87,11 @@ TEST_F(TreeBigFiveTest, CopyConstructor) {
       << "Failed to add vertices to copied tree 2 ";
   ASSERT_EQ(copy_tree2.GetEdgeCount(), 5u)
       << "Failed to add vertices to copied tree 2 ";
+
+  // A copy holds the root and the costs
+  ASSERT_NE(copy_tree2.GetRootVertex(), copy_tree2.vertex_end());
+  EXPECT_EQ(copy_tree2.GetRootVertex()->vertex_id, 0);
+  EXPECT_DOUBLE_EQ(copy_tree2.GetEdgeWeight(*(nodes[1]), *(nodes[4])), 2.5);
 }
 
 TEST_F(TreeBigFiveTest, AssignmentOperator) {
@@ -111,6 +116,11 @@ TEST_F(TreeBigFiveTest, AssignmentOperator) {
       << "Failed to add vertices to assigned tree ";
   ASSERT_EQ(assign_tree.GetEdgeCount(), 5u)
       << "Failed to add vertices to assigned tree ";
+
+  // The target holds the root and the costs
+  ASSERT_NE(assign_tree.GetRootVertex(), assign_tree.vertex_end());
+  EXPECT_EQ(assign_tree.GetRootVertex()->vertex_id, 0);
+  EXPECT_DOUBLE_EQ(assign_tree.GetEdgeWeight(*(nodes[1]), *(nodes[4])), 2.5);
 }
 
 Tree<TestState> CreateTree() {

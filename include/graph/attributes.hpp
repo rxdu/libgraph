@@ -21,6 +21,8 @@
 #include <vector>
 #include <cstddef>
 
+#include "graph/impl/storage_checks.hpp"
+
 namespace xmotion {
 
 /**
@@ -41,6 +43,11 @@ private:
     // Typed attribute storage
     template<typename T>
     struct AttributeHolder : AttributeBase {
+        static_assert(storage_checks::IsAlignedWhenAllocated<T>::value,
+                      "xmotion::AttributeMap: an attribute value aligned more "
+                      "strictly than std::max_align_t needs C++17, where "
+                      "allocated memory is aligned for every type; as C++11 "
+                      "or C++14 it would be stored misaligned");
         T value;
         
         explicit AttributeHolder(const T& v) : value(v) {}
@@ -135,7 +142,8 @@ public:
      * @brief Get an attribute value
      * @tparam T Expected type of the attribute
      * @param key Attribute name
-     * @return Reference to the attribute value
+     * @return Reference to the attribute value, valid until the key is set
+     *         again or removed, or the map is cleared or destroyed
      * @throws std::out_of_range if key doesn't exist
      * @throws std::bad_cast if type doesn't match
      */

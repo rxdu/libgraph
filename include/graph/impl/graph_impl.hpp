@@ -166,6 +166,11 @@ void Graph<State, Transition, StateIndexer>::AddEdge(State sstate, State dstate,
     // A Vertex* stays valid when the map rehashes; an iterator does not
     Vertex* src = &(*ObtainVertexFromVertexMap(std::move(sstate)));
     Vertex* dst = &(*ObtainVertexFromVertexMap(std::move(dstate)));
+    static_assert(storage_checks::IsAlignedWhenAllocated<Transition>::value,
+                  "xmotion::Graph: a Transition aligned more strictly than "
+                  "std::max_align_t needs C++17, where "
+                  "allocated memory is aligned for every type; as C++11 or "
+                  "C++14 it would be stored misaligned");
     src->edges_to.emplace_back(src, dst, trans);
     try {
       dst->vertices_from.push_back(src);
@@ -306,6 +311,11 @@ Graph<State, Transition, StateIndexer>::ObtainVertexFromVertexMap(State state) {
   auto it = vertex_map_.find(state_id);
 
   if (it == vertex_map_.end()) {
+    static_assert(storage_checks::IsAlignedWhenAllocated<State>::value,
+                  "xmotion::Graph: a State aligned more strictly than "
+                  "std::max_align_t needs C++17, where "
+                  "allocated memory is aligned for every type; as C++11 or "
+                  "C++14 it would be stored misaligned");
     // Exception-safe vertex creation using unique_ptr with move semantics
     std::unique_ptr<Vertex> new_vertex(new Vertex(std::move(state), state_id));
     auto result = vertex_map_.insert(std::make_pair(state_id, std::move(new_vertex)));

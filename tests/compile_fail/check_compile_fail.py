@@ -11,6 +11,8 @@ A case passes when the compiler fails and its messages name the marked
 line, as the place of the error or as the place the failing template was
 used from. A case may add `//! EXPECT: <text>`; the messages must then hold
 that text, which is for the message of a static_assert of the library.
+A case may add `//! UNTIL: c++14`: it must not compile as that standard or
+an earlier one, and must compile as a later one.
 
 CASE 0 is the control. It holds the same objects used in ways that are
 allowed, and must compile: a file that fails for another reason, such as a
@@ -35,11 +37,13 @@ SOURCE = os.path.join(HERE, "cases.cpp")
 
 CASE = re.compile(r"^//! CASE (\d+): (.*)$")
 EXPECT = re.compile(r"^//! EXPECT: (.*)$")
+UNTIL = re.compile(r"^//! UNTIL: c\+\+(\d+)$")
+STD = re.compile(r"^(?:c|gnu)\+\+(\d+)$")
 MARK = "// MUST FAIL"
 
 
 def read_cases():
-    """Returns {number: dict(what, line, expect)} for the cases above 0."""
+    """Returns {number: dict(what, line, expect, until)} for each case."""
     cases = {}
     current = None
     with open(SOURCE) as source:
@@ -51,8 +55,11 @@ def read_cases():
                 if current in cases:
                     sys.exit("cases.cpp: case %d is announced twice" % current)
                 cases[current] = dict(what=found.group(2), line=None,
-                                      expect=None)
+                                      expect=None, until=None)
                 continue
+            found = UNTIL.match(text)
+            if found and current is not None:
+                cases[current]["until"] = int(found.group(1))
             found = EXPECT.match(text)
             if found and current is not None:
                 cases[current]["expect"] = found.group(1)
@@ -85,6 +92,10 @@ def main():
     args = parser.parse_args()
 
     cases = read_cases()
+    standard = STD.match(args.std)
+    if not standard:
+        sys.exit("--std %s: expected c++NN or gnu++NN" % args.std)
+    year = int(standard.group(1))
     if args.list:
         for number in sorted(cases):
             print("%2d  %s" % (number, cases[number]["what"]))
@@ -104,7 +115,10 @@ def main():
         result = compile_case(args.compiler, args.std, number)
         place = "cases.cpp:%d:" % case["line"]
         problem = None
-        if result.returncode == 0:
+        if case["until"] is not None and year > case["until"]:
+            if result.returncode != 0:
+                problem = "it must compile as %s and does not" % args.std
+        elif result.returncode == 0:
             problem = "it compiles"
         elif place not in result.stdout:
             problem = "the compiler failed, but not at line %d" % case["line"]

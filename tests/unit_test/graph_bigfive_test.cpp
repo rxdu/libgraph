@@ -89,6 +89,12 @@ TEST_F(GraphBigFiveTest, CopyConstructor) {
       << "Failed to add vertices to copied graph 2 ";
   ASSERT_EQ(copy_graph2.GetEdgeCount(), 6u)
       << "Failed to add vertices to copied graph 2 ";
+
+  // A copy holds the costs, and vertices of its own
+  EXPECT_DOUBLE_EQ(copy_graph2.GetEdgeWeight(*(nodes[1]), *(nodes[4])), 2.5);
+  graph.RemoveVertex(1);
+  EXPECT_EQ(copy_graph.GetVertexCount(), 6u);
+  EXPECT_EQ(copy_graph.GetEdgeCount(), 6u);
 }
 
 TEST_F(GraphBigFiveTest, AssignmentOperator) {
@@ -114,6 +120,12 @@ TEST_F(GraphBigFiveTest, AssignmentOperator) {
       << "Failed to add vertices to assigned graph ";
   ASSERT_EQ(assign_graph.GetEdgeCount(), 6u)
       << "Failed to add vertices to assigned graph ";
+
+  // The target holds the costs, and vertices of its own
+  EXPECT_DOUBLE_EQ(assign_graph.GetEdgeWeight(*(nodes[1]), *(nodes[4])), 2.5);
+  graph.RemoveVertex(1);
+  EXPECT_EQ(assign_graph.GetVertexCount(), 6u);
+  EXPECT_EQ(assign_graph.GetEdgeCount(), 6u);
 }
 
 Graph<TestState> CreateGraph() {

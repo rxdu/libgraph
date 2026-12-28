@@ -38,6 +38,7 @@ add_executable(utests
     unit_test/state_indexer_test.cpp
     unit_test/caller_namespace_test.cpp
     unit_test/macro_names_test.cpp
+    unit_test/over_aligned_test.cpp
     unit_test/parameterized_state_test.cpp
     unit_test/memory_management_test.cpp
     unit_test/error_condition_test.cpp
@@ -139,6 +140,11 @@ if(PYTHON3_EXECUTABLE)
         COMMAND ${PYTHON3_EXECUTABLE}
             ${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/check_compile_fail.py
             --compiler ${CMAKE_CXX_COMPILER})
+    # The same as C++17, where the cases that hold until C++14 must compile
+    add_test(NAME compile_fail_cxx17
+        COMMAND ${PYTHON3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/check_compile_fail.py
+            --compiler ${CMAKE_CXX_COMPILER} --std c++17)
 else()
     message(WARNING "python3 not found: the doc_snippets and compile_fail tests are not registered")
 endif()

@@ -216,8 +216,9 @@ TEST_F(GraphModificationTest, RemoveVertexWithEdge) {
   graph.AddEdge(nodes[1], nodes[2], 1.5);
   graph.AddEdge(nodes[1], nodes[3], 1.5);
   graph.RemoveVertex(2);
-  //   ASSERT_EQ(graph.GetVertexCount(), 3u);
-  //   ASSERT_EQ(graph.GetEdgeCount(), 2u);
+  // The first AddEdge put vertex 1 back; 0 -> 1 and 1 -> 3 are left
+  ASSERT_EQ(graph.GetVertexCount(), 3u);
+  ASSERT_EQ(graph.GetEdgeCount(), 2u);
 }
 
 TEST_F(GraphModificationTest, ClearVertexEdge) {
@@ -499,11 +500,11 @@ TEST_F(GraphModificationTest, StandardizedCountingMethods) {
   // Verify type compatibility
   std::vector<TestState*> vertices;
   vertices.reserve(graph.GetVertexCount()); // size_t works with reserve
-  ASSERT_EQ(vertices.capacity(), vertex_count) << "size_t should work with STL methods";
+  ASSERT_GE(vertices.capacity(), vertex_count) << "size_t should work with STL methods";
 }
 
-TEST_F(GraphModificationTest, AddUndirectedEdgeAtomicity) {
-  // Test that AddUndirectedEdge is atomic - both edges added or neither
+// What a failing step leaves behind is tested in search_allocation_test.cpp
+TEST_F(GraphModificationTest, AddUndirectedEdgeAddsOrUpdatesBothDirections) {
   Graph<TestState *> graph;
 
   // Pre-add vertices for a clean test

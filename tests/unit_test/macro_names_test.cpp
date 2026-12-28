@@ -52,6 +52,7 @@
 #include "graph/impl/debug_checks.hpp"
 #include "graph/impl/default_indexer.hpp"
 #include "graph/impl/dynamic_priority_queue.hpp"
+#include "graph/impl/storage_checks.hpp"
 #include "graph/search/astar.hpp"
 #include "graph/search/bfs.hpp"
 #include "graph/search/dfs.hpp"

@@ -288,3 +288,114 @@ TEST(StateIndexerTest, AnIndexerNestedInTheClassThatHoldsTheGraph) {
   EXPECT_TRUE(planner.graph.HasVertex(6));
   EXPECT_FALSE(planner.graph.HasVertex(1));
 }
+
+namespace {
+
+// States that have something named `id` which is not a number an indexer
+// can read, beside a member `id_` that is. DefaultIndexer reads `id_`.
+
+// The usual accessor of a private-by-convention member
+struct StateWithAnAccessorNamedId {
+  int64_t id_;
+  int64_t id() const { return id_; }
+};
+
+// A member `id` the indexer may not read
+class StateWithAPrivateId {
+ public:
+  explicit StateWithAPrivateId(int64_t value) : id_(value) {}
+  int64_t id_;
+
+ private:
+  int64_t id = 0;
+};
+
+// A type named `id`
+struct StateWithATypeNamedId {
+  typedef int id;
+  int64_t id_;
+};
+
+// A class that cannot be derived from
+struct FinalState final {
+  int64_t id;
+};
+
+template <typename State>
+std::vector<int64_t> SortedVertexIds(const Graph<State>& graph) {
+  std::vector<int64_t> ids;
+  for (auto it = graph.vertex_begin(); it != graph.vertex_end(); ++it) {
+    ids.push_back(it->vertex_id);
+  }
+  std::sort(ids.begin(), ids.end());
+  return ids;
+}
+
+}  // namespace
+
+TEST(DefaultIndexerTest, AnAccessorNamedIdIsNotTakenForTheMemberId) {
+  Graph<StateWithAnAccessorNamedId> graph;
+  graph.AddVertex(StateWithAnAccessorNamedId{4});
+  graph.AddVertex(StateWithAnAccessorNamedId{5});
+  EXPECT_EQ(SortedVertexIds(graph), (std::vector<int64_t>{4, 5}));
+}
+
+TEST(DefaultIndexerTest, APrivateMemberNamedIdIsPassedOver) {
+  Graph<StateWithAPrivateId> graph;
+  graph.AddVertex(StateWithAPrivateId(4));
+  graph.AddVertex(StateWithAPrivateId(5));
+  EXPECT_EQ(SortedVertexIds(graph), (std::vector<int64_t>{4, 5}));
+}
+
+TEST(DefaultIndexerTest, ATypeNamedIdIsPassedOver) {
+  Graph<StateWithATypeNamedId> graph;
+  graph.AddVertex(StateWithATypeNamedId{4});
+  graph.AddVertex(StateWithATypeNamedId{5});
+  EXPECT_EQ(SortedVertexIds(graph), (std::vector<int64_t>{4, 5}));
+}
+
+TEST(DefaultIndexerTest, AFinalClassWithAMemberId) {
+  Graph<FinalState> graph;
+  graph.AddVertex(FinalState{4});
+  graph.AddVertex(FinalState{5});
+  EXPECT_EQ(SortedVertexIds(graph), (std::vector<int64_t>{4, 5}));
+}
+
+namespace {
+
+// Indexers of shapes a caller may write. A graph takes each of them.
+union UnionIndexer {
+  int unused;
+  int64_t operator()(const ScaledState& state) const { return state.value; }
+};
+
+struct FinalIndexer final {
+  int64_t operator()(const ScaledState& state) const { return state.value; }
+};
+
+class IndexerWithAPrivateConstructor {
+ public:
+  int64_t operator()(const ScaledState& state) const { return state.value; }
+
+ private:
+  IndexerWithAPrivateConstructor() = default;
+  friend class xmotion::Graph<ScaledState, double,
+                              IndexerWithAPrivateConstructor>;
+  friend struct xmotion::Vertex<ScaledState, double,
+                                IndexerWithAPrivateConstructor>;
+};
+
+template <typename Indexer>
+std::size_t VerticesOfATwoVertexGraph() {
+  Graph<ScaledState, double, Indexer> graph;
+  graph.AddEdge(ScaledState{1}, ScaledState{2}, 1.0);
+  return graph.GetVertexCount();
+}
+
+}  // namespace
+
+TEST(StateIndexerTest, AUnionAFinalClassAndAPrivateConstructorAreIndexers) {
+  EXPECT_EQ(VerticesOfATwoVertexGraph<UnionIndexer>(), 2u);
+  EXPECT_EQ(VerticesOfATwoVertexGraph<FinalIndexer>(), 2u);
+  EXPECT_EQ(VerticesOfATwoVertexGraph<IndexerWithAPrivateConstructor>(), 2u);
+}

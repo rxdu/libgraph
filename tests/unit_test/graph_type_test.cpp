@@ -31,7 +31,9 @@ struct TestState {
 };
 
 struct SharedPtrTestStateIndexer {
-  int64_t operator()(std::shared_ptr<TestState> state) { return state->id_; }
+  int64_t operator()(std::shared_ptr<TestState> state) const {
+    return state->id_;
+  }
 };
 
 struct GraphTypeTest : testing::Test {

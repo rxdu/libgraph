@@ -11,7 +11,9 @@
 
 #include <string>
 
+#include "graph/attributes.hpp"
 #include "graph/graph.hpp"
+#include "graph/impl/dynamic_priority_queue.hpp"
 #include "graph/search/search_context.hpp"
 #include "graph/tree.hpp"
 
@@ -30,6 +32,22 @@ using NodeTree = xmotion::Tree<Node>;
 
 // An indexer type that is a pointer to a function
 using FunctionIndexer = int64_t (*)(const Node&);
+
+// Types aligned more strictly than operator new aligns for before C++17
+struct alignas(64) WideNode {
+  int64_t id;
+};
+
+struct alignas(64) WideCost {
+  double value;
+  bool operator<(const WideCost& other) const { return value < other.value; }
+};
+
+struct LowerWideIdFirst {
+  bool operator()(const WideNode& a, const WideNode& b) const {
+    return a.id < b.id;
+  }
+};
 
 // An indexer that is not the identity
 struct OffsetIndexer {
@@ -145,5 +163,59 @@ void Case() {
 void Case() {
   xmotion::Graph<Node, double, FunctionIndexer> graph;  // MUST FAIL
   graph.AddVertex(Node{1});
+}
+#endif
+
+// Cases 11 to 15 hold for C++11 and C++14. From C++17 allocated memory is
+// aligned for every type, and the five must compile.
+
+//! CASE 11: a vertex whose state is aligned more strictly than operator new
+//! aligns for
+//! EXPECT: a State aligned more strictly than std::max_align_t
+//! UNTIL: c++14
+#if CASE == 11
+void Case() {
+  xmotion::Graph<WideNode> graph;
+  graph.AddVertex(WideNode{1});  // MUST FAIL
+}
+#endif
+
+//! CASE 12: an edge whose cost is of such a type
+//! EXPECT: a Transition aligned more strictly than std::max_align_t
+//! UNTIL: c++14
+#if CASE == 12
+void Case() {
+  xmotion::Graph<Node, WideCost> graph;
+  graph.AddEdge(Node{1}, Node{2}, WideCost{1.0});  // MUST FAIL
+}
+#endif
+
+//! CASE 13: an attribute value of such a type
+//! EXPECT: an attribute value aligned more strictly than std::max_align_t
+//! UNTIL: c++14
+#if CASE == 13
+void Case() {
+  xmotion::AttributeMap attributes;
+  attributes.SetAttribute("pose", WideNode{1});  // MUST FAIL
+}
+#endif
+
+//! CASE 14: a priority queue of elements of such a type
+//! EXPECT: an element aligned more strictly than std::max_align_t
+//! UNTIL: c++14
+#if CASE == 14
+void Case() {
+  xmotion::DynamicPriorityQueue<WideNode, LowerWideIdFirst> queue;  // MUST FAIL
+}
+#endif
+
+//! CASE 15: the search information of a vertex, which holds costs of such a
+//! type
+//! EXPECT: a Transition aligned more strictly than std::max_align_t
+//! UNTIL: c++14
+#if CASE == 15
+void Case() {
+  xmotion::SearchContext<Node, WideCost> context;
+  context.GetSearchInfo(1);  // MUST FAIL
 }
 #endif

@@ -43,6 +43,7 @@
 #include "graph/edge.hpp" // Independent Edge class
 #include "graph/impl/cost_checks.hpp"
 #include "graph/impl/default_indexer.hpp"
+#include "graph/impl/storage_checks.hpp"
 #include "graph/vertex.hpp" // Independent Vertex class
 #include "graph/exceptions.hpp" // Enhanced error handling
 
@@ -773,8 +774,8 @@ protected:
    *  Internal variables and functions.
    */
   ///@{
-  /// This function returns an index of the give state.
-  /// The default indexer returns member variable "id_", assuming it exists.
+  /// Returns the vertex id of a state. DefaultIndexer says what the default
+  /// one reads.
   StateIndexer GetStateIndex;
 
   /// What makes a weight unusable for a shortest-path search, or nullptr

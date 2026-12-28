@@ -149,9 +149,9 @@ MUTANTS = [
     dict(id="h2", what="queue: a destroyed queue leaves its slot numbers in "
                        "the position store",
          file="impl/dynamic_priority_queue.hpp",
-         old="  ~DynamicPriorityQueue() { positions_.ReleaseAll(position_, "
-             "element_num_); }\n",
-         new="  ~DynamicPriorityQueue() {}\n"),
+         old="    positions_.ReleaseAll(position_, element_num_);\n  }\n\n"
+             "  /// Push new element to queue",
+         new="  }\n\n  /// Push new element to queue"),
     dict(id="h3", what="queue: a move assignment keeps the elements it "
                        "replaces in the position store",
          file="impl/dynamic_priority_queue.hpp",
@@ -1861,6 +1861,10 @@ MUTANTS = [
          file="impl/dynamic_priority_queue.hpp",
          old="    T min = array_[1];\n    positions_.Release(array_[1], position_[1]);\n",
          new="    T min = array_[1];\n"),
+    dict(id="w181", what="pq: Pop moves the root out of every element type, also one whose move can throw",
+         file="impl/dynamic_priority_queue.hpp",
+         old="        bool, std::is_nothrow_move_constructible<T>::value ||",
+         new="        bool, true || std::is_nothrow_move_constructible<T>::value ||"),
 ]
 
 

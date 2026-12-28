@@ -148,7 +148,7 @@ TEST_F(GraphIteratorTest, RangeBasedForLoop) {
   ASSERT_EQ(count, 0) << "Empty graph should have no vertices in range-based for loop";
 }
 
-TEST_F(GraphIteratorTest, RangeBasedForLoopModification) {
+TEST_F(GraphIteratorTest, RangeBasedForLoopVisitsEveryVertexOnce) {
   // Test that we can access and verify vertex properties through range
   std::vector<int64_t> sorted_ids;
   

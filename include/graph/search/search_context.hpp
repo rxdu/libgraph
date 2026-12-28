@@ -58,6 +58,7 @@
 #include "graph/graph.hpp"  // SearchContext names the iterators of a Graph
 #include "graph/impl/cost_checks.hpp"
 #include "graph/impl/default_indexer.hpp"
+#include "graph/impl/storage_checks.hpp"
 
 namespace xmotion {
 
@@ -841,6 +842,11 @@ public:
    * @return Reference to search information (creates if doesn't exist)
    */
   SearchVertexInfo& GetSearchInfo(VertexId vertex_id) {
+    static_assert(storage_checks::IsAlignedWhenAllocated<Transition>::value,
+                  "xmotion::SearchContext: a Transition aligned more strictly "
+                  "than std::max_align_t needs C++17, where "
+                  "allocated memory is aligned for every type; as C++11 or "
+                  "C++14 it would be stored misaligned");
     Slot& slot = search_data_[vertex_id];
     if (!slot.listed) {
       // Listed first, flagged second: if the list cannot grow, the slot
@@ -1035,7 +1041,8 @@ public:
    * @brief Get a context-level attribute
    * @tparam T Expected type of the attribute
    * @param key Attribute name
-   * @return Reference to the attribute value
+   * @return Reference to the attribute value, valid until the key is set
+   *         again or removed, or the context is reset, cleared or destroyed
    * @throws std::out_of_range if attribute doesn't exist
    */
   template<typename T>
@@ -1116,7 +1123,8 @@ public:
    * @tparam T Expected type of the attribute
    * @param vertex_id Vertex identifier
    * @param key Attribute name
-   * @return Reference to the attribute value
+   * @return Reference to the attribute value, valid until the key is set
+   *         again or removed, or the context is reset, cleared or destroyed
    * @throws ElementNotFoundError if the context holds nothing for the vertex
    */
   template<typename T>

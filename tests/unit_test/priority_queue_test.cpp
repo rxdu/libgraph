@@ -1082,6 +1082,116 @@ TEST(DynamicPriorityQueueEmptyTest, APopWhoseCopyThrowsLeavesTheQueueAsItWas) {
   EXPECT_GE(throws_that_left_the_queue_whole, 1);
 }
 
+namespace {
+
+// An entry of the outside position store whose copy constructor is its own,
+// so that its move is a copy that the compiler cannot call noexcept: Pop
+// takes its path for an element whose move can throw.
+struct CopiedJobEntry {
+  double cost = 0.0;
+  Job* job = nullptr;
+
+  CopiedJobEntry() = default;
+  CopiedJobEntry(double entry_cost, Job* entry_job)
+      : cost(entry_cost), job(entry_job) {}
+  CopiedJobEntry(const CopiedJobEntry& other)
+      : cost(other.cost), job(other.job) {}
+  CopiedJobEntry& operator=(const CopiedJobEntry& other) {
+    cost = other.cost;
+    job = other.job;
+    return *this;
+  }
+};
+
+struct CheaperCopiedJobFirst {
+  bool operator()(const CopiedJobEntry& x, const CopiedJobEntry& y) const {
+    return x.cost < y.cost;
+  }
+};
+
+struct CopiedJobPositions {
+  const std::size_t* Find(const CopiedJobEntry& entry) const {
+    return entry.job->slot != 0 ? &entry.job->slot : nullptr;
+  }
+  std::size_t* Obtain(const CopiedJobEntry& entry) { return &entry.job->slot; }
+  void Release(const CopiedJobEntry&, std::size_t* position) { *position = 0; }
+  void ReleaseAll(const std::vector<std::size_t*>& positions,
+                  std::size_t count) {
+    for (std::size_t i = 1; i <= count; ++i) *positions[i] = 0;
+  }
+};
+
+// An element that can be moved and assigned but not copied, with a move
+// that is not noexcept. Its id lives outside it, so the indexer reads it
+// through a reference.
+struct MovedOnlyTicket {
+  int64_t id = 0;
+  int priority = 0;
+
+  MovedOnlyTicket() = default;
+  MovedOnlyTicket(int64_t ticket_id, int ticket_priority)
+      : id(ticket_id), priority(ticket_priority) {}
+  MovedOnlyTicket(const MovedOnlyTicket&) = delete;
+  MovedOnlyTicket(MovedOnlyTicket&& other) noexcept(false)
+      : id(other.id), priority(other.priority) {}
+  MovedOnlyTicket& operator=(const MovedOnlyTicket& other) {
+    id = other.id;
+    priority = other.priority;
+    return *this;
+  }
+};
+
+struct MovedOnlyTicketId {
+  int64_t operator()(const MovedOnlyTicket& ticket) const { return ticket.id; }
+};
+
+struct LowerMovedOnlyPriorityFirst {
+  bool operator()(const MovedOnlyTicket& a, const MovedOnlyTicket& b) const {
+    return a.priority < b.priority;
+  }
+};
+
+}  // namespace
+
+// Pop of an element whose move can throw copies the root, and then tells
+// the store that the root has left, as it does for any other element.
+TEST(DynamicPriorityQueuePositionsTest,
+     PopOfAnElementWhoseMoveCanThrowReleasesItsSlotNumber) {
+  ASSERT_FALSE(std::is_nothrow_move_constructible<CopiedJobEntry>::value);
+  std::vector<Job> jobs = MakeJobs(3);
+  DynamicPriorityQueue<CopiedJobEntry, CheaperCopiedJobFirst,
+                       DefaultIndexer<CopiedJobEntry>, CopiedJobPositions>
+      queue;
+  queue.Push(CopiedJobEntry(2.0, &jobs[0]));
+  queue.Push(CopiedJobEntry(1.0, &jobs[1]));
+  queue.Push(CopiedJobEntry(3.0, &jobs[2]));
+  ASSERT_EQ(JobsWithASlot(jobs), 3u);
+
+  const CopiedJobEntry first = queue.Pop();
+
+  EXPECT_EQ(first.job, &jobs[1]);
+  EXPECT_EQ(jobs[1].slot, 0u);
+  EXPECT_EQ(JobsWithASlot(jobs), 2u);
+}
+
+// An element that cannot be copied is moved out by Pop, whether or not its
+// move is noexcept: there is no copy to make first.
+TEST(DynamicPriorityQueueOrderTest, PopMovesAnElementThatCannotBeCopied) {
+  ASSERT_FALSE(std::is_copy_constructible<MovedOnlyTicket>::value);
+  ASSERT_FALSE(std::is_nothrow_move_constructible<MovedOnlyTicket>::value);
+  DynamicPriorityQueue<MovedOnlyTicket, LowerMovedOnlyPriorityFirst,
+                       MovedOnlyTicketId>
+      queue;
+  queue.Push(MovedOnlyTicket(1, 5));
+  queue.Push(MovedOnlyTicket(2, 3));
+  queue.Push(MovedOnlyTicket(3, 8));
+
+  EXPECT_EQ(queue.Pop().id, 2);
+  EXPECT_EQ(queue.Pop().id, 1);
+  EXPECT_EQ(queue.Pop().id, 3);
+  EXPECT_TRUE(queue.Empty());
+}
+
 // One element in the queue is the boundary: Pop gives it and does not throw
 TEST(DynamicPriorityQueueEmptyTest, TheLastElementIsGiven) {
   TicketQueue queue;
