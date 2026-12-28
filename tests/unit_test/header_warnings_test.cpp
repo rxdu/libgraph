@@ -19,6 +19,7 @@
 #include <string>
 #include <tuple>
 #include <type_traits>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -70,6 +71,16 @@ struct ItemLess {
   bool operator()(const Item& x, const Item& y) const {
     return x.value < y.value;
   }
+};
+
+// The two other members DefaultIndexer reads an id from
+struct NodeWithIdUnderscore {
+  int64_t id_;
+};
+
+struct NodeWithGetId {
+  int64_t value;
+  int64_t GetId() const { return value; }
 };
 
 }  // namespace
@@ -539,5 +550,154 @@ TEST(HeaderWarningsTest, SearchEntryPointsWithAResultAndWithLimits) {
   EXPECT_TRUE(
       DFS::SearchWithLimits(&graph, context, Node{0}, Node{3}, limits).found);
   EXPECT_TRUE(DFS::SearchMultiGoal(&graph, context, Node{0}, goals).found);
+}
+
+TEST(HeaderWarningsTest, AssignmentsAndComparisons) {
+  GraphType graph = MakeGraph();
+  GraphType moved_graph;
+  moved_graph = std::move(graph);
+  EXPECT_EQ(moved_graph.GetVertexCount(), 4u);
+
+  std::unordered_set<GraphType::vertex_iterator,
+                     GraphType::vertex_iterator::Hash,
+                     GraphType::vertex_iterator::Equal>
+      iterators;
+  iterators.insert(moved_graph.FindVertex(0));
+  iterators.insert(moved_graph.FindVertex(0));
+  EXPECT_EQ(iterators.size(), 1u);
+
+  const auto* vertex = moved_graph.GetVertex(0);
+  EXPECT_TRUE(*vertex == *vertex);
+  EXPECT_TRUE(*vertex->edge_begin() == *vertex->edge_begin());
+
+  Tree<Node, double> tree;
+  tree.AddRoot(Node{0});
+  tree.AddEdge(Node{0}, Node{1}, 1.0);
+  Tree<Node, double> copied_tree;
+  copied_tree = tree;
+  Tree<Node, double> moved_tree;
+  moved_tree = std::move(tree);
+  EXPECT_EQ(copied_tree.GetVertexCount(), 2u);
+  EXPECT_EQ(moved_tree.GetVertexCount(), 2u);
+
+  ContextType::SearchVertexInfo info;
+  info.SetGCost(2.0);
+  ContextType::SearchVertexInfo copied_info;
+  copied_info = info;
+  ContextType::SearchVertexInfo moved_info;
+  moved_info = std::move(info);
+  EXPECT_EQ(copied_info.GetGCost(), 2.0);
+  EXPECT_EQ(moved_info.GetGCost(), 2.0);
+}
+
+TEST(HeaderWarningsTest, ExceptionFunctions) {
+  EXPECT_STREQ(GraphException("what").what(), "Graph Error: what");
+  const ElementNotFoundError not_found("Vertex", 3);
+  EXPECT_EQ(not_found.GetElementId(), 3);
+  EXPECT_EQ(not_found.GetElementType(), "Vertex");
+  const StructureViolationError violation("single parent", "two parents");
+  EXPECT_EQ(violation.GetConstraint(), "single parent");
+  const DataCorruptionError corruption("a dangling edge");
+  EXPECT_EQ(corruption.GetCorruptionType(), "a dangling edge");
+}
+
+TEST(HeaderWarningsTest, DefaultIndexerForEachKindOfState) {
+  Node by_id{1};
+  NodeWithIdUnderscore by_id_underscore{2};
+  NodeWithGetId by_get_id{3};
+
+  EXPECT_EQ(DefaultIndexer<int>()(4), 4);
+  EXPECT_EQ(DefaultIndexer<unsigned char>()(5), 5);
+  EXPECT_EQ(DefaultIndexer<NodeWithIdUnderscore>()(by_id_underscore), 2);
+  EXPECT_EQ(DefaultIndexer<NodeWithGetId>()(by_get_id), 3);
+  EXPECT_EQ(DefaultIndexer<Node*>()(&by_id), 1);
+  EXPECT_EQ(DefaultIndexer<const Node*>()(&by_id), 1);
+  EXPECT_EQ(DefaultIndexer<NodeWithIdUnderscore*>()(&by_id_underscore), 2);
+  EXPECT_EQ(DefaultIndexer<NodeWithGetId*>()(&by_get_id), 3);
+  EXPECT_EQ(DefaultIndexer<std::shared_ptr<Node>>()(
+                std::make_shared<Node>(by_id)),
+            1);
+  EXPECT_EQ(DefaultIndexer<std::shared_ptr<NodeWithIdUnderscore>>()(
+                std::make_shared<NodeWithIdUnderscore>(by_id_underscore)),
+            2);
+  EXPECT_EQ(DefaultIndexer<std::shared_ptr<NodeWithGetId>>()(
+                std::make_shared<NodeWithGetId>(by_get_id)),
+            3);
+
+  // A graph of each kind of state instantiates the functions that take one
+  Graph<int> of_integers;
+  of_integers.AddEdge(1, 2, 1.0);
+  Graph<Node*> of_pointers;
+  of_pointers.AddVertex(&by_id);
+  Graph<std::shared_ptr<NodeWithGetId>> of_shared_pointers;
+  of_shared_pointers.AddVertex(std::make_shared<NodeWithGetId>(by_get_id));
+  EXPECT_EQ(of_integers.GetVertexCount(), 2u);
+  EXPECT_EQ(of_pointers.GetVertexCount(), 1u);
+  EXPECT_EQ(of_shared_pointers.GetVertexCount(), 1u);
+}
+
+TEST(HeaderWarningsTest, ResultFunctionsAndStrategyConstructors) {
+  const GraphType graph = MakeGraph();
+  const std::vector<Node> goals{Node{3}};
+  ContextType context;
+
+  const auto result = Dijkstra::SearchWithResult(&graph, context, Node{0},
+                                                 Node{3});
+  EXPECT_FALSE(result.empty());
+  EXPECT_EQ(result.size(), 4u);
+  const auto multi = Dijkstra::SearchMultiGoal(&graph, context, Node{0}, goals);
+  EXPECT_FALSE(multi.empty());
+  EXPECT_EQ(multi.size(), 4u);
+
+  // The constructors that no search class uses: a caller may build a
+  // strategy and run it through SearchAlgorithm
+  typedef double (*Heuristic)(Node, Node);
+  const DijkstraStrategy<Node, double, Indexer> dijkstra;
+  const AStarStrategy<Node, double, Indexer, Heuristic> astar(ZeroHeuristic);
+  const auto start = graph.FindVertex(Node{0});
+  const auto goal = graph.FindVertex(Node{3});
+  EXPECT_EQ((SearchAlgorithm<DijkstraStrategy<Node, double, Indexer>, Node,
+                             double, Indexer>::Search(&graph, context, start,
+                                                      goal, dijkstra))
+                .size(),
+            4u);
+  EXPECT_EQ((SearchAlgorithm<AStarStrategy<Node, double, Indexer, Heuristic>,
+                             Node, double, Indexer>::Search(
+                 &graph, context, start, goal, astar))
+                .size(),
+            4u);
+}
+
+// Integer and narrow cost types reach the overloads of the cost checks that
+// a double cost does not
+TEST(HeaderWarningsTest, SearchesWithIntegerAndFloatCosts) {
+  Graph<Node, int> with_int;
+  with_int.AddEdge(Node{1}, Node{2}, 1);
+  SearchContext<Node, int> int_context;
+  EXPECT_TRUE(Dijkstra::SearchWithResult(with_int, int_context, Node{1},
+                                         Node{2})
+                  .found);
+  EXPECT_TRUE(AStar::SearchWithResult(with_int, int_context, Node{1}, Node{2},
+                                      [](Node, Node) { return 0; })
+                  .found);
+  with_int.ValidateAllEdgeWeights();
+
+  Graph<Node, unsigned> with_unsigned;
+  with_unsigned.AddEdge(Node{1}, Node{2}, 1u);
+  SearchContext<Node, unsigned> unsigned_context;
+  EXPECT_TRUE(Dijkstra::SearchWithResult(with_unsigned, unsigned_context,
+                                         Node{1}, Node{2})
+                  .found);
+  EXPECT_TRUE(AStar::SearchWithResult(with_unsigned, unsigned_context, Node{1},
+                                      Node{2}, [](Node, Node) { return 0u; })
+                  .found);
+  with_unsigned.ValidateAllEdgeWeights();
+
+  Graph<Node, float> with_float;
+  with_float.AddEdge(Node{1}, Node{2}, 1.0f);
+  SearchContext<Node, float> float_context;
+  EXPECT_TRUE(AStar::SearchWithResult(with_float, float_context, Node{1},
+                                      Node{2}, [](Node, Node) { return 0.0f; })
+                  .found);
 }
 

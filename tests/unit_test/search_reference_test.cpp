@@ -1094,7 +1094,7 @@ INSTANTIATE_TEST_SUITE_P(
 // Cost types that lack an operation an arithmetic type has. Each test below
 // names the operation its search must not need.
 
-namespace strategy_cost_test {
+namespace search_reference_test {
 
 // A cost type that can be ordered, but not added and not made from a number.
 // A search that returns a path without a cost must compile for it.
@@ -1134,19 +1134,19 @@ private:
     int minor_ = 0;
 };
 
-}  // namespace strategy_cost_test
+}  // namespace search_reference_test
 
 namespace xmotion {
 template <>
-struct CostTraits<strategy_cost_test::Rank> {
-    static strategy_cost_test::Rank infinity() {
-        return strategy_cost_test::Rank::Of(std::numeric_limits<int>::max());
+struct CostTraits<search_reference_test::Rank> {
+    static search_reference_test::Rank infinity() {
+        return search_reference_test::Rank::Of(std::numeric_limits<int>::max());
     }
 };
 template <>
-struct CostTraits<strategy_cost_test::PairCost> {
-    static strategy_cost_test::PairCost infinity() {
-        return strategy_cost_test::PairCost(std::numeric_limits<int>::max(),
+struct CostTraits<search_reference_test::PairCost> {
+    static search_reference_test::PairCost infinity() {
+        return search_reference_test::PairCost(std::numeric_limits<int>::max(),
                                             std::numeric_limits<int>::max());
     }
 };
@@ -1157,10 +1157,10 @@ namespace {
 // Expands next the vertex whose incoming edge ranks lowest, and adds no
 // costs.
 class LowestEdgeStrategy
-    : public SearchStrategy<LowestEdgeStrategy, RefNode, strategy_cost_test::Rank,
+    : public SearchStrategy<LowestEdgeStrategy, RefNode, search_reference_test::Rank,
                             Indexer> {
 public:
-    using Rank = strategy_cost_test::Rank;
+    using Rank = search_reference_test::Rank;
     using Base = SearchStrategy<LowestEdgeStrategy, RefNode, Rank, Indexer>;
     using SearchInfo = Base::SearchInfo;
     using vertex_iterator = Base::vertex_iterator;
@@ -1192,7 +1192,7 @@ public:
 // and run for a cost type that has no operator+ and no constructor from a
 // number.
 TEST(TotalCostTest, ASearchThatReportsNoCostNeedsNoAddition) {
-    using Rank = strategy_cost_test::Rank;
+    using Rank = search_reference_test::Rank;
     Graph<RefNode, Rank, Indexer> graph;
     graph.AddEdge(RefNode{0}, RefNode{1}, Rank::Of(3));
     graph.AddEdge(RefNode{1}, RefNode{2}, Rank::Of(1));
@@ -1252,7 +1252,7 @@ TEST(TotalCostTest, ASearchFromAVertexToItselfRecordsTheVertex) {
 // from a number, so it compiles and runs for a cost type that has no such
 // constructor.
 TEST(TotalCostTest, ASearchThatReportsACostNeedsNoConstructorFromANumber) {
-    using strategy_cost_test::PairCost;
+    using search_reference_test::PairCost;
     using Strategy = DijkstraStrategy<RefNode, PairCost, Indexer>;
     Graph<RefNode, PairCost, Indexer> graph;
     graph.AddEdge(RefNode{0}, RefNode{1}, PairCost(1, 2));
