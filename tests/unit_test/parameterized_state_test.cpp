@@ -397,22 +397,22 @@ TYPED_TEST(ParameterizedStateTest, AStarSearch) {
   
   this->CreateComplexGraph(graph);
   
-  // Simple heuristic function
+  // Half the difference of the ids: consistent on the edges of this graph.
+  // The whole difference estimates 4 for the start, more than the cheapest
+  // path costs.
   std::function<double(StateType, StateType)> heuristic = 
     [this](const StateType& s1, const StateType& s2) {
-      return std::abs(this->GetStateId(s1) - this->GetStateId(s2));
+      return 0.5 * std::abs(static_cast<double>(this->GetStateId(s1) -
+                                                this->GetStateId(s2)));
     };
   
   auto path = AStar::Search(&graph, this->states[0], this->states[4], heuristic);
   
-  EXPECT_FALSE(path.empty()) << "A* should find a path - " << TestFixture::Traits::GetTypeName();
-  
-  if (!path.empty()) {
-    EXPECT_EQ(this->GetStateId(path.front()), 0) 
-      << "A* path should start with state 0 - " << TestFixture::Traits::GetTypeName();
-    EXPECT_EQ(this->GetStateId(path.back()), 4) 
-      << "A* path should end with state 4 - " << TestFixture::Traits::GetTypeName();
-  }
+  // The one cheapest path, of cost 3; the path through 2 costs 4
+  std::vector<int64_t> ids;
+  for (const auto& state : path) ids.push_back(this->GetStateId(state));
+  EXPECT_EQ(ids, (std::vector<int64_t>{0, 1, 3, 4}))
+      << TestFixture::Traits::GetTypeName();
 }
 
 TYPED_TEST(ParameterizedStateTest, SearchNoPath) {
@@ -511,13 +511,16 @@ TYPED_TEST(ParameterizedStateTest, LargeGraphOperations) {
   
   EXPECT_EQ(graph.GetVertexCount(), static_cast<size_t>(LARGE_SIZE)) 
     << "Large graph vertex count incorrect - " << TestFixture::Traits::GetTypeName();
-  EXPECT_GT(graph.GetEdgeCount(), static_cast<size_t>(LARGE_SIZE - 1)) 
+  EXPECT_EQ(graph.GetEdgeCount(),
+            static_cast<size_t>((LARGE_SIZE - 1) + (LARGE_SIZE - 10)))
     << "Large graph edge count incorrect - " << TestFixture::Traits::GetTypeName();
   
-  // Test search on large graph
+  // A cheapest path from 0 to 99 takes nine edges of ten steps and nine of
+  // one step, in any order: 19 vertices
   auto path = Dijkstra::Search(&graph, large_states[0], large_states[LARGE_SIZE - 1]);
-  EXPECT_FALSE(path.empty()) 
-    << "Should find path in large connected graph - " << TestFixture::Traits::GetTypeName();
+  ASSERT_EQ(path.size(), 19u) << TestFixture::Traits::GetTypeName();
+  EXPECT_EQ(this->GetStateId(path.front()), 0);
+  EXPECT_EQ(this->GetStateId(path.back()), LARGE_SIZE - 1);
   
   // Cleanup
   Traits::CleanupStates(large_states);
@@ -534,9 +537,7 @@ TYPED_TEST(ParameterizedStateTest, StateTypeSpecificBehavior) {
   auto vertex_it = graph.AddVertex(this->states[0]);
   EXPECT_NE(vertex_it, graph.vertex_end());
   
-  // Add type-specific test information
-  std::string type_name = TestFixture::Traits::GetTypeName();
-  EXPECT_FALSE(type_name.empty()) << "Type name should not be empty";
+  const std::string type_name = TestFixture::Traits::GetTypeName();
   
   // This test documents and verifies the behavior for each type
   // All types should store the state correctly and allow access through our helper
@@ -552,16 +553,10 @@ TYPED_TEST(ParameterizedStateTest, StateTypeSpecificBehavior) {
   } else if constexpr (std::is_same_v<StateType, ParameterizedTestState*>) {
     // For pointer types, the stored pointer should be the same as original
     EXPECT_EQ(vertex_it->state, this->states[0]) << "Pointer type should store same pointer value";
-    // Both pointers should access the same underlying object
-    EXPECT_EQ(this->GetStateId(vertex_it->state), this->GetStateId(this->states[0])) 
-      << "Both pointers should access same object";
       
   } else if constexpr (std::is_same_v<StateType, std::shared_ptr<ParameterizedTestState>>) {
     // For shared_ptr types, verify shared ownership
     EXPECT_EQ(vertex_it->state, this->states[0]) << "SharedPtr should be equivalent";
-    // Both should access the same underlying object  
-    EXPECT_EQ(this->GetStateId(vertex_it->state), this->GetStateId(this->states[0]))
-      << "Both shared_ptrs should access same object";
   }
   
   // Verify the graph correctly identifies this vertex

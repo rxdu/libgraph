@@ -228,7 +228,9 @@ TEST_F(ThreadSafetyTest, ConcurrentDijkstraSearches) {
       for (int i = 0; i < 10; ++i) {
         auto path = Dijkstra::Search(&graph, ThreadSafeState(0), 
                                      ThreadSafeState(PATH_LENGTH - 1));
-        if (!path.empty()) {
+        // The one path of the chain, and not just any path
+        if (path.size() == static_cast<size_t>(PATH_LENGTH) &&
+            path.front().id_ == 0 && path.back().id_ == PATH_LENGTH - 1) {
           successful_searches++;
         }
       }
@@ -312,7 +314,10 @@ TEST_F(ThreadSafetyTest, ConcurrentAStarSearches) {
       for (int i = 0; i < 5; ++i) {
         auto path = AStar::Search(&graph, ThreadSafeState(0), 
                                   ThreadSafeState(GRID_SIZE * GRID_SIZE - 1), heuristic);
-        if (!path.empty()) {
+        // Every shortest path from corner to corner has this many vertices
+        if (path.size() == static_cast<size_t>(2 * (GRID_SIZE - 1) + 1) &&
+            path.front().id_ == 0 &&
+            path.back().id_ == GRID_SIZE * GRID_SIZE - 1) {
           successful_searches++;
         }
       }
