@@ -378,19 +378,21 @@ public:
     template<typename T>
     void SetAttribute(const std::string& key, const T& value) {
       const unsigned char field = FieldOf(key);
-      if (field != 0) {
-        if (AssignField(field, value)) {
-          MarkSet(field);
-          return;
-        }
-        // Another type under a field's name: the map holds it
-        Unset(field);
-        in_map_ |= field;
+      if (field != 0 && AssignField(field, value)) {
+        MarkSet(field);
+        return;
       }
       if (!attributes) {
         attributes.reset(new AttributeMap());
       }
       attributes->SetAttribute(key, value);
+      if (field != 0) {
+        // Another type under a field's name: the map holds it. The field
+        // is unset only now, so that it keeps its value if the map could
+        // not take the new one.
+        Unset(field);
+        in_map_ |= field;
+      }
     }
 
     template<typename T>

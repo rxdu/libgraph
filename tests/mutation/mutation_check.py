@@ -1300,6 +1300,19 @@ MUTANTS = [
          new="  std::vector<const VertexType*> nbs;\n"
              "  for (auto it = edge_begin(); it != edge_end(); ++it)\n"
              "    nbs.push_back(it->src);"),
+    dict(id="w87", what="search_context: a cost field is unset before the map has taken the attribute of its name",
+         file="search/search_context.hpp",
+         old="      if (!attributes) {\n"
+             "        attributes.reset(new AttributeMap());\n"
+             "      }\n"
+             "      attributes->SetAttribute(key, value);\n"
+             "      if (field != 0) {",
+         new="      if (field != 0) Unset(field);\n"
+             "      if (!attributes) {\n"
+             "        attributes.reset(new AttributeMap());\n"
+             "      }\n"
+             "      attributes->SetAttribute(key, value);\n"
+             "      if (field != 0) {"),
 ]
 
 

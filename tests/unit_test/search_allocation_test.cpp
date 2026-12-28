@@ -444,6 +444,26 @@ TEST(AllocationFailureTest, AnAttributeMapHoldsNoNameWithoutAValueWhenOutOfMemor
   EXPECT_GT(failures, 1);
 }
 
+// A value of another type under the name of a cost goes to the attribute
+// map, and the cost field is then unset. If the map cannot take the value,
+// the cost is as it was.
+TEST(AllocationFailureTest, ACostIsKeptWhenAnAttributeOfItsNameRunsOutOfMemory) {
+  using Info = SearchContext<Cell>::SearchVertexInfo;
+  const int failures = FailEachAllocationOf<Info>(
+      [] {
+        Info info;
+        info.SetGCost(2.5);
+        return info;
+      },
+      [](Info& info) { info.SetAttribute("g_cost", std::string(64, 's')); },
+      [](Info& info) {
+        return info.GetGCost() == 2.5 &&
+               info.GetAttribute<double>("g_cost") == 2.5 &&
+               info.GetAttributeOr<std::string>("g_cost", "none") == "none";
+      });
+  EXPECT_GT(failures, 1);
+}
+
 // A copy assignment that runs out of memory leaves the target as it was
 TEST(AllocationFailureTest, AnAttributeMapIsUnchangedByACopyAssignmentThatRanOutOfMemory) {
   AttributeMap source;
