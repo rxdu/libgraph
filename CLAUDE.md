@@ -172,6 +172,7 @@ Dijkstra and A* keep their open list in a priority queue with decrease-key; BFS 
 - **lexicographic_cost_demo.cpp**: Multi-criteria optimization with custom cost types
 - **tuple_cost_demo.cpp**: std::tuple-based automatic lexicographic comparison
 - **incremental_search_demo.cpp**: A graph grown one step at a time and searched after each step
+- **graph_type_demo.cpp**: Graphs whose state is a value, a pointer and a `std::shared_ptr`, with their edges printed
 
 ### Code Quality Standards
 - All sample code must compile and run successfully

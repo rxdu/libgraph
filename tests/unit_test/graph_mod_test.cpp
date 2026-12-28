@@ -494,9 +494,6 @@ TEST_F(GraphModificationTest, StandardizedCountingMethods) {
   ASSERT_EQ(vertex_count, 3) << "Should have 3 vertices";
   ASSERT_EQ(edge_count, 2) << "Should have 2 edges";
   
-  ASSERT_EQ(graph.GetEdgeCount(), graph.GetEdgeCount()) 
-      << "Std method should match existing GetEdgeCount";
-  
   // Verify type compatibility
   std::vector<TestState*> vertices;
   vertices.reserve(graph.GetVertexCount()); // size_t works with reserve
