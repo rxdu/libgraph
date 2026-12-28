@@ -915,14 +915,47 @@ TEST(SearchEntryPointTest, ASearchThatCannotStartResetsTheContext) {
     EXPECT_RESET("DFS::SearchMultiGoal, no goal",
                  DFS::SearchMultiGoal(graph, context, here, no_goals));
 
-    // A null graph
-    EXPECT_RESET("Dijkstra::Search, null", Dijkstra::Search(none, context, here, here));
-    EXPECT_RESET("Dijkstra::SearchAll, null", Dijkstra::SearchAll(none, context, here));
-    EXPECT_RESET("AStar::Search, null", AStar::Search(none, context, here, here, zero));
-    EXPECT_RESET("BFS::Search, null", BFS::Search(none, context, here, here));
-    EXPECT_RESET("DFS::Search, null", DFS::Search(none, context, here, here));
-    EXPECT_RESET("BFS::TraverseAll, null", BFS::TraverseAll(none, context, here));
-    EXPECT_RESET("DFS::TraverseAll, null", DFS::TraverseAll(none, context, here));
+    // A null graph: the search throws, and has reset the context before
+#define EXPECT_RESET_AND_THROW(what, expression)                        \
+    EXPECT_EQ(stale.LeftAfter([&](ContextType& context) {               \
+        EXPECT_THROW((void)(expression), InvalidArgumentError) << what; \
+    }), "") << what
+
+    EXPECT_RESET_AND_THROW("Dijkstra::Search, null",
+                           Dijkstra::Search(none, context, here, here));
+    EXPECT_RESET_AND_THROW("Dijkstra::SearchAll, null",
+                           Dijkstra::SearchAll(none, context, here));
+    EXPECT_RESET_AND_THROW("Dijkstra::SearchMultiGoal, null",
+                           Dijkstra::SearchMultiGoal(none, context, here, goals));
+    EXPECT_RESET_AND_THROW("AStar::Search, null",
+                           AStar::Search(none, context, here, here, zero));
+    EXPECT_RESET_AND_THROW("AStar::SearchMultiGoal, null",
+                           AStar::SearchMultiGoal(none, context, here, goals, zero));
+    EXPECT_RESET_AND_THROW("BFS::Search, null",
+                           BFS::Search(none, context, here, here));
+    EXPECT_RESET_AND_THROW("DFS::Search, null",
+                           DFS::Search(none, context, here, here));
+    EXPECT_RESET_AND_THROW("BFS::TraverseAll, null",
+                           BFS::TraverseAll(none, context, here));
+    EXPECT_RESET_AND_THROW("DFS::TraverseAll, null",
+                           DFS::TraverseAll(none, context, here));
+    EXPECT_RESET_AND_THROW("BFS::SearchWithResult, null",
+                           BFS::SearchWithResult(none, context, here, here));
+    EXPECT_RESET_AND_THROW("DFS::SearchWithResult, null",
+                           DFS::SearchWithResult(none, context, here, here));
+    EXPECT_RESET_AND_THROW("BFS::SearchWithLimits, null",
+                           BFS::SearchWithLimits(none, context, here, here,
+                                                 SearchLimits::MaxExpansions(1)));
+    EXPECT_RESET_AND_THROW("DFS::SearchWithLimits, null",
+                           DFS::SearchWithLimits(none, context, here, here,
+                                                 SearchLimits::MaxExpansions(1)));
+    EXPECT_RESET_AND_THROW("BFS::SearchMultiGoal, null",
+                           BFS::SearchMultiGoal(none, context, here, goals));
+    EXPECT_RESET_AND_THROW("DFS::SearchMultiGoal, null",
+                           DFS::SearchMultiGoal(none, context, here, goals));
+    // A null graph with no goal is still a null graph
+    EXPECT_RESET_AND_THROW("Dijkstra::SearchMultiGoal, null, no goal",
+                           Dijkstra::SearchMultiGoal(none, context, here, no_goals));
 
     // SearchAlgorithm, which the classes above run on, called by itself
     const Strategy strategy;
@@ -941,12 +974,21 @@ TEST(SearchEntryPointTest, ASearchThatCannotStartResetsTheContext) {
     EXPECT_RESET("SearchAlgorithm::SearchMultiGoal, no goal",
                  Algorithm::SearchMultiGoal(graph, context, first,
                                             std::vector<VertexIt>(), strategy));
-    EXPECT_RESET("SearchAlgorithm::SearchWithResult, null",
-                 Algorithm::SearchWithResult(none, context, first, first, strategy));
-    EXPECT_EQ(stale.LeftAfter([&](ContextType& context) {
-        EXPECT_THROW(Algorithm::Search(none, context, first, first, strategy),
-                     InvalidArgumentError);
-    }), "") << "SearchAlgorithm::Search, null";
+    EXPECT_RESET_AND_THROW(
+        "SearchAlgorithm::Search, null",
+        Algorithm::Search(none, context, first, first, strategy));
+    EXPECT_RESET_AND_THROW(
+        "SearchAlgorithm::SearchWithResult, null",
+        Algorithm::SearchWithResult(none, context, first, first, strategy));
+    EXPECT_RESET_AND_THROW(
+        "SearchAlgorithm::SearchWithLimits, null",
+        Algorithm::SearchWithLimits(none, context, first, first, strategy,
+                                    SearchLimits::MaxExpansions(1)));
+    EXPECT_RESET_AND_THROW(
+        "SearchAlgorithm::SearchMultiGoal, null",
+        Algorithm::SearchMultiGoal(none, context, first,
+                                   std::vector<VertexIt>{first}, strategy));
+#undef EXPECT_RESET_AND_THROW
 #undef EXPECT_RESET
 }
 

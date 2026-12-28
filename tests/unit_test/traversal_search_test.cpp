@@ -118,27 +118,29 @@ TYPED_TEST(TraversalSearchTest, ResultCarriesThePathItsCostAndTheExpansions) {
     EXPECT_EQ(result.nodes_expanded, 4u);
 }
 
-TYPED_TEST(TraversalSearchTest, NoGraphGivesAnEmptyResult) {
+// No graph is an error of the caller's, not "no path"
+TYPED_TEST(TraversalSearchTest, NoGraphThrows) {
     const GraphType* none = nullptr;
     ContextType context;
     const std::vector<int64_t> goals{3};
 
-    const auto result =
-        TypeParam::SearchWithResult(none, context, int64_t{0}, int64_t{3});
-    EXPECT_FALSE(result.found);
-    EXPECT_FALSE(result.limit_reached);
-    EXPECT_TRUE(result.path.empty());
-    EXPECT_EQ(result.nodes_expanded, 0u);
-
-    const auto limited = TypeParam::SearchWithLimits(
-        none, context, int64_t{0}, int64_t{3}, SearchLimits::MaxExpansions(1));
-    EXPECT_FALSE(limited.found);
-    EXPECT_FALSE(limited.limit_reached);
-
-    const auto multi =
-        TypeParam::SearchMultiGoal(none, context, int64_t{0}, goals);
-    EXPECT_FALSE(multi.found);
-    EXPECT_EQ(multi.goal_vertex_id, -1);
+    EXPECT_THROW(TypeParam::Search(none, context, int64_t{0}, int64_t{3}),
+                 InvalidArgumentError);
+    EXPECT_THROW(TypeParam::Search(none, int64_t{0}, int64_t{3}),
+                 InvalidArgumentError);
+    EXPECT_THROW(
+        TypeParam::SearchWithResult(none, context, int64_t{0}, int64_t{3}),
+        InvalidArgumentError);
+    EXPECT_THROW(TypeParam::SearchWithLimits(none, context, int64_t{0},
+                                             int64_t{3},
+                                             SearchLimits::MaxExpansions(1)),
+                 InvalidArgumentError);
+    EXPECT_THROW(TypeParam::SearchMultiGoal(none, context, int64_t{0}, goals),
+                 InvalidArgumentError);
+    EXPECT_THROW(TypeParam::TraverseAll(none, context, int64_t{0}),
+                 InvalidArgumentError);
+    EXPECT_THROW(TypeParam::IsReachable(none, int64_t{0}, int64_t{3}),
+                 InvalidArgumentError);
 }
 
 TYPED_TEST(TraversalSearchTest, AVertexOutsideTheGraphGivesAnEmptyResult) {

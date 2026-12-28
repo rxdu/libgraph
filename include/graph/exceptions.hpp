@@ -36,7 +36,7 @@ public:
  * @brief Exception thrown when invalid arguments are passed to graph operations
  * 
  * Thrown by:
- * - SearchAlgorithm::Search(), for a null graph pointer
+ * - Every search entry point that takes a graph pointer, for a null pointer
  * - Graph::ValidateEdgeWeight() and Graph::ValidateAllEdgeWeights(), for a
  *   weight that is negative, NaN or infinite
  * - Dijkstra and AStar, for an edge cost that is negative or NaN on an edge

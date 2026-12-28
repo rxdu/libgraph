@@ -45,11 +45,10 @@ protected:
 TEST_F(BFSComprehensiveTest, NullptrGraphHandling) {
   SearchContext<BFSTestState, double, DefaultIndexer<BFSTestState>> context;
   
-  // Test with nullptr graph
-  auto path = BFS::Search<BFSTestState, double, DefaultIndexer<BFSTestState>>(
-      nullptr, context, BFSTestState(1), BFSTestState(2));
-  
-  EXPECT_TRUE(path.empty());
+  // No graph is an error of the caller's, not "no path"
+  EXPECT_THROW((BFS::Search<BFSTestState, double, DefaultIndexer<BFSTestState>>(
+                   nullptr, context, BFSTestState(1), BFSTestState(2))),
+               InvalidArgumentError);
 }
 
 // Test BFS with empty graph
@@ -178,9 +177,9 @@ TEST_F(BFSComprehensiveTest, TraverseAllMethod) {
   EXPECT_TRUE(result);
   
   // Test TraverseAll with nullptr graph
-  bool null_result = BFS::TraverseAll<BFSTestState, double, DefaultIndexer<BFSTestState>>(
-      nullptr, context, BFSTestState(1));
-  EXPECT_FALSE(null_result);
+  EXPECT_THROW((BFS::TraverseAll<BFSTestState, double, DefaultIndexer<BFSTestState>>(
+                   nullptr, context, BFSTestState(1))),
+               InvalidArgumentError);
   
   // Test TraverseAll with non-existent start
   bool invalid_result = BFS::TraverseAll(graph_.get(), context, BFSTestState(10));

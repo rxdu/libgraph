@@ -52,7 +52,7 @@ The attribute is read back under the type it was written with: write the parent 
 | `Dijkstra::Search(graph, context, start, goal)` | `Dijkstra::Search(*graph, context, start, goal)` |
 | `BFS::IsReachable(graph, start, goal)` | `BFS::IsReachable(*graph, start, goal)` |
 
-With `graph.get()` in place of `*graph`, a null pointer gives an empty path or `false`, as the removed overloads did.
+The removed overloads gave an empty path or `false` for a null pointer. With `graph.get()` in place of `*graph`, a null pointer throws `InvalidArgumentError`.
 
 ### The field-like members of `SearchVertexInfo`
 
@@ -164,7 +164,7 @@ These calls compile as before and return something else.
 | `Graph::RemoveUndirectedEdge(a, b)` when the graph holds both directions | `true` | 2: the return type is `std::size_t`, the number of directed edges removed |
 | `AStar::SearchMultiGoal()` and `Dijkstra::SearchMultiGoal()` when the start is one of the goals | left the start marked as in the open list and not checked | leaves it checked, as any expanded vertex |
 | `AStar::Search` on a graph whose cost type is narrower than `int` | a path, not always a shortest one | a shortest path |
-| the context after a search that returned at once: a null graph, a start or goal not in the graph, no goal | what the search before it left | reset, as after any search |
+| the context after a search that returned at once: a start or goal not in the graph, no goal | what the search before it left | reset, as after any search |
 | `context.HasStartVertex()`, `GetNodesExpanded()` and the context attributes after `context.Clear()` | those of the last search | none, as in a new context |
 | `Tree::IsValidTree()` when the edge lists hold a cycle that the root does not reach | `true` | `false` |
 | `b` after `a = std::move(b)` on two trees | `a`'s old vertices under `b`'s old root id | `a`'s old tree, root included |
@@ -185,3 +185,4 @@ These calls compile as before and return something else.
 | `SearchLimits::MaxExpansions(0)`, `SearchLimits::Timeout(0)`, or a field of `SearchLimits` assigned 0 | no limit | the search expands its start and stops: `limit_reached` unless the start is the goal |
 | `limits.max_expansions` and `limits.timeout_ms` of a limit that is not set | 0 | `SearchLimits::kNoLimit` |
 | a `Dijkstra` or `AStar` search with limits whose timeout passes before the first expansion | no path, `limit_reached`, 0 expansions | the start is expanded first: the path if the start is the goal, else `limit_reached` and 1 expansion |
+| a search called with a null graph pointer, other than `SearchAlgorithm::Search()` | an empty path, `false`, or `found == false` | throws `InvalidArgumentError` |

@@ -195,6 +195,48 @@ struct Rank {
   Rank operator+(const Rank& other) const { return Rank(value + other.value); }
 };
 
+// ---------------------------------------------------------------------
+// A null graph
+// ---------------------------------------------------------------------
+
+TEST(NullGraphTest, DijkstraAndAStarThrow) {
+  const Graph<Node>* none = nullptr;
+  SearchContext<Node> context;
+  const std::vector<Node> goals{Node{1}};
+
+  EXPECT_THROW(Dijkstra::Search(none, context, Node{0}, Node{1}),
+               InvalidArgumentError);
+  EXPECT_THROW(Dijkstra::Search(none, Node{0}, Node{1}), InvalidArgumentError);
+  EXPECT_THROW(Dijkstra::SearchAll(none, context, Node{0}),
+               InvalidArgumentError);
+  EXPECT_THROW(Dijkstra::SearchMultiGoal(none, context, Node{0}, goals),
+               InvalidArgumentError);
+  EXPECT_THROW(AStar::Search(none, context, Node{0}, Node{1}, ZeroHeuristic),
+               InvalidArgumentError);
+  EXPECT_THROW(AStar::Search(none, Node{0}, Node{1}, ZeroHeuristic),
+               InvalidArgumentError);
+  EXPECT_THROW(
+      AStar::SearchMultiGoal(none, context, Node{0}, goals, ZeroHeuristic),
+      InvalidArgumentError);
+}
+
+// A vertex that is not in the graph has no path to it: that is "no path",
+// and HasVertex() tells it from a goal that cannot be reached.
+TEST(NullGraphTest, AStartOrGoalOutsideTheGraphStillGivesNoPath) {
+  Graph<Node> graph;
+  graph.AddEdge(Node{0}, Node{1}, 1.0);
+  SearchContext<Node> context;
+
+  EXPECT_TRUE(Dijkstra::Search(graph, context, Node{7}, Node{1}).empty());
+  EXPECT_TRUE(Dijkstra::Search(graph, context, Node{0}, Node{7}).empty());
+  EXPECT_FALSE(Dijkstra::SearchAll(graph, context, Node{7}));
+  EXPECT_TRUE(
+      AStar::Search(graph, context, Node{7}, Node{1}, ZeroHeuristic).empty());
+  EXPECT_TRUE(BFS::Search(graph, context, Node{0}, Node{7}).empty());
+  EXPECT_TRUE(DFS::Search(graph, context, Node{7}, Node{1}).empty());
+  EXPECT_FALSE(BFS::IsReachable(graph, Node{7}, Node{1}));
+}
+
 }  // namespace
 
 namespace xmotion {

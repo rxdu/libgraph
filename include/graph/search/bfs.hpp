@@ -160,7 +160,7 @@ public:
         // the search before it in the context
         context.Reset();
 
-        if (!graph) return Path<State>();
+        traversal::RequireGraph(graph);
 
         auto start_it = graph->FindVertex(start);
         auto goal_it = graph->FindVertex(goal);
@@ -210,7 +210,7 @@ public:
         VertexIdentifier start) {
         context.Reset();  // also when the search cannot start
         
-        if (!graph) return false;
+        traversal::RequireGraph(graph);
         
         auto start_it = graph->FindVertex(start);
         if (start_it == graph->vertex_end()) return false;
@@ -238,7 +238,7 @@ public:
         VertexIdentifier start,
         VertexIdentifier target) {
         
-        if (!graph) return false;
+        traversal::RequireGraph(graph);
         
         auto start_it = graph->FindVertex(start);
         auto target_it = graph->FindVertex(target);
@@ -265,8 +265,9 @@ public:
      * The path is the one Search returns. total_cost is the sum of the costs
      * of its edges, so the cost type needs operator+, which Search does not.
      *
-     * @return A result with found false if the graph is null, either vertex
-     *         is not in the graph, or the goal cannot be reached
+     * @return A result with found false if either vertex is not in the
+     *         graph, or the goal cannot be reached
+     * @throws InvalidArgumentError if the graph pointer is null
      */
     template<typename State, typename Transition, typename StateIndexer,
              typename VertexIdentifier>
@@ -303,7 +304,7 @@ public:
 
         PathResult<State, Transition> result;
 
-        if (!graph) return result;
+        traversal::RequireGraph(graph);
 
         auto start_it = graph->FindVertex(start);
         auto goal_it = graph->FindVertex(goal);
@@ -335,8 +336,9 @@ public:
      * skipped. goal_index is the position in `goals` of the first identifier
      * that names the goal reached.
      *
-     * @return A result with found false if the graph is null, the start is
-     *         not in the graph, or no goal can be reached
+     * @return A result with found false if the start is not in the graph,
+     *         or no goal can be reached
+     * @throws InvalidArgumentError if the graph pointer is null
      */
     template<typename State, typename Transition, typename StateIndexer,
              typename VertexIdentifier>
@@ -351,7 +353,7 @@ public:
 
         MultiGoalResult<State, Transition> result;
 
-        if (!graph) return result;
+        traversal::RequireGraph(graph);
 
         auto start_it = graph->FindVertex(start);
         if (start_it == graph->vertex_end()) return result;

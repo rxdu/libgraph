@@ -481,9 +481,9 @@ Every entry point of `Dijkstra`, `AStar`, `BFS` and `DFS` takes the graph in one
 | Form | Entry points | A null graph |
 |---|---|---|
 | `const Graph<...>&` | all | cannot occur |
-| `const Graph<...>*` | all | an empty path, `false`, or a result with `found == false` |
+| `const Graph<...>*` | all | throws `InvalidArgumentError` |
 
-The reference form forwards to the pointer form. A `Tree` is passed as `tree.AsGraph()`, which is a `const Graph<...>&`. [ADR 0006](../adr/0006-search-entry-points-take-the-graph-by-reference.md) records why the reference form exists.
+The reference form forwards to the pointer form. A start or goal that is not in the graph is not an error: the search returns an empty path, `false`, or a result with `found == false`, and `HasVertex()` tells that from a goal that cannot be reached. A `Tree` is passed as `tree.AsGraph()`, which is a `const Graph<...>&`. [ADR 0006](../adr/0006-search-entry-points-take-the-graph-by-reference.md) records why the reference form exists.
 
 ### Dijkstra
 

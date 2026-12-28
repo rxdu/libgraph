@@ -1090,6 +1090,10 @@ MUTANTS = [
          file="search/search_context.hpp",
          old="        SearchLimits limits;\n        limits.timeout_ms = ms;",
          new="        SearchLimits limits;\n        limits.max_expansions = 0;\n        limits.timeout_ms = ms;"),
+    dict(id="w39", what="search: a null graph pointer is not refused",
+         file="search/traversal_support.hpp",
+         old="    if (graph == nullptr) {\n        throw InvalidArgumentError(\"Graph pointer cannot be null\");\n    }",
+         new="    (void)graph;"),
 ]
 
 

@@ -47,11 +47,10 @@ protected:
 TEST_F(DFSComprehensiveTest, NullptrGraphHandling) {
   SearchContext<DFSTestState, double, DefaultIndexer<DFSTestState>> context;
   
-  // Test with nullptr graph
-  auto path = DFS::Search<DFSTestState, double, DefaultIndexer<DFSTestState>>(
-      nullptr, context, DFSTestState(1), DFSTestState(2));
-  
-  EXPECT_TRUE(path.empty());
+  // No graph is an error of the caller's, not "no path"
+  EXPECT_THROW((DFS::Search<DFSTestState, double, DefaultIndexer<DFSTestState>>(
+                   nullptr, context, DFSTestState(1), DFSTestState(2))),
+               InvalidArgumentError);
 }
 
 // Test DFS with empty graph
@@ -153,9 +152,9 @@ TEST_F(DFSComprehensiveTest, TraverseAllMethod) {
   EXPECT_TRUE(result);
   
   // Test TraverseAll with nullptr graph
-  bool null_result = DFS::TraverseAll<DFSTestState, double, DefaultIndexer<DFSTestState>>(
-      nullptr, context, DFSTestState(1));
-  EXPECT_FALSE(null_result);
+  EXPECT_THROW((DFS::TraverseAll<DFSTestState, double, DefaultIndexer<DFSTestState>>(
+                   nullptr, context, DFSTestState(1))),
+               InvalidArgumentError);
   
   // Test TraverseAll with non-existent start
   bool invalid_result = DFS::TraverseAll(graph_.get(), context, DFSTestState(10));

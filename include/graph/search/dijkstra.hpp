@@ -141,7 +141,7 @@ public:
         // the search before it in the context
         context.Reset();
         
-        if (!graph) return Path<State>();
+        traversal::RequireGraph(graph);
         
         auto start_it = graph->FindVertex(start);
         auto goal_it = graph->FindVertex(goal);
@@ -180,7 +180,7 @@ public:
         VertexIdentifier start) {
         context.Reset();  // also when the search cannot start
         
-        if (!graph) return false;
+        traversal::RequireGraph(graph);
         
         auto start_it = graph->FindVertex(start);
         if (start_it == graph->vertex_end()) return false;
@@ -221,7 +221,8 @@ public:
 
         MultiGoalResult<State, Transition> result;
 
-        if (!graph || goals.empty()) return result;
+        traversal::RequireGraph(graph);
+        if (goals.empty()) return result;
 
         auto start_it = graph->FindVertex(start);
         if (start_it == graph->vertex_end()) return result;

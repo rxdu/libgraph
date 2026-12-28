@@ -71,9 +71,7 @@ public:
         // the search before it in the context
         context.Reset();
 
-        if (!graph) {
-            throw InvalidArgumentError("Graph pointer cannot be null");
-        }
+        traversal::RequireGraph(graph);
 
         if (start == graph->vertex_end()) {
             return Path<State>();
@@ -118,7 +116,8 @@ public:
 
         PathResult<State, Transition> result;
 
-        if (!graph || start == graph->vertex_end()) {
+        traversal::RequireGraph(graph);
+        if (start == graph->vertex_end()) {
             return result;
         }
 
@@ -161,7 +160,8 @@ public:
 
         PathResult<State, Transition> result;
 
-        if (!graph || start == graph->vertex_end()) {
+        traversal::RequireGraph(graph);
+        if (start == graph->vertex_end()) {
             return result;
         }
 
@@ -206,7 +206,8 @@ public:
 
         MultiGoalResult<State, Transition> result;
 
-        if (!graph || start == graph->vertex_end() || goals.empty()) {
+        traversal::RequireGraph(graph);
+        if (start == graph->vertex_end() || goals.empty()) {
             return result;
         }
 
