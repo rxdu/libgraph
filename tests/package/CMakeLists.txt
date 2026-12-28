@@ -32,6 +32,15 @@ if(LIBGRAPH_SOURCE)
         message(FATAL_ERROR "the library wrote the package settings of this "
             "project")
     endif()
+    # This project is C++ only, and the library needs no other language: it
+    # must not make the project look for a C compiler
+    get_property(languages GLOBAL PROPERTY ENABLED_LANGUAGES)
+    foreach(language ${languages})
+        if(NOT language STREQUAL "CXX")
+            message(FATAL_ERROR "the library enabled the language "
+                "${language} in this project")
+        endif()
+    endforeach()
     # The options of the library's own build have names a project may use
     # for options of its own, so the library does not put them in the cache
     foreach(name
