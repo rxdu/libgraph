@@ -108,6 +108,19 @@ struct CellIndexer {
 Graph<Cell, double, CellIndexer> graph;
 ```
 
+### `SearchLimits(max_expansions, timeout_ms)`
+
+The constructor of two numbers is removed, because one of its numbers changed meaning: 0 was "no limit" and is now a limit of zero. A limit that is not set holds `SearchLimits::kNoLimit`.
+
+| 3.x | 4.0 |
+|---|---|
+| `SearchLimits(1000, 0)` | `SearchLimits::MaxExpansions(1000)` |
+| `SearchLimits(0, 50)` | `SearchLimits::Timeout(50)` |
+| `SearchLimits(1000, 50)` | `SearchLimits limits; limits.max_expansions = 1000; limits.timeout_ms = 50;` |
+| `limits.timeout_ms = 0;` to lift the limit | `limits.timeout_ms = SearchLimits::kNoLimit;` |
+
+A caller that passes the time it has left, such as `SearchLimits::Timeout(deadline - now)`, got a search without a limit when the time reached 0. It now gets a search that expands its start and stops.
+
 ### Names that nothing in the library used
 
 | 3.x | 4.0 |
@@ -169,3 +182,6 @@ These calls compile as before and return something else.
 | `context.ReconstructPath(graph, id)` on a context filled by hand, with no start set, for the one vertex without a parent | the path of that one vertex | an empty path; call `SetStartVertexId(id)` to name the start |
 | `info.GetGCost()` on a context whose cost type is not `double` | `CostTraits<double>::infinity()`, whatever the cost was | the cost, in the cost type of the context |
 | `info.SetGCost(0)` on a context of `double` costs | stored an attribute of type `int`; the cost read as not set | sets a cost of 0.0 |
+| `SearchLimits::MaxExpansions(0)`, `SearchLimits::Timeout(0)`, or a field of `SearchLimits` assigned 0 | no limit | the search expands its start and stops: `limit_reached` unless the start is the goal |
+| `limits.max_expansions` and `limits.timeout_ms` of a limit that is not set | 0 | `SearchLimits::kNoLimit` |
+| a `Dijkstra` or `AStar` search with limits whose timeout passes before the first expansion | no path, `limit_reached`, 0 expansions | the start is expanded first: the path if the start is the goal, else `limit_reached` and 1 expansion |

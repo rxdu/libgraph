@@ -135,17 +135,17 @@ TEST_F(ProductionFeaturesTest, PathResultBoolConversion) {
 TEST_F(ProductionFeaturesTest, SearchLimitsFactoryMethods) {
     auto unlimited = SearchLimits::Unlimited();
     EXPECT_FALSE(unlimited.HasLimits());
-    EXPECT_EQ(unlimited.max_expansions, 0u);
-    EXPECT_EQ(unlimited.timeout_ms, 0u);
+    EXPECT_EQ(unlimited.max_expansions, SearchLimits::kNoLimit);
+    EXPECT_EQ(unlimited.timeout_ms, SearchLimits::kNoLimit);
 
     auto max_exp = SearchLimits::MaxExpansions(100);
     EXPECT_TRUE(max_exp.HasLimits());
     EXPECT_EQ(max_exp.max_expansions, 100u);
-    EXPECT_EQ(max_exp.timeout_ms, 0u);
+    EXPECT_EQ(max_exp.timeout_ms, SearchLimits::kNoLimit);
 
     auto timeout = SearchLimits::Timeout(500);
     EXPECT_TRUE(timeout.HasLimits());
-    EXPECT_EQ(timeout.max_expansions, 0u);
+    EXPECT_EQ(timeout.max_expansions, SearchLimits::kNoLimit);
     EXPECT_EQ(timeout.timeout_ms, 500u);
 }
 
@@ -519,10 +519,11 @@ struct WaitingHeuristic {
     }
 };
 
-// The search evaluates the heuristic of the start before its loop, and asks
-// its limits before each expansion. A timeout that passes in that first
-// evaluation stops the search before it expands anything.
-TEST_F(SearchLimitTest, ATimeoutThatHasPassedStopsTheSearchBeforeItExpands) {
+// The search evaluates the heuristic of the start before its loop, expands
+// the start whatever its limits, and asks them before each later expansion.
+// A timeout that passes in that first evaluation stops the search after the
+// start: the first question reads the clock.
+TEST_F(SearchLimitTest, ATimeoutThatHasPassedStopsTheSearchAfterItsStart) {
     const GraphType graph = MakeChain(5);
     const auto strategy =
         MakeAStarStrategy<Point, double, StateIndexer>(WaitingHeuristic());
@@ -535,7 +536,7 @@ TEST_F(SearchLimitTest, ATimeoutThatHasPassedStopsTheSearchBeforeItExpands) {
     EXPECT_FALSE(result.found);
     EXPECT_TRUE(result.limit_reached);
     EXPECT_TRUE(result.path.empty());
-    EXPECT_EQ(result.nodes_expanded, 0u);
+    EXPECT_EQ(result.nodes_expanded, 1u);
 }
 
 // The same search with an hour to run finds the goal: a timeout that has not

@@ -164,26 +164,33 @@ struct MultiGoalResult {
  *
  * Bounds the number of expansions or the duration of a search. A search that
  * reaches a limit returns no path and sets PathResult::limit_reached. The
- * duration is checked once every 100 expansions, so a search can run past
- * its timeout by the time 100 expansions take.
+ * duration is checked after the start vertex and then once every 100
+ * expansions, so a search can run past its timeout by the time 100
+ * expansions take.
+ *
+ * A limit is a number, and zero is a number: with a limit of zero no
+ * expansion or no time is left. A limit that is not set holds kNoLimit.
+ * Whatever its limits, a search expands its start vertex before it asks
+ * them, so a search from a start that is its goal finds it, and a search
+ * with a limit of zero stops after that one expansion.
  */
 struct SearchLimits {
-    /// Maximum number of vertex expansions (0 = unlimited)
+    /// The value of a limit that is not set: the largest size_t
+    enum : size_t { kNoLimit = static_cast<size_t>(-1) };
+
+    /// Maximum number of vertex expansions, or kNoLimit
     size_t max_expansions;
 
-    /// Maximum search duration in milliseconds (0 = unlimited)
+    /// Maximum search duration in milliseconds, or kNoLimit
     size_t timeout_ms;
 
-    /// Default constructor - unlimited search
-    SearchLimits() : max_expansions(0), timeout_ms(0) {}
-
-    /// Constructor with explicit limits
-    SearchLimits(size_t max_exp, size_t timeout)
-        : max_expansions(max_exp), timeout_ms(timeout) {}
+    /// A search without limits. Assign a field to set a limit; the
+    /// factories below set one each.
+    SearchLimits() : max_expansions(kNoLimit), timeout_ms(kNoLimit) {}
 
     /// Check if any limits are set
     bool HasLimits() const noexcept {
-        return max_expansions > 0 || timeout_ms > 0;
+        return max_expansions != kNoLimit || timeout_ms != kNoLimit;
     }
 
     /// Factory for unlimited search
@@ -193,12 +200,16 @@ struct SearchLimits {
 
     /// Factory for expansion-limited search
     static SearchLimits MaxExpansions(size_t n) noexcept {
-        return SearchLimits(n, 0);
+        SearchLimits limits;
+        limits.max_expansions = n;
+        return limits;
     }
 
     /// Factory for time-limited search
     static SearchLimits Timeout(size_t ms) noexcept {
-        return SearchLimits(0, ms);
+        SearchLimits limits;
+        limits.timeout_ms = ms;
+        return limits;
     }
 };
 

@@ -20,6 +20,7 @@ Release 4.0.0 removes the interfaces that 3.x deprecated or labelled as legacy. 
 
 - **The compile definition `MINIMAL_PRINTOUT`**, which the CMake target passed to every project that linked it. No header reads it.
 - **Public names that nothing in the library used**: `Graph::GetEdgeCountStd()`, `DynamicPriorityQueue::GetQueueElementNumber()`, the exception classes `SearchError`, `MemoryError` and `UnsupportedOperationError`, the aliases `Edge::GraphType` and `Vertex::GraphType`, and the three functions that wrote to standard output, `Edge::PrintEdge()`, `Vertex::PrintVertex()` and `DynamicPriorityQueue::PrintQueue()`. No library header includes `<iostream>` any more.
+- **`SearchLimits(max_expansions, timeout_ms)`**, the constructor of two numbers. Its 0 meant "no limit" and would now mean zero, so a call stops compiling where it would have changed meaning. Use the factories, or assign the fields.
 
 ### Changed
 - **The library leaves the settings of a project that adds it with `add_subdirectory` alone.** It forced the build type to `Release` in that project's cache, defined `BUILD_TESTING` as `OFF` before the project's own `include(CTest)`, and wrote its own CPack settings into the project's build. All three now happen only when the library is the project being built.
@@ -36,6 +37,8 @@ Release 4.0.0 removes the interfaces that 3.x deprecated or labelled as legacy. 
 - **`SearchContext::ReconstructPath()` returns an empty path for every vertex the last search did not reach.** On a context that held nothing for the vertex it threw `ElementNotFoundError`, and on a context whose earlier search had met the vertex it returned an empty path. A vertex is reached when it has a parent or is the start vertex. A context filled by hand without `SetStartVertexId()` no longer decides by looking for another vertex without a parent: there, a vertex without a parent is not reached.
 - **`GetGCost()`, `GetHCost()` and `GetFCost()` of `SearchVertexInfo`, and `SearchContext::GetGCost(id)`, return the cost type of the context when no type is named.** The type defaulted to `double`, so on a context of `int` costs `info.GetGCost()` read 1.79769e+308 for a cost of 3. With a type named, `GetGCost<T>()` reads as before.
 - **`SetGCost()`, `SetHCost()`, `SetFCost()` and `SearchContext::SetGCost(id, cost)` take the cost type of the context and convert their argument.** `SetGCost(0)` on a context of `double` costs stored an attribute of type `int` and left the cost unset. A cost of another type is written by name: `info.SetAttribute("g_cost", value)`.
+- **A limit of zero in `SearchLimits` is a limit.** 0 meant "no limit", so a caller that passed the time it had left got a search without a limit when that time reached 0. A limit that is not set now holds `SearchLimits::kNoLimit`, the largest `size_t`, and `MaxExpansions(0)`, `Timeout(0)` and a field assigned 0 stop the search after its start.
+- **Every search expands its start vertex before it asks its limits.** `DFS` did so, `BFS` did so when the start was the goal, and `Dijkstra` and `AStar` asked first, so an `AStar` search from a start that was its goal could report a limit where `BFS` and `DFS` returned the path. A timeout is first checked after the start, and then once every 100 expansions.
 
 ### Added
 - **`DefaultIndexer` takes an integer state**, which is its own vertex id, so `Graph<int>` compiles with the default indexer.
@@ -45,6 +48,7 @@ Release 4.0.0 removes the interfaces that 3.x deprecated or labelled as legacy. 
 - **`Graph::ValidateAllEdgeWeights()`** checks every edge of a graph once and throws `InvalidArgumentError` naming an edge whose cost is negative, NaN or infinite. `Tree` has it too.
 - **`SearchStrategy::AcceptsEdgeCost()`**, an optional hook: `SearchAlgorithm` asks it for every edge out of a vertex it expands and throws for an edge the strategy does not accept.
 - **`SearchVertexInfo::HasParent()` and `ClearParent()`, and `SearchContext::HasParent(id)`.** `GetParent()` still returns -1 for a vertex without a parent, and `HasParent()` tells that from a parent of id -1.
+- **`SearchLimits::kNoLimit`**, the value of a limit that is not set.
 
 ### Fixed
 - **A strategy's own stop condition gives the path to the vertex it accepted.** `SearchAlgorithm` stopped where `IsGoalReachedImpl` said, and then rebuilt the path to the goal it had been given: a strategy that stops elsewhere got no path, or a path that was not the one searched. `Dijkstra` and `AStar` use the default condition and are not affected.

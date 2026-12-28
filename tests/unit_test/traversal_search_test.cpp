@@ -449,32 +449,68 @@ TEST(SearchBudgetTest, ItIsExhaustedWhenTheTimeoutHasPassed) {
     SetClock::Set(500);
     const Budget budget(SearchLimits::Timeout(10));
     SetClock::Set(509);
-    EXPECT_FALSE(budget.Exhausted(100));
+    EXPECT_FALSE(budget.Exhausted(1));
     SetClock::Set(510);
-    EXPECT_TRUE(budget.Exhausted(100));
-    EXPECT_TRUE(budget.Exhausted(0));
+    EXPECT_TRUE(budget.Exhausted(1));
+    EXPECT_TRUE(budget.Exhausted(101));
+}
+
+// A search expands its start whatever its limits: at a count of 0 no budget
+// is exhausted, and the clock is not read.
+TEST(SearchBudgetTest, ItIsNotExhaustedBeforeTheStartIsExpanded) {
+    SetClock::Set(0);
+    SearchLimits both;
+    both.max_expansions = 0;
+    both.timeout_ms = 0;
+    for (const SearchLimits& limits :
+         {SearchLimits::MaxExpansions(0), SearchLimits::Timeout(0),
+          SearchLimits::Timeout(10), both}) {
+        const Budget budget(limits);
+        SetClock::Set(1000);  // long past the timeout
+        SetClock::reads = 0;
+        EXPECT_FALSE(budget.Exhausted(0));
+        EXPECT_EQ(SetClock::reads, 0);
+        SetClock::Set(0);
+    }
+}
+
+// Zero is a limit: no expansion, or no time, is left after the start. A
+// timeout of 0 has passed at every count and needs no look at the clock.
+TEST(SearchBudgetTest, ALimitOfZeroIsExhaustedAfterTheStart) {
+    SetClock::Set(0);
+    const Budget no_expansions(SearchLimits::MaxExpansions(0));
+    const Budget no_time(SearchLimits::Timeout(0));
+    SetClock::reads = 0;
+    for (std::size_t count : {1u, 2u, 100u, 101u, 102u}) {
+        EXPECT_TRUE(no_expansions.Exhausted(count)) << count;
+        EXPECT_TRUE(no_time.Exhausted(count)) << count;
+    }
+    EXPECT_EQ(SetClock::reads, 0);
 }
 
 TEST(SearchBudgetTest, TheClockIsReadOnlyEveryHundredthExpansion) {
     SetClock::Set(0);
     const Budget budget(SearchLimits::Timeout(10));
     SetClock::Set(1000);  // long past the timeout
-    for (std::size_t count : {1u, 99u, 101u, 199u}) {
+    for (std::size_t count : {2u, 100u, 102u, 200u}) {
         EXPECT_FALSE(budget.Exhausted(count)) << count;
     }
     EXPECT_EQ(SetClock::reads, 0);
-    EXPECT_TRUE(budget.Exhausted(200));
+    EXPECT_TRUE(budget.Exhausted(101));
     EXPECT_EQ(SetClock::reads, 1);
 }
 
 TEST(SearchBudgetTest, EitherLimitExhaustsIt) {
     SetClock::Set(0);
-    const Budget budget(SearchLimits(5, 10));
-    EXPECT_FALSE(budget.Exhausted(0));
-    EXPECT_TRUE(budget.Exhausted(5));
-    SetClock::Set(10);
-    EXPECT_TRUE(budget.Exhausted(0));
+    SearchLimits limits;
+    limits.max_expansions = 150;
+    limits.timeout_ms = 10;
+    const Budget budget(limits);
     EXPECT_FALSE(budget.Exhausted(1));
+    EXPECT_TRUE(budget.Exhausted(150));
+    SetClock::Set(10);
+    EXPECT_TRUE(budget.Exhausted(1));
+    EXPECT_FALSE(budget.Exhausted(2));
 }
 
 // The time is before the moment the budget was made: no timeout has passed.
@@ -482,25 +518,27 @@ TEST(SearchBudgetTest, ATimeBeforeTheBudgetWasMadeIsNotPastTheTimeout) {
     SetClock::Set(500);
     const Budget budget(SearchLimits::Timeout(10));
     SetClock::Set(400);
-    EXPECT_FALSE(budget.Exhausted(0));
+    EXPECT_FALSE(budget.Exhausted(1));
 }
 
 // SearchLimits::timeout_ms is a size_t, which holds more milliseconds than
 // the clock counts. Such a timeout has passed at no time the clock can show.
-// One the clock can just count passes at that tick and not one before.
+// One the clock can just count passes at that tick and not one before. The
+// largest size_t is kNoLimit, for which the clock is not read at all.
 TEST(SearchBudgetTest, ATimeoutOfAnySizeIsComparedWithoutOverflow) {
     const SetClock::rep latest = std::numeric_limits<SetClock::rep>::max();
     const std::size_t largest = std::numeric_limits<std::size_t>::max();
-    for (std::size_t timeout : {largest, largest / 2 + 1, largest / 2}) {
+    for (std::size_t timeout :
+         {largest, largest - 1, largest / 2 + 1, largest / 2}) {
         SetClock::Set(0);
         const Budget budget(SearchLimits::Timeout(timeout));
-        EXPECT_FALSE(budget.Exhausted(0)) << timeout;
+        EXPECT_FALSE(budget.Exhausted(1)) << timeout;
         SetClock::Set(latest - 1);
-        EXPECT_EQ(budget.Exhausted(0),
+        EXPECT_EQ(budget.Exhausted(1),
                   static_cast<std::uintmax_t>(latest - 1) >= timeout)
             << timeout;
         SetClock::Set(latest);
-        EXPECT_EQ(budget.Exhausted(0),
+        EXPECT_EQ(budget.Exhausted(1),
                   static_cast<std::uintmax_t>(latest) >= timeout)
             << timeout;
     }

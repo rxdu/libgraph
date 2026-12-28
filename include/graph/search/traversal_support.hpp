@@ -26,11 +26,14 @@ namespace traversal {
 /**
  * @brief The limits of one search, counted from the moment it is made
  *
- * A loop asks Exhausted() before it counts an expansion. The answer is true
- * once the count has reached SearchLimits::max_expansions, or once
- * SearchLimits::timeout_ms has passed. The clock is read only when the count
- * is a multiple of kClockPeriod, to keep its cost low, so a search can run
- * past its timeout by the time kClockPeriod expansions take.
+ * A loop asks Exhausted() before it counts an expansion. The answer is
+ * false while the count is 0: a search expands its start vertex whatever
+ * its limits. After that it is true once the count has reached
+ * SearchLimits::max_expansions, or once SearchLimits::timeout_ms has passed.
+ * The clock is read at a count of 1 and then once every kClockPeriod
+ * expansions, to keep its cost low, so a search can run past its timeout by
+ * the time kClockPeriod expansions take. A timeout of 0 has passed without
+ * a look at the clock.
  *
  * The timeout is compared in whole milliseconds, the unit the caller gave
  * it in. It is never turned into a duration of the clock, which cannot hold
@@ -52,11 +55,18 @@ public:
     /// @param nodes_expanded The expansions the search has counted so far
     /// @return True if the search must stop before it counts another one
     bool Exhausted(std::size_t nodes_expanded) const {
-        if (max_expansions_ > 0 && nodes_expanded >= max_expansions_) {
+        if (nodes_expanded == 0) {
+            return false;  // the start is expanded whatever the limits
+        }
+        // A count never reaches kNoLimit, the largest size_t
+        if (nodes_expanded >= max_expansions_) {
             return true;
         }
-        return timeout_ms_ > 0 && nodes_expanded % kClockPeriod == 0 &&
-               TimedOut();
+        if (timeout_ms_ == SearchLimits::kNoLimit) {
+            return false;
+        }
+        return timeout_ms_ == 0 ||
+               (nodes_expanded % kClockPeriod == 1 && TimedOut());
     }
 
 private:
@@ -71,7 +81,7 @@ private:
     }
 
     std::size_t max_expansions_;
-    std::size_t timeout_ms_;  ///< 0 for no timeout
+    std::size_t timeout_ms_;  ///< SearchLimits::kNoLimit for no timeout
     typename Clock::time_point start_;
 };
 

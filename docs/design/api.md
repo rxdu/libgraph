@@ -95,11 +95,12 @@ Early termination configuration for real-time systems.
 
 ```cpp
 struct SearchLimits {
-    size_t max_expansions;      // Maximum node expansions (0 = unlimited)
-    size_t timeout_ms;          // Maximum search duration in ms (0 = unlimited)
+    enum : size_t { kNoLimit = static_cast<size_t>(-1) };  // A limit that is not set
 
-    SearchLimits();                                    // Default: unlimited
-    SearchLimits(size_t max_exp, size_t timeout);      // Explicit limits
+    size_t max_expansions;      // Maximum node expansions, or kNoLimit
+    size_t timeout_ms;          // Maximum search duration in ms, or kNoLimit
+
+    SearchLimits();                                    // Default: no limit
     bool HasLimits() const noexcept;                   // Check if any limits set
 
     // Factory methods
@@ -117,11 +118,15 @@ auto limits = SearchLimits::MaxExpansions(1000);
 // Limit by time
 auto limits = SearchLimits::Timeout(50);  // 50ms max
 
-// Combine limits
-auto limits = SearchLimits(1000, 50);  // 1000 expansions OR 50ms
+// Combine limits: 1000 expansions OR 50ms
+SearchLimits limits;
+limits.max_expansions = 1000;
+limits.timeout_ms = 50;
 ```
 
-A search that reaches a limit before the goal returns no path and sets `limit_reached` in its `PathResult`. With `found` and `limit_reached` both false, the goal cannot be reached. The timeout is checked once every 100 expansions.
+A search that reaches a limit before the goal returns no path and sets `limit_reached` in its `PathResult`. With `found` and `limit_reached` both false, the goal cannot be reached. The timeout is checked after the start vertex and then once every 100 expansions.
+
+A limit of 0 means that no expansion, or no time, is left. A search expands its start vertex whatever its limits, so with a limit of 0 it stops after that one expansion: it finds a goal that is its start, and reports the limit for any other.
 
 ### CostTraits
 

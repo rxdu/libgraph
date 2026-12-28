@@ -118,3 +118,19 @@ void Case(xmotion::SearchContext<Node>& context) {
   context.GetSearchInfo(1).SetGCost(std::string("far"));  // MUST FAIL
 }
 #endif
+
+//! CASE 8: two limits given as two numbers, of which 0 once meant "no limit"
+#if CASE == 8
+void Case() {
+  const xmotion::SearchLimits limits(5, 0);  // MUST FAIL
+  (void)limits;
+}
+#endif
+
+//! CASE 9: the same with braces
+#if CASE == 9
+void Case() {
+  const xmotion::SearchLimits limits{5, 0};  // MUST FAIL
+  (void)limits;
+}
+#endif

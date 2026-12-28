@@ -64,13 +64,13 @@ void AllSearches(const G& g, C& ctx, A a, B b) {
   BFS::TraverseAll(g, ctx, a); BFS::TraverseAll(&g, ctx, a);
   BFS::IsReachable(g, a, b); BFS::IsReachable(&g, a, b);
   BFS::SearchWithResult(g, ctx, a, b); BFS::SearchWithResult(&g, ctx, a, b);
-  BFS::SearchWithLimits(g, ctx, a, b, SearchLimits(3, 5)); BFS::SearchWithLimits(&g, ctx, a, b, SearchLimits::Timeout(5));
+  BFS::SearchWithLimits(g, ctx, a, b, SearchLimits::MaxExpansions(3)); BFS::SearchWithLimits(&g, ctx, a, b, SearchLimits::Timeout(5));
   BFS::SearchMultiGoal(g, ctx, a, goals); BFS::SearchMultiGoal(&g, ctx, a, goals);
   DFS::Search(g, ctx, a, b); DFS::Search(&g, ctx, a, b); DFS::Search(g, a, b); DFS::Search(&g, a, b);
   DFS::TraverseAll(g, ctx, a); DFS::TraverseAll(&g, ctx, a);
   DFS::IsReachable(g, a, b); DFS::IsReachable(&g, a, b);
   DFS::SearchWithResult(g, ctx, a, b); DFS::SearchWithResult(&g, ctx, a, b);
-  DFS::SearchWithLimits(g, ctx, a, b, SearchLimits(3, 5)); DFS::SearchWithLimits(&g, ctx, a, b, SearchLimits::MaxExpansions(5));
+  DFS::SearchWithLimits(g, ctx, a, b, SearchLimits::MaxExpansions(3)); DFS::SearchWithLimits(&g, ctx, a, b, SearchLimits::MaxExpansions(5));
   DFS::SearchMultiGoal(g, ctx, a, goals); DFS::SearchMultiGoal(&g, ctx, a, goals);
 }
 
@@ -94,11 +94,11 @@ int main() {
     auto strat = MakeDijkstraStrategy<S, double, DefaultIndexer<S>>();
     typedef SearchAlgorithm<decltype(strat), S, double, DefaultIndexer<S>> Alg;
     Alg::SearchWithResult(&g, ctx, cg.FindVertex(1), cg.FindVertex(3), strat);
-    Alg::SearchWithLimits(&g, ctx, cg.FindVertex(1), cg.FindVertex(3), strat, SearchLimits(2, 2));
+    Alg::SearchWithLimits(&g, ctx, cg.FindVertex(1), cg.FindVertex(3), strat, SearchLimits::MaxExpansions(2));
     auto as = MakeAStarStrategy<S, double, DefaultIndexer<S>>(hd);
     typedef SearchAlgorithm<decltype(as), S, double, DefaultIndexer<S>> AAlg;
     AAlg::SearchWithResult(&g, ctx, cg.FindVertex(1), cg.FindVertex(3), as);
-    AAlg::SearchWithLimits(&g, ctx, cg.FindVertex(1), cg.FindVertex(3), as, SearchLimits(2, 2));
+    AAlg::SearchWithLimits(&g, ctx, cg.FindVertex(1), cg.FindVertex(3), as, SearchLimits::MaxExpansions(2));
   }
   // context templates
   ctx.SetGCost(1, 2.0); ctx.GetGCost<double>(1); ctx.SetVertexAttribute(1, "k", 3); ctx.GetVertexAttribute<int>(1, "k");
