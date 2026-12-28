@@ -123,7 +123,9 @@ int main() {
   AStar::Search(gi, ci, 1, 3, hs);
   // tree
   Tree<S, double> t; t.AddRoot(a); t.AddEdge(a, b, 1.0); t.AddEdge(b, c, 1.0);
-  t.GetParentVertex(b); t.GetVertexDepth(c); t.GetChildren(a); t.GetSubtreeSize(a); t.RemoveSubtree(c);
+  const Tree<S, double>& ct = t;
+  t.GetParentVertex(b); ct.GetParentVertex(b); ct.GetParentVertex(int64_t(2));
+  ct.FindVertex(a)->GetNeighbours(); t.GetVertexDepth(c); t.GetChildren(a); t.GetSubtreeSize(a); t.RemoveSubtree(c);
   Dijkstra::Search(t.AsGraph(), a, b);
   // attributes
   AttributeMap m; int v = 3; const int cv = 4; m.SetAttribute("a", v); m.SetAttribute("b", cv); m.SetAttribute("c", 5); m.SetAttribute("s", std::string("x"));

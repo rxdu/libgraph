@@ -116,8 +116,10 @@ struct Vertex {
   const_edge_iterator FindEdge(T state) const;
 
   /// Return all neighbors of this vertex (vertices connected by outgoing edges)
-  /// Returns stable Vertex* pointers instead of iterators for rehash safety
+  /// Returns stable Vertex* pointers instead of iterators for rehash safety.
+  /// A const vertex gives pointers to const vertices.
   std::vector<VertexType*> GetNeighbours();
+  std::vector<const VertexType*> GetNeighbours() const;
   ///@}
 };
 

@@ -183,11 +183,19 @@ class Tree : private Graph<State, Transition, StateIndexer> {
   /// none: the root, and the top of a detached branch.
   /// @throws ElementNotFoundError if the vertex is not in the tree
   /// @throws StructureViolationError if the vertex has more than one parent
+  /// A const tree gives a vertex that cannot be changed.
   vertex_iterator GetParentVertex(int64_t state_id);
+  const_vertex_iterator GetParentVertex(int64_t state_id) const;
 
   template <class T = State, typename std::enable_if<
                                  !std::is_integral<T>::value>::type* = nullptr>
   vertex_iterator GetParentVertex(State state) {
+    return GetParentVertex(GraphType::GetStateIndex(state));
+  }
+
+  template <class T = State, typename std::enable_if<
+                                 !std::is_integral<T>::value>::type* = nullptr>
+  const_vertex_iterator GetParentVertex(State state) const {
     return GetParentVertex(GraphType::GetStateIndex(state));
   }
 
@@ -296,6 +304,10 @@ class Tree : private Graph<State, Transition, StateIndexer> {
   /// The height of the tree, or -1 if a walk over the edges from the root
   /// meets a vertex twice
   int32_t LevelsBelowRoot() const;
+
+  /// Returns the parent of a vertex, or nullptr for a vertex that has none.
+  /// Throws as GetParentVertex() does.
+  const Vertex* ParentVertexPtr(int64_t state_id) const;
 
   /// Returns the root vertex, or nullptr if the tree has none
   const Vertex* RootVertexPtr() const {

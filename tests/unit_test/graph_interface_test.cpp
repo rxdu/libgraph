@@ -166,7 +166,79 @@ TEST(GraphInterfaceTest, AConstGraphGivesConstEdgesAndVertices) {
   const Tree<Node>& const_tree = tree;
   EXPECT_EQ(const_tree.GetRootVertex()->GetState().id, 1);
   EXPECT_TRUE(const_tree.GetRootVertex() == tree.GetRootVertex());
-  EXPECT_TRUE(Tree<Node>().GetRootVertex() == Tree<Node>().vertex_end());
+  // A tree without a root gives its own end, const or not
+  Tree<Node> empty;
+  const Tree<Node>& const_empty = empty;
+  EXPECT_TRUE(empty.GetRootVertex() == empty.vertex_end());
+  EXPECT_TRUE(const_empty.GetRootVertex() == const_empty.vertex_end());
+}
+
+// A const tree answers for the parent of a vertex as it answers for its
+// depth, and gives a vertex that cannot be changed
+TEST(ConstAccessTest, AConstTreeGivesTheParentOfAVertex) {
+  Tree<Node> tree;
+  tree.AddEdge(Node{1}, Node{2}, 1.0);
+  tree.AddEdge(Node{2}, Node{3}, 1.0);
+  tree.AddEdge(Node{1}, Node{4}, 1.0);
+  const Tree<Node>& const_tree = tree;
+
+  static_assert(
+      std::is_same<decltype(const_tree.GetParentVertex(int64_t{3})),
+                   Tree<Node>::const_vertex_iterator>::value,
+      "");
+  static_assert(std::is_same<decltype(const_tree.GetParentVertex(Node{3})),
+                             Tree<Node>::const_vertex_iterator>::value,
+                "");
+  static_assert(std::is_same<decltype(tree.GetParentVertex(int64_t{3})),
+                             Tree<Node>::vertex_iterator>::value,
+                "");
+
+  for (int64_t id : {2, 3, 4}) {
+    const auto parent = const_tree.GetParentVertex(id);
+    ASSERT_TRUE(parent != const_tree.vertex_end()) << id;
+    EXPECT_EQ(parent->GetState().id, tree.GetParentVertex(id)->vertex_id);
+    EXPECT_TRUE(parent == tree.GetParentVertex(id)) << id;
+  }
+  EXPECT_EQ(const_tree.GetParentVertex(int64_t{3})->vertex_id, 2);
+  EXPECT_EQ(const_tree.GetParentVertex(Node{4})->vertex_id, 1);
+  // The root has none
+  EXPECT_TRUE(const_tree.GetParentVertex(int64_t{1}) == const_tree.vertex_end());
+  // The two forms report a vertex that is not there in the same way
+  EXPECT_THROW(const_tree.GetParentVertex(int64_t{9}), ElementNotFoundError);
+  EXPECT_THROW(const_tree.GetParentVertex(Node{9}), ElementNotFoundError);
+  EXPECT_THROW(tree.GetParentVertex(int64_t{9}), ElementNotFoundError);
+
+  // The top of a detached branch has none either
+  tree.RemoveEdge(Node{1}, Node{2});
+  EXPECT_TRUE(const_tree.GetParentVertex(int64_t{2}) == const_tree.vertex_end());
+  EXPECT_EQ(const_tree.GetParentVertex(int64_t{3})->vertex_id, 2);
+}
+
+// A const vertex lists its neighbours as vertices that cannot be changed
+TEST(ConstAccessTest, AConstVertexGivesItsNeighbours) {
+  using G = Graph<Node>;
+  G graph;
+  graph.AddEdge(Node{1}, Node{2}, 1.0);
+  graph.AddEdge(Node{1}, Node{3}, 1.0);
+  graph.AddEdge(Node{3}, Node{1}, 1.0);
+  const G& const_graph = graph;
+
+  const G::Vertex& vertex = *const_graph.FindVertex(1);
+  static_assert(std::is_same<decltype(vertex.GetNeighbours()),
+                             std::vector<const G::Vertex*>>::value,
+                "");
+  static_assert(
+      std::is_same<decltype(graph.FindVertex(1)->GetNeighbours()),
+                   std::vector<G::Vertex*>>::value,
+      "");
+
+  const std::vector<const G::Vertex*> neighbours = vertex.GetNeighbours();
+  ASSERT_EQ(neighbours.size(), 2u);
+  EXPECT_EQ(neighbours[0]->vertex_id, 2);
+  EXPECT_EQ(neighbours[1]->vertex_id, 3);
+  EXPECT_EQ(neighbours[0], &*graph.FindVertex(2));
+  EXPECT_EQ(neighbours[1], &*graph.FindVertex(3));
+  EXPECT_TRUE(const_graph.FindVertex(2)->GetNeighbours().empty());
 }
 
 }  // namespace

@@ -62,6 +62,7 @@ Release 4.0.0 removes the interfaces that 3.x deprecated or labelled as legacy. 
 - **`SearchWithResult()` and `SearchWithLimits()` of `Dijkstra` and `AStar`**, as `BFS` and `DFS` have them. A caller reached them only through `SearchAlgorithm` and a strategy object.
 - **A comparator of costs as the last argument of every entry point of `Dijkstra`**, as the entry points of `AStar` take one.
 - **A string literal as an attribute value**: `SetAttribute("planner", "astar")` stores a `std::string`, which `GetAttribute<std::string>()` reads. The call did not compile. `SetVertexAttribute()` and `SetContextAttribute()` of `SearchContext` take a literal the same way.
+- **`Tree::GetParentVertex()` and `Vertex::GetNeighbours()` on a const object.** A const `Tree` gives the parent as a `const_vertex_iterator`, and a const `Vertex` gives its neighbours as pointers to const vertices. A const tree could be asked for a vertex's depth and not for its parent.
 
 ### Fixed
 - **A strategy's own stop condition gives the path to the vertex it accepted.** `SearchAlgorithm` stopped where `IsGoalReachedImpl` said, and then rebuilt the path to the goal it had been given: a strategy that stops elsewhere got no path, or a path that was not the one searched. `Dijkstra` and `AStar` use the default condition and are not affected.

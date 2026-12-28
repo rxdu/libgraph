@@ -66,6 +66,22 @@ int32_t Tree<State, Transition, StateIndexer>::GetVertexDepth(
 template <typename State, typename Transition, typename StateIndexer>
 typename Tree<State, Transition, StateIndexer>::vertex_iterator
 Tree<State, Transition, StateIndexer>::GetParentVertex(int64_t state_id) {
+  const Vertex* parent = ParentVertexPtr(state_id);
+  return parent == nullptr ? GraphType::vertex_end()
+                           : GraphType::FindVertex(parent->vertex_id);
+}
+
+template <typename State, typename Transition, typename StateIndexer>
+typename Tree<State, Transition, StateIndexer>::const_vertex_iterator
+Tree<State, Transition, StateIndexer>::GetParentVertex(int64_t state_id) const {
+  const Vertex* parent = ParentVertexPtr(state_id);
+  return parent == nullptr ? GraphType::vertex_end()
+                           : GraphType::FindVertex(parent->vertex_id);
+}
+
+template <typename State, typename Transition, typename StateIndexer>
+const typename Tree<State, Transition, StateIndexer>::Vertex*
+Tree<State, Transition, StateIndexer>::ParentVertexPtr(int64_t state_id) const {
   auto vtx = GraphType::FindVertex(state_id);
 
   if (vtx == GraphType::vertex_end()) {
@@ -80,9 +96,9 @@ Tree<State, Transition, StateIndexer>::GetParentVertex(int64_t state_id) {
 
   // The root has no parent, and neither has the top of a detached branch
   if (&(*vtx) == RootVertexPtr() || vtx->vertices_from.empty()) {
-    return GraphType::vertex_end();
+    return nullptr;
   }
-  return GraphType::FindVertex(vtx->vertices_from.front()->vertex_id);
+  return vtx->vertices_from.front();
 }
 
 template <typename State, typename Transition, typename StateIndexer>

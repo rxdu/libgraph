@@ -79,6 +79,15 @@ Vertex<State, Transition, StateIndexer>::GetNeighbours() {
   return nbs;
 }
 
+template <typename State, typename Transition, typename StateIndexer>
+std::vector<const typename Vertex<State, Transition, StateIndexer>::VertexType*>
+Vertex<State, Transition, StateIndexer>::GetNeighbours() const {
+  std::vector<const VertexType*> nbs;
+  for (auto it = edge_begin(); it != edge_end(); ++it)
+    nbs.push_back(it->dst);
+  return nbs;
+}
+
 }  // namespace xmotion
 
 #endif  // XMOTION_GRAPH_IMPL_VERTEX_IMPL_HPP

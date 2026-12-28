@@ -1281,6 +1281,25 @@ MUTANTS = [
              "        }\n"
              "        limit_reached = budget.Exhausted(context.GetNodesExpanded());\n"
              "        return graph->vertex_end();"),
+    # --- Review round 8
+    dict(id="w85", what="tree: the parent a const tree gives is the vertex itself",
+         file="impl/tree_impl.hpp",
+         old="GetParentVertex(int64_t state_id) const {\n"
+             "  const Vertex* parent = ParentVertexPtr(state_id);\n"
+             "  return parent == nullptr ? GraphType::vertex_end()\n"
+             "                           : GraphType::FindVertex(parent->vertex_id);",
+         new="GetParentVertex(int64_t state_id) const {\n"
+             "  const Vertex* parent = ParentVertexPtr(state_id);\n"
+             "  return parent == nullptr ? GraphType::vertex_end()\n"
+             "                           : GraphType::FindVertex(state_id);"),
+    dict(id="w86", what="vertex: a const vertex lists the sources of its edges as neighbours",
+         file="impl/vertex_impl.hpp",
+         old="  std::vector<const VertexType*> nbs;\n"
+             "  for (auto it = edge_begin(); it != edge_end(); ++it)\n"
+             "    nbs.push_back(it->dst);",
+         new="  std::vector<const VertexType*> nbs;\n"
+             "  for (auto it = edge_begin(); it != edge_end(); ++it)\n"
+             "    nbs.push_back(it->src);"),
 ]
 
 
