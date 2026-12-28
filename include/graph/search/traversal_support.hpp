@@ -75,7 +75,8 @@ public:
 
     /// For a loop that can make any number of steps between two expansions.
     /// A depth-first search is one: it passes over each edge to a vertex it
-    /// has reached. The loop asks at every such step.
+    /// has reached, and it steps back from each vertex to its parent. The
+    /// loop asks at every such step.
     /// @param steps The steps of that kind the loop has made, this one
     ///        included
     /// @return True if the timeout has passed. The clock is read at every

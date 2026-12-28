@@ -99,6 +99,6 @@ python3 tests/mutation/mutation_check.py --shard 1/4  # every fourth, from the f
 
 The one known survivor is `s2`, which reverses the order among equal priorities. ADR 0003 says why that order is not a contract.
 
-A run of 142 planted bugs took 38 minutes with 6 compile jobs (`--jobs 6`) on a 14-core machine, on 2026-12-28. Run the check before pushing a change to a search, a container or the tests of either. CI runs it on pushes to `main`, as four jobs with `--shard 1/4` to `--shard 4/4`, which together run every planted bug once.
+A run of 313 planted bugs took 118 minutes with 6 compile jobs (`--jobs 6`) on a 14-core machine, on 2026-12-28. Run the check before pushing a change to a search, a container or the tests of either. CI runs it on pushes to `main`, as four jobs with `--shard 1/4` to `--shard 4/4`, which together run every planted bug once.
 
 To add a planted bug, add an entry to `MUTANTS` with the exact text to replace and its replacement. The text must occur once in the file, so that the check fails when the code moves away from it. The replacement keeps every variable and parameter in use, for example with `&& false`: `header_warnings_test.cpp` builds with `-Werror`, and a planted bug that does not compile counts as one that no longer applies.

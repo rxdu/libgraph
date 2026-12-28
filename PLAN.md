@@ -584,3 +584,33 @@ What is left, in the order it would be done:
 3. **Release 3.7.0 first.** Pull request 45 holds its three fixes and waits for the owner's word to merge. `main` is then merged into this branch; history is not rewritten.
 4. **The release step of 4.0.0**, on the owner's word: the version in `CMakeLists.txt` and the package name in `README.md`, which still say 3.6.0; the `[Unreleased]` section of `CHANGELOG.md`, which sits below `[4.0.0]`; the date of `[4.0.0]`; the pull request, the tag and the release.
 5. **This file is deleted** by the last commit of the branch. What a later reader needs from it is in the ADRs, `CHANGELOG.md`, `docs/guides/migrating_to_4.md`, `TODO.md` and `docs/LESSONS.md`.
+
+### Checks at `f5d2480`
+
+The five checks ran on 2026-12-28 at the commit `f5d2480`, which holds the changes of rounds 11 and 12 and the version labels of 4.0.0:
+
+| Check | Result |
+|---|---|
+| Coverage build, `make test` | 707 of 707 tests passed |
+| ASan and UBSan, Debug | `utests` 661 passed, `allocation_tests` 22 passed |
+| TSan, Debug | `utests` 661 passed |
+| Docs check | 24 blocks compiled, 5 outputs compared, 0 failures; 142 fragments not compiled |
+| Mutation check, 6 jobs | 312 of 313 planted bugs killed; none stale. `s2` survived, as the check expects. The run took 118 minutes |
+
+A run at `7e67356` was stopped after 123 of its 308 planted bugs, none of which survived but `s2`, because round 12's changes had replaced that commit.
+
+The commits after `f5d2480` change a comment of `traversal_support.hpp`, this file and one sentence of `docs/design/testing.md`. For them the unit tests, the docs check and the list of planted bugs ran again, not the sanitizers or the mutation check.
+
+Not run on this machine: Clang, which CI builds with; `scripts/run_unified_benchmarks.sh`; the `build` job of CI and the four `mutation` jobs, which CI runs on `main` only. No time was measured for the refusal of an infinite edge cost or for the timeout question of `DFS`.
+
+### State at the end of the twelve rounds
+
+The terms allowed six rounds after the first six. All are used, and no round was clean, so the condition "two rounds in a row find no defect" is not met. What each of the last three rounds found in the library itself, as opposed to its tests, docs and samples:
+
+| Round | In what the library returns or does |
+|---|---|
+| 10 | A1: `IncrementContextCounter()` replaced a value of another type and overflowed at the largest `int64_t`. A11: a copy assignment of `SearchVertexInfo` that ran out of memory left the target half assigned |
+| 11 | B1: a `DFS` search ran past its timeout on its way back from a branch |
+| 12 | C5: the same bound still left out the steps back to the parent |
+
+The owner decides whether 4.0.0 is released from this state or after further rounds. Until then the changelog says "not yet released" and this file stays. Three decisions wait for the owner: the two items of `TODO.md` marked "Waits for the owner", and [ADR 0020](docs/adr/0020-a-depth-first-search-asks-its-timeout-between-two-expansions.md), which the agent decided and the owner has not read.
