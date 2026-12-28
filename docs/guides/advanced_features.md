@@ -643,60 +643,7 @@ public:
         // Load data into new graph...
         // If loading fails, old graph remains intact
         
-        graph_ = std::move(new_graph);  // Atomic swap
-    }
-};
-```
-
-### Memory Pool for Large Graphs
-
-```cpp
-template<typename T>
-class MemoryPool {
-private:
-    struct Block {
-        alignas(T) char data[sizeof(T)];
-        bool occupied = false;
-    };
-    
-    std::vector<Block> pool_;
-    std::stack<size_t> free_indices_;
-    
-public:
-    MemoryPool(size_t initial_size) : pool_(initial_size) {
-        for (size_t i = initial_size; i > 0; --i) {
-            free_indices_.push(i - 1);
-        }
-    }
-    
-    template<typename... Args>
-    T* Allocate(Args&&... args) {
-        if (free_indices_.empty()) {
-            // Expand pool
-            size_t old_size = pool_.size();
-            pool_.resize(old_size * 2);
-            for (size_t i = pool_.size(); i > old_size; --i) {
-                free_indices_.push(i - 1);
-            }
-        }
-        
-        size_t index = free_indices_.top();
-        free_indices_.pop();
-        
-        Block& block = pool_[index];
-        block.occupied = true;
-        
-        return new (block.data) T(std::forward<Args>(args)...);
-    }
-    
-    void Deallocate(T* ptr) {
-        // Find block index
-        size_t index = static_cast<Block*>(ptr) - pool_.data();
-        
-        pool_[index].occupied = false;
-        ptr->~T();
-        
-        free_indices_.push(index);
+        graph_ = std::move(new_graph);  // The old graph is replaced only here
     }
 };
 ```
@@ -979,11 +926,10 @@ graph.AddEdge(a, b, NAN);            // NaN cost
 
 ### Deterministic Search Results
 
-Search results are deterministic across runs:
+A search returns the same path each time it runs on a graph built in the same order with the same arguments:
 
-- Priority queue comparators break ties by `vertex_id`
-- No reliance on `unordered_map` iteration order for result generation
-- Same graph + same query = same path (guaranteed)
+- The order of expansion does not follow the iteration order of an `unordered_map`
+- Which of several paths of equal cost a search returns is not part of the interface, and may differ between releases
 
 This is critical for:
 - Reproducible testing and debugging

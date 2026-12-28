@@ -66,4 +66,4 @@ v3.1.0 expanded some vertices more than once, which is part of its time.
 
 ## Verification
 
-`tests/unit_test/search_optimality_test.cpp` compares the search with a Bellman-Ford reference that shares no code with the library. `tests/unit_test/priority_queue_test.cpp` compares the queue with a linear scan under random pushes, priority changes and pops. A change to the open list or to the queue must keep both passing.
+`tests/unit_test/search_reference_test.cpp` compares the search with a Bellman-Ford reference, `tests/support/reference_graph.hpp`, that shares no code with the library. `tests/unit_test/priority_queue_test.cpp` compares the queue with a linear scan under random pushes, priority changes and pops. A change to the open list or to the queue must keep both passing.

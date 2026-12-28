@@ -211,8 +211,9 @@ MUTANTS = [
          file="search/search_algorithm.hpp",
          old="return x.vertex->vertex_id < y.vertex->vertex_id;",
          new="return x.vertex->vertex_id > y.vertex->vertex_id;",
-         survives="the order among equal priorities is not a documented "
-                  "contract; either order gives a shortest path"),
+         survives="which of two entries of equal priority comes first is "
+                  "not part of the interface (ADR 0003); either order "
+                  "gives a shortest path"),
     dict(id="s3", what="search: parent kept from first discovery, not best",
          file="search/search_algorithm.hpp",
          old="successor_info.SetParent(current->vertex_id);",

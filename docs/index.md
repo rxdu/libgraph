@@ -35,7 +35,7 @@ docs/
 │   └── tutorials/            # Step-by-step learning path
 │
 ├── design/                   # Architecture, API, and internals
-│   ├── api.md                # Complete API documentation
+│   ├── api.md                # API reference              
 │   ├── search_algorithms.md  # A*, Dijkstra, BFS, DFS guide
 │   ├── architecture.md       # System design and patterns
 │   ├── thread_safety.md      # Concurrent search design

@@ -593,6 +593,10 @@ class DynamicNavigationSystem {
 private:
     Graph<GeoPoint, TrafficAwareCost> road_network_;
     TrafficPredictor traffic_predictor_;
+
+    // One layer of the time-expanded graph every 5 minutes, for 3 hours
+    const std::chrono::minutes time_resolution_{5};
+    const std::chrono::hours max_duration_{3};
     
 public:
     std::vector<GeoPoint> FindOptimalRouteWithTraffic(
@@ -605,7 +609,15 @@ public:
             BuildTimeExpandedGraph(departure_time);
         
         TimedGeoPoint timed_start{start, departure_time};
-        TimedGeoPoint timed_destination{destination, departure_time + std::chrono::hours(3)};  // Max 3 hour journey
+
+        // The destination may be reached in any time layer, so each layer
+        // holds a goal. One goal stamped with one time would ask for an
+        // arrival at exactly that time.
+        std::vector<TimedGeoPoint> timed_destinations;
+        for (auto time = departure_time; time < departure_time + max_duration_;
+             time += time_resolution_) {
+            timed_destinations.push_back(TimedGeoPoint{destination, time});
+        }
         
         auto heuristic = [](const TimedGeoPoint& from, const TimedGeoPoint& to) -> TrafficAwareCost {
             double distance = HaversineDistance(from.location.latitude, from.location.longitude,
@@ -618,11 +630,12 @@ public:
         };
         
         SearchContext<TimedGeoPoint, TrafficAwareCost> context;
-        auto timed_path = AStar::Search(time_expanded_graph, context, timed_start, timed_destination, heuristic);
+        auto found = AStar::SearchMultiGoal(time_expanded_graph, context, timed_start,
+                                            timed_destinations, heuristic);
         
-        // Extract geographical path
+        // Extract geographical path; it is empty if no layer's goal was reached
         std::vector<GeoPoint> result;
-        for (const auto& timed_point : timed_path) {
+        for (const auto& timed_point : found.path) {
             result.push_back(timed_point.location);
         }
         
@@ -659,11 +672,8 @@ private:
     Graph<TimedGeoPoint, TrafficAwareCost> BuildTimeExpandedGraph(const TimePoint& start_time) {
         Graph<TimedGeoPoint, TrafficAwareCost> graph;
         
-        // Create time layers (e.g., every 5 minutes for next 3 hours)
-        const auto time_resolution = std::chrono::minutes(5);
-        const auto max_duration = std::chrono::hours(3);
-        
-        for (auto time = start_time; time < start_time + max_duration; time += time_resolution) {
+        // Create the time layers
+        for (auto time = start_time; time < start_time + max_duration_; time += time_resolution_) {
             // Add all geographical points at this time
             for (const auto& vertex : road_network_.vertices()) {
                 GeoPoint geo_point = vertex.state;
@@ -673,7 +683,7 @@ private:
         }
         
         // Connect time layers with predicted travel costs
-        ConnectTimeLayers(graph, start_time, time_resolution);
+        ConnectTimeLayers(graph, start_time, time_resolution_);
         
         return graph;
     }

@@ -1,6 +1,6 @@
 # ADR 0009: A vertex's g cost is the cost of the path to it
 
-- **Status:** Accepted. [ADR 0010](0010-total-cost-is-summed-from-the-edges-of-the-path.md) supersedes the sentence that makes `total_cost` the goal's g cost, and the rejection of summing the edge costs.
+- **Status:** Accepted. [ADR 0010](0010-total-cost-is-summed-from-the-edges-of-the-path.md) supersedes the sentence that makes `total_cost` the goal's g cost, and the rejection of summing the edge costs. [ADR 0016](0016-release-4-removes-the-deprecated-and-legacy-interfaces.md) supersedes what this record says of `BfsStrategy` and `DfsStrategy`, which 4.0.0 removed with the planted bugs `x1` to `x7`; those ids now name other planted bugs.
 - **Decided:** 2026-12-25. The project owner asked for `total_cost` to be fixed at its cause. The agent chose the design below.
 
 ## Decision

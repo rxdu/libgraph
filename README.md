@@ -208,7 +208,7 @@ int main() {
 
 ### **For New Users**
 - **[Getting Started Guide](docs/getting-started/quick_start.md)** - From zero to working graph in 20 minutes
-- **[Complete API Reference](docs/design/api.md)** - All classes, methods, and examples
+- **[API Reference](docs/design/api.md)** - `Graph`, `Tree`, the searches, their results and the search context
 - **[Tutorial Series](docs/getting-started/tutorials/)** - Progressive learning path
 
 ### **For Advanced Users**

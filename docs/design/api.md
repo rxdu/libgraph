@@ -298,6 +298,132 @@ const_vertex_range vertices() const;
 
 ---
 
+## Tree Class
+
+A directed graph in which every vertex has at most one parent and no edges form a cycle. Declared in `graph/tree.hpp`.
+
+### Template Declaration
+
+```cpp
+template<typename State, typename Transition = double, typename StateIndexer = DefaultIndexer<State>>
+class Tree;
+```
+
+A `Tree` is built on a `Graph` and is not one: it converts to no `Graph` reference or pointer that could change it. [ADR 0015](../adr/0015-a-tree-is-built-on-a-graph-and-is-not-one.md) records why.
+
+### Construction and the Root
+
+```cpp
+Tree() = default;
+Tree(const Tree& other);
+Tree(Tree&& other) noexcept;              // The tree moved from is left empty
+Tree& operator=(const Tree& other);
+Tree& operator=(Tree&& other) noexcept;   // The two trees exchange their contents
+void swap(Tree& other) noexcept;
+
+vertex_iterator AddRoot(State state);     // vertex_end() if the tree has a root
+vertex_iterator GetRootVertex() noexcept; // vertex_end() if the tree has none
+const_vertex_iterator GetRootVertex() const noexcept;
+```
+
+The first `AddEdge()` on an empty tree makes its source the root, so `AddRoot()` is needed only for a tree of one vertex, or to name a root after `RemoveVertex()` removed it.
+
+### Edges
+
+```cpp
+void AddEdge(State sstate, State dstate, Transition trans);
+void AddEdges(const std::vector<std::tuple<State, State, Transition>>& edges);
+bool AddEdgeWithResult(State from, State to, Transition trans);
+void RemoveSubtree(int64_t state_id);     // The vertex and everything below it
+void RemoveSubtree(State state);
+```
+
+`AddEdge()` adds the vertices of its states that the tree does not hold. It throws `StructureViolationError`, and leaves the tree unchanged, for an edge that would give `dstate` a second parent or close a cycle. An edge that exists takes the new cost. `AddEdgeWithResult()` adds an edge between two vertices the tree holds, and returns `false` where either is missing or `AddEdge()` would throw.
+
+`AddUndirectedEdge()`, `AddUndirectedEdgeWithResult()` and `RemoveUndirectedEdge()` do what the directed forms do: an edge of a tree has one direction.
+
+### Queries
+
+```cpp
+vertex_iterator GetParentVertex(int64_t state_id);        // vertex_end() for a vertex without a parent
+const_vertex_iterator GetParentVertex(int64_t state_id) const;
+int32_t GetVertexDepth(int64_t state_id) const;           // Edges from the root; -1 if there is no path from it
+int32_t GetTreeHeight() const;                            // Largest depth; 0 for a tree without a root
+std::vector<const_vertex_iterator> GetLeafNodes() const;  // Vertices without an outgoing edge
+std::vector<const_vertex_iterator> GetChildren(int64_t vertex_id) const;
+size_t GetSubtreeSize(int64_t vertex_id) const;
+bool IsValidTree() const;                                 // One root, one parent each, every vertex reached from the root
+bool IsConnected() const;                                 // Every vertex is reachable from the root
+```
+
+`GetParentVertex()`, `GetVertexDepth()`, `GetChildren()` and `GetSubtreeSize()` also take a state. `GetParentVertex()` throws `ElementNotFoundError` for a vertex the tree does not hold.
+
+### Functions from Graph
+
+A tree offers the functions of `Graph` that read and those that remove; `include/graph/tree.hpp` lists them under "From Graph". It does not offer `AddVertex()`: a vertex added alone would have no parent and no path from the root.
+
+`RemoveVertex()` and `RemoveEdge()` remove one vertex or one edge. What was below stays in the tree as a detached branch, which has no path from the root until `AddEdge()` attaches it again. `IsConnected()` and `IsValidTree()` return `false` while a branch is detached.
+
+### Searching a Tree
+
+`AsGraph()` gives the tree as a `const Graph<...>&`, which every search entry point takes.
+
+```cpp
+#include <cstdint>
+#include <iostream>
+
+#include "graph/search/dijkstra.hpp"
+#include "graph/tree.hpp"
+
+using namespace xmotion;
+
+struct Node {
+    int64_t id;
+};
+
+int main() {
+    Tree<Node, double> tree;
+    tree.AddEdge(Node{1}, Node{2}, 1.0);  // The first edge makes 1 the root
+    tree.AddEdge(Node{1}, Node{3}, 1.0);
+    tree.AddEdge(Node{2}, Node{4}, 2.5);
+
+    std::cout << "root: " << tree.GetRootVertex()->vertex_id << "\n";
+    std::cout << "parent of 4: " << tree.GetParentVertex(4)->vertex_id << "\n";
+    std::cout << "depth of 4: " << tree.GetVertexDepth(4) << "\n";
+    std::cout << "height: " << tree.GetTreeHeight() << "\n";
+    std::cout << "leaves: " << tree.GetLeafNodes().size() << "\n";
+
+    try {
+        tree.AddEdge(Node{3}, Node{4}, 1.0);  // A second parent for 4
+    } catch (const StructureViolationError&) {
+        std::cout << "refused: 4 has a parent\n";
+    }
+
+    SearchContext<Node, double> context;
+    const auto path = Dijkstra::Search(tree.AsGraph(), context, Node{1}, Node{4});
+    std::cout << "vertices on the path from 1 to 4: " << path.size() << "\n";
+
+    tree.RemoveSubtree(2);
+    std::cout << "vertices left: " << tree.GetVertexCount() << "\n";
+    return 0;
+}
+```
+
+**Expected Output:**
+
+```
+root: 1
+parent of 4: 2
+depth of 4: 2
+height: 2
+leaves: 2
+refused: 4 has a parent
+vertices on the path from 1 to 4: 3
+vertices left: 2
+```
+
+---
+
 ## SearchContext Class
 
 Thread-local search context that externalizes search state from vertices, enabling concurrent searches on the same graph.

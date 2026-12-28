@@ -274,6 +274,7 @@ private:
      *
      * Entries with equal priority are ordered by vertex_id (lower first), so
      * that the expansion order does not depend on hash map iteration order.
+     * Which of them comes first is not part of the interface (ADR 0003).
      */
     struct OpenListComparator {
         const SearchStrategy& strategy;

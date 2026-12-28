@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Decided:** 2026-12-27, by the project owner, who named the interfaces to remove and the one group to keep. The agent wrote the replacements that `docs/guides/migrating_to_4.md` gives.
-- **Supersedes:** the sentence of [ADR 0006](0006-search-entry-points-take-the-graph-by-reference.md) that the `std::shared_ptr` forms stay; the sentence of [ADR 0008](0008-search-fields-are-stored-in-place.md) that the field-like members still work; and what [ADR 0004](0004-dfs-runs-on-its-own-stack.md) says of `DfsStrategy`, which no longer exists.
+- **Supersedes:** the sentence of [ADR 0006](0006-search-entry-points-take-the-graph-by-reference.md) that the `std::shared_ptr` forms stay; the sentence of [ADR 0008](0008-search-fields-are-stored-in-place.md) that the field-like members still work; what [ADR 0004](0004-dfs-runs-on-its-own-stack.md) says of `DfsStrategy`, which no longer exists; and what [ADR 0009](0009-the-g-cost-is-the-cost-of-the-path.md) says of `BfsStrategy` and `DfsStrategy`.
 
 ## Decision
 

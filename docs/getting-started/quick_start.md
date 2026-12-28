@@ -358,7 +358,7 @@ int main() {
 Now that you have the basics, explore these topics:
 
 1. **[Tutorials](./tutorials/)** - Step-by-step learning path
-2. **[API Reference](../design/api.md)** - All classes and methods
+2. **[API Reference](../design/api.md)** - `Graph`, `Tree`, the searches, their results and the search context
 3. **[Search Algorithms](../design/search_algorithms.md)** - Deep dive into A*, Dijkstra, BFS, DFS
 4. **[Architecture](../design/architecture.md)** - Understanding the template system
 5. **[Advanced Features](../guides/advanced_features.md)** - Custom indexers, threading, production features
