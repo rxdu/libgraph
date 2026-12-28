@@ -11,6 +11,7 @@
 #include <iostream>
 #include <map>
 #include <memory>
+#include <queue>
 #include <random>
 #include <set>
 #include <stdexcept>
@@ -963,4 +964,22 @@ TEST(DynamicPriorityQueueEmptyTest, TheLastElementIsGiven) {
   EXPECT_EQ(queue.Peek().id, 4);
   EXPECT_EQ(queue.Pop().id, 4);
   EXPECT_THROW(queue.Pop(), std::out_of_range);
+}
+
+// With a less-than comparator the queue gives the smallest element first.
+// std::priority_queue gives the largest first with the same comparator.
+TEST(DynamicPriorityQueueOrderTest, ALessThanComparatorGivesTheSmallestFirst) {
+  TicketQueue queue;
+  std::priority_queue<Ticket, std::vector<Ticket>, LowerPriorityFirst> standard;
+  for (const Ticket& ticket : {Ticket{1, 5}, Ticket{2, 3}, Ticket{3, 8}}) {
+    queue.Push(ticket);
+    standard.push(ticket);
+  }
+
+  EXPECT_EQ(queue.Peek().priority, 3);
+  std::vector<int> order;
+  while (!queue.Empty()) order.push_back(queue.Pop().priority);
+  EXPECT_EQ(order, (std::vector<int>{3, 5, 8}));
+
+  EXPECT_EQ(standard.top().priority, 8);
 }

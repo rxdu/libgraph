@@ -2,6 +2,8 @@
 
 `DynamicPriorityQueue` (`include/graph/impl/dynamic_priority_queue.hpp`) is a binary heap in which an element's priority can change after it is inserted.
 
+`Pop()` and `Peek()` give the element that the comparator orders before every other. With a less-than comparator, the default, that is the smallest element. `std::priority_queue` is the other way round: with the same comparator it gives the largest.
+
 Dijkstra and A* use it as their open list. Each open-list entry holds a vertex, a copy of its priority and a pointer to its search info; see `OpenList` in `include/graph/search/search_algorithm.hpp`. [ADR 0001](../adr/0001-open-list-is-a-dynamic-priority-queue.md) records why the open list is this queue.
 
 ## Why priorities change

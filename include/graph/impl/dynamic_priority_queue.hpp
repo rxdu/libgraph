@@ -87,6 +87,11 @@ class MapPositions {
 
 /// A priority queue implementation that supports element priority update.
 ///
+/// Pop() and Peek() give the element that Comparator orders before every
+/// other. With a less-than comparator, the default, that is the smallest
+/// element. std::priority_queue is the other way round: with the same
+/// comparator it gives the largest.
+///
 /// Positions is the position store. With the default, two elements with the
 /// same item index are the same element. A store of another kind decides
 /// that itself, and ItemIndexer is then not used.
