@@ -150,7 +150,7 @@ The overloads that take no `SearchContext` stay. 3.x called them "legacy" and "n
 
 ## The Library Added with `add_subdirectory`
 
-A project that adds the library with `add_subdirectory` no longer gets the library's samples built, and `make install` of that project no longer installs the library's headers and package files. A project that exports a target that links `xmotion::graph` sets `GRAPH_INSTALL` to `ON` before the `add_subdirectory` line, as [the README](../../README.md) shows. The library built by itself installs as before.
+A project that adds the library with `add_subdirectory` no longer gets the library's samples built, and `make install` of that project no longer installs the library's headers and package files. A project that exports a target that links `xmotion::graph` writes `set(GRAPH_INSTALL ON)` before the `add_subdirectory` line. Such a project also no longer finds `STATIC_CHECK`, `COVERAGE_CHECK`, `ENABLE_ASAN`, `ENABLE_UBSAN` and `ENABLE_TSAN` in its cache: the library declares the options of its own build only when it is the project being built. The library built by itself installs as before.
 
 ## Changed Results
 

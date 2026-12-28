@@ -12,75 +12,84 @@ else ()
 endif ()
 
 ## Project Options
+## A project that adds the library with add_subdirectory installs its own
+## files only. It sets GRAPH_INSTALL to ON before that line if it exports a
+## target that links the library, which needs the library's targets in an
+## export set. option() is passed over when the name is set already: this
+## file states a CMake older than policy CMP0077, under which option() would
+## discard a value the project set with set().
+if (NOT DEFINED GRAPH_INSTALL)
+  option(GRAPH_INSTALL "Install the library's headers and package files"
+      ${GRAPH_IS_TOP_LEVEL})
+endif ()
+
+## The options and settings of the library's own build: its samples, its
+## tests and the checks run on them. Their names have no prefix, so a project
+## that adds the library never gets them in its cache.
 if (GRAPH_IS_TOP_LEVEL)
   option(BUILD_TESTING "Build tests" OFF)
   option(BUILD_SAMPLES "Build samples" ON)
-endif ()
-## A project that adds the library with add_subdirectory installs its own
-## files only. It turns this on if it exports a target that links the library,
-## which needs the library's targets in an export set.
-option(GRAPH_INSTALL "Install the library's headers and package files"
-    ${GRAPH_IS_TOP_LEVEL})
-option(STATIC_CHECK "Perform static check" OFF)
-option(COVERAGE_CHECK "Perform coverage check" OFF)
-option(ENABLE_ASAN "Enable AddressSanitizer" OFF)
-option(ENABLE_UBSAN "Enable UndefinedBehaviorSanitizer" OFF)
-option(ENABLE_TSAN "Enable ThreadSanitizer" OFF)
+  option(STATIC_CHECK "Perform static check" OFF)
+  option(COVERAGE_CHECK "Perform coverage check" OFF)
+  option(ENABLE_ASAN "Enable AddressSanitizer" OFF)
+  option(ENABLE_UBSAN "Enable UndefinedBehaviorSanitizer" OFF)
+  option(ENABLE_TSAN "Enable ThreadSanitizer" OFF)
 
-# sanity check of the options
-if (COVERAGE_CHECK)
-  set(BUILD_TESTING ON)
-endif ()
-
-## generate symbols for IDE indexer
-set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
-
-if (STATIC_CHECK)
-  find_program(CPPCHECK cppcheck)
-  if (CPPCHECK)
-    message(STATUS "Found cppcheck")
-    set(CMAKE_CXX_CPPCHECK cppcheck;--std=c++11;--enable=all)
+  # sanity check of the options
+  if (COVERAGE_CHECK)
+    set(BUILD_TESTING ON)
   endif ()
-endif ()
 
-if (COVERAGE_CHECK)
-  find_program(GCOV gcov)
-  if (GCOV)
-    message(STATUS "Found gcov")
-    set(CMAKE_BUILD_TYPE Debug)
-    set(CMAKE_CXX_FLAGS "-g -O0 -Wall -fprofile-arcs -ftest-coverage -fprofile-update=atomic")
+  ## generate symbols for IDE indexer
+  set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+  if (STATIC_CHECK)
+    find_program(CPPCHECK cppcheck)
+    if (CPPCHECK)
+      message(STATUS "Found cppcheck")
+      set(CMAKE_CXX_CPPCHECK cppcheck;--std=c++11;--enable=all)
+    endif ()
   endif ()
-endif ()
 
-# Sanitizer configuration
-# Note: ASAN and TSAN are mutually exclusive
-# The link option goes into the linker-flag variables: add_link_options
-# needs CMake 3.13, and this file states 3.10.2.
-macro(graph_add_sanitizer_link_option option)
-  foreach (kind EXE SHARED MODULE)
-    set(CMAKE_${kind}_LINKER_FLAGS "${CMAKE_${kind}_LINKER_FLAGS} ${option}")
-  endforeach ()
-endmacro()
-if (ENABLE_ASAN AND ENABLE_TSAN)
-  message(FATAL_ERROR "ASAN and TSAN cannot be enabled simultaneously")
-endif ()
+  if (COVERAGE_CHECK)
+    find_program(GCOV gcov)
+    if (GCOV)
+      message(STATUS "Found gcov")
+      set(CMAKE_BUILD_TYPE Debug)
+      set(CMAKE_CXX_FLAGS "-g -O0 -Wall -fprofile-arcs -ftest-coverage -fprofile-update=atomic")
+    endif ()
+  endif ()
 
-if (ENABLE_ASAN)
-  message(STATUS "AddressSanitizer enabled")
-  add_compile_options(-fsanitize=address -fno-omit-frame-pointer -g)
-  graph_add_sanitizer_link_option(-fsanitize=address)
-endif ()
+  # Sanitizer configuration
+  # Note: ASAN and TSAN are mutually exclusive
+  # The link option goes into the linker-flag variables: add_link_options
+  # needs CMake 3.13, and this file states 3.10.2.
+  macro(graph_add_sanitizer_link_option option)
+    foreach (kind EXE SHARED MODULE)
+      set(CMAKE_${kind}_LINKER_FLAGS "${CMAKE_${kind}_LINKER_FLAGS} ${option}")
+    endforeach ()
+  endmacro()
+  if (ENABLE_ASAN AND ENABLE_TSAN)
+    message(FATAL_ERROR "ASAN and TSAN cannot be enabled simultaneously")
+  endif ()
 
-if (ENABLE_UBSAN)
-  message(STATUS "UndefinedBehaviorSanitizer enabled")
-  add_compile_options(-fsanitize=undefined -fno-omit-frame-pointer -g)
-  graph_add_sanitizer_link_option(-fsanitize=undefined)
-endif ()
+  if (ENABLE_ASAN)
+    message(STATUS "AddressSanitizer enabled")
+    add_compile_options(-fsanitize=address -fno-omit-frame-pointer -g)
+    graph_add_sanitizer_link_option(-fsanitize=address)
+  endif ()
 
-if (ENABLE_TSAN)
-  message(STATUS "ThreadSanitizer enabled")
-  add_compile_options(-fsanitize=thread -fno-omit-frame-pointer -g)
-  graph_add_sanitizer_link_option(-fsanitize=thread)
+  if (ENABLE_UBSAN)
+    message(STATUS "UndefinedBehaviorSanitizer enabled")
+    add_compile_options(-fsanitize=undefined -fno-omit-frame-pointer -g)
+    graph_add_sanitizer_link_option(-fsanitize=undefined)
+  endif ()
+
+  if (ENABLE_TSAN)
+    message(STATUS "ThreadSanitizer enabled")
+    add_compile_options(-fsanitize=thread -fno-omit-frame-pointer -g)
+    graph_add_sanitizer_link_option(-fsanitize=thread)
+  endif ()
 endif ()
 
 ## Additional cmake module path
