@@ -1,4 +1,4 @@
-# ADR 0020: A depth-first search asks its timeout at the edges it passes over
+# ADR 0020: A depth-first search asks its timeout between two expansions
 
 - **Status:** Accepted
 - **Decided:** 2026-12-28, by the agent, as the fix of a defect a review found. The owner has not reviewed it.
@@ -8,7 +8,7 @@
 
 `traversal::SearchBudget` answers a second question, `TimedOutBetweenExpansions(steps)`. A loop asks it at each step that expands nothing, with its count of such steps. The budget reads the clock at every hundredth step, the period it uses between expansions.
 
-`DFS` asks it at each edge it passes over because the edge leads to a vertex the search has reached. A search the answer stops returns no path and sets `limit_reached`.
+`DFS` has two such steps and asks at both: an edge it passes over because the edge leads to a vertex the search has reached, and a step back from a vertex to its parent. It does not ask at the last step back, which ends the search. A search the answer stops returns no path and sets `limit_reached`.
 
 `BFS`, `Dijkstra` and `AStar` do not ask it.
 
@@ -30,13 +30,15 @@ For the other three searches the work between two questions is the edges of one 
 ## Consequences
 
 - A `DFS` search with a timeout can now report `limit_reached` where it ran to its end before. A search without a timeout is not changed: `NoBudget` answers `false` without a test, and a budget without a timeout answers before it reads the clock.
-- A `DFS` search with limits makes one more comparison at each edge it passes over. Its time was not measured.
-- The bound for `DFS`: past its timeout by the time 100 expansions take, or the time it takes to pass over 100 edges.
+- A `DFS` search with limits makes one more comparison at each step that expands nothing. Its time was not measured.
+- The bound for `DFS`: past its timeout by the time 100 expansions take, or the time 100 steps that expand nothing take.
+- A search that the new question stops may have had nothing left to expand. It reports the limit all the same: it cannot know that without the steps it did not make. Only the last step back is exempt.
 - A timeout of 0 gets no special case in the new question. A search with that timeout stops before its second expansion, and before that it passes over at most one edge, from the start to itself.
 
 ## Verification
 
 - `SearchBudgetTest.BetweenExpansionsTheClockIsReadEveryHundredthStep`, `BetweenExpansionsATimeoutThatHasNotPassedStopsNothing` and `BetweenExpansionsOnlyATimeoutCounts` test the question on a clock the test sets, for every step of two periods.
 - `DfsTimeoutTest.TheTimeoutIsAskedAtTheEdgesTheSearchPassesOver` runs `DFS::SearchWithLimits` on a graph of 81 vertices whose way back holds 3,160 edges. A cost type of the test waits 30 ms on the clock the search reads, after the search's one reading of the clock between expansions. The test failed before the change: the search reported no limit.
+- `DfsTimeoutTest.TheTimeoutIsAskedAtTheStepsBackExceptTheLast` runs the same search on a chain of 81 vertices. With 19 edges passed over the search makes 99 steps before its last and reports no limit; with 20 it reads the clock at its hundredth step and reports the limit. The second half failed while only the edges were counted.
 - The review's probe, run again after the change: the search stops after 1.0 ms and reports the limit.
-- Planted bugs `w104` to `w107`: the loop does not ask, the answer is always no, the clock is read at every step, and the clock is read without a timeout.
+- Planted bugs `w104` to `w108` and `w152` to `w154`: the loop does not ask at an edge or at a step back, it asks at the last step back, a stop is not reported, the answer is always no, the clock is read at every step, and the clock is read without a timeout.

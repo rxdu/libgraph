@@ -1415,12 +1415,40 @@ MUTANTS = [
     # --- The timeout of a depth-first search between two expansions (ADR 0020)
     dict(id="w104", what="dfs: the timeout is not asked at an edge the search passes over",
          file="search/dfs.hpp",
-         old="                if (budget.TimedOutBetweenExpansions(++edges_passed_over)) {",
-         new="                if (false && budget.TimedOutBetweenExpansions(++edges_passed_over)) {"),
+         old="                if (budget.TimedOutBetweenExpansions(++steps_between_expansions)) {",
+         new="                if (false && budget.TimedOutBetweenExpansions(++steps_between_expansions)) {"),
+    dict(id="w152", what="dfs: the timeout is not asked at a step back to the parent",
+         file="search/dfs.hpp",
+         old="                if (!stack.empty() &&\n"
+             "                    budget.TimedOutBetweenExpansions(++steps_between_expansions)) {",
+         new="                if (false) {"),
+    dict(id="w153", what="dfs: the timeout is asked at the last step back, which ends the search",
+         file="search/dfs.hpp",
+         old="                if (!stack.empty() &&\n"
+             "                    budget.TimedOutBetweenExpansions(++steps_between_expansions)) {",
+         new="                if (budget.TimedOutBetweenExpansions(++steps_between_expansions)) {"),
+    dict(id="w154", what="dfs: a stop at a step back to the parent is not reported",
+         file="search/dfs.hpp",
+         old="++steps_between_expansions)) {\n"
+             "                    limit_reached = true;\n"
+             "                    break;\n"
+             "                }\n"
+             "                continue;\n"
+             "            }\n"
+             "            const auto& edge",
+         new="++steps_between_expansions)) {\n"
+             "                    limit_reached = false;\n"
+             "                    break;\n"
+             "                }\n"
+             "                continue;\n"
+             "            }\n"
+             "            const auto& edge"),
     dict(id="w108", what="dfs: a stop at an edge the search passes over is not reported",
          file="search/dfs.hpp",
-         old="                    limit_reached = true;\n",
-         new="                    limit_reached = false;\n"),
+         old="                if (budget.TimedOutBetweenExpansions(++steps_between_expansions)) {\n"
+             "                    limit_reached = true;\n",
+         new="                if (budget.TimedOutBetweenExpansions(++steps_between_expansions)) {\n"
+             "                    limit_reached = false;\n"),
     dict(id="w105", what="budget: between two expansions the timeout never counts as passed",
          file="search/traversal_support.hpp",
          old="               steps % kClockPeriod == 0 && TimedOut();",

@@ -626,44 +626,102 @@ int WaitingCost::wait_at = 0;
 std::chrono::milliseconds WaitingCost::wait(0);
 bool WaitingCost::waited = false;
 
-// The timeout passes while a depth-first search still expands, after its one
-// reading of the clock for fewer than 101 expansions. What is left is the
-// way back: thousands of edges to vertices it has reached, and no expansion.
-// The search stops there and reports the limit. It ran to its end and
-// reported "cannot be reached", however long the way back took.
+// What a depth-first search with a timeout of 20 ms reports when the timeout
+// passes while it still expands, after its one reading of the clock for
+// fewer than 101 expansions, and nothing is left but the way back.
 //
-// The test waits on the clock the search reads, so the timeout has passed on
-// a machine of any speed.
-TEST(DfsTimeoutTest, TheTimeoutIsAskedAtTheEdgesTheSearchPassesOver) {
-    const int64_t last = 80;  // fewer than SearchBudget::kClockPeriod
+// The graph is a chain of `last` + 1 vertices, whose first edges lead on,
+// and `edges_back` further edges that lead back to vertices the search has
+// reached. The goal is a vertex no edge leads to.
+//
+// A cost type of the test waits 30 ms on the clock the search reads, so the
+// timeout has passed on a machine of any speed. A machine that stalls for
+// 20 ms before the search first reads the clock stops the search before the
+// wait; the search is then run again, three times at most.
+struct WayBack {
+    bool waited;
+    bool found;
+    bool limit_reached;
+    std::size_t nodes_expanded;
+};
+
+template <typename AddEdgesBack>
+WayBack SearchWithATimeoutThatPassesBeforeTheWayBack(int64_t last,
+                                                    AddEdgesBack add_edges_back) {
     Graph<Node, WaitingCost, Indexer> graph;
-    // The first edge of each vertex leads on; the others lead back
     for (int64_t i = 0; i < last; ++i) {
         graph.AddEdge(Node{i}, Node{i + 1}, WaitingCost(1.0));
     }
-    for (int64_t i = 2; i <= last; ++i) {
-        for (int64_t back = 0; back + 1 < i; ++back) {
-            graph.AddEdge(Node{i}, Node{back}, WaitingCost(1.0));
-        }
+    add_edges_back(graph);
+    graph.AddVertex(Node{1000});
+
+    WayBack way_back{};
+    for (int attempt = 0; attempt < 3 && !way_back.waited; ++attempt) {
+        SearchContext<Node, WaitingCost, Indexer> context;
+        WaitingCost::made = 0;
+        WaitingCost::waited = false;
+        WaitingCost::wait = std::chrono::milliseconds(30);
+        // After the search has met its second vertex and asked the clock,
+        // and before it has met its last
+        WaitingCost::wait_at = 40;
+        const auto result = DFS::SearchWithLimits(&graph, context, int64_t{0},
+                                                  int64_t{1000},
+                                                  SearchLimits::Timeout(20));
+        WaitingCost::wait_at = 0;
+        way_back = WayBack{WaitingCost::waited, result.found,
+                           result.limit_reached, result.nodes_expanded};
     }
-    graph.AddVertex(Node{1000});  // the goal, which no edge leads to
+    return way_back;
+}
 
-    SearchContext<Node, WaitingCost, Indexer> context;
-    WaitingCost::made = 0;
-    WaitingCost::waited = false;
-    WaitingCost::wait = std::chrono::milliseconds(30);
-    // After the search has met its second vertex and asked the clock, and
-    // before it has met its last
-    WaitingCost::wait_at = 40;
+// The way back holds thousands of edges to vertices the search has reached.
+// The search stops there and reports the limit. It ran to its end and
+// reported "cannot be reached", however long the way back took.
+TEST(DfsTimeoutTest, TheTimeoutIsAskedAtTheEdgesTheSearchPassesOver) {
+    const int64_t last = 80;  // fewer than SearchBudget::kClockPeriod
+    const WayBack way_back = SearchWithATimeoutThatPassesBeforeTheWayBack(
+        last, [last](Graph<Node, WaitingCost, Indexer>& graph) {
+            for (int64_t i = 2; i <= last; ++i) {
+                for (int64_t back = 0; back + 1 < i; ++back) {
+                    graph.AddEdge(Node{i}, Node{back}, WaitingCost(1.0));
+                }
+            }
+        });
+    ASSERT_TRUE(way_back.waited);
+    EXPECT_FALSE(way_back.found);
+    EXPECT_TRUE(way_back.limit_reached);
+}
 
-    const auto result = DFS::SearchWithLimits(&graph, context, int64_t{0},
-                                              int64_t{1000},
-                                              SearchLimits::Timeout(20));
-    WaitingCost::wait_at = 0;
+// A step back to the parent is a step that expands nothing, as an edge
+// passed over is, and the timeout is asked at it. The last step back ends
+// the search, which then reports what it found and no limit.
+//
+// The chain has 81 vertices, so 80 steps back come before the last. With 19
+// edges passed over the search makes 99 steps before its end and reads no
+// clock; with 20 it reads the clock at its hundredth step.
+TEST(DfsTimeoutTest, TheTimeoutIsAskedAtTheStepsBackExceptTheLast) {
+    const int64_t last = 80;
+    const auto edges_back = [last](int64_t count) {
+        return [last, count](Graph<Node, WaitingCost, Indexer>& graph) {
+            for (int64_t back = 0; back < count; ++back) {
+                graph.AddEdge(Node{last}, Node{back}, WaitingCost(1.0));
+            }
+        };
+    };
 
-    ASSERT_TRUE(WaitingCost::waited) << WaitingCost::made;
-    EXPECT_FALSE(result.found);
-    EXPECT_TRUE(result.limit_reached);
+    const WayBack ends = SearchWithATimeoutThatPassesBeforeTheWayBack(
+        last, edges_back(19));
+    ASSERT_TRUE(ends.waited);
+    EXPECT_FALSE(ends.found);
+    EXPECT_FALSE(ends.limit_reached);
+    EXPECT_EQ(ends.nodes_expanded, 81u);
+
+    const WayBack stops = SearchWithATimeoutThatPassesBeforeTheWayBack(
+        last, edges_back(20));
+    ASSERT_TRUE(stops.waited);
+    EXPECT_FALSE(stops.found);
+    EXPECT_TRUE(stops.limit_reached);
+    EXPECT_EQ(stops.nodes_expanded, 81u);
 }
 
 // The same through the entry points, on the clock they read. The first
