@@ -148,9 +148,10 @@ INSTANTIATE_TEST_SUITE_P(NegativeNaNAndInfinite, BadEdgeCostTest,
 // is the largest finite double, which a vertex holds that the search has
 // not reached.
 // - One step below it: a cost like any other; the path is found.
-// - At it: the edge is not refused, and its path is not found, since a path
-//   must cost less than infinity() (docs/guides/advanced_features.md).
-// - Positive infinity, which is above it: the search throws.
+// - At it: the edge is in order as an edge cost, and the search throws when
+//   it relaxes the edge, since a path must cost less than infinity()
+//   (docs/adr/0021, Q26).
+// - Positive infinity, which is above it: the search throws for the edge.
 TEST(BadEdgeCostTest, TheCostsAtTheTopOfTheRange) {
   const double unreached = CostTraits<double>::infinity();
   ASSERT_EQ(unreached, std::numeric_limits<double>::max());
@@ -167,8 +168,18 @@ TEST(BadEdgeCostTest, TheCostsAtTheTopOfTheRange) {
 
   Graph<Node> at;
   at.AddEdge(Node{0}, Node{1}, unreached);
-  EXPECT_FALSE(Dijkstra::SearchWithResult(at, context, Node{0}, Node{1}).found);
-  EXPECT_TRUE(AStar::Search(at, Node{0}, Node{1}, ZeroHeuristic).empty());
+  EXPECT_NO_THROW(at.ValidateAllEdgeWeights());
+  try {
+    Dijkstra::SearchWithResult(at, context, Node{0}, Node{1});
+    FAIL() << "expected InvalidArgumentError";
+  } catch (const InvalidArgumentError& error) {
+    // The error is that of a path cost, not that of an edge cost
+    EXPECT_NE(std::string(error.what()).find("the cost of a path to vertex 1"),
+              std::string::npos)
+        << error.what();
+  }
+  EXPECT_THROW(AStar::Search(at, Node{0}, Node{1}, ZeroHeuristic),
+               InvalidArgumentError);
 
   Graph<Node> above;
   above.AddEdge(Node{0}, Node{1}, kInfinity);
@@ -452,6 +463,88 @@ TYPED_TEST(PathCostRangeTest, APathCostThatPassesTheLargestValueThrows) {
       InvalidArgumentError);
   EXPECT_THROW(AStar::SearchMultiGoal(graph, context, Node{0}, goals,
                                       NoEstimate<Cost>),
+               InvalidArgumentError);
+}
+
+// ---------------------------------------------------------------------
+// A sum of costs that reaches the largest value of a floating-point type
+// ---------------------------------------------------------------------
+// infinity() of a floating-point type is its largest finite value. A sum
+// past it is the IEEE infinity, and a sum can also round to it exactly.
+// Neither is smaller than infinity(), so neither can be the cost of a path.
+
+template <typename Cost>
+class FloatingPathCostRangeTest : public ::testing::Test {};
+
+using FloatingCosts = ::testing::Types<float, double, long double>;
+TYPED_TEST_SUITE(FloatingPathCostRangeTest, FloatingCosts);
+
+TYPED_TEST(FloatingPathCostRangeTest, APathCostBelowTheLargestValueIsFound) {
+  using Cost = TypeParam;
+  const Cost largest = std::numeric_limits<Cost>::max();
+  ASSERT_EQ(CostTraits<Cost>::infinity(), largest);
+  const Cost half = largest / 2;
+  const Cost below_half = std::nextafter(half, Cost{0});
+  ASSERT_LT(half + below_half, largest);
+  const auto graph = Chain<Cost>({half, below_half});
+  SearchContext<Node, Cost> context;
+
+  const auto dijkstra =
+      Dijkstra::SearchWithResult(graph, context, Node{0}, Node{2});
+  EXPECT_TRUE(dijkstra.found);
+  EXPECT_EQ(dijkstra.total_cost, half + below_half);
+
+  const auto astar = AStar::SearchWithResult(graph, context, Node{0}, Node{2},
+                                             NoEstimate<Cost>);
+  EXPECT_TRUE(astar.found);
+  EXPECT_EQ(astar.total_cost, half + below_half);
+}
+
+TYPED_TEST(FloatingPathCostRangeTest, APathCostThatReachesTheLargestValueThrows) {
+  using Cost = TypeParam;
+  const Cost largest = std::numeric_limits<Cost>::max();
+  const Cost half = largest / 2;
+  ASSERT_EQ(half + half, largest);
+  ASSERT_TRUE(std::isinf(largest + half));
+  SearchContext<Node, Cost> context;
+  const std::vector<Node> goals{Node{2}};
+
+  // One edge of the largest value; two that add up to it exactly; two whose
+  // sum is the IEEE infinity
+  for (const auto& graph :
+       {Chain<Cost>({largest, Cost{0}}), Chain<Cost>({half, half}),
+        Chain<Cost>({largest, half})}) {
+    EXPECT_THROW(Dijkstra::Search(graph, context, Node{0}, Node{2}),
+                 InvalidArgumentError);
+    EXPECT_THROW(Dijkstra::SearchWithResult(graph, context, Node{0}, Node{2}),
+                 InvalidArgumentError);
+    EXPECT_THROW(Dijkstra::SearchAll(graph, context, Node{0}),
+                 InvalidArgumentError);
+    EXPECT_THROW(Dijkstra::SearchMultiGoal(graph, context, Node{0}, goals),
+                 InvalidArgumentError);
+    EXPECT_THROW(
+        AStar::Search(graph, context, Node{0}, Node{2}, NoEstimate<Cost>),
+        InvalidArgumentError);
+    EXPECT_THROW(AStar::SearchMultiGoal(graph, context, Node{0}, goals,
+                                        NoEstimate<Cost>),
+                 InvalidArgumentError);
+  }
+}
+
+// The rule is that of an integer type: the search throws at the relaxation,
+// also when the sum lies on a path the answer does not use (ADR 0017, Q15).
+TYPED_TEST(FloatingPathCostRangeTest, TheSumIsRefusedOnAPathTheAnswerDoesNotUse) {
+  using Cost = TypeParam;
+  const Cost largest = std::numeric_limits<Cost>::max();
+  const Cost half = largest / 2;
+  // 0 -> 2 -> 3 costs 0.625 of the largest value; 0 -> 1 -> 3 would cost it
+  Graph<Node, Cost> graph;
+  graph.AddEdge(Node{0}, Node{1}, half);
+  graph.AddEdge(Node{1}, Node{3}, half);
+  graph.AddEdge(Node{0}, Node{2}, half + half / 4);
+  graph.AddEdge(Node{2}, Node{3}, Cost{1});
+  SearchContext<Node, Cost> context;
+  EXPECT_THROW(Dijkstra::Search(graph, context, Node{0}, Node{3}),
                InvalidArgumentError);
 }
 

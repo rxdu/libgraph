@@ -1155,7 +1155,7 @@ MUTANTS = [
          file="impl/cost_checks.hpp",
          old="  return edge_cost >= std::numeric_limits<T>::max() - path_cost;",
          new="  return edge_cost > std::numeric_limits<T>::max() - path_cost;"),
-    dict(id="w55", what="path cost: no sum of integer costs is refused",
+    dict(id="w55", what="path cost: no sum of costs is refused",
          file="search/search_strategy.hpp",
          old="        if (cost_checks::SumReachesLargest(path_cost, edge_cost)) {",
          new="        if (cost_checks::SumReachesLargest(path_cost, edge_cost) && false) {"),
@@ -1736,6 +1736,15 @@ MUTANTS = [
          file="impl/dynamic_priority_queue.hpp",
          old="  DynamicPriorityQueue(std::size_t initial_capacity = 100) {",
          new="  DynamicPriorityQueue(std::size_t initial_capacity = 200) {"),
+    # --- A floating-point path cost that reaches the largest finite value (ADR 0021, Q26)
+    dict(id="w157", what="path cost: no sum of floating-point costs is refused",
+         file="impl/cost_checks.hpp",
+         old="  return !(path_cost + edge_cost < std::numeric_limits<T>::max());",
+         new="  (void)path_cost; (void)edge_cost; return false;"),
+    dict(id="w158", what="path cost: a floating-point sum that is exactly the largest finite value is accepted",
+         file="impl/cost_checks.hpp",
+         old="  return !(path_cost + edge_cost < std::numeric_limits<T>::max());",
+         new="  return !(path_cost + edge_cost <= std::numeric_limits<T>::max());"),
 ]
 
 

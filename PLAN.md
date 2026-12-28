@@ -622,7 +622,7 @@ Progress of the third phase:
 | Step | State |
 |---|---|
 | Q27, the precondition of `ReconstructPath()` | done: the two comments and the API reference state it. No code changed |
-| Q26, a floating-point path cost that reaches `infinity()` | to do |
+| Q26, a floating-point path cost that reaches `infinity()` | done: `FloatingPathCostRangeTest` failed before the change. Its time was measured, see ADR 0021 |
 | Q28, the edges counted in `BFS`, `Dijkstra` and `AStar` | to do |
 | Review rounds 13 to 15 | to do |
 

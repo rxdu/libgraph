@@ -129,9 +129,9 @@ MakeDijkstraStrategy(const TransitionComparator& comp = TransitionComparator{}) 
  * vertex it expands. It stops at its goal, so it does not see every edge:
  * Graph::ValidateAllEdgeWeights() checks them all.
  *
- * For an integer cost type, a search also throws InvalidArgumentError when
- * it relaxes an edge that would bring a path cost to the largest value of
- * the type or past it. That value stands for a vertex not reached.
+ * For an arithmetic cost type, a search also throws InvalidArgumentError
+ * when it relaxes an edge that would bring a path cost to the largest finite
+ * value of the type or past it. That value stands for a vertex not reached.
  */
 class Dijkstra final {
 public:

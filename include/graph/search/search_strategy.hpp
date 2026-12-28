@@ -59,7 +59,7 @@ protected:
     /// than CostTraits<Transition>::infinity(), and under which adding an
     /// edge cost never gives a smaller cost. A path whose cost is
     /// infinity() itself reads as "not reached", so the search does not
-    /// find it; for an integer cost type Dijkstra and A* throw before a
+    /// find it; for an arithmetic cost type Dijkstra and A* throw before a
     /// path cost gets there, see ExtendedPathCost(). With a comparator that reverses the order, such as
     /// std::greater, no vertex could be reached: Dijkstra and A* refuse
     /// it, see RequireInfinityComesLast().
@@ -165,10 +165,11 @@ protected:
     /// The cost of a path that `edge_cost` extends to the vertex
     /// `successor_id`: `path_cost + edge_cost`. `path_cost` must not be
     /// negative. Dijkstra and A* form every path cost here.
-    /// @throws InvalidArgumentError for an integer cost type, if the sum
-    ///         would reach or pass the largest value of the type. That
-    ///         value stands for a vertex not reached, and a larger sum has
-    ///         no value in the type.
+    /// @throws InvalidArgumentError for an arithmetic cost type, if the sum
+    ///         would reach or pass the largest finite value of the type.
+    ///         That value stands for a vertex not reached, so no path may
+    ///         cost as much. A cost type that is not arithmetic is not
+    ///         checked.
     static Transition ExtendedPathCost(const Transition& path_cost,
                                        const Transition& edge_cost,
                                        int64_t successor_id) {

@@ -38,9 +38,10 @@ namespace xmotion {
  * - h(n) is the heuristic estimate from node n to goal
  * - f(n) is the estimated total cost through node n
  *
- * For an integer cost type, g(n) must stay below the largest value of the
- * type: the strategy throws InvalidArgumentError for a sum that would reach
- * it. f(n) is an estimate, and stops at the largest value.
+ * For an arithmetic cost type, g(n) must stay below the largest finite
+ * value of the type: the strategy throws InvalidArgumentError for a sum that
+ * would reach it. f(n) is an estimate. For an integer type it stops at the
+ * largest value.
  */
 template<typename State, typename Transition, typename StateIndexer, typename HeuristicFunc,
          typename TransitionComparator = std::less<Transition>>
@@ -202,10 +203,11 @@ MakeAStarStrategy(const HeuristicFunc& heuristic, const TransitionComparator& co
  * goal, so it does not see every edge: Graph::ValidateAllEdgeWeights()
  * checks them all.
  *
- * For an integer cost type, a search also throws InvalidArgumentError when
- * it relaxes an edge that would bring a path cost to the largest value of
- * the type or past it. That value stands for a vertex not reached. The sum
- * of a path cost and a heuristic value stops at the largest value.
+ * For an arithmetic cost type, a search also throws InvalidArgumentError
+ * when it relaxes an edge that would bring a path cost to the largest finite
+ * value of the type or past it. That value stands for a vertex not reached.
+ * For an integer type the sum of a path cost and a heuristic value stops at
+ * the largest value.
  *
  * Every entry point takes, as its last argument, an optional comparator of
  * costs. SearchStrategy says what a comparator must satisfy. A search that

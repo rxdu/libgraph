@@ -10,6 +10,11 @@ Twelve review rounds prepared release 4.0.0 on the branch `release/4.0.0`, and n
 
 Each answer that changes the library is one commit on the branch, whose subject names its question. `PLAN.md`, at the root of the branch, holds the rounds that Q25 asks for.
 
+## Where an answer holds more than its option says
+
+- **Q26.** The check is `SumReachesLargest()` of `include/graph/impl/cost_checks.hpp`, for `float`, `double` and `long double`. The error is that of a path cost, so it names the vertex the path would reach, and an edge of exactly `infinity()` still passes `Graph::ValidateAllEdgeWeights()`. Measured on 2026-12-28 with `tests/benchmark/search_bench.cpp` at `-O2`, a grid of 300 by 300 with `double` costs, 31 rounds, three runs of each program in turn: the smallest times of Dijkstra and A* differ by at most 2% between the programs with and without the check, which is the spread between runs of one program. `FloatingPathCostRangeTest` holds the behaviour; planted bugs `w157` and `w158`.
+- **Q27.** The comments of both forms of `ReconstructPath()` and the API reference state the precondition. `ReconstructPathTest.APathThroughAVertexTheGraphNoLongerHasIsEmpty` stays, to hold that the code gives no part of a path after a vertex is removed.
+
 ## How to read the questions
 
 In a review round a fresh reviewing agent reads the code, and the agent that prepares the release fixes what it finds.

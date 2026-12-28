@@ -98,8 +98,20 @@ SumReachesLargest(T path_cost, T edge_cost) noexcept {
   return edge_cost >= std::numeric_limits<T>::max() - path_cost;
 }
 
+/// For a floating-point type: true if `path_cost + edge_cost` is not smaller
+/// than the largest finite value of the type, which stands for a vertex a
+/// search has not reached. A sum past that value is the IEEE infinity, and a
+/// sum can round to the value itself: both are refused. Neither cost may be
+/// NaN or negative.
 template <typename T>
-inline typename std::enable_if<!std::is_integral<T>::value, bool>::type
+inline typename std::enable_if<std::is_floating_point<T>::value, bool>::type
+SumReachesLargest(T path_cost, T edge_cost) noexcept {
+  return !(path_cost + edge_cost < std::numeric_limits<T>::max());
+}
+
+/// A cost type that is not arithmetic is not checked.
+template <typename T>
+inline typename std::enable_if<!std::is_arithmetic<T>::value, bool>::type
 SumReachesLargest(const T& /*path_cost*/, const T& /*edge_cost*/) noexcept {
   return false;
 }

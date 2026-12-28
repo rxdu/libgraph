@@ -1,6 +1,6 @@
 # ADR 0019: Dijkstra and A* refuse an edge of infinite cost
 
-- **Status:** Accepted
+- **Status:** Accepted. Superseded in part by Q26 of [ADR 0021](0021-the-release-of-4-takes-the-recommended-answer-to-four-questions.md): an edge whose cost is the largest finite value of its type is still accepted as an edge cost, and the search now throws when it relaxes it
 - **Decided:** 2026-12-28, by the project owner, who took the agent's recommendation on the item of `TODO.md` that waited for this decision.
 - **Supersedes:** nothing. It adds a third refused value to the answer to Q1 of [ADR 0017](0017-release-4-takes-the-recommended-answer-to-each-interface-question.md), which names negative and NaN costs.
 
