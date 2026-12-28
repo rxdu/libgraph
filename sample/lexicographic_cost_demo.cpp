@@ -11,7 +11,6 @@
  */
 
 #include <iostream>
-#include <tuple>
 #include "graph/graph.hpp"
 #include "graph/search/dijkstra.hpp"
 #include "graph/search/astar.hpp"
@@ -104,74 +103,6 @@ struct LexicographicCost {
     }
 };
 
-/**
- * @brief Alternative: Using std::tuple for automatic lexicographic comparison
- * 
- * std::tuple provides built-in lexicographic comparison operators
- */
-struct TupleCost {
-    std::tuple<int, double, double> values;  // (priority_level, distance, time)
-    
-    TupleCost(int priority = 0, double distance = 0, double time = 0)
-        : values(priority, distance, time) {}
-    
-    // Create a "maximum" value for initialization
-    static TupleCost max() {
-        return TupleCost(
-            std::numeric_limits<int>::max(),
-            std::numeric_limits<double>::max(),
-            std::numeric_limits<double>::max()
-        );
-    }
-    
-    // Tuple automatically provides lexicographic comparison
-    bool operator<(const TupleCost& other) const {
-        return values < other.values;
-    }
-    
-    bool operator>(const TupleCost& other) const {
-        return values > other.values;
-    }
-    
-    bool operator<=(const TupleCost& other) const {
-        return values <= other.values;
-    }
-    
-    bool operator>=(const TupleCost& other) const {
-        return values >= other.values;
-    }
-    
-    bool operator==(const TupleCost& other) const {
-        return values == other.values;
-    }
-    
-    bool operator!=(const TupleCost& other) const {
-        return values != other.values;
-    }
-    
-    TupleCost operator+(const TupleCost& other) const {
-        return TupleCost(
-            std::get<0>(values) + std::get<0>(other.values),
-            std::get<1>(values) + std::get<1>(other.values),
-            std::get<2>(values) + std::get<2>(other.values)
-        );
-    }
-    
-    TupleCost& operator+=(const TupleCost& other) {
-        std::get<0>(values) += std::get<0>(other.values);
-        std::get<1>(values) += std::get<1>(other.values);
-        std::get<2>(values) += std::get<2>(other.values);
-        return *this;
-    }
-    
-    friend std::ostream& operator<<(std::ostream& os, const TupleCost& cost) {
-        os << "(" << std::get<0>(cost.values) << ", " 
-           << std::get<1>(cost.values) << ", " 
-           << std::get<2>(cost.values) << ")";
-        return os;
-    }
-};
-
 } // namespace xmotion
 
 // Specialize CostTraits for our custom cost types
@@ -181,13 +112,6 @@ template<>
 struct CostTraits<LexicographicCost> {
     static LexicographicCost infinity() {
         return LexicographicCost::max();
-    }
-};
-
-template<>
-struct CostTraits<TupleCost> {
-    static TupleCost infinity() {
-        return TupleCost::max();
     }
 };
 
@@ -282,7 +206,7 @@ int main() {
     std::cout << "1. Lexicographic costs enable multi-criteria optimization\n";
     std::cout << "2. Priority order matters: primary criterion dominates decisions\n";
     std::cout << "3. Works seamlessly with Dijkstra/A* due to proper operator overloading\n";
-    std::cout << "4. std::tuple provides automatic lexicographic comparison\n";
+    std::cout << "4. tuple_cost_demo shows the same ordering built on std::tuple\n";
     std::cout << "5. Useful for real-world problems with multiple competing objectives\n";
     
     return 0;

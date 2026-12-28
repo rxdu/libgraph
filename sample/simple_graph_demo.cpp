@@ -97,7 +97,7 @@ int main(int argc, char **argv) {
 
   auto all_edges = graph.GetAllEdges();
 
-  for (auto &e : all_edges) std::cout << "Edge: src - " << e->src->vertex_id << " , dst - " << e->dst->vertex_id << " , cost - " << e->cost << std::endl;
+  for (auto &e : all_edges) std::cout << "Edge: src - " << e->GetSource()->vertex_id << " , dst - " << e->GetDestination()->vertex_id << " , cost - " << e->GetCost() << std::endl;
 
   // In order to use A* search, you need to specify how to calculate heuristic
   std::cout << "\nA* search: " << std::endl;

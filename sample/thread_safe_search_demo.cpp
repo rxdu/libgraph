@@ -127,11 +127,8 @@ void ThreadSafeSearchWorker(const Graph<GridNode, double>* graph,
             }
         }
         
-        // Show some context information
-        if (context.HasSearchInfo(start.id)) {
-            auto& info = context.GetSearchInfo(start.id);
-            std::cout << " (Searched " << context.Size() << " nodes)";
-        }
+        // What the context holds after the search
+        std::cout << " (Expanded " << context.GetNodesExpanded() << " nodes)";
         
         std::cout << std::endl;
     }

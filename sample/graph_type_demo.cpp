@@ -11,7 +11,6 @@
 // standard libaray
 #include <iostream>
 #include <vector>
-#include <ctime>
 
 // user
 #include "example_state.hpp"
@@ -21,12 +20,6 @@ using namespace xmotion;
 
 void ValueTypeGraphDemo();
 void PointerTypeGraphDemo();
-
-double CalcHeuristicVal(ExampleState node1, ExampleState node2) { return 0.0; }
-
-double CalcHeuristicPtr(ExampleState *node1, ExampleState *node2) {
-  return 0.0;
-}
 
 void SharedPtrTypeGraphDemo() {
   std::vector<std::shared_ptr<ExampleState>> nodes;
@@ -60,7 +53,7 @@ void SharedPtrTypeGraphDemo() {
   graph_sharedptr.AddEdge(nodes[8], nodes[7], 2.5);
 
   auto all_edges = graph_sharedptr.GetAllEdges();
-  for (auto &e : all_edges) std::cout << "Edge: src - " << e->src->vertex_id << " , dst - " << e->dst->vertex_id << " , cost - " << e->cost << std::endl;
+  for (auto &e : all_edges) std::cout << "Edge: src - " << e->GetSource()->vertex_id << " , dst - " << e->GetDestination()->vertex_id << " , cost - " << e->GetCost() << std::endl;
 
   // no need to deallocate memory, all data structures are copied to graph
 }
@@ -97,7 +90,7 @@ void ValueTypeGraphDemo() {
   graph_val.AddEdge(nodes[8], nodes[7], 2.5);
 
   auto all_edges = graph_val.GetAllEdges();
-  for (auto &e : all_edges) std::cout << "Edge: src - " << e->src->vertex_id << " , dst - " << e->dst->vertex_id << " , cost - " << e->cost << std::endl;
+  for (auto &e : all_edges) std::cout << "Edge: src - " << e->GetSource()->vertex_id << " , dst - " << e->GetDestination()->vertex_id << " , cost - " << e->GetCost() << std::endl;
 
   // no need to deallocate memory, all data structures are copied to graph
 }
@@ -134,7 +127,7 @@ void PointerTypeGraphDemo() {
   graph_ptr.AddEdge(nodes[8], nodes[7], 2.5);
 
   auto all_edges = graph_ptr.GetAllEdges();
-  for (auto &e : all_edges) std::cout << "Edge: src - " << e->src->vertex_id << " , dst - " << e->dst->vertex_id << " , cost - " << e->cost << std::endl;
+  for (auto &e : all_edges) std::cout << "Edge: src - " << e->GetSource()->vertex_id << " , dst - " << e->GetDestination()->vertex_id << " , cost - " << e->GetCost() << std::endl;
 
   // need to delete all nodes, the graph only maintains pointers to these nodes
   for (auto e : nodes) delete e;

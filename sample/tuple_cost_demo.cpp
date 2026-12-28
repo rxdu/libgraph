@@ -228,7 +228,7 @@ int main() {
     
     std::cout << "\n=== Tuple-based Cost Benefits ===\n";
     std::cout << "1. std::tuple provides automatic lexicographic comparison\n";
-    std::cout << "2. No need to manually implement all comparison operators\n";
+    std::cout << "2. Each comparison operator is one line that forwards to the tuple\n";
     std::cout << "3. Easy to extend with additional criteria (just add to tuple)\n";
     std::cout << "4. Type-safe with compile-time checking\n";
     std::cout << "5. Clear semantic meaning through tuple element positions\n";
