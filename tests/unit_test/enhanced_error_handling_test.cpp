@@ -147,6 +147,33 @@ TEST(ValidateStructureTest, ReportsEachKindOfDamage) {
         g.GetVertex(1)->edges_to.front().src = g.GetVertex(3);
         EXPECT_THROW(g.ValidateStructure(), DataCorruptionError);
     }
+    {
+        // An edge to a vertex of another graph, whose id this graph does
+        // not hold. The vertex lists the source, so only the look-up of
+        // the destination can show it.
+        GraphType g = make();
+        GraphType other;
+        other.AddVertex(Node{5});
+        auto* source = g.GetVertex(3);
+        auto* foreign = other.GetVertex(5);
+        source->edges_to.emplace_back(source, foreign, 1.0);
+        foreign->vertices_from.push_back(source);
+        EXPECT_THROW(g.ValidateStructure(), DataCorruptionError);
+        foreign->vertices_from.clear();  // the other graph is whole again
+    }
+    {
+        // The same with an id this graph holds: the vertex of that id here
+        // is another object
+        GraphType g = make();
+        GraphType other;
+        other.AddVertex(Node{2});
+        auto* source = g.GetVertex(3);
+        auto* foreign = other.GetVertex(2);
+        source->edges_to.emplace_back(source, foreign, 1.0);
+        foreign->vertices_from.push_back(source);
+        EXPECT_THROW(g.ValidateStructure(), DataCorruptionError);
+        foreign->vertices_from.clear();
+    }
 }
 
 TEST_F(EnhancedErrorHandlingTest, GraphExceptionHierarchy) {

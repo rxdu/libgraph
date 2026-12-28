@@ -494,12 +494,20 @@ TEST(SearchBudgetTest, TheClockIsReadOnlyEveryHundredthExpansion) {
     SetClock::Set(0);
     const Budget budget(SearchLimits::Timeout(10));
     SetClock::Set(1000);  // long past the timeout
-    for (std::size_t count : {2u, 100u, 102u, 200u}) {
+    // Every count from the second to the hundredth, so that no shorter
+    // period passes: a period that divides 100 reads the clock inside it
+    for (std::size_t count = 2; count <= 100; ++count) {
         EXPECT_FALSE(budget.Exhausted(count)) << count;
     }
     EXPECT_EQ(SetClock::reads, 0);
     EXPECT_TRUE(budget.Exhausted(101));
     EXPECT_EQ(SetClock::reads, 1);
+    for (std::size_t count = 102; count <= 200; ++count) {
+        EXPECT_FALSE(budget.Exhausted(count)) << count;
+    }
+    EXPECT_EQ(SetClock::reads, 1);
+    EXPECT_TRUE(budget.Exhausted(201));
+    EXPECT_EQ(SetClock::reads, 2);
 }
 
 TEST(SearchBudgetTest, EitherLimitExhaustsIt) {

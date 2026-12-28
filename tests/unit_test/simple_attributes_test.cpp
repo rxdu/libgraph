@@ -174,6 +174,17 @@ TEST_F(SimpleAttributeTest, SearchContextClearAndReset) {
     EXPECT_FALSE(context.HasVertexAttribute(1, "algorithm_state"));
     EXPECT_FALSE(context.HasVertexAttribute(2, "visited"));
     EXPECT_EQ(context.Size(), 0);
+
+    // Reset removes the attributes and keeps the entries of the vertices
+    context.SetVertexAttribute(1, "temp_value", 123);
+    context.SetVertexAttribute(2, "visited", true);
+    context.SetContextAttribute("run", 7);
+    EXPECT_EQ(context.Size(), 2);
+    context.Reset();
+    EXPECT_FALSE(context.HasVertexAttribute(1, "temp_value"));
+    EXPECT_FALSE(context.HasVertexAttribute(2, "visited"));
+    EXPECT_EQ(context.GetVertexAttributeOr<int>(1, "temp_value", -1), -1);
+    EXPECT_EQ(context.Size(), 2);
 }
 
 TEST_F(SimpleAttributeTest, ModernizedSearchVertexInfoUsage) {

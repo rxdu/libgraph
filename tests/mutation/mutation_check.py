@@ -266,7 +266,7 @@ MUTANTS = [
          file="search/search_context.hpp",
          old="      slot->listed = false;\n",
          new=""),
-    dict(id="c3", what="context: moved vertex info keeps the old owner",
+    dict(id="c3", what="context: the move constructor of a vertex info is the default one, which leaves the source's fields set and copies its slot number",
          file="search/search_context.hpp",
          old="    SearchVertexInfo(SearchVertexInfo&& other) { MoveFrom(other); }\n",
          new="    SearchVertexInfo(SearchVertexInfo&& other) = default;\n"),
@@ -455,7 +455,7 @@ MUTANTS = [
     dict(id="l10", what="budget: the timeout is ignored",
          file="search/traversal_support.hpp",
          old="timeout_ms_(limits.timeout_ms)",
-         new="timeout_ms_(limits.timeout_ms * 0)"),
+         new="timeout_ms_(SearchLimits::kNoLimit)"),
     dict(id="l11", what="budget: the clock is read at every expansion",
          file="search/traversal_support.hpp",
          old="(nodes_expanded % kClockPeriod == 1 && TimedOut());",
@@ -543,7 +543,7 @@ MUTANTS = [
     dict(id="l27", what="DFS: a start that is a goal is not found",
          file="search/dfs.hpp",
          old="        if (is_goal(start_it)) return start_it;\n", new=""),
-    # --- Graph
+    # --- The reference forms of the searches, and the vertex info
     dict(id="e1", what="reference form: Dijkstra with a context searches "
                        "from the goal to the start",
          file="search/dijkstra.hpp",
@@ -1152,7 +1152,7 @@ MUTANTS = [
          file="impl/cost_checks.hpp",
          old="  return edge_cost >= std::numeric_limits<T>::max() - path_cost;",
          new="  return edge_cost >= std::numeric_limits<T>::max() - path_cost - 1;"),
-    dict(id="w57", what="path cost: the message names the vertex the edge leaves",
+    dict(id="w57", what="path cost: the message names the vertex whose id is one below that of the vertex the edge leads to",
          file="search/dijkstra.hpp",
          old="            current_g_cost, edge_cost, successor_vertex->vertex_id);",
          new="            current_g_cost, edge_cost, successor_vertex->vertex_id - 1);"),
@@ -1160,7 +1160,7 @@ MUTANTS = [
          file="impl/cost_checks.hpp",
          old="  if (estimate > T(0) &&\n      path_cost > std::numeric_limits<T>::max() - estimate) {",
          new="  if (false && estimate > T(0) &&\n      path_cost > std::numeric_limits<T>::max() - estimate) {"),
-    dict(id="w59", what="A*: an estimate that reaches the largest value exactly is taken for one that passes it",
+    dict(id="w59", what="A*: an estimate that passes the largest value stops one below it",
          file="impl/cost_checks.hpp",
          old="      path_cost > std::numeric_limits<T>::max() - estimate) {\n    return std::numeric_limits<T>::max();",
          new="      path_cost > std::numeric_limits<T>::max() - estimate) {\n    return std::numeric_limits<T>::max() - 1;"),
@@ -1306,6 +1306,21 @@ MUTANTS = [
              "      }\n"
              "      attributes->SetAttribute(key, value);\n"
              "      if (field != 0) {"),
+    # --- Review round 9
+    dict(id="w88", what="budget: the clock is read every fiftieth expansion",
+         file="search/traversal_support.hpp",
+         old="kClockPeriod = 100", new="kClockPeriod = 50"),
+    dict(id="w89", what="graph: ValidateStructure accepts an edge to a vertex the graph does not hold",
+         file="graph.hpp",
+         old="        if (dst_in_map == vertex_map_.end() ||\n"
+             "            dst_in_map->second.get() != edge.dst) {",
+         new="        if (false) {\n"
+             "          (void)dst_in_map;"),
+    dict(id="w90", what="graph: ValidateStructure takes a vertex of another graph for its own of the same id",
+         file="graph.hpp",
+         old="        if (dst_in_map == vertex_map_.end() ||\n"
+             "            dst_in_map->second.get() != edge.dst) {",
+         new="        if (dst_in_map == vertex_map_.end()) {"),
 ]
 
 
