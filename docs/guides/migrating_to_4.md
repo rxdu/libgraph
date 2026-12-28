@@ -108,14 +108,15 @@ struct CellIndexer {
 Graph<Cell, double, CellIndexer> graph;
 ```
 
-### Two uses the compiler now refuses
+### Three uses the compiler now refuses
 
-Both compiled in 3.x and failed when the program ran.
+Each compiled in 3.x and failed when the program ran.
 
 | Use | 3.x | 4.0 |
 |---|---|---|
 | A graph whose `StateIndexer` is a pointer to a function | stopped at the first vertex: the pointer was null | does not compile; give a class with a call operator |
-| A state, a cost, an attribute value or a queue element aligned more strictly than `std::max_align_t`, built as C++11 or C++14 | stored misaligned, which is undefined behaviour | does not compile; build as C++17, or with `-faligned-new` on GCC or Clang |
+| A state, a cost, an indexer, an attribute value or a queue element aligned more strictly than `std::max_align_t`, built as C++11 or C++14 | stored misaligned by the compiler's own `operator new`, which is undefined behaviour | does not compile; build as C++17, or with `-faligned-new` on GCC or Clang. A program whose own `operator new` aligns for the type defines `XMOTION_GRAPH_ALLOCATION_IS_ALIGNED` |
+| A state whose only `id` or `id_` is a static member or an enumerator, with `DefaultIndexer` | every state was the same vertex | does not compile; give the state an id of its own, or an indexer |
 
 ### `SearchLimits(max_expansions, timeout_ms)`
 
@@ -150,6 +151,7 @@ These were helpers of `include/graph/impl/default_indexer.hpp`, never an interfa
 | `std::enable_if_t`, which the header added to namespace `std` for C++11 | none: write `typename std::enable_if<...>::type`, or use the standard's own from C++14 |
 | the macros `GENERATE_HAS_MEM_VAR` and `GENERATE_HAS_MEM_FUNC` | none: they are undefined at the end of the header |
 | `xmotion::is_shared_ptr` | none |
+| `xmotion::check_GetId`, `check_id`, `check_id_`, `has_memvar_id`, `has_memvar_id_`, `HasMember_id` and `HasMember_id_` | none |
 | `std::cout` and `std::endl`, through `graph/graph.hpp` or `graph/impl/dynamic_priority_queue.hpp`, which no longer include `<iostream>` | include `<iostream>` |
 
 ## Kept and Relabelled

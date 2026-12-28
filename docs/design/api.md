@@ -300,11 +300,11 @@ const_vertex_range vertices() const;
 
 | What a caller holds | It stays valid until |
 |---|---|
-| a `Vertex*`, or a reference to a vertex or to its state | the vertex is removed, or the graph is cleared or destroyed |
+| a `Vertex*`, or a reference to a vertex or to its state | the vertex is removed, or the graph is assigned to, cleared or destroyed |
 | a `vertex_iterator` | the same, or any call that adds a vertex: `AddVertex()`, an `AddEdge()` or `AddUndirectedEdge()` that adds one, `AddVertices()`, `AddEdges()`, `reserve()` |
-| an `edge_iterator`, or a reference to an edge | the edge or its source vertex is removed, or the graph is cleared or destroyed |
+| an `edge_iterator`, or a reference to an edge | the edge or its source vertex is removed, or the graph is assigned to, cleared or destroyed |
 
-A move of the graph keeps the vertices where they are, so a `Vertex*` then points into the graph moved to. A copy has vertices of its own.
+A graph that is assigned to gives up the vertices it held: a copy assignment destroys them, and a move assignment hands them to the graph moved from. A move construction keeps the vertices where they are, so a `Vertex*` then points into the new graph. A copy has vertices of its own.
 
 `RemoveVertex()` ends the validity of the iterator to that vertex, so a loop over `vertices()` cannot remove the vertex it is at. Collect the ids first and remove them after the loop.
 
@@ -529,7 +529,7 @@ Call either before the graph changes. A context describes the graph as its searc
 
 A value is stored under its own type and read with that type. A string literal is stored as a `std::string`.
 
-A function that returns `const T&` gives a reference to the stored value. It stays valid until the same key is set again or removed, or the attributes are cleared or destroyed; `SearchContext::Reset()` and `Clear()` clear them. Setting another key leaves it valid. Copy the value to keep it longer.
+A function that returns `const T&` gives a reference to the stored value. It stays valid until the same key is set again or removed, or the attributes are assigned to, cleared or destroyed; `SearchContext::Reset()` and `Clear()` clear them. Setting another key leaves it valid. Copy the value to keep it longer.
 
 ```cpp
 // Vertex-level attributes

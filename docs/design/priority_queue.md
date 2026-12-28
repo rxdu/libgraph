@@ -56,7 +56,7 @@ A member-wise copy would break invariant 2: the copy's pointers would point into
 
 If the comparator, or a copy, a move or an assignment of `T`, throws during a sift, the element being moved can be lost, and a store outside the queue keeps its number. The queue is then fit only to be destroyed. The check above makes that number harmless to a later queue.
 
-For a `T` that can be copied and whose move can throw, `Pop` copies the root before it tells the store that the root has left. If that copy throws, the queue is as it was. A throw after it, in the sift or in a copy the compiler makes to return the value, finds the root gone. A `T` whose move cannot throw, or that cannot be copied, is moved out.
+`Pop` first makes the value it returns from the root, with `std::move_if_noexcept`: a copy for a `T` that can be copied and whose move can throw, a move for any other. It tells the store that the root has left after that, and with the new value, because a store may not know a moved-from element. If the copy or the move throws, the queue holds its elements and the store knows them all. The root is unchanged after a copy, and as the move left it after a move. A throw later, in the sift or in a copy the compiler makes to return the value, finds the root gone.
 
 A lack of memory while the queue grows is different: a `Push` that cannot grow its arrays, and a copy assignment that cannot get memory, leave the queue as it was. `Push` grows `position_` before `array_`, so `array_` is never the longer of the two, and the copy assignment makes its copy before it changes the target. An element type whose move or copy allocates can also fail inside the sift; that is the case of the paragraph above.
 

@@ -20,6 +20,8 @@ Let's extend our city map from Tutorial 1 with pathfinding capabilities:
 #include "graph/search/astar.hpp"
 #include <iostream>
 #include <cmath>
+#include <string>
+#include <vector>
 
 using namespace xmotion;
 

@@ -29,6 +29,7 @@ Create a simple 3-vertex triangle:
 #include "graph/graph.hpp"
 #include "graph/search/dijkstra.hpp"
 #include <iostream>
+#include <string>
 
 using namespace xmotion;
 
@@ -150,6 +151,7 @@ Perfect for game development or robotics:
 #include "graph/graph.hpp"
 #include "graph/search/astar.hpp"
 #include <cmath>
+#include <cstdint>
 #include <iostream>
 
 using namespace xmotion;
@@ -222,7 +224,9 @@ For multi-criteria optimization (transit planning, resource management):
 ```cpp
 #include "graph/graph.hpp"
 #include "graph/search/dijkstra.hpp"
+#include <algorithm>
 #include <iostream>
+#include <limits>
 #include <string>
 
 using namespace xmotion;

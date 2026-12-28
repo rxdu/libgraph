@@ -17,6 +17,7 @@ Let's build a simple city transportation network:
 ```cpp
 #include "graph/graph.hpp"
 #include <iostream>
+#include <string>
 #include <vector>
 
 using namespace xmotion;

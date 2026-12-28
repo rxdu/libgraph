@@ -185,5 +185,18 @@ Operational lessons from work on this repository. A lesson that a rule, a check 
 ### A new compile-time check is tried on the forms that compiled before
 
 - **Pattern:** Round 19 added a `static_assert` to `Graph` that the indexer is a class with a default constructor, to refuse a pointer to a function. The whole test suite passed. The next review found that it also refused a valid indexer: a class nested in the class that holds the graph, with a member that has an initial value, for which the trait is not yet known at that point. A union was refused too.
-- **Correction:** A check that refuses a type names the one thing that fails, here a pointer, and asks nothing more. Before it is committed it is compiled against the shapes a caller's type takes: nested in the class that uses it, a union, a `final` class, a class with a private constructor. `StateIndexerTest` holds these four for an indexer. The same holds for a fix that changes what a template asks of a type: round 20 made `DynamicPriorityQueue::Pop()` copy the root of an element whose move can throw, and an element that cannot be copied stopped compiling until the next review.
+- **Correction:** A check that refuses a type names the one thing that fails, here a pointer, and asks nothing more. Before it is committed it is compiled against the shapes a caller's type takes: nested in the class that uses it, a union, a `final` class, a class with a private constructor. `StateIndexerTest` holds these four for an indexer. The same holds for a fix that changes what a template asks of a type: round 20 made `DynamicPriorityQueue::Pop()` copy the root of an element whose move can throw, and an element that cannot be copied stopped compiling until the next review. Round 21 did it twice more. Its new test of a state's member `id` sat in a trait outside `DefaultIndexer`, so a private member that names the indexer a friend was no longer found. Its alignment check refused a program whose own `operator new` aligns. Before such a change is committed, a set of the shapes a caller's type takes is built against the last release tag and against the change, and every difference is read. For `DefaultIndexer` the tests of `DefaultIndexerTest` and `StateIndexerTest` hold the shapes found so far.
 - **Context:** Any `static_assert` or `enable_if` on a template parameter in `include/graph/`.
+
+### A test of a member is written where the member is read
+
+- **Pattern:** `DefaultIndexer` found out in one template whether a state has a member `id`, and read the member in another. Three times the two disagreed: by name where the read needed a value, through a `const` state where the read used a state that is not `const`, and outside the class where the read had a friend's access.
+- **Correction:** The function that reads the member is declared with the expression it returns, as its trailing return type, and overloads of different rank choose between the members. What is found is then what is read, with the same access and the same `const`.
+- **Context:** Any detection of a member of a caller's type in `include/graph/`.
+
+### A test run is judged by its exit status
+
+- **Pattern:** The agent read the last line of a GoogleTest run, "PASSED 744 tests", as a pass. One test had failed: GoogleTest prints the failed tests on other lines, and `tail -1` of the brief output showed only the count of those that passed. The mutation check found it, because its unchanged run failed.
+- **Correction:** A test program's exit status decides, or a search of its output for "FAILED". A count of passed tests says nothing about the others.
+- **Context:** Every run of `utests`, `allocation_tests` and `ctest` whose output is cut down before it is read.
+
