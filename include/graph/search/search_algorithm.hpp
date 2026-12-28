@@ -592,8 +592,8 @@ private:
         throw InvalidArgumentError(
             "the search cannot use the cost of the edge from vertex " +
             std::to_string(from) + " to vertex " + std::to_string(to) +
-            ": Dijkstra and A* accept no cost that is negative, NaN or "
-            "infinite");
+            ": the strategy of the search does not accept it. Dijkstra and "
+            "A* accept no cost that is negative, NaN or infinite");
     }
 
     /**

@@ -364,6 +364,10 @@ public:
                            vertex_iterator goal) const {
         return current->vertex_id == goal->vertex_id - 1;
     }
+    // The strategy's own rule for an edge cost: none of 1000 or more
+    bool AcceptsEdgeCostImpl(const Cost& edge_cost) const {
+        return edge_cost < Cost{1000};
+    }
 };
 
 // IsGoalReachedImpl is the stop condition of a strategy. A search that stops
@@ -405,6 +409,37 @@ TEST(SearchStrategyTest, AStopConditionGivesThePathToTheVertexItAccepted) {
         EXPECT_EQ(IdsOfValues(limited.path), expected)
             << "SearchWithLimits, " << shortcut;
         EXPECT_FALSE(limited.limit_reached);
+    }
+}
+
+// AcceptsEdgeCostImpl is the strategy's rule for an edge cost. A search that
+// expands a vertex with an edge the strategy refuses throws, and the error
+// names the edge and says that the strategy refused it: the caller may not
+// be using Dijkstra or A*.
+TEST(SearchStrategyTest, AnEdgeCostTheStrategyRefusesThrowsAndNamesTheEdge) {
+    using Indexer = DefaultIndexer<VarNode>;
+    using Strategy = StopOneBeforeGoal<VarNode, double, Indexer>;
+    using Algorithm = SearchAlgorithm<Strategy, VarNode, double, Indexer>;
+
+    Graph<VarNode> graph;
+    graph.AddEdge(VarNode{0}, VarNode{1}, 999.0);
+    graph.AddEdge(VarNode{1}, VarNode{2}, 1000.0);
+    graph.AddEdge(VarNode{2}, VarNode{4}, 1.0);
+    const auto start = graph.FindVertex(int64_t{0});
+    const auto goal = graph.FindVertex(int64_t{4});
+    const Strategy strategy;
+    SearchContext<VarNode, double, Indexer> context;
+
+    try {
+        Algorithm::Search(&graph, context, start, goal, strategy);
+        FAIL() << "expected InvalidArgumentError";
+    } catch (const InvalidArgumentError& error) {
+        const std::string what = error.what();
+        EXPECT_NE(what.find("from vertex 1 to vertex 2"), std::string::npos)
+            << what;
+        EXPECT_NE(what.find("the strategy of the search does not accept it"),
+                  std::string::npos)
+            << what;
     }
 }
 
