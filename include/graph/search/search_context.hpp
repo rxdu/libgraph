@@ -13,7 +13,9 @@
  * Safe patterns:
  *   - Multiple threads can search the SAME graph concurrently
  *   - Each thread MUST have its own SearchContext instance
- *   - Search strategies CAN be shared across threads (they are stateless)
+ *   - A search strategy CAN be shared across threads: a search changes
+ *     nothing in it. It holds a comparator, and AStarStrategy a heuristic,
+ *     which must themselves be safe to call from several threads
  *   - The graph MUST be read-only during concurrent searches
  *
  * Unsafe patterns:
@@ -252,8 +254,8 @@ public:
   /**
    * @brief Search information for a single vertex
    *
-   * Holds what a search writes for a vertex. The six fields every search
-   * uses (checked, in open list, parent, and the g, h and f cost) are kept
+   * Holds what a search writes for a vertex. The six fields of a search
+   * (checked, in open list, parent, and the g, h and f cost) are kept
    * in place, so reading or writing one neither allocates nor looks anything
    * up. `attributes` holds what a caller sets under a name of its own.
    *
@@ -1115,6 +1117,7 @@ public:
    * @param vertex_id Vertex identifier
    * @param key Attribute name
    * @return Reference to the attribute value
+   * @throws ElementNotFoundError if the context holds nothing for the vertex
    */
   template<typename T>
   const T& GetVertexAttribute(VertexId vertex_id, const std::string& key) const {

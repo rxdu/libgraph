@@ -883,7 +883,7 @@ if (result.found) {
 auto astar_result = AStar::SearchMultiGoal(graph, context, start, goals, heuristic);
 ```
 
-`AStar::SearchMultiGoal` estimates a vertex by the smallest of `heuristic(vertex, goal)` over the goals that are in the graph. It calls the heuristic once for each such goal at each vertex it estimates, so with many goals `Dijkstra::SearchMultiGoal`, which calls none, can be the faster of the two.
+`AStar::SearchMultiGoal` estimates a vertex by the smallest of `heuristic(vertex, goal)` over the goals that are in the graph. It calls the heuristic once for each entry of the goal list that names a vertex of the graph, at each vertex it estimates: a goal listed twice is estimated twice. So with many goals `Dijkstra::SearchMultiGoal`, which calls none, can be the faster of the two.
 
 ### Edge Costs a Search Refuses
 

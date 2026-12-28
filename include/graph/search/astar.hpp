@@ -8,7 +8,8 @@
  * Copyright (c) 2017-2025 Ruixiang Du (rdu)
  *
  * THREAD SAFETY:
- * - AStarStrategy is stateless (heuristic function is const) and can be shared
+ * - A search changes nothing in an AStarStrategy, so one can be shared
+ *   where its heuristic and comparator are safe to call from several threads
  * - For concurrent searches, each thread must use its own SearchContext
  * - Graph must be read-only during all concurrent searches
  * - An overload without a SearchContext makes one for the call, so it may
@@ -347,8 +348,9 @@ public:
      *
      * Finds the shortest path from start to the nearest goal. The estimate
      * of a vertex is the smallest of heuristic(vertex, goal) over the goals
-     * that are in the graph, so the heuristic is called once for each such
-     * goal at each vertex the search estimates. The smallest of several
+     * that are in the graph, so the heuristic is called once for each entry
+     * of the goal list that names a vertex, at each vertex the search
+     * estimates. A goal listed twice is estimated twice. The smallest of several
      * consistent heuristics is consistent, which is what the search needs
      * for a shortest path. With many goals the calls may cost more than the
      * expansions they save: Dijkstra::SearchMultiGoal calls no heuristic.

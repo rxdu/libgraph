@@ -360,13 +360,13 @@ bool IsConnected() const;                                 // Every vertex is rea
 
 ### Functions from Graph
 
-A tree offers the functions of `Graph` that read and those that remove; `include/graph/tree.hpp` lists them under "From Graph". It does not offer `AddVertex()`: a vertex added alone would have no parent and no path from the root.
+A tree offers the functions of `Graph` that read, those that remove, and `reserve()`; `include/graph/tree.hpp` lists them under "From Graph". It does not offer `AddVertex()`: a vertex added alone would have no parent and no path from the root.
 
 `RemoveVertex()` and `RemoveEdge()` remove one vertex or one edge. What was below stays in the tree as a detached branch, which has no path from the root until `AddEdge()` attaches it again. `IsConnected()` and `IsValidTree()` return `false` while a branch is detached.
 
 ### Searching a Tree
 
-`AsGraph()` gives the tree as a `const Graph<...>&`, which every search entry point takes.
+`AsGraph()` gives the tree as a `const Graph<...>&`, which every entry point of `Dijkstra`, `AStar`, `BFS` and `DFS` takes.
 
 ```cpp
 #include <cstdint>

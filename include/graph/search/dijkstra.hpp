@@ -8,7 +8,8 @@
  * Copyright (c) 2017-2025 Ruixiang Du (rdu)
  *
  * THREAD SAFETY:
- * - DijkstraStrategy is stateless and can be shared across threads
+ * - A search changes nothing in a DijkstraStrategy, so one can be shared
+ *   across threads where its comparator is safe to call from several
  * - For concurrent searches, each thread must use its own SearchContext
  * - Graph must be read-only during all concurrent searches
  * - An overload without a SearchContext makes one for the call, so it may

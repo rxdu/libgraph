@@ -168,7 +168,7 @@ Operational lessons from work on this repository. A lesson that a rule, a check 
 
 - **Pattern:** Before a test specialised `CostTraits<short>`, the agent searched the tests for another use of `short` as a cost and piped the result through `head`. The lines shown were other matches, the one that mattered was cut, and the comment "short is the cost type of no other test" went into the code. `utests` then broke the one-definition rule and failed in every unoptimised build.
 - **Correction:** A search whose result is "nothing else uses it" prints a count, or every match. A change that specialises a template of the library in a test is built and run without optimization before it is committed: the optimised build inlines the function and hides the second definition.
-- **Context:** `tests/unit_test/`, where every file is linked into one program; any claim that a name or a type is used nowhere else.
+- **Context:** `tests/unit_test/`, where every file but `search_allocation_test.cpp` is linked into `utests`; any claim that a name or a type is used nowhere else.
 
 ### A recommendation's deciding claim is probed at its extremes before it goes to the owner
 

@@ -9,7 +9,9 @@
  * THREAD SAFETY:
  * - Graph must be read-only during search (const pointer accepted)
  * - Each concurrent search requires its own SearchContext
- * - Strategy objects are stateless and can be shared across threads
+ * - A search changes nothing in a strategy object, so one can be shared
+ *   across threads where its comparator and heuristic are safe to call
+ *   from several
  * - See search_context.hpp for detailed thread safety model
  */
 

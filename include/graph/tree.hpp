@@ -45,8 +45,8 @@ namespace xmotion {
  *
  * A Tree is built on a Graph and is not one: it converts to no Graph
  * reference or pointer that could change it. It offers the functions of
- * Graph that read, and those that remove; they are listed under "From
- * Graph" below. Graph's functions that add a vertex alone are not offered,
+ * Graph that read, those that remove, and reserve(); they are listed
+ * under "From Graph" below. Graph's functions that add a vertex alone are not offered,
  * since such a vertex would have no parent and no path from the root:
  * AddRoot() adds a root and AddEdge() every other vertex.
  *

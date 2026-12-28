@@ -82,7 +82,7 @@ void worker_thread(const Graph<Location>* graph) {
 **Thread-Safety Model:**
 - **Graph**: Read-only access only during concurrent searches (const pointer accepted)
 - **SearchContext**: Each concurrent search requires its own instance
-- **Strategy objects**: Stateless, can be safely shared across threads
+- **Strategy objects**: A search changes nothing in one, so it can be shared across threads where its comparator and heuristic are safe to call from several
 - **Overloads without a SearchContext**: Each makes a context for the call, so concurrent calls are safe; reuse a context of your own to keep its memory between searches
 
 **Graph modifications** require external synchronization (by design for performance).
