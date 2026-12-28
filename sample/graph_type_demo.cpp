@@ -1,5 +1,5 @@
 /*
- * graph_demo.cpp
+ * graph_type_demo.cpp
  *
  *  Created on: Mar 30, 2016
  *      Author: rdu

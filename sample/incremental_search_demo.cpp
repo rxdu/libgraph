@@ -1,5 +1,5 @@
 /*
- * inc_search_demo.cpp
+ * incremental_search_demo.cpp
  *
  *  Created on: Nov 14, 2016
  *      Author: rdu

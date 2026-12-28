@@ -195,26 +195,21 @@ struct CostTraits<TupleCost> {
 
 namespace xmotion {
 
-// Custom indexer for std::string 
-struct StringIndexer {
-    int64_t operator()(const std::string& str) const {
-        return std::hash<std::string>()(str);
-    }
-};
-
-// Example: Transit system with transfers, time, and monetary cost
+// Example: Transit system with transfers, time, and monetary cost.
+// The graph tells two stations apart by `id`, which the default indexer
+// reads, so each station has a number of its own. A hash of the name would
+// not do: two names can share a hash, and the graph would then keep one
+// vertex for both.
 struct TransitStation {
+    int64_t id;
     std::string name;
     int zone;
     
-    TransitStation(const std::string& n = "", int z = 0) : name(n), zone(z) {}
+    TransitStation(int64_t i = 0, const std::string& n = "", int z = 0)
+        : id(i), name(n), zone(z) {}
     
     bool operator==(const TransitStation& other) const {
-        return name == other.name;
-    }
-    
-    int64_t GetId() const {
-        return std::hash<std::string>()(name);
+        return id == other.id;
     }
 };
 
@@ -226,11 +221,11 @@ void DemoLexicographicCost() {
     Graph<TransitStation, LexicographicCost> transit_network;
     
     // Add stations
-    TransitStation station_a("Station A", 1);
-    TransitStation station_b("Station B", 1);
-    TransitStation station_c("Station C", 2);
-    TransitStation station_d("Station D", 2);
-    TransitStation station_e("Station E", 3);
+    TransitStation station_a(1, "Station A", 1);
+    TransitStation station_b(2, "Station B", 1);
+    TransitStation station_c(3, "Station C", 2);
+    TransitStation station_d(4, "Station D", 2);
+    TransitStation station_e(5, "Station E", 3);
     
     transit_network.AddVertex(station_a);
     transit_network.AddVertex(station_b);
