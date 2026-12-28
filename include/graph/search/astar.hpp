@@ -347,6 +347,7 @@ public:
      * @param start Starting vertex identifier
      * @param goals Vector of goal vertex identifiers
      * @param heuristic Function estimating the cost from a state to one goal
+     * @param comp Comparator of costs
      * @return MultiGoalResult with path to nearest goal
      * @throws InvalidArgumentError if the graph pointer is null
      */

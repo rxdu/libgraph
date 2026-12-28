@@ -227,9 +227,7 @@ public:
    * destructor.
    */
   ///@{
-  /** Default Graph constructor (No-throw guarantee)
-   *  @noexcept Strong guarantee - never throws
-   */
+  /** Default Graph constructor (No-throw guarantee) */
   Graph() = default;
   
   /** Copy constructor (Strong guarantee)
@@ -241,7 +239,6 @@ public:
   
   /** Move constructor (No-throw guarantee)  
    *  @param other Graph to move from
-   *  @noexcept Strong guarantee - never throws
    */
   Graph(GraphType &&other) noexcept;
   
@@ -256,7 +253,6 @@ public:
   /** Move assignment operator (No-throw guarantee)
    *  @param other Graph to move from
    *  @return Reference to this graph
-   *  @noexcept Strong guarantee - never throws
    */
   GraphType &operator=(GraphType &&other) noexcept;
 

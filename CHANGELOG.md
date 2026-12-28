@@ -103,6 +103,7 @@ Release 4.0.0 removes the interfaces that 3.x deprecated or labelled as legacy. 
 - **`Tree::RemoveSubtree()` changes nothing if it runs out of memory.** It removed the edge above the subtree before it listed the subtree.
 - **`SearchContext::GetGCost<T>(vertex_id)` returns `CostTraits<T>::infinity()` for a vertex the context holds nothing for.** It returned `std::numeric_limits<T>::max()`, which for a cost type that is not arithmetic is a default-made value, so a vertex no search had reached read as one reached at no cost.
 - **The build files work with the CMake version they state.** `-DENABLE_ASAN=ON`, `-DENABLE_UBSAN=ON` and `-DENABLE_TSAN=ON` used `add_link_options`, which CMake 3.10 does not have. The tests need CMake 3.16 for GoogleTest, and the build now says so when asked for them with an older CMake.
+- **The Doxygen build documents the library.** `docs/doxygen/Doxyfile` read a folder the repository does not have, so the generated pages held no class. It now reads `include/graph`, takes its main page from `docs/doxygen/mainpage.md`, and writes to `docs/doxygen/html`, the folder the docs name.
 
 ## [Unreleased]
 
