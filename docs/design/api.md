@@ -126,7 +126,7 @@ limits.timeout_ms = 50;
 
 A search that reaches a limit before the goal returns no path and sets `limit_reached` in its `PathResult`. With `found` and `limit_reached` both false, the goal cannot be reached. The timeout is checked after the start vertex and then once every 100 expansions.
 
-A limit of 0 means that no expansion, or no time, is left. A search expands its start vertex whatever its limits, so with a limit of 0 it stops after that one expansion: it finds a goal that is its start, and reports the limit for any other.
+A limit of 0 means that no expansion, or no time, is left. A search expands its start vertex whatever its limits, so with a limit of 0 it stops after that one expansion: it finds a goal that is its start. For any other goal it reports the limit, unless the start has no successor: the search then has nothing left to expand, and its result says that the goal cannot be reached.
 
 ### CostTraits
 

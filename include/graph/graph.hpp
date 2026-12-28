@@ -434,8 +434,10 @@ public:
   
   /** Get the weight/transition of an edge between two states
    *
-   *  HasEdge() tells whether the edge is there, and
-   *  GetVertex(from)->FindEdge(to) looks it up without throwing.
+   *  HasEdge() tells whether the edge is there. To look an edge up
+   *  without an exception, find its source with FindVertex(from) and, if
+   *  that is not vertex_end(), call FindEdge(to) on it: the result is the
+   *  source's edge_end() for an edge that is not there.
    *  @param from Source state
    *  @param to Destination state
    *  @return Edge weight/transition

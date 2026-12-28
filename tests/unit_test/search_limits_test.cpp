@@ -181,6 +181,43 @@ TEST(SearchLimitsTest, AGoalNextToTheStartIsNotReachedWithALimitOfZero) {
   }
 }
 
+// A search that has no vertex left to expand was not stopped by its limits,
+// whatever they are: the goal cannot be reached, and the result says that.
+// The start has no edge, so the one expansion a limit of zero leaves is the
+// whole search.
+TEST(SearchLimitsTest, ASearchWithNothingLeftToExpandDoesNotReportALimitOfZero) {
+  Graph<Node> graph;
+  graph.AddVertex(Node{0});
+  graph.AddVertex(Node{1});
+  for (const LimitedSearch& search : Searches()) {
+    for (const SearchLimits& limits :
+         {SearchLimits::MaxExpansions(0), SearchLimits::Timeout(0),
+          BothLimits(0, 0)}) {
+      Context context;
+      const Result result = search.run(graph, context, 0, 1, limits);
+      EXPECT_FALSE(result.found) << search.name;
+      EXPECT_FALSE(result.limit_reached) << search.name;
+      EXPECT_TRUE(result.path.empty()) << search.name;
+      EXPECT_EQ(result.nodes_expanded, 1u) << search.name;
+    }
+  }
+}
+
+// The same at a limit above zero: the search expands every vertex it can
+// reach, which is exactly as many as the limit allows, and then has none left
+TEST(SearchLimitsTest, ASearchThatEndsAtItsLastAllowedExpansionReportsNoLimit) {
+  Graph<Node> graph = Chain(2);
+  graph.AddVertex(Node{9});
+  for (const LimitedSearch& search : Searches()) {
+    Context context;
+    const Result result =
+        search.run(graph, context, 0, 9, SearchLimits::MaxExpansions(3));
+    EXPECT_FALSE(result.found) << search.name;
+    EXPECT_FALSE(result.limit_reached) << search.name;
+    EXPECT_EQ(result.nodes_expanded, 3u) << search.name;
+  }
+}
+
 // The start is expanded whatever the limits, so a start that is the goal is
 // found with any of them
 TEST(SearchLimitsTest, AStartThatIsTheGoalIsFoundWithAnyLimit) {

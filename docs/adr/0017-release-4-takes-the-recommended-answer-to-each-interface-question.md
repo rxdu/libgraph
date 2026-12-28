@@ -14,6 +14,7 @@ Each answer that changes the library is one commit on the branch `release/4.0.0`
 
 ## Where an answer holds more than its option says
 
+- **Q6.** The lookup option A names, `FindVertex(a)->FindEdge(b)`, is not safe as written: `FindVertex()` gives `vertex_end()` for a vertex that is not there, which has no edge to ask for. The docs give the lookup in two steps, with a test of the vertex between them.
 - **Q13.** The option names no exception. `Pop()` and `Peek()` throw `std::out_of_range`, as the attribute getters do for a name that is not set. The queue's header then needs none of the graph's exceptions.
 - **Q14.** Only `AStar::SearchMultiGoal()` gives its strategy the goals. A strategy from `MakeAStarStrategy()` holds none, so `SearchAlgorithm::SearchMultiGoal()` with such a strategy still searches by cost alone. Its result is a shortest path either way.
 - **Q15.** The search checks a sum when it relaxes an edge, so it throws for a sum that does not fit on a path the answer does not use. Rejected: to pass over such an edge and throw only if the goal is then not reached. That returns an answer in more cases and needs the search to remember what it passed over; it can replace the present rule in a 4.x release without breaking a caller that sees no exception today.

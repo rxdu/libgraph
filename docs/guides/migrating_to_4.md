@@ -173,7 +173,7 @@ These calls compile as before and return something else.
 | `Tree::IsValidTree()` when the edge lists hold a cycle that the root does not reach | `true` | `false` |
 | `b` after `a = std::move(b)` on two trees | `a`'s old vertices under `b`'s old root id | `a`'s old tree, root included |
 | `Graph::ValidateStructure()` on a graph whose edge lists were changed directly | reported a missing back reference only | also reports a back reference without an edge, one listed twice, parallel edges and a wrong edge source |
-| `Graph::GetEdgeWeight(a, b)` and `Tree::GetEdgeWeight(a, b)` when there is no edge from `a` to `b` | `Transition{}`, which is 0 for a number | throws `ElementNotFoundError` |
+| `Graph::GetEdgeWeight(a, b)` and `Tree::GetEdgeWeight(a, b)` when there is no edge from `a` to `b` | `Transition{}`, which is 0 for a number | throws `ElementNotFoundError`; `HasEdge(a, b)` is the test |
 | `Graph::AddEdgeWithResult(a, b, c)` when the edge is there | assigned the cost and returned `true` | assigns the cost and returns `false` |
 | `Graph::AddEdgeWithResult(a, b, c)` and `Graph::AddUndirectedEdgeWithResult(a, b, c)` when `a` or `b` is not in the graph | added nothing and returned `false` | adds the vertex and the edge, as `AddEdge()` does, and returns `true` |
 | `Graph::AddUndirectedEdgeWithResult(a, b, c)` when one or both directions are there | assigned the cost and returned `true` | assigns the cost, adds the direction that is missing and returns `false` |
@@ -186,9 +186,9 @@ These calls compile as before and return something else.
 | `context.ReconstructPath(graph, id)` on a context filled by hand, with no start set, for the one vertex without a parent | the path of that one vertex | an empty path; call `SetStartVertexId(id)` to name the start |
 | `info.GetGCost()` on a context whose cost type is not `double` | `CostTraits<double>::infinity()`, whatever the cost was | the cost, in the cost type of the context |
 | `info.SetGCost(0)` on a context of `double` costs | stored an attribute of type `int`; the cost read as not set | sets a cost of 0.0 |
-| `SearchLimits::MaxExpansions(0)`, `SearchLimits::Timeout(0)`, or a field of `SearchLimits` assigned 0 | no limit | the search expands its start and stops: `limit_reached` unless the start is the goal |
+| `SearchLimits::MaxExpansions(0)`, `SearchLimits::Timeout(0)`, or a field of `SearchLimits` assigned 0 | no limit | the search expands its start and stops: the path if the start is the goal, "cannot be reached" if the start has no successor, else `limit_reached` |
 | `limits.max_expansions` and `limits.timeout_ms` of a limit that is not set | 0 | `SearchLimits::kNoLimit` |
-| a `Dijkstra` or `AStar` search with limits whose timeout passes before the first expansion | no path, `limit_reached`, 0 expansions | the start is expanded first: the path if the start is the goal, else `limit_reached` and 1 expansion |
+| a `Dijkstra` or `AStar` search with limits whose timeout passes before the first expansion | no path, `limit_reached`, 0 expansions | the start is expanded first, which is 1 expansion: the path if the start is the goal, "cannot be reached" if the start has no successor, else `limit_reached` |
 | a search called with a null graph pointer, other than `SearchAlgorithm::Search()` | an empty path, `false`, or `found == false` | throws `InvalidArgumentError` |
 | A search with a comparator that reverses the order of costs, such as `std::greater` | returned an empty path | throws `InvalidArgumentError` |
 | Dijkstra or A\* with an integer cost type, when a path cost reaches or passes the largest value of the type | undefined behaviour for a signed type, a wrong path for an unsigned one, or no path | throws `InvalidArgumentError` |

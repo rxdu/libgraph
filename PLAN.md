@@ -376,6 +376,30 @@ Progress of the second phase:
 | Review rounds | not yet |
 | Release step | not yet |
 
+### Round 7
+
+A fresh reviewer read the diff `e7193ef..521e1a9`, which no reviewer had read, and all 22 public headers at the commit `521e1a9`, in a snapshot worktree, with its probes outside the repository. It ran 27,467 searches against references of its own with no difference, and found no search or structure that returns a wrong result. It found defects in comments, docs and build files, so this is not a clean round.
+
+Each finding is checked against the code before it is acted on.
+
+| Id | Finding | Site | The reviewer's evidence | State |
+|---|---|---|---|---|
+| X1 | The header and the changelog give `GetVertex(from)->FindEdge(to)` as the lookup that does not throw. `GetVertex()` returns null for a vertex that is not there. | `include/graph/graph.hpp`, `CHANGELOG.md` | probe under ASan: a null dereference | confirmed with a probe of the agent's: `GetVertex(7)` is null. Both texts now give the lookup in two steps with a test of the vertex between; [ADR 0017](docs/adr/0017-release-4-takes-the-recommended-answer-to-each-interface-question.md) notes it under Q6. No code changed |
+| X2 | `set(GRAPH_INSTALL ON)` before `add_subdirectory`, as the README says, installs nothing: `option()` discards the value under the CMake policies the library's file selects. | `CMakeLists.txt`, `README.md` | a parent project; 0 files installed | confirmed: `tests/package` now sets the variable as the README says, and `package_embedded_install_on_request` failed. `option()` is passed over when the name is set; the test passes |
+| X3 | An embedded build puts `STATIC_CHECK`, `COVERAGE_CHECK`, `ENABLE_ASAN`, `ENABLE_UBSAN` and `ENABLE_TSAN` into the cache of the project, where they replace the default of an option the project declares later. | `CMakeLists.txt` | a parent project that declares three of them | confirmed: `tests/package` now fails if one of the five is in its cache, and `package_as_subdirectory` failed. The library declares the options of its own build, and makes their settings, only when it is the project being built |
+| X4 | `search_context.hpp` cannot be the only include of a file that makes a `SearchContext`: it declares `Graph` and uses its iterators. `traversal_support.hpp` has the same gap through it. The `headers_alone` target includes each header and uses nothing. | `include/graph/search/search_context.hpp`, `tests/CMakeLists.txt` | a three-line program | confirmed: `tests/headers_alone/use_search_context.cpp` and `use_traversal_support.cpp` did not compile. The header includes `graph/graph.hpp`. Four more files use `vertex.hpp`, `edge.hpp`, `attributes.hpp` and `dynamic_priority_queue.hpp` alone; they compiled before the change |
+| X5 | The comments of `BFS::SearchWithLimits` and `DFS::SearchWithLimits` say `nodes_expanded` never exceeds `max_expansions`. It is 1 for a limit of 0. | `include/graph/search/bfs.hpp`, `dfs.hpp` | probe | confirmed by reading; the comments now carry the exception that `docs/design/search_algorithms.md` states |
+| X6 | With a limit of 0 and a start that has no successor, the result says "cannot be reached", not `limit_reached`. Three sentences say the limit is reported for every goal but the start. | `docs/design/api.md`, `docs/guides/migrating_to_4.md` | probe on two vertices without an edge | confirmed with a probe of the agent's, for the four searches. The code is right: no limit stopped that search. The sentences are corrected, and two tests state the rule at a limit of 0 and at the last allowed expansion; both passed before and after |
+| X7 | The page says the heuristic assertion applies to `AStar` "with one goal". It also runs in `SearchMultiGoal`, on the smallest value over the goals. | `docs/guides/advanced_features.md` | probe with a heuristic of -1 | confirmed by reading `AStarStrategy::RelaxVertexImpl`; the sentence is corrected |
+| X8 | "Check the first of these" names the wrong one of three conditions; the search checks the second. | `docs/guides/advanced_features.md` | the page itself | confirmed by reading; corrected |
+| X9 | The package still has version 3.7.0, so `find_package(graph 4.0)` fails. | `CMakeLists.txt` | an install and a consumer | confirmed; it is the release step of this phase, not yet made |
+| X10 | Suspected by the reviewer, not shown: an edge cost of `+inf` gives "no path" without assertions and stops the program with them. | `include/graph/impl/debug_checks.hpp` | probe | confirmed as the docs describe it. It changes a result, so it is an item of `TODO.md` that waits for the owner, with the agent's recommendation |
+| X11 | Suspected by the reviewer, not shown as a defect: `Graph<int>` does not take an unscoped `enum` in its template functions. | `include/graph/graph.hpp` | probe | confirmed with a probe: a compile error, present before 4.0.0. In `TODO.md` |
+
+The reviewer listed the eight tests the diff removed and found each removed with an interface that was removed or changed; it found no assertion loosened. It did not read `tests/compile_fail/cases.cpp` or `tests/mutation/mutation_check.py`, read four test diffs by count only, and ran no Clang, TSan or older CMake.
+
+Round 7 removed no test and no planted bug. It added 2 tests in `utests`, `SearchLimitsTest.ASearchWithNothingLeftToExpandDoesNotReportALimitOfZero` and `ASearchThatEndsAtItsLastAllowedExpansionReportsNoLimit`; six files to the `headers_alone` target; and two checks to `tests/package`. It added 3 planted bugs, `w82` to `w84`. [ADR 0018](docs/adr/0018-a-project-that-adds-the-library-gets-its-target-and-nothing-else.md) records the decision on the embedded build, with X2 and X3 in it.
+
 ## Where the work stood after the first six rounds
 
 

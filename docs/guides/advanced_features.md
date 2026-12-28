@@ -145,7 +145,7 @@ The comparator says which of two costs is the smaller. A search relies on three 
 - Every cost a path can have is smaller than `CostTraits<Cost>::infinity()`. A vertex the search has not reached holds that value. For an arithmetic cost type `infinity()` is the largest value of the type.
 - Adding an edge cost to a path cost never gives a smaller cost.
 
-For an integer cost type `Dijkstra` and `AStar` check the first of these as they search. A search throws `InvalidArgumentError` when it relaxes an edge that would bring a path cost to the largest value of the type or past it. The search checks an edge when it relaxes it, so it throws for such a sum on a path the answer does not use, and it does not see an edge beyond its goal. For a floating-point cost and for a cost type of your own nothing is checked: a path whose cost is exactly `infinity()` is not found, and a build with assertions stops at a floating-point path cost that is infinite.
+For an integer cost type `Dijkstra` and `AStar` check the second of these as they search. A search throws `InvalidArgumentError` when it relaxes an edge that would bring a path cost to the largest value of the type or past it. The search checks an edge when it relaxes it, so it throws for such a sum on a path the answer does not use, and it does not see an edge beyond its goal. For a floating-point cost and for a cost type of your own nothing is checked: a path whose cost is exactly `infinity()` is not found, and a build with assertions stops at a floating-point path cost that is infinite.
 
 `AStar` also adds a heuristic value to a path cost, to order the vertices it has reached. For an integer cost type that sum stops at the largest value of the type, since a consistent heuristic may give any value for a vertex that cannot reach the goal.
 
@@ -963,7 +963,7 @@ In a build without `NDEBUG`, `Dijkstra` and `AStar` also check each edge as they
 
 - The edge cost is finite.
 - The cost of the path so far is finite and not negative, and for an integer type it is below the largest value of the type.
-- For `AStar` with one goal, the heuristic value of the vertex the edge leads to is finite and not negative. The value of the start is not checked.
+- For `AStar`, the estimate of the vertex the edge leads to is finite and not negative. With one goal the estimate is the heuristic value; in `AStar::SearchMultiGoal` it is the smallest heuristic value over the goals. The estimate of the start is not checked.
 
 A check that fails stops the program with `assert`. The checks are compiled away when `NDEBUG` is defined, and a cost type that is not arithmetic is not checked at all.
 

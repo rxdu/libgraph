@@ -1259,6 +1259,28 @@ MUTANTS = [
          file="attributes.hpp",
          old="        SetAttribute(key, std::string(value, std::find(value, value + N, '\\0')));",
          new="        SetAttribute(key, std::string(value));"),
+    # --- Review round 7
+    dict(id="w82", what="search_algorithm: a search with nothing left to expand reports its limit",
+         file="search/search_algorithm.hpp",
+         old="        // The open list ran empty, or a limit stopped the search\n"
+             "        return graph->vertex_end();",
+         new="        limit_reached = budget.Exhausted(context.GetNodesExpanded());\n"
+             "        return graph->vertex_end();"),
+    dict(id="w83", what="bfs: a search with nothing left to expand reports its limit",
+         file="search/bfs.hpp",
+         old="        // No goal reached\n"
+             "        return graph->vertex_end();",
+         new="        limit_reached = budget.Exhausted(context.GetNodesExpanded());\n"
+             "        return graph->vertex_end();"),
+    dict(id="w84", what="dfs: a search with nothing left to expand reports its limit",
+         file="search/dfs.hpp",
+         old="            stack.emplace_back(next, next->edges_to.begin());\n"
+             "        }\n"
+             "        return graph->vertex_end();",
+         new="            stack.emplace_back(next, next->edges_to.begin());\n"
+             "        }\n"
+             "        limit_reached = budget.Exhausted(context.GetNodesExpanded());\n"
+             "        return graph->vertex_end();"),
 ]
 
 
