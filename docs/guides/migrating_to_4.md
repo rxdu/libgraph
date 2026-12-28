@@ -194,4 +194,6 @@ These calls compile as before and return something else.
 | `SearchWithResult` or `SearchMultiGoal` of `BFS` or `DFS` with an integer cost type, when the sum of the edge costs of the path leaves the range of the type | undefined behaviour for a signed type, a wrapped `total_cost` for an unsigned one | throws `InvalidArgumentError` |
 | `AStar::SearchMultiGoal()` | never called its heuristic | calls it once for each goal at each vertex it estimates; a heuristic that is not consistent can now give a path that is not the shortest |
 | `DynamicPriorityQueue::Pop()` or `Peek()` on an empty queue | a default-constructed element | throws `std::out_of_range` |
+| `context.IncrementContextCounter(key)` when the attribute holds a value that is not an `int64_t`, such as an `int` | replaced the value with 1 and returned 1 | throws `std::bad_cast`; the value stays. Set a counter's first value as `int64_t` |
+| `context.IncrementContextCounter(key)` when the counter holds the largest `int64_t` | undefined behaviour | throws `std::overflow_error`; the value stays |
 | `Tree::AddRoot(state)` on a tree that has vertices and no root | `vertex_end()` | the root: the vertex the state names if it has no parent, or a new vertex |

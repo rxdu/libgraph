@@ -1050,18 +1050,27 @@ public:
   }
 
   /**
-   * @brief Increment a numeric context attribute and return the new value
+   * @brief Adds 1 to a counter kept as a context attribute
    *
-   * If the attribute doesn't exist, initializes it to 1.
+   * A counter is a context attribute of type int64_t. One that does not
+   * exist counts from 0, so its first call returns 1.
    *
    * @param key Attribute name
-   * @return The incremented value
+   * @return The value after the addition
+   * @throws std::bad_cast if the attribute holds a value of another type
+   * @throws std::overflow_error if the counter holds the largest int64_t
+   *
+   * The attribute is unchanged when the call throws.
    */
   int64_t IncrementContextCounter(const std::string& key) {
-    int64_t current = GetContextAttributeOr<int64_t>(key, 0);
-    int64_t next = current + 1;
-    SetContextAttribute(key, next);
-    return next;
+    const int64_t current =
+        HasContextAttribute(key) ? GetContextAttribute<int64_t>(key) : 0;
+    if (current == std::numeric_limits<int64_t>::max()) {
+      throw std::overflow_error("Context counter '" + key +
+                                "' holds the largest value of int64_t");
+    }
+    SetContextAttribute(key, current + 1);
+    return current + 1;
   }
 
   // =========================================================================

@@ -1322,6 +1322,15 @@ MUTANTS = [
          old="        if (dst_in_map == vertex_map_.end() ||\n"
              "            dst_in_map->second.get() != edge.dst) {",
          new="        if (dst_in_map == vertex_map_.end()) {"),
+    # --- Review round 10
+    dict(id="w91", what="context counter: a value of another type is read as no counter and overwritten",
+         file="search/search_context.hpp",
+         old="        HasContextAttribute(key) ? GetContextAttribute<int64_t>(key) : 0;",
+         new="        GetContextAttributeOr<int64_t>(key, 0);"),
+    dict(id="w92", what="context counter: a counter at the largest value is added to",
+         file="search/search_context.hpp",
+         old="    if (current == std::numeric_limits<int64_t>::max()) {\n      throw std::overflow_error(",
+         new="    if (false && current == std::numeric_limits<int64_t>::max()) {\n      throw std::overflow_error("),
 ]
 
 

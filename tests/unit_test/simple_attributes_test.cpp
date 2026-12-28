@@ -6,6 +6,9 @@
  */
 
 #include <gtest/gtest.h>
+#include <cstdint>
+#include <limits>
+#include <stdexcept>
 #include <string>
 #include <typeinfo>
 
@@ -231,6 +234,40 @@ TEST_F(SimpleAttributeTest, ModernizedSearchVertexInfoUsage) {
 // ---------------------------------------------------------------------
 // A string literal as an attribute value
 // ---------------------------------------------------------------------
+
+// A counter is a context attribute of type int64_t
+TEST(ContextCounterTest, StartsAtOneAndCountsFromAValueTheCallerSet) {
+    SearchContext<SimpleTestState, double, DefaultIndexer<SimpleTestState>> context;
+    EXPECT_EQ(context.IncrementContextCounter("visits"), 1);
+    EXPECT_EQ(context.IncrementContextCounter("visits"), 2);
+    EXPECT_EQ(context.GetContextAttribute<int64_t>("visits"), 2);
+
+    context.SetContextAttribute("from", int64_t{41});
+    EXPECT_EQ(context.IncrementContextCounter("from"), 42);
+}
+
+// A value of another type under the name is not a counter. It is not read
+// as absent and overwritten: the call throws as GetContextAttribute() does.
+TEST(ContextCounterTest, AValueOfAnotherTypeIsRefusedAndKept) {
+    SearchContext<SimpleTestState, double, DefaultIndexer<SimpleTestState>> context;
+    context.SetContextAttribute("count", 5);  // an int
+    EXPECT_THROW(context.IncrementContextCounter("count"), std::bad_cast);
+    EXPECT_EQ(context.GetContextAttribute<int>("count"), 5);
+
+    context.SetContextAttribute("ratio", 2.5);
+    EXPECT_THROW(context.IncrementContextCounter("ratio"), std::bad_cast);
+    EXPECT_EQ(context.GetContextAttribute<double>("ratio"), 2.5);
+}
+
+// At the boundary: one below the largest value counts, the largest does not
+TEST(ContextCounterTest, ACounterAtTheLargestValueIsRefusedAndKept) {
+    SearchContext<SimpleTestState, double, DefaultIndexer<SimpleTestState>> context;
+    const int64_t largest = std::numeric_limits<int64_t>::max();
+    context.SetContextAttribute("count", largest - 1);
+    EXPECT_EQ(context.IncrementContextCounter("count"), largest);
+    EXPECT_THROW(context.IncrementContextCounter("count"), std::overflow_error);
+    EXPECT_EQ(context.GetContextAttribute<int64_t>("count"), largest);
+}
 
 TEST(AttributeMapTest, AStringLiteralIsStoredAsAString) {
     AttributeMap attributes;

@@ -527,7 +527,8 @@ T GetVertexAttributeOr(int64_t vertex_id, const std::string& key, const T& defau
 bool HasVertexAttribute(int64_t vertex_id, const std::string& key) const;
 std::vector<std::string> GetVertexAttributeKeys(int64_t vertex_id) const;
 
-// Context-level attributes (for algorithm state like DFS counters)
+// Context-level attributes, for the state of a caller's own algorithm.
+// No search of the library reads or writes them; Reset() removes them.
 template<typename T>
 void SetContextAttribute(const std::string& key, const T& value);
 
@@ -538,7 +539,7 @@ template<typename T>
 T GetContextAttributeOr(const std::string& key, const T& default_value) const;
 
 bool HasContextAttribute(const std::string& key) const;
-int64_t IncrementContextCounter(const std::string& key);  // For counters
+int64_t IncrementContextCounter(const std::string& key);  // Adds 1 to an int64_t attribute; an absent one counts from 0
 ```
 
 ### SearchVertexInfo
