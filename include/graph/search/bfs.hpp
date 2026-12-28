@@ -325,10 +325,15 @@ public:
             return result;
         }
 
-        const auto reached = Run(graph, context, start_it,
-                                 traversal::IsVertex<vertex_iterator>{goal_it},
-                                 traversal::SearchBudget<>(limits),
-                                 result.limit_reached);
+        const traversal::IsVertex<vertex_iterator> is_goal{goal_it};
+        // A search without limits makes no budget, so it reads no clock
+        // and counts no step
+        const auto reached =
+            limits.HasLimits()
+                ? Run(graph, context, start_it, is_goal,
+                      traversal::SearchBudget<>(limits), result.limit_reached)
+                : Run(graph, context, start_it, is_goal, traversal::NoBudget(),
+                      result.limit_reached);
         result.nodes_expanded = context.GetNodesExpanded();
         if (reached != graph->vertex_end()) {
             result.path = context.template ReconstructPath<State>(

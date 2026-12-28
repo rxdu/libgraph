@@ -33,8 +33,8 @@ namespace traversal {
  * SearchLimits::max_expansions, or once SearchLimits::timeout_ms has passed.
  * The clock is read at a count of 1 and then once every kClockPeriod
  * expansions, to keep its cost low, so a search can run past its timeout by
- * the time kClockPeriod expansions take. A timeout of 0 has passed without
- * a look at the clock.
+ * the time kClockPeriod expansions take. For a timeout of 0 Exhausted()
+ * answers without a look at the clock.
  *
  * An expansion looks at every edge of its vertex, and a depth-first search
  * makes steps that expand nothing, so the time of kClockPeriod expansions

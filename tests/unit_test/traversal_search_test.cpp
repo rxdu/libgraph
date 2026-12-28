@@ -858,6 +858,83 @@ WayBack ShortestPathSearchWithATimeoutThatPasses(int64_t edges_back,
     return way_back;
 }
 
+// A timeout of 0 has passed at every reading of the clock, so the tests of
+// this suite need no wait. The start has 150 edges, each to a vertex of its
+// own. The search looks at 99 of them and reads the clock at the hundredth:
+// the start is its one expansion, the first 99 vertices have a parent, and
+// the edges from the hundredth on are not looked at.
+struct BfsFromAHub {
+    static PathResult<Node, double> Run(const GraphType& graph,
+                                        ContextType& context, int64_t goal) {
+        return BFS::SearchWithLimits(&graph, context, int64_t{0}, goal,
+                                     SearchLimits::Timeout(0));
+    }
+};
+
+struct DijkstraFromAHub {
+    static PathResult<Node, double> Run(const GraphType& graph,
+                                        ContextType& context, int64_t goal) {
+        return Dijkstra::SearchWithLimits(&graph, context, int64_t{0}, goal,
+                                          SearchLimits::Timeout(0));
+    }
+};
+
+struct AStarFromAHub {
+    static PathResult<Node, double> Run(const GraphType& graph,
+                                        ContextType& context, int64_t goal) {
+        return AStar::SearchWithLimits(
+            &graph, context, int64_t{0}, goal,
+            [](const Node&, const Node&) { return 0.0; },
+            SearchLimits::Timeout(0));
+    }
+};
+
+GraphType MakeHub() {
+    GraphType graph;
+    for (int64_t leaf = 1; leaf <= 150; ++leaf) {
+        graph.AddEdge(Node{0}, Node{leaf}, 1.0);
+    }
+    graph.AddVertex(Node{1000});
+    return graph;
+}
+
+template <typename Search>
+class TimeoutAtTheStartTest : public ::testing::Test {};
+
+using SearchesThatCountEveryEdge =
+    ::testing::Types<BfsFromAHub, DijkstraFromAHub, AStarFromAHub>;
+TYPED_TEST_SUITE(TimeoutAtTheStartTest, SearchesThatCountEveryEdge);
+
+TYPED_TEST(TimeoutAtTheStartTest, TheSearchStopsAmongTheEdgesOfTheStart) {
+    const GraphType graph = MakeHub();
+    ContextType context;
+
+    const auto result = TypeParam::Run(graph, context, 1000);
+
+    EXPECT_FALSE(result.found);
+    EXPECT_TRUE(result.limit_reached);
+    EXPECT_EQ(result.nodes_expanded, 1u);
+    int reached = 0;
+    for (int64_t leaf = 1; leaf <= 150; ++leaf) {
+        if (context.HasParent(leaf)) ++reached;
+    }
+    EXPECT_EQ(reached, 99);
+    EXPECT_TRUE(context.HasParent(99));
+    EXPECT_FALSE(context.HasParent(100));
+}
+
+// The start is found as its own goal before any of its edges is looked at.
+TYPED_TEST(TimeoutAtTheStartTest, AStartThatIsTheGoalIsFound) {
+    const GraphType graph = MakeHub();
+    ContextType context;
+
+    const auto result = TypeParam::Run(graph, context, 0);
+
+    EXPECT_TRUE(result.found);
+    EXPECT_FALSE(result.limit_reached);
+    EXPECT_EQ(Ids(result.path), (std::vector<int64_t>{0}));
+}
+
 template <typename Search>
 class ShortestPathTimeoutTest : public ::testing::Test {};
 using SearchesWithAnOpenList =

@@ -1820,6 +1820,14 @@ MUTANTS = [
          file="impl/cost_checks.hpp",
          old="  volatile T sum = a + b;",
          new="  T sum = a + b;"),
+    dict(id="w172", what="bfs: the count of edges starts at 0, so the clock is read at the first edge and not at the hundredth",
+         file="search/bfs.hpp",
+         old="                if (budget.TimedOutBetweenExpansions(++edges_looked_at)) {",
+         new="                if (budget.TimedOutBetweenExpansions(edges_looked_at++)) {"),
+    dict(id="w173", what="search: the count of edges starts at 0, so the clock is read at the first edge and not at the hundredth",
+         file="search/search_algorithm.hpp",
+         old="            if (budget.TimedOutBetweenExpansions(++edges_looked_at)) {",
+         new="            if (budget.TimedOutBetweenExpansions(edges_looked_at++)) {"),
 ]
 
 

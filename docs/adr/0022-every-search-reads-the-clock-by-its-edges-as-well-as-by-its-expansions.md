@@ -39,7 +39,7 @@ Every search read the clock once in 100 expansions, and the docs gave the bound 
 - The bound for every search: past its timeout by the time 100 expansions and 100 such steps take. The two counts are separate, so between two readings of the clock a search makes up to 99 expansions and 99 steps.
 - A search with a timeout can report `limit_reached` where it ran to its end before: a search of fewer than 101 expansions read the clock once, after its start.
 - A timeout can stop a search among the edges of a vertex, the start included. The outcome of a search with a limit of zero is as before: the start is counted, a goal that is the start is found, and any other search from a start with an edge to another vertex reports the limit.
-- A search with limits makes one count and one comparison more at each such step. A search without limits makes none.
+- A search with limits makes one count and one comparison more at each such step. A search without limits makes none: `SearchWithLimits()` of every class runs the loop on `NoBudget` when no limit is set.
 - The timeout still does not count the reset of a reused context, which comes before the search, nor the rebuilding of the path after the goal is reached. The time of the second has not been measured.
 - No `SearchMultiGoal` takes limits; `TODO.md` has the item.
 
@@ -54,5 +54,6 @@ Taken on 2026-12-28 with g++ 13.3 at `-O2`, on a 14-core machine while another p
 
 - `SearchBudgetTest.BetweenExpansionsTheClockIsReadEveryHundredthStep`, `BetweenExpansionsATimeoutThatHasNotPassedStopsNothing` and `BetweenExpansionsOnlyATimeoutCounts` test the second question on a clock the test sets, for every step of two periods.
 - `DfsTimeoutTest`, `BfsTimeoutTest` and `ShortestPathTimeoutTest`, the last for `Dijkstra` and `AStar`, run each search with a timeout of 20 ms on a chain of 81 vertices, which is fewer expansions than it takes to read the clock a second time. Code of the test that the search runs waits 30 ms on the clock the search reads. With 99 steps the search ends and reports no limit; with 100 it reads the clock at the hundredth and reports the limit. A third test places the hundredth step at the 51st expansion and finds the search stopped there.
+- `TimeoutAtTheStartTest` gives the start 150 edges and a timeout of 0, for `BFS`, `Dijkstra` and `AStar`: the search stops at the hundredth edge with one expansion, and the vertices of the first 99 edges alone have a parent.
 - Each test of `BfsTimeoutTest` and `ShortestPathTimeoutTest` failed before the change, or was written with it against a planted bug.
-- Planted bugs `w104` to `w108` and `w152` to `w154` for `DFS` and the budget, and `w159` to `w164` for the other three searches: the loop does not ask at an edge, a stop at an edge is not reported, and the search goes on after it.
+- Planted bugs `w104` to `w108` and `w152` to `w154` for `DFS` and the budget, and `w159` to `w164`, `w172` and `w173` for the other three searches: the loop does not ask at an edge, a stop at an edge is not reported, the search goes on after it, and the count of edges starts one early.
