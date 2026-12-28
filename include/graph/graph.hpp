@@ -105,9 +105,10 @@ public:
     VertexMapTypeConstIterator iter_;
     
   public:
-    // Iterator traits
+    // Iterator traits. As for the standard's containers, value_type names
+    // the type without const; pointer and reference carry the const.
     using iterator_category = std::forward_iterator_tag;
-    using value_type = const Vertex;
+    using value_type = Vertex;
     using difference_type = std::ptrdiff_t;
     using pointer = const Vertex*;
     using reference = const Vertex&;
@@ -122,9 +123,17 @@ public:
     const_vertex_iterator& operator++() { ++iter_; return *this; }
     const_vertex_iterator operator++(int) { const_vertex_iterator tmp(*this); ++iter_; return tmp; }
     
-    bool operator==(const const_vertex_iterator& other) const noexcept { return iter_ == other.iter_; }
-    bool operator!=(const const_vertex_iterator& other) const noexcept { return iter_ != other.iter_; }
-    
+    // Not members, so that a vertex_iterator on either side converts and the
+    // two kinds of iterator compare with each other
+    friend bool operator==(const const_vertex_iterator& a,
+                           const const_vertex_iterator& b) noexcept {
+      return a.iter_ == b.iter_;
+    }
+    friend bool operator!=(const const_vertex_iterator& a,
+                           const const_vertex_iterator& b) noexcept {
+      return a.iter_ != b.iter_;
+    }
+
     // Additional STL compatibility
     void swap(const_vertex_iterator& other) noexcept {
       std::swap(iter_, other.iter_);
@@ -149,9 +158,10 @@ public:
     vertex_iterator() noexcept : iter_() {}
     explicit vertex_iterator(VertexMapTypeIterator s) noexcept : iter_(s) {}
 
-    Vertex *operator->();
-    Vertex &operator*();
-    const Vertex *operator->() const;
+    // A vertex_iterator that is const still points to a vertex that can be
+    // changed, as a const pointer to an object does
+    Vertex *operator->() const;
+    Vertex &operator*() const;
     
     vertex_iterator& operator++() { ++iter_; return *this; }
     vertex_iterator operator++(int) { vertex_iterator tmp(*this); ++iter_; return tmp; }

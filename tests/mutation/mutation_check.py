@@ -962,6 +962,10 @@ MUTANTS = [
          file="impl/graph_impl.hpp",
          old="                           FindEdgeById(to_id, from_id) == nullptr;",
          new="                           (FindEdgeById(to_id, from_id) == nullptr || true);"),
+    dict(id="w7", what="graph: a const vertex iterator never equals another",
+         file="graph.hpp",
+         old="      return a.iter_ == b.iter_;",
+         new="      return a.iter_ == b.iter_ && false;"),
 ]
 
 

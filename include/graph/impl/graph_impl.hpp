@@ -35,20 +35,14 @@ Graph<State, Transition, StateIndexer>::const_vertex_iterator::operator*() const
 // vertex_iterator implementations
 template <typename State, typename Transition, typename StateIndexer>
 typename Graph<State, Transition, StateIndexer>::Vertex*
-Graph<State, Transition, StateIndexer>::vertex_iterator::operator->() {
+Graph<State, Transition, StateIndexer>::vertex_iterator::operator->() const {
   return iter_->second.get();
 }
 
 template <typename State, typename Transition, typename StateIndexer>
 typename Graph<State, Transition, StateIndexer>::Vertex&
-Graph<State, Transition, StateIndexer>::vertex_iterator::operator*() {
+Graph<State, Transition, StateIndexer>::vertex_iterator::operator*() const {
   return *(iter_->second.get());
-}
-
-template <typename State, typename Transition, typename StateIndexer>
-const typename Graph<State, Transition, StateIndexer>::Vertex*
-Graph<State, Transition, StateIndexer>::vertex_iterator::operator->() const {
-  return iter_->second.get();
 }
 
 template <typename State, typename Transition, typename StateIndexer>
