@@ -37,7 +37,10 @@ public:
  * 
  * Thrown by:
  * - SearchAlgorithm::Search(), for a null graph pointer
- * - Graph::ValidateEdgeWeight(), for a weight that is NaN or infinite
+ * - Graph::ValidateEdgeWeight() and Graph::ValidateAllEdgeWeights(), for a
+ *   weight that is negative, NaN or infinite
+ * - Dijkstra and AStar, for an edge cost that is negative or NaN on an edge
+ *   out of a vertex the search expands
  */
 class InvalidArgumentError : public GraphException {
 public:

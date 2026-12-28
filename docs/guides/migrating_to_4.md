@@ -160,3 +160,5 @@ These calls compile as before and return something else.
 | `Graph::AddEdgeWithResult(a, b, c)` when the edge is there | assigned the cost and returned `true` | assigns the cost and returns `false` |
 | `Graph::AddEdgeWithResult(a, b, c)` and `Graph::AddUndirectedEdgeWithResult(a, b, c)` when `a` or `b` is not in the graph | added nothing and returned `false` | adds the vertex and the edge, as `AddEdge()` does, and returns `true` |
 | `Graph::AddUndirectedEdgeWithResult(a, b, c)` when one or both directions are there | assigned the cost and returned `true` | assigns the cost, adds the direction that is missing and returns `false` |
+| `Dijkstra` and `AStar` when the search expands a vertex with an edge of negative or NaN cost | a path that need not be the shortest, or no path | throws `InvalidArgumentError` naming the edge |
+| `Graph::ValidateEdgeWeight(w)` for a negative `w` | returned | throws `InvalidArgumentError` |

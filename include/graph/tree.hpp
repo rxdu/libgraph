@@ -143,6 +143,7 @@ class Tree : private Graph<State, Transition, StateIndexer> {
   using GraphType::size;
   using GraphType::reserve;
   using GraphType::ValidateEdgeWeight;
+  using GraphType::ValidateAllEdgeWeights;
   using GraphType::ValidateStructure;
   using GraphType::RemoveVertex;
   using GraphType::RemoveVertices;

@@ -23,6 +23,7 @@ add_executable(utests
     unit_test/graph_model_test.cpp
     unit_test/graph_mod_test.cpp
     unit_test/graph_interface_test.cpp
+    unit_test/search_precondition_test.cpp
     unit_test/graph_bigfive_test.cpp
     unit_test/graph_iter_test.cpp
     unit_test/graph_type_test.cpp

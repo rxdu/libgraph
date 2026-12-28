@@ -25,6 +25,7 @@
 #include <vector>
 #include "graph/search/search_algorithm.hpp"
 #include "graph/search/search_strategy.hpp"
+#include "graph/impl/cost_checks.hpp"
 #include "graph/impl/debug_checks.hpp"
 
 namespace xmotion {
@@ -123,6 +124,12 @@ public:
         return false;
     }
     
+    /// A cost that is negative or NaN is not accepted: with one, the path
+    /// the search returns need not be a shortest path.
+    bool AcceptsEdgeCostImpl(const Transition& edge_cost) const noexcept {
+        return !cost_checks::IsNegativeOrNaN(edge_cost);
+    }
+
     // Use default implementations for optional methods
     using Base::ProcessVertexImpl;
     using Base::IsGoalReachedImpl;
@@ -148,6 +155,11 @@ MakeAStarStrategy(const HeuristicFunc& heuristic, const TransitionComparator& co
  * The returned path is a shortest path when the heuristic h is consistent:
  * h(a) <= cost(a, b) + h(b) for every edge from a to b, and h(goal) == 0.
  * The heuristic is not checked. See docs/adr/0002.
+ *
+ * No edge cost may be negative or NaN. A search throws InvalidArgumentError
+ * for such a cost on an edge out of a vertex it expands. It stops at its
+ * goal, so it does not see every edge: Graph::ValidateAllEdgeWeights()
+ * checks them all.
  */
 class AStar final {
 public:

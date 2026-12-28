@@ -41,7 +41,7 @@ auto path = Algorithm::Search(graph, context, start, goal);
 
 ## Dijkstra's Algorithm
 
-Dijkstra's algorithm finds the shortest path between vertices in a weighted graph with non-negative edge weights.
+Dijkstra's algorithm finds the shortest path between vertices in a weighted graph with non-negative edge weights. [Edge Costs a Search Refuses](../guides/advanced_features.md#edge-costs-a-search-refuses) says what a search does with a negative cost.
 
 ### When to Use Dijkstra
 

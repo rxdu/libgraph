@@ -129,6 +129,19 @@ public:
             current_info, successor_info, successor_vertex, goal_vertex, edge_cost, context);
     }
 
+    /**
+     * @brief Whether the strategy can search over an edge of this cost
+     *        (optional hook)
+     *
+     * SearchAlgorithm asks for every edge out of a vertex it expands, also
+     * for an edge to a vertex it has finished with, and throws
+     * InvalidArgumentError for an edge the strategy does not accept. The
+     * default accepts every cost.
+     */
+    inline bool AcceptsEdgeCost(const Transition& edge_cost) const {
+        return static_cast<const Derived*>(this)->AcceptsEdgeCostImpl(edge_cost);
+    }
+
 protected:
     // Default implementations for optional methods
     void ProcessVertexImpl(SearchInfo& /*info*/, vertex_iterator /*vertex*/) const {
@@ -137,6 +150,10 @@ protected:
     
     bool IsGoalReachedImpl(vertex_iterator current, vertex_iterator goal) const noexcept {
         return current == goal;
+    }
+
+    bool AcceptsEdgeCostImpl(const Transition& /*edge_cost*/) const noexcept {
+        return true;
     }
 };
 

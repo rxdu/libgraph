@@ -20,6 +20,7 @@
 #include <unordered_set>
 #include <cstddef>
 #include <cstdint>
+#include <string>
 
 #include "graph/graph.hpp"
 #include "graph/impl/dynamic_priority_queue.hpp"
@@ -551,6 +552,13 @@ private:
         auto& current_info = context.GetSearchInfo(current);
 
         for (const auto& edge : current->edges_to) {
+            // Asked before the test below, so that an edge to a vertex the
+            // search has finished with is checked too
+            if (!strategy.AcceptsEdgeCost(edge.cost)) {
+                ThrowEdgeCostNotAccepted(current->vertex_id,
+                                         edge.dst->vertex_id);
+            }
+
             // edge.dst is now Vertex* (stable pointer), convert to iterator
             vertex_iterator successor = graph->FindVertex(edge.dst->vertex_id);
             auto& successor_info = context.GetSearchInfo(successor);
@@ -567,6 +575,14 @@ private:
                 PushToOpenList(openlist, strategy, successor_info, successor);
             }
         }
+    }
+
+    /// Out of line, so that the loop over the edges holds a test and a call
+    [[noreturn]] static void ThrowEdgeCostNotAccepted(int64_t from, int64_t to) {
+        throw InvalidArgumentError(
+            "the search cannot use the cost of the edge from vertex " +
+            std::to_string(from) + " to vertex " + std::to_string(to) +
+            ": Dijkstra and A* accept no cost that is negative or NaN");
     }
 
     /**

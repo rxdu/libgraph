@@ -41,6 +41,7 @@
 #include <functional>
 
 #include "graph/edge.hpp" // Independent Edge class
+#include "graph/impl/cost_checks.hpp"
 #include "graph/impl/default_indexer.hpp"
 #include "graph/vertex.hpp" // Independent Vertex class
 #include "graph/exceptions.hpp" // Enhanced error handling
@@ -519,18 +520,40 @@ public:
     return *vertex;
   }
   
-  /** Validate edge weight is acceptable
+  /** Checks that a shortest-path search can use an edge weight
+   *
+   *  A weight of an arithmetic type must not be negative, NaN or infinite.
+   *  A weight of any other type is not checked.
    *  @param weight The edge weight to validate
-   *  @throws InvalidArgumentError if weight is invalid (e.g., negative for Dijkstra)
+   *  @throws InvalidArgumentError if the weight is negative, NaN or infinite
    */
-  void ValidateEdgeWeight(Transition weight) const {
-    // Check for NaN and infinity for floating point types (C++11 compatible)
-    if (std::is_floating_point<Transition>::value) {
-      if (std::isnan(static_cast<double>(weight))) {
-        throw InvalidArgumentError("Edge weight cannot be NaN");
-      }
-      if (std::isinf(static_cast<double>(weight))) {
-        throw InvalidArgumentError("Edge weight cannot be infinite");
+  void ValidateEdgeWeight(const Transition& weight) const {
+    if (const char* defect = EdgeWeightDefect(weight)) {
+      throw InvalidArgumentError(std::string("Edge weight cannot be ") +
+                                 defect);
+    }
+  }
+
+  /** Checks the weight of every edge as ValidateEdgeWeight() does
+   *
+   *  Dijkstra and A* return a shortest path only if no edge weight is
+   *  negative or NaN. A search checks the edges it looks at and stops at its
+   *  goal, so it does not check the whole graph; this function does. Run it
+   *  after building or changing a graph whose weights come from data. It
+   *  looks at each edge once.
+   *  @throws InvalidArgumentError naming an edge whose weight is negative,
+   *          NaN or infinite
+   */
+  void ValidateAllEdgeWeights() const {
+    for (const auto& vertex_pair : vertex_map_) {
+      for (const auto& edge : vertex_pair.second->edges_to) {
+        if (const char* defect = EdgeWeightDefect(edge.cost)) {
+          throw InvalidArgumentError(
+              std::string("Edge weight cannot be ") + defect +
+              ": the edge from vertex " +
+              std::to_string(vertex_pair.second->vertex_id) + " to vertex " +
+              std::to_string(edge.dst->vertex_id));
+        }
       }
     }
   }
@@ -745,6 +768,14 @@ protected:
   /// This function returns an index of the give state.
   /// The default indexer returns member variable "id_", assuming it exists.
   StateIndexer GetStateIndex;
+
+  /// What makes a weight unusable for a shortest-path search, or nullptr
+  static const char* EdgeWeightDefect(const Transition& weight) noexcept {
+    if (cost_checks::IsNaN(weight)) return "NaN";
+    if (cost_checks::IsInfinite(weight)) return "infinite";
+    if (cost_checks::IsNegativeOrNaN(weight)) return "negative";
+    return nullptr;
+  }
   VertexMapType vertex_map_;
 
   /// Returns the iterator to the pair whose value is "state" in the vertex map.

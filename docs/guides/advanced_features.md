@@ -939,17 +939,35 @@ if (result.found) {
 auto astar_result = AStar::SearchMultiGoal(graph, context, start, goals, heuristic);
 ```
 
+### Edge Costs a Search Refuses
+
+`Dijkstra` and `AStar` return a shortest path only if no edge cost is negative or NaN. In every build, they throw `InvalidArgumentError` for such a cost on an edge out of a vertex they expand. The message names the edge. `BFS` and `DFS` read no cost and refuse none.
+
+A search stops at its goal, so it does not look at every edge. In the graph below the cheapest path from 0 to 1 is 0, 2, 1. The search returns 0, 1 and throws nothing, because it reaches its goal before it expands vertex 2.
+
+```cpp
+graph.AddEdge(Node{0}, Node{1}, 1.0);
+graph.AddEdge(Node{0}, Node{2}, 2.0);
+graph.AddEdge(Node{2}, Node{1}, -5.0);
+Dijkstra::Search(graph, Node{0}, Node{1});   // 0, 1
+graph.ValidateAllEdgeWeights();              // throws InvalidArgumentError
+```
+
+`Graph::ValidateAllEdgeWeights()` checks every edge once, and throws `InvalidArgumentError` for a cost that is negative, NaN or infinite. Run it after building or changing a graph whose costs come from data. `Graph::ValidateEdgeWeight(cost)` checks one cost the same way, before it is added.
+
+A cost type that is not arithmetic is not checked by the search or by the two functions.
+
 ### Debug Assertions
 
-In a build without `NDEBUG`, `Dijkstra` and `AStar` check each edge as they relax it, for an arithmetic cost type:
+In a build without `NDEBUG`, `Dijkstra` and `AStar` also check each edge as they relax it, for an arithmetic cost type:
 
-- The edge cost is finite and not negative.
+- The edge cost is finite.
 - The cost of the path so far is finite and not negative, and for an integer type it is below the largest value of the type.
 - For `AStar` with one goal, the heuristic value of the vertex the edge leads to is finite and not negative. The value of the start is not checked.
 
 A check that fails stops the program with `assert`. The checks are compiled away when `NDEBUG` is defined, and a cost type that is not arithmetic is not checked at all.
 
-Adding an edge checks nothing: the calls below return, and a search that relaxes one of these edges in a build with assertions stops there.
+Adding an edge checks nothing: the calls below return. A search that expands `a` throws for the first and the third in every build. A search that relaxes the second in a build with assertions stops there; without assertions it never takes that edge.
 
 ```cpp
 graph.AddEdge(a, b, -5.0);           // Negative cost

@@ -267,8 +267,11 @@ bool RemoveVertexWithResult(State state);
 ```cpp
 void ClearAll() noexcept;      // Clear entire graph
 void ValidateStructure() const; // Throws DataCorruptionError if issues found
-void ValidateEdgeWeight(Transition weight) const; // Throws for invalid weights
+void ValidateEdgeWeight(const Transition& weight) const; // Throws InvalidArgumentError for a negative, NaN or infinite weight
+void ValidateAllEdgeWeights() const; // The same check for every edge of the graph
 ```
+
+[Edge Costs a Search Refuses](../guides/advanced_features.md#edge-costs-a-search-refuses) says when to run the check of all edges.
 
 ### Iterator Support
 
