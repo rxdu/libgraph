@@ -57,7 +57,7 @@ Each tutorial follows a consistent structure:
 
 For more advanced topics, see the main documentation:
 
-- **[Quick Start Guide](../quick-start.md)** - Quick introduction and installation
+- **[Quick Start Guide](../quick_start.md)** - Quick introduction and installation
 - **[API Reference](../../design/api.md)** - Detailed class and method documentation
 - **[Search Algorithms](../../design/search_algorithms.md)** - In-depth algorithm coverage
 - **[Architecture](../../design/architecture.md)** - System design and patterns

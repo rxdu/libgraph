@@ -122,8 +122,8 @@ Dijkstra and A* keep their open list in a priority queue with decrease-key; BFS 
 - **api.md**: API reference covering the header files
 - **architecture.md**: System design, template patterns, and implementation details
 - **search_algorithms.md**: Guide to A*, Dijkstra, BFS, DFS with examples
-- **priority-queue.md**: The open list's data structure and its cost in a search
-- **thread-safety.md**: What may run concurrently and what may not
+- **priority_queue.md**: The open list's data structure and its cost in a search
+- **thread_safety.md**: What may run concurrently and what may not
 - **testing.md**: What each kind of test compares its result with, and how to run the tests
 - **v4_api_review.md**: The decisions about the 4.0.0 API that wait for the owner
 
@@ -134,7 +134,7 @@ Dijkstra and A* keep their open list in a priority queue with decrease-key; BFS 
 - **migrating_to_4.md**: What 4.0.0 removes and what replaces each interface
 
 ### Getting Started (docs/getting-started/)
-- **quick-start.md**: From installation to a first working graph
+- **quick_start.md**: From installation to a first working graph
 - **tutorials/01-basic-graph.md**: Fundamental operations
 - **tutorials/02-pathfinding.md**: Search algorithms
 

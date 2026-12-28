@@ -78,7 +78,7 @@ namespace xmotion {
  *   GetNeighbors() or GetAllEdges(), can fail for lack of memory.
  *
  * Several threads may read a graph that no thread changes. A change needs
- * external synchronization. docs/design/thread-safety.md has the details.
+ * external synchronization. docs/design/thread_safety.md has the details.
  */
 
 /// Graph class template.

@@ -988,7 +988,7 @@ void worker_thread(int thread_id) {
 
 ## See Also
 
-- [Quick Start Guide](../getting-started/quick-start.md) - Getting started with libgraph
+- [Quick Start Guide](../getting-started/quick_start.md) - Getting started with libgraph
 - [Search Algorithms](./search_algorithms.md) - Detailed algorithm explanations
 - [Advanced Features](../guides/advanced_features.md) - Custom cost types, thread safety patterns
 - [Architecture](../design/architecture.md) - System design and template patterns

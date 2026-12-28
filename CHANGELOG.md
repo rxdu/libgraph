@@ -48,6 +48,7 @@ Release 4.0.0 removes the interfaces that 3.x deprecated or labelled as legacy. 
 - **`DynamicPriorityQueue::Pop()` and `Peek()` throw `std::out_of_range` on an empty queue.** They returned a default-constructed element, which a caller could take for an element of the queue.
 - **`Tree::AddRoot()` works whenever the tree has no root**, which includes a tree whose root `RemoveVertex()` removed. A state that names the top of a detached branch makes that vertex the root, and a new state becomes a root without children. It returned `vertex_end()` for every tree that was not empty, so nothing could give such a tree a root again.
 - **A project that adds the library with `add_subdirectory` gets the library target and nothing else.** The library built its samples in that project and put its headers and package files into the project's install. The samples are now built only when the library is the project being built, whatever `BUILD_SAMPLES` says in the other project. The new option `GRAPH_INSTALL` is on for the library built by itself and off otherwise; a project that exports a target that links the library turns it on.
+- **Three docs are renamed to the underscore form the other docs have**: `docs/design/priority_queue.md`, `docs/design/thread_safety.md` and `docs/getting-started/quick_start.md`. A link to the hyphenated name no longer resolves.
 
 ### Added
 - **`DefaultIndexer` takes an integer state**, which is its own vertex id, so `Graph<int>` compiles with the default indexer.
@@ -84,11 +85,11 @@ Release 4.0.0 removes the interfaces that 3.x deprecated or labelled as legacy. 
 - **`Graph<int64_t>` and `Graph<long>` compile.** `GetNeighbors(State)` and `GetNeighbors(int64_t)` were one signature for them.
 - **`Graph::RemoveUndirectedEdge(a, a)` reports that it removed the edge from `a` to itself.** It removed the edge and returned `false`.
 - **A multi-goal search whose start is a goal leaves the start checked.** It left the start marked as in the open list.
-- **The docs no longer say that `Reserve()` keeps a search from allocating**, and four performance figures that no measurement supports are withdrawn from `docs/design/thread-safety.md`, `docs/guides/performance.md` and `README.md`.
+- **The docs no longer say that `Reserve()` keeps a search from allocating**, and four performance figures that no measurement supports are withdrawn from `docs/design/thread_safety.md`, `docs/guides/performance.md` and `README.md`.
 - **Every include guard starts with `XMOTION_GRAPH_`.** A guard such as `GRAPH_HPP` or `BFS_HPP` could be another library's, and the second header would then be left out without a message.
 - **A `SearchContext` is usable after a search ran out of memory.** An entry could be left that no `Reset()` cleared, and a later search on the context then returned a longer path or none.
 - **`Tree::RemoveSubtree()` assigns no cost of an edge it keeps.** With a cost whose assignment throws, it left the tree with a duplicated edge.
-- **`DynamicPriorityQueue` is as it was after a `Push` that could not grow its arrays or a copy assignment that ran out of memory.** A later `Push` could write past the end of an array, and a failed copy assignment left a count of elements the queue did not hold. An element whose own move or copy fails inside a sift still leaves a queue fit only to be destroyed, as `docs/design/priority-queue.md` says.
+- **`DynamicPriorityQueue` is as it was after a `Push` that could not grow its arrays or a copy assignment that ran out of memory.** A later `Push` could write past the end of an array, and a failed copy assignment left a count of elements the queue did not hold. An element whose own move or copy fails inside a sift still leaves a queue fit only to be destroyed, as `docs/design/priority_queue.md` says.
 - **A `Tree` that was moved from is a tree.** After a move assignment it held the target's old vertices under its own old root id, so its root could have a parent. Move assignment now exchanges the two trees, and a tree moved from by construction is empty.
 - **`Tree::IsValidTree()` reports a cycle that the root does not reach**, and a tree whose vertices form a cycle and that has no root. Each vertex of such a cycle has its one parent, so both were reported as valid.
 - **The docs no longer present a reversed comparator as a way to find maximum-cost paths.** `std::greater` makes a search return no path, and the call shown did not compile. `docs/guides/advanced_features.md` states what a comparator of costs must satisfy.
@@ -123,7 +124,7 @@ Every program that compiled with 3.6.0 compiles with this release. Two results c
 No entry changes the result of a search. The fourth template parameter of `DynamicPriorityQueue` stops two uses of the queue from compiling: a forward declaration of it with three template parameters, and, under C++11 or C++14, passing it as a template template argument that takes three parameters. Both need the fourth parameter.
 
 ### Added
-- **`DynamicPriorityQueue` takes a position store as a fourth template parameter.** The store keeps the slot number of each element. The default, `MapPositions`, is the hash map the queue had, so a queue declared with three arguments or fewer is unchanged. A store of another kind can keep the numbers outside the queue ([Priority Queue](docs/design/priority-queue.md#position-store)).
+- **`DynamicPriorityQueue` takes a position store as a fourth template parameter.** The store keeps the slot number of each element. The default, `MapPositions`, is the hash map the queue had, so a queue declared with three arguments or fewer is unchanged. A store of another kind can keep the numbers outside the queue ([Priority Queue](docs/design/priority_queue.md#position-store)).
 - **`SearchVertexInfo::OpenListSlot()`**, where a search's open list keeps a vertex's slot number. It is for the open list alone.
 
 ### Changed

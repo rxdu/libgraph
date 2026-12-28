@@ -120,7 +120,7 @@ A cost type of the caller's also needs a `CostTraits` specialization, which give
 
 ### Implementation Details
 
-Dijkstra and A* run on `SearchAlgorithm` in `include/graph/search/search_algorithm.hpp`. `BFS` and `DFS` run their own loops, on a queue and on a stack. Its open list is a [`DynamicPriorityQueue`](priority-queue.md), a binary heap with decrease-key. [ADR 0001](../adr/0001-open-list-is-a-dynamic-priority-queue.md) records why.
+Dijkstra and A* run on `SearchAlgorithm` in `include/graph/search/search_algorithm.hpp`. `BFS` and `DFS` run their own loops, on a queue and on a stack. Its open list is a [`DynamicPriorityQueue`](priority_queue.md), a binary heap with decrease-key. [ADR 0001](../adr/0001-open-list-is-a-dynamic-priority-queue.md) records why.
 
 Each open-list entry holds a vertex and a copy of its priority, and the queue holds at most one entry per vertex. When a vertex in the open list is relaxed, pushing it again replaces its priority and moves the entry to its new position.
 

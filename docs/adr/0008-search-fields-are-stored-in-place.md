@@ -21,7 +21,7 @@ The search loops call the `Get` and `Set` functions. The field-like members (`in
 
 Through v3.3.0 the six fields were entries of an `AttributeMap`, a `std::unordered_map<std::string, std::unique_ptr<AttributeBase>>` that each vertex's info allocated on first use. Every read built a `std::string`, hashed it and cast the entry to its type. Every write allocated a new holder for the value.
 
-After the open list was made faster, it took 1.5 ms of a 27 ms search ([Priority Queue](../design/priority-queue.md#cost-in-a-search)), and a whole-graph search was slower on a reused context than on a new one. Both pointed at the per-vertex storage.
+After the open list was made faster, it took 1.5 ms of a 27 ms search ([Priority Queue](../design/priority_queue.md#cost-in-a-search)), and a whole-graph search was slower on a reused context than on a new one. Both pointed at the per-vertex storage.
 
 ## Measurements
 

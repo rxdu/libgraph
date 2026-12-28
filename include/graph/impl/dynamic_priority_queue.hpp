@@ -11,7 +11,7 @@
  * in position i/2."
  *
  * Each element's slot number is kept by a position store, so that a sift
- * can record a move without a lookup. docs/design/priority-queue.md has
+ * can record a move without a lookup. docs/design/priority_queue.md has
  * the invariants.
  *
  * Reference:

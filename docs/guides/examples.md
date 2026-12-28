@@ -2,7 +2,7 @@
 
 This document sketches how libgraph applies in various domains and industries.
 
-The examples are sketches, not programs. They use application types and helper functions that this page does not define, such as `TerrainType` and `CalculateMovementCost`, so they do not compile as shown. The library calls in them are real. A cost type of the caller's also needs a `CostTraits` specialization, which the sketches leave out, and its default value must be the cost of a path with no edge: a member that `operator+` combines with `std::min` or `std::max` needs the value that leaves the other operand unchanged. [Advanced Features](advanced_features.md#multi-criteria-cost-types) shows both. For complete programs, see the [Quick Start](../getting-started/quick-start.md) and the `sample/` folder.
+The examples are sketches, not programs. They use application types and helper functions that this page does not define, such as `TerrainType` and `CalculateMovementCost`, so they do not compile as shown. The library calls in them are real. A cost type of the caller's also needs a `CostTraits` specialization, which the sketches leave out, and its default value must be the cost of a path with no edge: a member that `operator+` combines with `std::min` or `std::max` needs the value that leaves the other operand unchanged. [Advanced Features](advanced_features.md#multi-criteria-cost-types) shows both. For complete programs, see the [Quick Start](../getting-started/quick_start.md) and the `sample/` folder.
 
 ## Table of Contents
 

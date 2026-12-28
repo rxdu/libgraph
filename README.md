@@ -200,14 +200,14 @@ int main() {
 }
 ```
 
-**[Complete Getting Started Guide →](docs/getting-started/quick-start.md)**
+**[Complete Getting Started Guide →](docs/getting-started/quick_start.md)**
 
 ---
 
 ## Documentation
 
 ### **For New Users**
-- **[Getting Started Guide](docs/getting-started/quick-start.md)** - From zero to working graph in 20 minutes
+- **[Getting Started Guide](docs/getting-started/quick_start.md)** - From zero to working graph in 20 minutes
 - **[Complete API Reference](docs/design/api.md)** - All classes, methods, and examples
 - **[Tutorial Series](docs/getting-started/tutorials/)** - Progressive learning path
 
@@ -219,7 +219,7 @@ int main() {
 
 ### **For Contributors**
 - **[Performance Testing](docs/guides/performance.md)** - Benchmarking and optimization
-- **[Thread Safety Design](docs/design/thread-safety.md)** - Concurrent search architecture
+- **[Thread Safety Design](docs/design/thread_safety.md)** - Concurrent search architecture
 - **[Search Framework](docs/design/architecture.md#search-framework)** - Modern strategy pattern implementation
 
 ---

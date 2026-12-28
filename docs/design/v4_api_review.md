@@ -49,7 +49,7 @@ Finding R12 and R13. `Vertex::state`, `edges_to`, `vertices_from` and `Edge::src
 
 - **Found (probe):** Through a `const Graph&`, the iterators that `GetAllEdges()` returns assign to `cost`, and `FindVertex(0)->edges_to.front().dst->state` can be assigned. The probe set a cost to 42 and the id inside a state to 77.
 - **Found (second probe):** Through `tree.AsGraph()`, which returns a `const Graph&`, a caller gave a vertex two parents.
-- **Found (read, `docs/design/thread-safety.md`):** Several threads may search one graph. That rests on no thread writing through such access.
+- **Found (read, `docs/design/thread_safety.md`):** Several threads may search one graph. That rests on no thread writing through such access.
 - **Options:**
   - **A.** Keep the members public. A const `Graph` returns `const_edge_iterator` from `GetAllEdges()`, and `Tree::GetRootVertex() const` returns a const iterator. The first write of the probe stops compiling. The second still compiles, because `Edge::dst` stays a pointer to a mutable vertex.
   - **B.** Make the members private and add accessors: `vertex.State()`, `edge.Cost()`, `edge.Destination()`. A const graph then gives no write access, and only `Graph` and `Tree` can break an invariant. Every program that reads `edge.cost` or `vertex->state` must change.
@@ -280,7 +280,7 @@ Finding R14.
 Finding R19.
 
 - **Found (probe):** With a less-than comparator, the queue gives the element with the smallest key first. `std::priority_queue` with the same comparator gives the largest.
-- **Found (read):** `docs/design/priority-queue.md` and the header do not state the order.
+- **Found (read):** `docs/design/priority_queue.md` and the header do not state the order.
 - **Options:** **A.** State the order in the header and the design note. **B.** Reverse it to match `std::priority_queue`; every direct user's order then reverses without a compile error, and this option is hard to reverse.
 - **Recommendation (the agent's):** A. The searches depend on the present order, and B changes results in silence.
 

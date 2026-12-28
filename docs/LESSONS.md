@@ -78,7 +78,7 @@ Operational lessons from work on this repository. A lesson that a rule, a check 
 - **Context:** `tests/unit_test/tree_model_test.cpp` and `graph_model_test.cpp`.
 
 ### A figure in a doc names the measurement it comes from
-- **Pattern:** `docs/design/thread-safety.md`, `docs/guides/performance.md` and `README.md` gave speedups, typical times, memory sizes and a "35% faster". No measurement in the repository gave any of them, and they stood through several releases.
+- **Pattern:** `docs/design/thread_safety.md`, `docs/guides/performance.md` and `README.md` gave speedups, typical times, memory sizes and a "35% faster". No measurement in the repository gave any of them, and they stood through several releases.
 - **Correction:** A number in a doc cites the program, the build and the date that produced it, as ADR 0012 does. A number with no such source is not written; the doc names the program that would measure it.
 - **Context:** Every doc under `docs/` and `README.md`. A reviewer greps a doc for digits followed by `x`, `%`, `ms` or `MB`.
 
@@ -88,7 +88,7 @@ Operational lessons from work on this repository. A lesson that a rule, a check 
 - **Context:** Every file under `include/graph/`. A new header needs no registration for the first check; add it to the include list of the second.
 
 ### A doc names only files and counts the repository holds
-- **Pattern:** `docs/guides/performance.md` described three scripts, a program and a class that were never in the repository, through several releases. `docs/design/priority-queue.md` and `docs/design/testing.md` gave counts of planted bugs that went stale the next time a bug was planted.
+- **Pattern:** `docs/guides/performance.md` described three scripts, a program and a class that were never in the repository, through several releases. `docs/design/priority_queue.md` and `docs/design/testing.md` gave counts of planted bugs that went stale the next time a bug was planted.
 - **Correction:** A file, script or program named in a doc is checked with `git ls-files` when the sentence is written or reviewed. A count that a file in the repository already holds is not copied into a doc; a measured count carries its date.
 - **Context:** Every doc under `docs/` and `README.md`. `TODO.md` holds the check that would enforce the first half.
 
@@ -103,6 +103,6 @@ Operational lessons from work on this repository. A lesson that a rule, a check 
 - **Context:** `include/graph/search/` and `tests/unit_test/search_variants_test.cpp`. Question Q11 of `docs/design/v4_api_review.md` is about removing the deduction itself.
 
 ### A doc defect is searched for as a class, in every doc
-- **Pattern:** The fourth review found sketches that paired a graph of a custom cost type with a `SearchContext` of the default one. The correction fixed the sites the review listed, and the fifth review found the same defect in `docs/design/thread-safety.md`.
+- **Pattern:** The fourth review found sketches that paired a graph of a custom cost type with a `SearchContext` of the default one. The correction fixed the sites the review listed, and the fifth review found the same defect in `docs/design/thread_safety.md`.
 - **Correction:** Before closing a doc finding, search every doc for the pattern behind it, with a script where the pattern allows one, and state in the round report what the search covered.
 - **Context:** `docs/` and `README.md`. The `TODO.md` item on compiling the fragments would hold this for defects a compiler sees.

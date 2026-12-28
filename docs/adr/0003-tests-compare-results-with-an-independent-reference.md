@@ -54,7 +54,7 @@ The older tests are weaker than the reference tests, and none is wrong. They cov
 
 - A new search entry point or cost-type hook needs a reference check and a planted bug before it merges.
 - The suite no longer measures speed. `timing_tests` and `tests/devel_test` do, by hand.
-- Four tests that raced on purpose, one of them disabled, and two that only compared times are gone. `README.md` and `docs/design/thread-safety.md` state the rule the racing tests illustrated.
+- Four tests that raced on purpose, one of them disabled, and two that only compared times are gone. `README.md` and `docs/design/thread_safety.md` state the rule the racing tests illustrated.
 
 ## Verification
 

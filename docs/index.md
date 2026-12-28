@@ -18,7 +18,7 @@ libgraph is a modern, header-only C++11 library for graph construction and pathf
 
 | I want to... | Go to |
 |--------------|-------|
-| Get started quickly | [Quick Start Guide](./getting-started/quick-start.md) |
+| Get started quickly | [Quick Start Guide](./getting-started/quick_start.md) |
 | Learn step-by-step | [Tutorials](./getting-started/tutorials/) |
 | Use advanced features | [Advanced Features](./guides/advanced_features.md) |
 | Move a program from 3.x to 4.0 | [Migrating from 3.x to 4.0](./guides/migrating_to_4.md) |
@@ -31,15 +31,15 @@ libgraph is a modern, header-only C++11 library for graph construction and pathf
 ```
 docs/
 ├── getting-started/          # Start here if you're new
-│   ├── quick-start.md        # 20-minute introduction
+│   ├── quick_start.md        # 20-minute introduction
 │   └── tutorials/            # Step-by-step learning path
 │
 ├── design/                   # Architecture, API, and internals
 │   ├── api.md                # Complete API documentation
 │   ├── search_algorithms.md  # A*, Dijkstra, BFS, DFS guide
 │   ├── architecture.md       # System design and patterns
-│   ├── thread-safety.md      # Concurrent search design
-│   ├── priority-queue.md     # Priority queue internals
+│   ├── thread_safety.md      # Concurrent search design
+│   ├── priority_queue.md     # Priority queue internals
 │   ├── testing.md            # What each test compares its result with
 │   └── v4_api_review.md      # Decisions pending for 4.0.0
 │
