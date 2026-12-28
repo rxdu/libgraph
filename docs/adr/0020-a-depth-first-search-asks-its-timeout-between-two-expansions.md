@@ -1,7 +1,7 @@
 # ADR 0020: A depth-first search asks its timeout between two expansions
 
 - **Status:** Accepted
-- **Decided:** 2026-12-28, by the agent, as the fix of a defect a review found. The owner has not reviewed it: Q28 of [the decisions pending for the release](../design/v4_release_review.md) asks for that.
+- **Decided:** 2026-12-28, by the agent, as the fix of a defect a review found. The owner confirmed it on 2026-12-28, in the answer to Q28 of [ADR 0021](0021-the-release-of-4-takes-the-recommended-answer-to-four-questions.md).
 - **Supersedes:** nothing. [ADR 0014](0014-every-search-loop-asks-one-limit-test.md) stands: `traversal::SearchBudget` still decides every limit. This record adds a second question to it.
 
 ## Decision
@@ -26,7 +26,7 @@ For the other three searches the work between two questions is the edges of one 
 - **Ask `Exhausted()` at each edge passed over.** It reads the clock by the count of expansions, which does not change on the way back: the clock would be read at every edge or at none. It also compares the count with the maximum of expansions, and would stop a search that needs no further expansion.
 - **Let the budget count its own questions and read the clock at every hundredth.** The budget would then hold a counter that changes in a `const` question, and the moment of each reading would depend on how often each loop asks, which the tests of the period could no longer state.
 - **Count edges in `BFS`, `Dijkstra` and `AStar` too.** Their work between two questions is bounded by the edges of one vertex, and the docs say so. The change would add a comparison to each edge of three more loops for no defect shown.
-  - Retracted on 2026-12-28: "for no defect shown" no longer holds. The clock is read at one question in 100, so the work between two readings is the edges of 100 vertices, and a probe ran each of the three searches 30 ms past a timeout of 1 ms. Q28 of [the decisions pending for the release](../design/v4_release_review.md) holds the probe and reopens this alternative.
+  - Retracted on 2026-12-28: "for no defect shown" no longer holds. The clock is read at one question in 100, so the work between two readings is the edges of 100 vertices, and a probe ran each of the three searches 30 ms past a timeout of 1 ms. Q28 of [ADR 0021](0021-the-release-of-4-takes-the-recommended-answer-to-four-questions.md) holds the probe, and its answer takes this alternative.
 
 ## Consequences
 

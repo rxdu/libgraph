@@ -593,11 +593,11 @@ The terms allowed six rounds after the first six. All are used, and no round was
 | 11 | B1: a `DFS` search ran past its timeout on its way back from a branch |
 | 12 | C5: the same bound still left out the steps back to the parent |
 
-The owner decides whether 4.0.0 is released from this state or after further rounds. Until then the changelog says "not yet released" and this file stays. [Decisions pending for the release of 4.0.0](docs/design/v4_release_review.md) holds that question and the three others that wait for the owner.
+The agent put that state to the owner as four questions. [ADR 0021](docs/adr/0021-the-release-of-4-takes-the-recommended-answer-to-four-questions.md) holds them and the owner's answers of 2026-12-28. "Third phase", below, holds the work they ask for.
 
 ### The check of the release questions
 
-[Decisions pending for the release of 4.0.0](docs/design/v4_release_review.md) puts four questions to the owner. Before the owner saw it, one agent read the note alone as the owner would, and one checked it against the code and the records with probes of its own. The agent ran each probe again. What the second check found, beyond wording:
+[ADR 0021](docs/adr/0021-the-release-of-4-takes-the-recommended-answer-to-four-questions.md) put four questions to the owner, in a design note at the time. Before the owner saw it, one agent read the note alone as the owner would, and one checked it against the code and the records with probes of its own. The agent ran each probe again. What the second check found, beyond wording:
 
 | Id | Finding | State |
 |---|---|---|
@@ -605,6 +605,26 @@ The owner decides whether 4.0.0 is released from this state or after further rou
 | D2 | To throw at each relaxation whose floating-point sum reaches `infinity()` also throws where the search returns the right path today. | confirmed by the probe. Q15 of ADR 0017 accepted the same for integer costs; Q26 cites it |
 | D3 | The form of `ReconstructPath()` without a cost reads no edge: it returns the old path after an edge is removed. No option made an empty path mean only "not reached". | confirmed by the probe; Q27 holds the table and recommends a stated precondition |
 | D4 | No `SearchMultiGoal` takes limits. | confirmed by reading; an item of `TODO.md` |
+
+## Third phase
+
+On 2026-12-28 the owner answered the four questions of [ADR 0021](docs/adr/0021-the-release-of-4-takes-the-recommended-answer-to-four-questions.md) with the agent's recommendation for each. The terms of this phase are the answer to Q25:
+
+- First the answers to Q26, Q27 and Q28 are implemented, each as one commit, with a test that fails before a change of the code.
+- Then at most three review rounds run, 13 to 15, as the rounds before: a fresh reviewer, each finding checked against the code, a failing test before a fix, the five checks before a push.
+- A round is clean when it finds no defect in what the library does and no untrue statement in a header or a published doc. A gap in a test and an untidy sample are fixed, and do not make a round unclean.
+- The phase ends when two rounds in a row are clean, or after round 15. The agent then reports, and the owner decides.
+- An API break that no record decides is not implemented. It gets an ADR with `Status: Proposed`.
+- No pull request, merge, tag or release without the owner's word.
+
+Progress of the third phase:
+
+| Step | State |
+|---|---|
+| Q27, the precondition of `ReconstructPath()` | to do |
+| Q26, a floating-point path cost that reaches `infinity()` | to do |
+| Q28, the edges counted in `BFS`, `Dijkstra` and `AStar` | to do |
+| Review rounds 13 to 15 | to do |
 
 ## Where the work stood after the first six rounds
 
