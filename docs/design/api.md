@@ -509,6 +509,8 @@ std::vector<PathState> ReconstructPath(const GraphType* graph, int64_t goal_id,
 
 Both return an empty path for a vertex the last search did not reach. A vertex is reached when it has a parent or is the start vertex.
 
+Call either before the graph changes. A context describes the graph as its search saw it, and neither the context nor the graph records a change. After a change the result is not part of the interface: an empty path, the path as it was, or, from the form with a cost, `DataCorruptionError`. Search again after a change of the graph.
+
 ### Flexible Attribute System
 
 A value is stored under its own type and read with that type. A string literal is stored as a `std::string`.

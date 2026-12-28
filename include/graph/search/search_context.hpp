@@ -1211,11 +1211,15 @@ public:
    * The last search reached a vertex when the vertex has a parent or is the
    * start vertex. What the context held before that search does not count.
    *
+   * @pre The graph has not changed since the search. A context describes the
+   *      graph as its search saw it, and neither of them records a change.
+   *      After a change the result is not part of the interface: it can be
+   *      an empty path or the path as it was. The call reads no vertex that
+   *      the graph no longer has. See docs/adr/0021, Q27.
    * @param graph Pointer to the graph
    * @param goal_id ID of the goal vertex
    * @return Vector of states representing the path from start to goal;
-   *         empty if the last search did not reach the goal, or if the
-   *         graph no longer has a vertex of the path
+   *         empty if the last search did not reach the goal
    * @throws DataCorruptionError if the parent links form a cycle
    */
   template<typename PathState = State>
@@ -1251,12 +1255,15 @@ public:
    * Only this form adds costs, so only this form needs operator+ of the
    * cost type.
    *
+   * @pre The graph has not changed since the search, as for the
+   *      two-argument form. After a change this form can also return the
+   *      path as it was with the costs the edges have now, or throw
+   *      DataCorruptionError for an edge the graph no longer has.
    * @param graph Pointer to the graph
    * @param goal_id ID of the goal vertex
    * @param path_cost Receives the cost of the path
    * @return Vector of states representing the path from start to goal;
-   *         empty if the last search did not reach the goal, or if the
-   *         graph no longer has a vertex of the path
+   *         empty if the last search did not reach the goal
    * @throws DataCorruptionError if the parent links form a cycle, or if no
    *         edge joins two consecutive vertices of the path
    * @throws InvalidArgumentError for an integer cost type, if the sum

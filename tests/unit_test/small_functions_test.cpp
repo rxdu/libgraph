@@ -325,8 +325,10 @@ TEST(ContextLookupTest, AConstContextGivesTheInfoOfTheVertexAnIteratorPointsTo) 
   EXPECT_EQ(fixed.GetSearchInfo(const_one).GetGCost(), 1.5);
 }
 
-// A graph that lost a vertex of the path after the search: no path is given,
-// and no part of one.
+// A graph that lost a vertex of the path after the search. The interface
+// asks the caller not to do this and promises no result (ADR 0021, Q27).
+// This holds what the code does, so that it never gives a part of a path
+// and never reads a vertex that is gone.
 TEST(ReconstructPathTest, APathThroughAVertexTheGraphNoLongerHasIsEmpty) {
   PlaceGraph graph;
   graph.AddEdge(Place{1}, Place{2}, 1.0);
