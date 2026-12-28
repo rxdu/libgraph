@@ -9,6 +9,7 @@
  * Copyright (c) 2026 Ruixiang Du (rdu)
  */
 
+#include <cfenv>
 #include <cmath>
 #include <cstdint>
 #include <functional>
@@ -25,6 +26,16 @@
 #include "graph/search/traversal_support.hpp"
 #include "graph/search/dfs.hpp"
 #include "graph/search/dijkstra.hpp"
+
+namespace xmotion {
+// A program may choose the value that stands for a vertex not reached.
+// short is the cost type of no other test of this program, which keeps the
+// one definition every part of the program must agree on.
+template <>
+struct CostTraits<short> {
+  static short infinity() { return 1000; }
+};
+}  // namespace xmotion
 
 using namespace xmotion;
 
@@ -546,6 +557,132 @@ TYPED_TEST(FloatingPathCostRangeTest, TheSumIsRefusedOnAPathTheAnswerDoesNotUse)
   SearchContext<Node, Cost> context;
   EXPECT_THROW(Dijkstra::Search(graph, context, Node{0}, Node{3}),
                InvalidArgumentError);
+}
+
+// A sum can round to the largest value: the value below it, and three
+// quarters of the gap between the two. A quarter of the gap rounds back.
+TYPED_TEST(FloatingPathCostRangeTest, ASumThatRoundsToTheLargestValueThrows) {
+  using Cost = TypeParam;
+  const Cost largest = std::numeric_limits<Cost>::max();
+  const Cost below = std::nextafter(largest, Cost{0});
+  const Cost gap = largest - below;
+  const Cost most_of_gap = gap / 2 + gap / 4;
+  volatile Cost rounds_up = below + most_of_gap;
+  volatile Cost rounds_down = below + gap / 4;
+  ASSERT_EQ(rounds_up, largest);
+  ASSERT_EQ(rounds_down, below);
+  SearchContext<Node, Cost> context;
+
+  const auto reaches = Chain<Cost>({below, most_of_gap});
+  EXPECT_THROW(Dijkstra::Search(reaches, context, Node{0}, Node{2}),
+               InvalidArgumentError);
+  EXPECT_THROW(
+      AStar::Search(reaches, context, Node{0}, Node{2}, NoEstimate<Cost>),
+      InvalidArgumentError);
+
+  const auto stays_below = Chain<Cost>({below, static_cast<Cost>(gap / 4)});
+  const auto dijkstra =
+      Dijkstra::SearchWithResult(stays_below, context, Node{0}, Node{2});
+  EXPECT_TRUE(dijkstra.found);
+  EXPECT_EQ(dijkstra.total_cost, below);
+  const auto astar = AStar::SearchWithResult(stays_below, context, Node{0},
+                                             Node{2}, NoEstimate<Cost>);
+  EXPECT_TRUE(astar.found);
+  EXPECT_EQ(astar.total_cost, below);
+}
+
+// The search refuses a sum without forming one that overflows, so it raises
+// no overflow in the floating-point environment: a program that traps the
+// overflow gets the exception of the library and not the trap. The second
+// graph holds the sum that lies half a gap past the largest value. It rounds
+// to the IEEE infinity, and the largest value less its first cost rounds to
+// its second cost, so a test of one cost against that difference lets it by.
+TYPED_TEST(FloatingPathCostRangeTest, TheRefusedSumIsNotFormed) {
+  using Cost = TypeParam;
+  const Cost largest = std::numeric_limits<Cost>::max();
+  const Cost below = std::nextafter(largest, Cost{0});
+  const Cost gap = largest - below;
+  const Cost three_quarters = largest / 2 + largest / 4;
+  volatile Cost half_a_gap_past = static_cast<Cost>(gap + gap / 2) + below;
+  ASSERT_TRUE(std::isinf(half_a_gap_past));
+  SearchContext<Node, Cost> context;
+
+  for (const auto& graph :
+       {Chain<Cost>({three_quarters, three_quarters}),
+        Chain<Cost>({static_cast<Cost>(gap + gap / 2), below}),
+        Chain<Cost>({below, static_cast<Cost>(gap + gap / 2)})}) {
+    ASSERT_EQ(std::feclearexcept(FE_OVERFLOW), 0);
+    EXPECT_THROW(Dijkstra::Search(graph, context, Node{0}, Node{2}),
+                 InvalidArgumentError);
+    EXPECT_EQ(std::fetestexcept(FE_OVERFLOW), 0);
+    EXPECT_THROW(
+        AStar::Search(graph, context, Node{0}, Node{2}, NoEstimate<Cost>),
+        InvalidArgumentError);
+    EXPECT_EQ(std::fetestexcept(FE_OVERFLOW), 0);
+  }
+}
+
+// The test of a sum takes the value that stands for "not reached". A program
+// may choose a value below the largest one of the type, or the IEEE
+// infinity. With the IEEE infinity a path may cost the largest finite value;
+// a sum past that value is refused, also where it would round back to it.
+TYPED_TEST(FloatingPathCostRangeTest, TheTestOfASumTakesTheValueOfNotReached) {
+  using Cost = TypeParam;
+  using cost_checks::SumReaches;
+  const Cost chosen = 1000;
+  EXPECT_FALSE(SumReaches<Cost>(400, 400, chosen));
+  EXPECT_FALSE(SumReaches<Cost>(0, 999, chosen));
+  EXPECT_TRUE(SumReaches<Cost>(400, 600, chosen));
+  EXPECT_TRUE(SumReaches<Cost>(600, 600, chosen));
+  EXPECT_TRUE(SumReaches<Cost>(0, 1000, chosen));
+
+  const Cost ieee = std::numeric_limits<Cost>::infinity();
+  const Cost largest = std::numeric_limits<Cost>::max();
+  const Cost half = largest / 2;
+  const Cost below = std::nextafter(largest, Cost{0});
+  const Cost gap = largest - below;
+  EXPECT_FALSE(SumReaches<Cost>(half, half, ieee));
+  EXPECT_FALSE(SumReaches<Cost>(largest, 0, ieee));
+  EXPECT_FALSE(SumReaches<Cost>(below, gap, ieee));
+  EXPECT_TRUE(SumReaches<Cost>(largest, gap / 4, ieee));
+  EXPECT_TRUE(SumReaches<Cost>(largest, half, ieee));
+  EXPECT_TRUE(SumReaches<Cost>(half, largest, ieee));
+}
+
+// ---------------------------------------------------------------------
+// A value for "not reached" that the program chooses
+// ---------------------------------------------------------------------
+// CostTraits<short>::infinity() is 1000 in this program, see the top of the
+// file. The rule holds for that value: a path may cost 999 and no more.
+
+TEST(ChosenInfinityTest, APathCostBelowTheChosenInfinityIsFound) {
+  ASSERT_EQ(CostTraits<short>::infinity(), 1000);
+  const auto graph = Chain<short>({400, 599});
+  SearchContext<Node, short> context;
+
+  const auto dijkstra =
+      Dijkstra::SearchWithResult(graph, context, Node{0}, Node{2});
+  EXPECT_TRUE(dijkstra.found);
+  EXPECT_EQ(dijkstra.total_cost, 999);
+
+  const auto astar = AStar::SearchWithResult(graph, context, Node{0}, Node{2},
+                                             NoEstimate<short>);
+  EXPECT_TRUE(astar.found);
+  EXPECT_EQ(astar.total_cost, 999);
+}
+
+TEST(ChosenInfinityTest, APathCostThatReachesTheChosenInfinityThrows) {
+  SearchContext<Node, short> context;
+  // One edge of the chosen value; two that add up to it; two that pass it
+  for (const auto& graph :
+       {Chain<short>({1000, 0}), Chain<short>({400, 600}),
+        Chain<short>({600, 600})}) {
+    EXPECT_THROW(Dijkstra::Search(graph, context, Node{0}, Node{2}),
+                 InvalidArgumentError);
+    EXPECT_THROW(
+        AStar::Search(graph, context, Node{0}, Node{2}, NoEstimate<short>),
+        InvalidArgumentError);
+  }
 }
 
 // The search adds the cost of an edge when it relaxes the edge. It stops at

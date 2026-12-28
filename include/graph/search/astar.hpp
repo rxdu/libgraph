@@ -38,9 +38,9 @@ namespace xmotion {
  * - h(n) is the heuristic estimate from node n to goal
  * - f(n) is the estimated total cost through node n
  *
- * For an arithmetic cost type, g(n) must stay below the largest finite
- * value of the type: the strategy throws InvalidArgumentError for a sum that
- * would reach it. f(n) is an estimate. For an integer type it stops at the
+ * For an arithmetic cost type, g(n) must stay below
+ * CostTraits<Transition>::infinity(): the strategy throws
+ * InvalidArgumentError for a sum that would reach it. f(n) is an estimate. For an integer type it stops at the
  * largest value.
  */
 template<typename State, typename Transition, typename StateIndexer, typename HeuristicFunc,
@@ -204,8 +204,9 @@ MakeAStarStrategy(const HeuristicFunc& heuristic, const TransitionComparator& co
  * checks them all.
  *
  * For an arithmetic cost type, a search also throws InvalidArgumentError
- * when it relaxes an edge that would bring a path cost to the largest finite
- * value of the type or past it. That value stands for a vertex not reached.
+ * when it relaxes an edge that would bring a path cost to
+ * CostTraits<Transition>::infinity() or past it. That value stands for a
+ * vertex not reached.
  * For an integer type the sum of a path cost and a heuristic value stops at
  * the largest value.
  *

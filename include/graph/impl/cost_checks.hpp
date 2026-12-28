@@ -2,11 +2,13 @@
  * cost_checks.hpp
  *
  * Description: What the library can tell about a cost of an arithmetic
- *   type: whether it is negative, NaN or infinite, and whether a sum of two
- *   integer costs fits the type. For a cost type that is not arithmetic
- *   every function answers "no" and does not copy the cost. These checks
- *   run in every build; debug_checks.hpp holds the assertions of a debug
- *   build.
+ *   type: whether it is negative, NaN or infinite, whether a sum of two
+ *   costs reaches the value that stands for a vertex not reached, and
+ *   whether a sum of two integer costs fits the type. For a cost type that
+ *   is not arithmetic IsUsableEdgeCost() answers that the cost is usable,
+ *   and does not copy it; the other checks take an arithmetic type. These
+ *   checks run in every build; debug_checks.hpp holds the assertions of a
+ *   debug build.
  *
  * Copyright (c) 2026 Ruixiang Du (rdu)
  */
@@ -14,6 +16,7 @@
 #ifndef XMOTION_GRAPH_IMPL_COST_CHECKS_HPP
 #define XMOTION_GRAPH_IMPL_COST_CHECKS_HPP
 
+#include <cfloat>
 #include <cmath>
 #include <limits>
 #include <type_traits>
@@ -89,31 +92,50 @@ struct IsUnsignedInteger
                                        std::is_unsigned<T>::value> {};
 
 /// For an integer type: true if `path_cost + edge_cost` would reach or pass
-/// the largest value of the type. That value stands for a vertex a search
-/// has not reached, so no path may cost as much. `path_cost` must not be
-/// negative. No sum is formed, so nothing overflows here.
+/// `limit`, the value that stands for a vertex a search has not reached: no
+/// path may cost as much. `path_cost` must not be negative and must not be
+/// larger than `limit`. No sum is formed, so nothing overflows here.
 template <typename T>
 inline typename std::enable_if<std::is_integral<T>::value, bool>::type
-SumReachesLargest(T path_cost, T edge_cost) noexcept {
-  return edge_cost >= std::numeric_limits<T>::max() - path_cost;
+SumReaches(T path_cost, T edge_cost, T limit) noexcept {
+  return edge_cost >= limit - path_cost;
 }
 
-/// For a floating-point type: true if `path_cost + edge_cost` is not smaller
-/// than the largest finite value of the type, which stands for a vertex a
-/// search has not reached. A sum past that value is the IEEE infinity, and a
-/// sum can round to the value itself: both are refused. Neither cost may be
-/// NaN or negative.
+/// `a + b` as a value of T. A compiler may evaluate a sum in a wider format
+/// than T, as x87 arithmetic does, and round it only when it stores it. A
+/// test of the wider value says nothing certain about the stored one, so
+/// the sum goes through memory first. Where FLT_EVAL_METHOD is 0 a sum is a
+/// value of its type already.
+template <typename T>
+inline T SumAsStored(T a, T b) noexcept {
+#if defined(FLT_EVAL_METHOD) && FLT_EVAL_METHOD == 0
+  return a + b;
+#else
+  volatile T sum = a + b;
+  return sum;
+#endif
+}
+
+/// For a floating-point type: true if `path_cost + edge_cost`, rounded to
+/// the type, is not smaller than `limit`, the value that stands for a vertex
+/// a search has not reached. True as well if the sum is past the largest
+/// finite value of the type, which matters only for a `limit` that is the
+/// IEEE infinity. Neither cost may be NaN, negative or infinite.
+///
+/// A sum past the largest finite value is not formed, so the test raises no
+/// overflow in the floating-point environment. The difference below is
+/// exact where it decides: the larger cost is then at least half the
+/// largest value. With a smaller one the difference is more than half the
+/// largest value however it rounds, and so more than the smaller cost.
 template <typename T>
 inline typename std::enable_if<std::is_floating_point<T>::value, bool>::type
-SumReachesLargest(T path_cost, T edge_cost) noexcept {
-  return !(path_cost + edge_cost < std::numeric_limits<T>::max());
-}
-
-/// A cost type that is not arithmetic is not checked.
-template <typename T>
-inline typename std::enable_if<!std::is_arithmetic<T>::value, bool>::type
-SumReachesLargest(const T& /*path_cost*/, const T& /*edge_cost*/) noexcept {
-  return false;
+SumReaches(T path_cost, T edge_cost, T limit) noexcept {
+  const T larger = path_cost < edge_cost ? edge_cost : path_cost;
+  const T smaller = path_cost < edge_cost ? path_cost : edge_cost;
+  if (smaller > std::numeric_limits<T>::max() - larger) {
+    return true;
+  }
+  return !(SumAsStored(path_cost, edge_cost) < limit);
 }
 
 /// For an integer type: true if `a + b` is outside the range of the type.

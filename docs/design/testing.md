@@ -33,6 +33,8 @@ A model-based test applies a seeded sequence of random operations to the library
 
 `allocation_tests` replaces the global `operator new` to count allocations and to make one fail, so it is a program of its own. CTest and the mutation check run it.
 
+`x87_tests` (`tests/x87/path_cost_range_test.cpp`) is built with `-mfpmath=387 -fexcess-precision=fast`, so that a floating-point sum is evaluated in a wider format than its type. It holds the test of a path cost against `infinity()` for a sum that lies below the largest value while it is evaluated and rounds to it when stored. Only GCC for x86 builds it; CTest and the mutation check run it where it is built.
+
 `DFS` is compared with a recursive depth-first reference: the path `DFS::Search` returns, and the parent `DFS::TraverseAll` leaves for every vertex. `SearchWithResult`, `SearchWithLimits` and `SearchMultiGoal` of `BFS` and `DFS` are compared with the breadth-first and depth-first references, with a limit one below, at and one above the expansions the search needs. A timeout is decided by `traversal::SearchBudget`, which is tested on a clock the test sets (`traversal_search_test.cpp`). `SearchAlgorithm::SearchWithLimits` asks the same budget; a search whose heuristic waits on the search's clock until the timeout has passed shows that its loop hands the timeout on (`production_features_test.cpp`). `TODO.md` ("Open Findings") lists what no test covers yet.
 
 ## Rules
@@ -82,7 +84,7 @@ A code block that is meant to be copied and built includes the headers it needs,
 
 ## Mutation check
 
-`tests/mutation/mutation_check.py` copies the repository to a temporary folder, plants one bug at a time in a header, rebuilds `utests` and `allocation_tests` and runs them. A planted bug is killed when a test fails, the run crashes, or it exceeds its time or memory limit.
+`tests/mutation/mutation_check.py` copies the repository to a temporary folder, plants one bug at a time in a header, rebuilds `utests`, `allocation_tests` and, where it is built, `x87_tests`, and runs them. A planted bug is killed when a test fails, the run crashes, or it exceeds its time or memory limit.
 
 ```bash
 python3 tests/mutation/mutation_check.py            # every planted bug

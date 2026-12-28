@@ -45,7 +45,7 @@ public:
  *   that orders CostTraits<Cost>::infinity() before the cost of an empty
  *   path
  * - Dijkstra and AStar, for an arithmetic cost type, when a path cost would
- *   reach or pass the largest finite value of the type
+ *   reach or pass CostTraits<Cost>::infinity()
  * - SearchContext::ReconstructPath() with a path cost, and the results of
  *   BFS and DFS, for an integer cost type, when the sum of the edge costs
  *   of the path leaves the range of the type

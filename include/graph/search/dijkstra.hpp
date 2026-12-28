@@ -130,8 +130,9 @@ MakeDijkstraStrategy(const TransitionComparator& comp = TransitionComparator{}) 
  * Graph::ValidateAllEdgeWeights() checks them all.
  *
  * For an arithmetic cost type, a search also throws InvalidArgumentError
- * when it relaxes an edge that would bring a path cost to the largest finite
- * value of the type or past it. That value stands for a vertex not reached.
+ * when it relaxes an edge that would bring a path cost to
+ * CostTraits<Transition>::infinity() or past it. That value stands for a
+ * vertex not reached.
  */
 class Dijkstra final {
 public:

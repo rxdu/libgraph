@@ -4,7 +4,8 @@
 A test suite can pass on correct code and still be unable to notice a wrong
 answer. This script measures that. For each entry in MUTANTS it changes one
 expression in a copy of the headers, rebuilds the test programs and runs them:
-utests, and allocation_tests, which counts and fails allocations.
+utests; allocation_tests, which counts and fails allocations; and x87_tests,
+which only GCC for x86 builds.
 
     killed    at least one test failed, crashed or hung: the suite sees the bug
     SURVIVED  every test passed: nothing checks the behaviour that changed
@@ -39,6 +40,8 @@ import time
 
 # The programs a planted bug must make fail, in the order they are run
 TEST_PROGRAMS = ["utests", "allocation_tests"]
+# Built only by GCC for x86, see tests/CMakeLists.txt. Run where it is built.
+X87_PROGRAM = "x87_tests"
 
 TEST_TIMEOUT_S = 180
 # A mutant can turn a loop into an endless one that allocates as it goes. The
@@ -1157,16 +1160,16 @@ MUTANTS = [
          new="if (cost_comparator_(Transition{}, CostTraits<Transition>::infinity())) {"),
     dict(id="w54", what="path cost: a sum that reaches the largest value is accepted",
          file="impl/cost_checks.hpp",
-         old="  return edge_cost >= std::numeric_limits<T>::max() - path_cost;",
-         new="  return edge_cost > std::numeric_limits<T>::max() - path_cost;"),
+         old="  return edge_cost >= limit - path_cost;",
+         new="  return edge_cost > limit - path_cost;"),
     dict(id="w55", what="path cost: no sum of costs is refused",
          file="search/search_strategy.hpp",
-         old="        if (cost_checks::SumReachesLargest(path_cost, edge_cost)) {",
-         new="        if (cost_checks::SumReachesLargest(path_cost, edge_cost) && false) {"),
+         old="        if (ReachesInfinity(path_cost, edge_cost,",
+         new="        if (false && ReachesInfinity(path_cost, edge_cost,"),
     dict(id="w56", what="path cost: a sum one below the largest value is refused",
          file="impl/cost_checks.hpp",
-         old="  return edge_cost >= std::numeric_limits<T>::max() - path_cost;",
-         new="  return edge_cost >= std::numeric_limits<T>::max() - path_cost - 1;"),
+         old="  return edge_cost >= limit - path_cost;",
+         new="  return edge_cost >= limit - path_cost - 1;"),
     dict(id="w57", what="path cost: the message names the vertex whose id is one below that of the vertex the edge leads to",
          file="search/dijkstra.hpp",
          old="            current_g_cost, edge_cost, successor_vertex->vertex_id);",
@@ -1741,14 +1744,14 @@ MUTANTS = [
          old="  DynamicPriorityQueue(std::size_t initial_capacity = 100) {",
          new="  DynamicPriorityQueue(std::size_t initial_capacity = 200) {"),
     # --- A floating-point path cost that reaches the largest finite value (ADR 0021, Q26)
-    dict(id="w157", what="path cost: no sum of floating-point costs is refused",
+    dict(id="w157", what="path cost: no floating-point sum is refused that is not past the largest finite value",
          file="impl/cost_checks.hpp",
-         old="  return !(path_cost + edge_cost < std::numeric_limits<T>::max());",
-         new="  (void)path_cost; (void)edge_cost; return false;"),
+         old="  return !(SumAsStored(path_cost, edge_cost) < limit);",
+         new="  (void)limit; return false;"),
     dict(id="w158", what="path cost: a floating-point sum that is exactly the largest finite value is accepted",
          file="impl/cost_checks.hpp",
-         old="  return !(path_cost + edge_cost < std::numeric_limits<T>::max());",
-         new="  return !(path_cost + edge_cost <= std::numeric_limits<T>::max());"),
+         old="  return !(SumAsStored(path_cost, edge_cost) < limit);",
+         new="  return !(SumAsStored(path_cost, edge_cost) <= limit);"),
     # --- The timeout asked at the edges of BFS, Dijkstra and A* (ADR 0022)
     dict(id="w159", what="bfs: the timeout is not asked at an edge",
          file="search/bfs.hpp",
@@ -1783,6 +1786,40 @@ MUTANTS = [
              "                break;",
          new="                limit_reached = true;  // the timeout passed among the edges\n"
              "                continue;"),
+    # --- The path cost against infinity(): the chosen value, no overflow, the
+    #     sum as stored (round 13)
+    dict(id="w165", what="path cost: the value of a vertex not reached is taken to be the largest value of the type",
+         file="search/search_strategy.hpp",
+         old="        return cost_checks::SumReaches(path_cost, edge_cost,\n"
+             "                                       CostTraits<Transition>::infinity());",
+         new="        return cost_checks::SumReaches(path_cost, edge_cost,\n"
+             "                                       std::numeric_limits<Transition>::max());"),
+    dict(id="w166", what="path cost: a floating-point sum is compared with the largest value of the type, not with the limit",
+         file="impl/cost_checks.hpp",
+         old="  return !(SumAsStored(path_cost, edge_cost) < limit);",
+         new="  (void)limit; return !(SumAsStored(path_cost, edge_cost) < std::numeric_limits<T>::max());"),
+    dict(id="w167", what="path cost: a floating-point sum past the largest finite value is formed",
+         file="impl/cost_checks.hpp",
+         old="  if (smaller > std::numeric_limits<T>::max() - larger) {",
+         new="  if (false && smaller > std::numeric_limits<T>::max() - larger) {"),
+    dict(id="w168", what="path cost: the test that keeps a sum from overflowing takes the costs as they come, not the larger first",
+         file="impl/cost_checks.hpp",
+         old="  const T larger = path_cost < edge_cost ? edge_cost : path_cost;\n"
+             "  const T smaller = path_cost < edge_cost ? path_cost : edge_cost;",
+         new="  const T larger = path_cost;\n"
+             "  const T smaller = edge_cost;"),
+    dict(id="w169", what="path cost: a floating-point sum that is exactly the largest finite value counts as past it",
+         file="impl/cost_checks.hpp",
+         old="  if (smaller > std::numeric_limits<T>::max() - larger) {",
+         new="  if (smaller >= std::numeric_limits<T>::max() - larger) {"),
+    dict(id="w170", what="path cost: an integer sum is compared with the largest value of the type, not with the limit",
+         file="impl/cost_checks.hpp",
+         old="  return edge_cost >= limit - path_cost;",
+         new="  (void)limit; return edge_cost >= std::numeric_limits<T>::max() - path_cost;"),
+    dict(id="w171", what="path cost: the sum is tested as it is evaluated, not as it is stored",
+         file="impl/cost_checks.hpp",
+         old="  volatile T sum = a + b;",
+         new="  T sum = a + b;"),
 ]
 
 
@@ -1930,6 +1967,14 @@ def main():
             ["cmake", "-DBUILD_TESTING=ON", "-S", os.path.join(work, "src"),
              "-B", os.path.join(work, "build")],
             check=True, capture_output=True)
+        targets = subprocess.run(
+            ["cmake", "--build", os.path.join(work, "build"),
+             "--target", "help"], capture_output=True, text=True).stdout
+        if re.search(r"\b%s\b" % X87_PROGRAM, targets):
+            TEST_PROGRAMS.append(X87_PROGRAM)
+        else:
+            print("%s is not built here: a planted bug that only it sees "
+                  "will survive" % X87_PROGRAM, flush=True)
 
         ok, log = build(work, args.jobs)
         if not ok:

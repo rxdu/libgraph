@@ -63,7 +63,8 @@ namespace xmotion {
  * @brief Traits for providing default cost values for different types
  * 
  * Default implementation for arithmetic types uses std::numeric_limits::max().
- * For custom cost types, specialize this template explicitly.
+ * For custom cost types, specialize this template explicitly. A program may
+ * specialize it for an arithmetic type as well, to choose another value.
  *
  * infinity() is the cost of a vertex that no path has reached. The cost of
  * every path must be smaller: Dijkstra and A* do not find a path whose cost

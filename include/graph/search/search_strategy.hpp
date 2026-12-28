@@ -12,6 +12,7 @@
 
 #include <functional>
 #include <string>
+#include <type_traits>
 
 #include "graph/exceptions.hpp"
 #include "graph/graph.hpp"
@@ -166,22 +167,42 @@ protected:
     /// `successor_id`: `path_cost + edge_cost`. `path_cost` must not be
     /// negative. Dijkstra and A* form every path cost here.
     /// @throws InvalidArgumentError for an arithmetic cost type, if the sum
-    ///         would reach or pass the largest finite value of the type.
-    ///         That value stands for a vertex not reached, so no path may
-    ///         cost as much. A cost type that is not arithmetic is not
-    ///         checked.
+    ///         would reach or pass CostTraits<Transition>::infinity(). That
+    ///         value stands for a vertex not reached, so no path may cost as
+    ///         much. A floating-point sum past the largest finite value of
+    ///         the type is refused as well. A cost type that is not
+    ///         arithmetic is not checked.
     static Transition ExtendedPathCost(const Transition& path_cost,
                                        const Transition& edge_cost,
                                        int64_t successor_id) {
-        if (cost_checks::SumReachesLargest(path_cost, edge_cost)) {
+        if (ReachesInfinity(path_cost, edge_cost,
+                            typename std::is_arithmetic<Transition>::type())) {
             throw InvalidArgumentError(
                 "the cost of a path to vertex " + std::to_string(successor_id) +
                 " does not fit the cost type: the sum of its edge costs "
-                "would reach or pass the largest value of the type, which "
+                "would reach or pass CostTraits<Cost>::infinity(), which "
                 "stands for a vertex not reached");
         }
         return path_cost + edge_cost;
     }
+
+private:
+    static bool ReachesInfinity(const Transition& path_cost,
+                                const Transition& edge_cost,
+                                std::true_type /*arithmetic*/) {
+        return cost_checks::SumReaches(path_cost, edge_cost,
+                                       CostTraits<Transition>::infinity());
+    }
+
+    /// infinity() of a cost type that is not arithmetic is not asked for:
+    /// to make one may cost as much as to copy a cost.
+    static bool ReachesInfinity(const Transition& /*path_cost*/,
+                                const Transition& /*edge_cost*/,
+                                std::false_type /*arithmetic*/) noexcept {
+        return false;
+    }
+
+protected:
 
     /// For a strategy to call when it initialises the start of a search.
     /// An unreached vertex holds CostTraits<Transition>::infinity(), and a

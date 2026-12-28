@@ -153,6 +153,19 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
 endif()
 add_test(NAME cxx11_instantiation COMMAND cxx11_instantiation)
 
+# The range check of a path cost where a floating-point sum is evaluated in
+# a wider format than its type. GCC makes x87 arithmetic do so on request.
+# -fexcess-precision=fast is what GCC applies outside a strict -std=c++NN: a
+# sum then keeps the wider format across an assignment too.
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND
+   CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|i[3-6]86)$")
+    add_executable(x87_tests x87/path_cost_range_test.cpp)
+    target_link_libraries(x87_tests PRIVATE gtest gtest_main graph)
+    target_compile_options(x87_tests PRIVATE
+        -mfpmath=387 -fexcess-precision=fast)
+    gtest_discover_tests(x87_tests)
+endif()
+
 # The library as another project uses it: as a subdirectory, and as an
 # installed package asked for by version. Each test configures, builds and runs
 # tests/package. The second installs the library into the build tree first.
