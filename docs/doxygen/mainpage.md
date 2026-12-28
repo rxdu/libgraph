@@ -73,8 +73,7 @@ auto limits = SearchLimits::MaxExpansions(1000);  // Stop after 1000 nodes
 // or
 auto limits = SearchLimits::Timeout(50);  // Stop after 50ms
 
-auto result = SearchAlgorithm<...>::SearchWithLimits(
-    &graph, context, graph.FindVertex(start), graph.FindVertex(goal), strategy, limits);
+auto result = Dijkstra::SearchWithLimits(graph, context, start, goal, limits);
 ~~~
 
 ### Multi-Goal Search

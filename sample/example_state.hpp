@@ -15,7 +15,7 @@
 namespace xmotion {
 
 struct ExampleState {
-  ExampleState(uint64_t id) : id(id){};
+  ExampleState(int64_t state_id) : id(state_id) {}
 
   int64_t id;
   

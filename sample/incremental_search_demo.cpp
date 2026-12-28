@@ -32,7 +32,7 @@ struct Index {
 };
 
 struct SquareCell {
-  SquareCell(int64_t id) : id(id){};
+  SquareCell(int64_t cell_id) : id(cell_id) {}
   ~SquareCell() = default;
 
   Index idx;
@@ -40,8 +40,8 @@ struct SquareCell {
 };
 
 double CalcHeuristic(SquareCell node1, SquareCell node2) {
-  return std::abs(node1.idx.x - node2.idx.x) +
-         std::abs(node1.idx.y - node2.idx.y);
+  return static_cast<double>(std::abs(node1.idx.x - node2.idx.x) +
+                             std::abs(node1.idx.y - node2.idx.y));
 }
 
 // index of square grid: positive x points towards right, positive y points

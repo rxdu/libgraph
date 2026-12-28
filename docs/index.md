@@ -55,6 +55,8 @@ docs/
 ## Quick Example
 
 ```cpp
+#include <string>
+
 #include "graph/graph.hpp"
 #include "graph/search/dijkstra.hpp"
 

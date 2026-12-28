@@ -32,7 +32,8 @@ using namespace xmotion;
 
 struct SimpleState {
   SimpleState() = default;
-  SimpleState(int32_t row, int32_t col) : row(row), col(col) {}
+  SimpleState(int32_t state_row, int32_t state_col)
+      : row(state_row), col(state_col) {}
 
   int32_t row = 0;
   int32_t col = 0;

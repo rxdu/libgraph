@@ -85,26 +85,23 @@ public:
     }
     
     std::vector<GamePosition> FindPath(const GamePosition& start, 
-                                     const GamePosition& goal,
-                                     NPCType npc_type) {
+                                     const GamePosition& goal) {
         
-        // Define heuristic based on NPC capabilities
-        auto heuristic = [npc_type](const GamePosition& from, const GamePosition& to) -> MovementCost {
+        // The straight line at the base speed over the easiest terrain. No
+        // edge of CalculateMovementCost() is cheaper for its length, so the
+        // heuristic is consistent and the path is a cheapest one.
+        auto heuristic = [](const GamePosition& from, const GamePosition& to) -> MovementCost {
             float distance = std::sqrt(
                 std::pow(from.x - to.x, 2) + 
                 std::pow(from.y - to.y, 2) + 
                 std::pow(from.z - to.z, 2)
             );
             
-            float base_speed = GetNPCSpeed(npc_type);
-            float terrain_modifier = GetTerrainModifier(to.terrain, npc_type);
-            
-            return {distance / (base_speed * terrain_modifier), 
-                   distance * GetEnergyMultiplier(npc_type),
+            return {distance / 5.0f,  // Base speed 5 units/second, penalty 1
+                   distance,
                    0.0f};  // No stealth penalty in heuristic
         };
         
-        context_.Reset();
         return AStar::Search(world_graph_, context_, start, goal, heuristic);
     }
     
@@ -289,18 +286,22 @@ public:
         // Build configuration space graph using RRT-Connect approach
         BuildConfigurationSpace(start, goal);
         
-        // Use A* with joint-space heuristic
-        auto heuristic = [](const RobotJointState& from, const RobotJointState& to) -> MotionCost {
+        // Use A* with joint-space heuristic: the cost of one straight motion
+        // as CalculateMotionCost() gives it, without the smoothness penalty.
+        // The largest joint distance and the total joint distance both obey
+        // the triangle inequality, so the heuristic is consistent.
+        auto heuristic = [this](const RobotJointState& from, const RobotJointState& to) -> MotionCost {
+            double largest_angular_distance = 0;
             double total_angular_distance = 0;
             for (size_t i = 0; i < 6; ++i) {
-                total_angular_distance += std::abs(from.joint_angles[i] - to.joint_angles[i]);
+                double angular_diff = std::abs(from.joint_angles[i] - to.joint_angles[i]);
+                largest_angular_distance = std::max(largest_angular_distance, angular_diff);
+                total_angular_distance += angular_diff;
             }
             
-            // Estimate time based on maximum joint velocity
-            double max_joint_velocity = 2.0;  // rad/s
-            double estimated_time = total_angular_distance / max_joint_velocity;
-            
-            return {estimated_time, estimated_time * 100.0, 0.0};  // No smoothness in heuristic
+            return {largest_angular_distance / GetMaxJointVelocity(),
+                   total_angular_distance * GetAverageJointInertia(),
+                   0.0};  // No smoothness in heuristic
         };
         
         SearchContext<RobotJointState, MotionCost> context;
@@ -359,7 +360,7 @@ private:
         double energy = total_angular_distance * GetAverageJointInertia();
         
         // Smoothness penalty for large accelerations
-        double smoothness = CalculateSmoothnessReplaced(from, to);
+        double smoothness = CalculateSmoothnessPenalty(from, to);
         
         return {time, energy, smoothness};
     }

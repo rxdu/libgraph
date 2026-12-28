@@ -120,7 +120,7 @@ A cost type of the caller's also needs a `CostTraits` specialization, which give
 
 ### Implementation Details
 
-Dijkstra and A* run on `SearchAlgorithm` in `include/graph/search/search_algorithm.hpp`. `BFS` and `DFS` run their own loops, on a queue and on a stack. Its open list is a [`DynamicPriorityQueue`](priority_queue.md), a binary heap with decrease-key. [ADR 0001](../adr/0001-open-list-is-a-dynamic-priority-queue.md) records why.
+Dijkstra and A* run on `SearchAlgorithm` in `include/graph/search/search_algorithm.hpp`. `BFS` and `DFS` run their own loops, on a queue and on a stack. The open list of `SearchAlgorithm` is a [`DynamicPriorityQueue`](priority_queue.md), a binary heap with decrease-key. [ADR 0001](../adr/0001-open-list-is-a-dynamic-priority-queue.md) records why.
 
 Each open-list entry holds a vertex and a copy of its priority, and the queue holds at most one entry per vertex. When a vertex in the open list is relaxed, pushing it again replaces its priority and moves the entry to its new position.
 
@@ -592,7 +592,7 @@ private:
 ### Performance Characteristics
 
 - **Time Complexity**: O(V + E) - visits each vertex and edge once
-- **Space Complexity**: O(V) for recursion stack (or explicit stack)
+- **Space Complexity**: O(V) for its stack; the search does not recurse
 - **Not Optimal**: Does not guarantee shortest paths
 - **Complete**: Finds a solution if one exists
 
@@ -827,7 +827,6 @@ public:
     std::vector<Location> FindPath(const Graph<Location>& graph,
                                  const Location& start,
                                  const Location& goal) {
-        reusable_context_.Reset();  // Clear previous search state
         return Dijkstra::Search(graph, reusable_context_, start, goal);
     }
     
@@ -840,7 +839,6 @@ public:
         results.reserve(queries.size());
         
         for (const auto& query : queries) {
-            reusable_context_.Reset();
             results.push_back(Dijkstra::Search(graph, reusable_context_, 
                                              query.first, query.second));
         }
