@@ -40,4 +40,4 @@ The overloads without a context stay because they are the shortest correct call.
 
 - A program that uses one of the seven stops compiling. `docs/guides/migrating_to_4.md` gives the replacement for each.
 - A test or a planted bug was removed only with the interface it covered. `PLAN.md` on the release branch listed each one while the release was prepared, and `CHANGELOG.md` lists the removals.
-- A further break of the interface needs its own decision. `docs/design/v4_api_review.md` holds the questions that wait for the owner.
+- A further break of the interface needs its own decision. [ADR 0017](0017-release-4-takes-the-recommended-answer-to-each-interface-question.md) holds the questions that waited for the owner, and their answers.

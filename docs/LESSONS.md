@@ -100,7 +100,7 @@ Operational lessons from work on this repository. A lesson that a rule, a check 
 ### A search is tested with a cost type narrower than `int`
 - **Pattern:** `AStarStrategy` passed `new_g_cost + h_cost` to `SetFCost`, which deduces its type from the argument. For `short` or `uint8_t` the sum is an `int`, so the f cost went to another store and A* returned paths that were not shortest. Every test used `double`, `int` or a class, for which the sum has the cost type.
 - **Correction:** The library's own calls give a cost setter a variable of the cost type, never an expression. The search tests run each weighted search with `short` and `uint16_t` against the reference, and with the one-byte types on a small graph.
-- **Context:** `include/graph/search/` and `tests/unit_test/search_variants_test.cpp`. Question Q11 of `docs/design/v4_api_review.md` is about removing the deduction itself.
+- **Context:** `include/graph/search/` and `tests/unit_test/search_variants_test.cpp`. Question Q11 of [ADR 0017](adr/0017-release-4-takes-the-recommended-answer-to-each-interface-question.md) removed the deduction itself.
 
 ### A doc defect is searched for as a class, in every doc
 - **Pattern:** The fourth review found sketches that paired a graph of a custom cost type with a `SearchContext` of the default one. The correction fixed the sites the review listed, and the fifth review found the same defect in `docs/design/thread_safety.md`.

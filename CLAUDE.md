@@ -125,7 +125,6 @@ Dijkstra and A* keep their open list in a priority queue with decrease-key; BFS 
 - **priority_queue.md**: The open list's data structure and its cost in a search
 - **thread_safety.md**: What may run concurrently and what may not
 - **testing.md**: What each kind of test compares its result with, and how to run the tests
-- **v4_api_review.md**: The decisions about the 4.0.0 API that wait for the owner
 
 ### Guides (docs/guides/)
 - **advanced_features.md**: Custom costs, thread safety, performance optimization

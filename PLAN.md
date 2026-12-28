@@ -356,7 +356,7 @@ Not run: the Clang build, which CI runs. CI on the commit `e7193ef`, the end of 
 On 2026-12-28 the project owner read the report of the first six rounds, which listed four things left, and answered "address all 4". This section says how the agent read that, so that the owner can correct the reading before anything is released.
 
 1. **Release 3.7.0 first.** Read as: merge pull request 45, release 3.7.0 as 3.6.0 was released, and merge `main` into this branch.
-2. **The owner's decisions.** Read as: the owner takes the agent's recommendation on each of the 24 questions of `docs/design/v4_api_review.md`, and on the items of `TODO.md` that waited for the owner. The owner named no option and no trace. Each question is implemented as one commit, so that the owner can strike any one of them by reverting its commit. The questions and their answers move into an ADR when all are implemented.
+2. **The owner's decisions.** Read as: the owner takes the agent's recommendation on each of the 24 questions of [ADR 0017](docs/adr/0017-release-4-takes-the-recommended-answer-to-each-interface-question.md), which were then in `docs/design/v4_api_review.md`, and on the items of `TODO.md` that waited for the owner. The owner named no option and no trace. Each question is implemented as one commit, so that the owner can strike any one of them by reverting its commit. The questions and their answers move into an ADR when all are implemented.
 3. **Review rounds until two in a row are clean.** As the rounds before: a fresh reviewer, each finding checked against the code, a failing test before a fix, the five checks before a push. At most six further rounds, then a report.
 4. **The release step of 4.0.0.** Read as: the version labels, the changelog and the deletion of this file. The pull request, the merge, the tag and the release of 4.0.0 still wait for the owner's word, because the reading of point 2 has not been confirmed and a release cannot be taken back.
 
@@ -369,10 +369,10 @@ Progress of the second phase:
 | Step | State |
 |---|---|
 | Pull request 45 merged | done, 2026-12-28, merge commit `d7420e5` |
-| 3.7.0 released | pull request 46 open |
-| `main` merged into this branch | not yet |
-| The 24 questions | not yet |
-| The items of `TODO.md` | not yet |
+| 3.7.0 released | done, 2026-12-28: pull request 46 merged as `91c04df`, tag `v3.7.0` |
+| `main` merged into this branch | done, `3c2fa3b` |
+| The 24 questions | done: one commit for each answer that changes the library, `1edb09e` to `13b3d2f`. Q13 and Q19 are two commits; Q1 and Q20 are one. [ADR 0017](docs/adr/0017-release-4-takes-the-recommended-answer-to-each-interface-question.md) holds the questions, the answers and what an answer holds beyond its option |
+| The items of `TODO.md` | done: `a57e03c` (embedded build, with the new option `GRAPH_INSTALL`), `a799b0c` (CMake 3.10.3 was had and run), `2cb9876` (Doxygen 1.9.8 was had and run), `3d2b976` (the renames) |
 | Review rounds | not yet |
 | Release step | not yet |
 
