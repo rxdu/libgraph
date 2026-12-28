@@ -88,7 +88,7 @@ graph.reserve(expected_vertices);
 context.Reserve(graph.GetVertexCount());
 ```
 
-A context allocates one entry for each vertex a search meets for the first time. A later Dijkstra or A* search for one goal on the same context that meets only those vertices allocates for the growth of its open list and for the path it returns, and for nothing else. `SearchMultiGoal` also allocates for its list and its set of goals. [ADR 0012](../adr/0012-the-open-list-keeps-a-vertex-s-slot-number-in-its-search-info.md) gives the counts.
+A context allocates one entry for each vertex a search meets for the first time. A later Dijkstra or A* search for one goal on the same context that meets only those vertices allocates for the growth of its open list and for the path it returns. The library adds nothing else. An A* search copies the heuristic it is given, so a heuristic whose copy allocates, such as a lambda that holds a `std::vector` by value, adds the allocations of its copies. `SearchMultiGoal` also allocates for its list and its set of goals. [ADR 0012](../adr/0012-the-open-list-keeps-a-vertex-s-slot-number-in-its-search-info.md) gives the counts.
 
 ### Algorithm Selection
 
