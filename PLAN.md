@@ -611,9 +611,9 @@ The agent put that state to the owner as four questions. [ADR 0021](docs/adr/002
 On 2026-12-28 the owner answered the four questions of [ADR 0021](docs/adr/0021-the-release-of-4-takes-the-recommended-answer-to-four-questions.md) with the agent's recommendation for each. The terms of this phase are the answer to Q25:
 
 - First the answers to Q26, Q27 and Q28 are implemented, each as one commit, with a test that fails before a change of the code.
-- Then at most three review rounds run, 13 to 15, as the rounds before: a fresh reviewer, each finding checked against the code, a failing test before a fix, the five checks before a push.
+- Then review rounds run, from 13 on, as the rounds before: a fresh reviewer, each finding checked against the code, a failing test before a fix, the five checks before a push. The answer to Q25 allowed three. On 2026-12-28 the owner lifted that limit: the rounds go on until the condition below is met.
 - A round is clean when it finds no defect in what the library does and no untrue statement in a header or a published doc. A gap in a test and an untidy sample are fixed, and do not make a round unclean.
-- The phase ends when two rounds in a row are clean, or after round 15. The agent then reports, and the owner decides.
+- The phase ends when two rounds in a row are clean. The agent then reports, and the owner decides on the release. The agent also stops and reports when a finding needs a decision that no record holds and the work cannot go on without it.
 - An API break that no record decides is not implemented. It gets an ADR with `Status: Proposed`.
 - No pull request, merge, tag or release without the owner's word.
 
@@ -624,7 +624,7 @@ Progress of the third phase:
 | Q27, the precondition of `ReconstructPath()` | done: the two comments and the API reference state it. No code changed |
 | Q26, a floating-point path cost that reaches `infinity()` | done: `FloatingPathCostRangeTest` failed before the change. Its time was measured, see ADR 0021 |
 | Q28, the edges counted in `BFS`, `Dijkstra` and `AStar` | done: four tests failed before the change. [ADR 0022](docs/adr/0022-every-search-reads-the-clock-by-its-edges-as-well-as-by-its-expansions.md) holds the measurement: no slowdown shows |
-| Review rounds 13 to 15 | to do |
+| Review rounds, from 13 on | round 13 runs on `cd8e67c` |
 
 ## Where the work stood after the first six rounds
 
