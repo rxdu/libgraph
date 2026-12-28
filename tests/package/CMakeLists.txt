@@ -8,8 +8,16 @@ set(CMAKE_CXX_STANDARD 11)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 if(LIBGRAPH_SOURCE)
-    set(BUILD_SAMPLES OFF CACHE BOOL "" FORCE)
+    # An option of this name belongs to this project: the library builds its
+    # samples only when it is the project being built
+    set(BUILD_SAMPLES ON CACHE BOOL "" FORCE)
+    if(LIBGRAPH_INSTALL)
+        set(GRAPH_INSTALL ON CACHE BOOL "" FORCE)
+    endif()
     add_subdirectory(${LIBGRAPH_SOURCE} libgraph)
+    if(TARGET simple_graph_demo)
+        message(FATAL_ERROR "the library added its samples to this project")
+    endif()
     # The library leaves the settings of the project that adds it alone
     if(CMAKE_BUILD_TYPE)
         message(FATAL_ERROR "the library set the build type of this project "
@@ -36,3 +44,7 @@ endif()
 
 add_executable(consumer consumer.cpp)
 target_link_libraries(consumer PRIVATE xmotion::graph)
+
+# What this project installs. tests/package/check_install.cmake looks at the
+# result for files of the library.
+install(TARGETS consumer RUNTIME DESTINATION bin)

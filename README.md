@@ -137,6 +137,7 @@ cp -r libgraph/include/graph /your/project/include/
 add_subdirectory(third_party/libgraph)
 target_link_libraries(your_target PRIVATE xmotion::graph)
 ```
+The library then builds no samples and installs none of its files with your project. Set `GRAPH_INSTALL` to `ON` before the `add_subdirectory` line if your project exports a target that links the library.
 
 #### 3. System Installation
 ```bash

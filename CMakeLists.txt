@@ -3,8 +3,8 @@ project(graph VERSION 3.7.0)
 
 ## True when this is the project being built, false when another project
 ## adds it with add_subdirectory. Settings that reach beyond the library are
-## made only in the first case: the build type, BUILD_TESTING and packaging
-## belong to the project that is being built.
+## made only in the first case: the build type, BUILD_TESTING, the samples
+## and packaging belong to the project that is being built.
 if (CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
   set(GRAPH_IS_TOP_LEVEL ON)
 else ()
@@ -14,8 +14,13 @@ endif ()
 ## Project Options
 if (GRAPH_IS_TOP_LEVEL)
   option(BUILD_TESTING "Build tests" OFF)
+  option(BUILD_SAMPLES "Build samples" ON)
 endif ()
-option(BUILD_SAMPLES "Build samples" ON)
+## A project that adds the library with add_subdirectory installs its own
+## files only. It turns this on if it exports a target that links the library,
+## which needs the library's targets in an export set.
+option(GRAPH_INSTALL "Install the library's headers and package files"
+    ${GRAPH_IS_TOP_LEVEL})
 option(STATIC_CHECK "Perform static check" OFF)
 option(COVERAGE_CHECK "Perform coverage check" OFF)
 option(ENABLE_ASAN "Enable AddressSanitizer" OFF)
@@ -111,7 +116,7 @@ target_include_directories(graph INTERFACE
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
 
-if (BUILD_SAMPLES)
+if (GRAPH_IS_TOP_LEVEL AND BUILD_SAMPLES)
   add_subdirectory(sample)
 endif ()
 
@@ -128,36 +133,38 @@ else ()
   message(STATUS "Tests will not be built")
 endif ()
 
-# Show installation path
-message(STATUS "Project will be installed to ${CMAKE_INSTALL_PREFIX} with 'make install'")
+if (GRAPH_INSTALL)
+  # Show installation path
+  message(STATUS "Project will be installed to ${CMAKE_INSTALL_PREFIX} with 'make install'")
 
-# targets to install
-install(TARGETS graph
-    EXPORT graphTargets
-    LIBRARY DESTINATION lib
-    ARCHIVE DESTINATION lib
-    RUNTIME DESTINATION bin
-    INCLUDES DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+  # targets to install
+  install(TARGETS graph
+      EXPORT graphTargets
+      LIBRARY DESTINATION lib
+      ARCHIVE DESTINATION lib
+      RUNTIME DESTINATION bin
+      INCLUDES DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
 
-install(DIRECTORY include/graph
-    DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+  install(DIRECTORY include/graph
+      DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
 
-# export target configuration 
-include(CMakePackageConfigHelpers)
-write_basic_package_version_file(
-    graphConfigVersion.cmake
-    VERSION ${PROJECT_VERSION}
-    COMPATIBILITY SameMajorVersion)
+  # export target configuration 
+  include(CMakePackageConfigHelpers)
+  write_basic_package_version_file(
+      graphConfigVersion.cmake
+      VERSION ${PROJECT_VERSION}
+      COMPATIBILITY SameMajorVersion)
 
-install(EXPORT graphTargets
-    FILE graphTargets.cmake
-    NAMESPACE xmotion::
-    DESTINATION lib/cmake/graph)
+  install(EXPORT graphTargets
+      FILE graphTargets.cmake
+      NAMESPACE xmotion::
+      DESTINATION lib/cmake/graph)
 
-configure_file(cmake/graphConfig.cmake.in graphConfig.cmake @ONLY)
-install(FILES "${CMAKE_CURRENT_BINARY_DIR}/graphConfig.cmake"
-    "${CMAKE_CURRENT_BINARY_DIR}/graphConfigVersion.cmake"
-    DESTINATION lib/cmake/graph)
+  configure_file(cmake/graphConfig.cmake.in graphConfig.cmake @ONLY)
+  install(FILES "${CMAKE_CURRENT_BINARY_DIR}/graphConfig.cmake"
+      "${CMAKE_CURRENT_BINARY_DIR}/graphConfigVersion.cmake"
+      DESTINATION lib/cmake/graph)
+endif ()
 
 # Packaging support, for the library built by itself
 if (GRAPH_IS_TOP_LEVEL)

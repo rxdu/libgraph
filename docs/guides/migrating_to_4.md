@@ -148,6 +148,10 @@ These were helpers of `include/graph/impl/default_indexer.hpp`, never an interfa
 
 The overloads that take no `SearchContext` stay. 3.x called them "legacy" and "not thread-safe". Each makes a context for the call, so several threads may call them on a graph that no thread changes. A caller that searches repeatedly passes a context of its own, which keeps its memory between searches.
 
+## The Library Added with `add_subdirectory`
+
+A project that adds the library with `add_subdirectory` no longer gets the library's samples built, and `make install` of that project no longer installs the library's headers and package files. A project that exports a target that links `xmotion::graph` sets `GRAPH_INSTALL` to `ON` before the `add_subdirectory` line, as [the README](../../README.md) shows. The library built by itself installs as before.
+
 ## Changed Results
 
 These calls compile as before and return something else.

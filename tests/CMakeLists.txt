@@ -148,7 +148,27 @@ add_test(NAME cxx11_instantiation COMMAND cxx11_instantiation)
 # The library as another project uses it: as a subdirectory, and as an
 # installed package asked for by version. Each test configures, builds and runs
 # tests/package. The second installs the library into the build tree first.
+# A project that adds the library as a subdirectory installs its own files
+# only, unless it turns GRAPH_INSTALL on: package_embedded_install and
+# package_embedded_install_on_request install such a project and look.
 set(PACKAGE_TEST_PREFIX ${CMAKE_CURRENT_BINARY_DIR}/package_prefix)
+# Each build of tests/package starts in an empty folder. A folder left by an
+# earlier run holds a cache, and a cached option hides a changed default.
+add_test(NAME package_clean
+    COMMAND ${CMAKE_COMMAND} -E remove_directory
+        ${CMAKE_CURRENT_BINARY_DIR}/package_as_subdirectory)
+add_test(NAME package_clean_with_install
+    COMMAND ${CMAKE_COMMAND} -E remove_directory
+        ${CMAKE_CURRENT_BINARY_DIR}/package_as_subdirectory_with_install)
+add_test(NAME package_clean_installed
+    COMMAND ${CMAKE_COMMAND} -E remove_directory
+        ${CMAKE_CURRENT_BINARY_DIR}/package_as_installed)
+set_tests_properties(package_clean PROPERTIES
+    FIXTURES_SETUP clean_as_subdirectory)
+set_tests_properties(package_clean_with_install PROPERTIES
+    FIXTURES_SETUP clean_with_install)
+set_tests_properties(package_clean_installed PROPERTIES
+    FIXTURES_SETUP clean_as_installed)
 add_test(NAME package_as_subdirectory
     COMMAND ${CMAKE_CTEST_COMMAND} --build-and-test
         ${CMAKE_CURRENT_SOURCE_DIR}/package
@@ -169,9 +189,39 @@ add_test(NAME package_as_installed
             -DCMAKE_PREFIX_PATH=${PACKAGE_TEST_PREFIX}
             -DLIBGRAPH_VERSION=${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}
         --test-command consumer)
+add_test(NAME package_embedded_install
+    COMMAND ${CMAKE_COMMAND}
+        -DBUILD_DIR=${CMAKE_CURRENT_BINARY_DIR}/package_as_subdirectory
+        -DPREFIX=${CMAKE_CURRENT_BINARY_DIR}/package_embedded_prefix
+        -DEXPECT_LIBRARY=OFF
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/package/check_install.cmake)
+add_test(NAME package_as_subdirectory_with_install
+    COMMAND ${CMAKE_CTEST_COMMAND} --build-and-test
+        ${CMAKE_CURRENT_SOURCE_DIR}/package
+        ${CMAKE_CURRENT_BINARY_DIR}/package_as_subdirectory_with_install
+        --build-generator ${CMAKE_GENERATOR}
+        --build-options -DCMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER}
+            -DLIBGRAPH_SOURCE=${PROJECT_SOURCE_DIR} -DLIBGRAPH_INSTALL=ON
+        --test-command consumer)
+add_test(NAME package_embedded_install_on_request
+    COMMAND ${CMAKE_COMMAND}
+        -DBUILD_DIR=${CMAKE_CURRENT_BINARY_DIR}/package_as_subdirectory_with_install
+        -DPREFIX=${CMAKE_CURRENT_BINARY_DIR}/package_embedded_prefix_on_request
+        -DEXPECT_LIBRARY=ON
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/package/check_install.cmake)
+set_tests_properties(package_as_subdirectory PROPERTIES
+    FIXTURES_SETUP embedded_build
+    FIXTURES_REQUIRED clean_as_subdirectory)
+set_tests_properties(package_embedded_install PROPERTIES
+    FIXTURES_REQUIRED embedded_build)
+set_tests_properties(package_as_subdirectory_with_install PROPERTIES
+    FIXTURES_SETUP embedded_build_with_install
+    FIXTURES_REQUIRED clean_with_install)
+set_tests_properties(package_embedded_install_on_request PROPERTIES
+    FIXTURES_REQUIRED embedded_build_with_install)
 set_tests_properties(package_install PROPERTIES FIXTURES_SETUP package_prefix)
 set_tests_properties(package_as_installed PROPERTIES
-    FIXTURES_REQUIRED package_prefix)
+    FIXTURES_REQUIRED "package_prefix;clean_as_installed")
 
 # Timing and scaling measurements. They assert on wall-clock time, so they
 # are built with the tests and registered with CTest under no name: a loaded
