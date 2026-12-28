@@ -147,7 +147,7 @@ The comparator says which of two costs is the smaller. A search relies on three 
 
 For an arithmetic cost type `Dijkstra` and `AStar` check the second of these as they search. A search throws `InvalidArgumentError` when it relaxes an edge that would bring a path cost to `infinity()` or past it. The search checks an edge when it relaxes it, so it throws for such a sum on a path the answer does not use, and it does not see an edge beyond its goal. For a floating-point type the largest value is the largest finite one, so a sum that is the IEEE infinity is past it. The search forms no sum past the largest finite value, so it raises no overflow in the floating-point environment. It tests a sum as a value of the cost type, also where the compiler evaluates sums in a wider format. For a cost type of your own nothing is checked: a path whose cost is exactly `infinity()` is not found.
 
-`AStar` also adds a heuristic value to a path cost, to order the vertices it has reached. For an integer cost type that sum stops at the largest value of the type, since a consistent heuristic may give any value for a vertex that cannot reach the goal.
+`AStar` also adds a heuristic value to a path cost, to order the vertices it has reached. For an arithmetic cost type that sum stops at the largest finite value of the type, and no sum past it is formed: a consistent heuristic may give a large value for a vertex that cannot reach the goal.
 
 The `total_cost` of a `BFS` or `DFS` result is the sum of the edge costs of the path. For an integer cost type the search throws `InvalidArgumentError` if that sum leaves the range of the type; `Search()`, which returns the path alone, adds no costs.
 

@@ -40,8 +40,9 @@ namespace xmotion {
  *
  * For an arithmetic cost type, g(n) must stay below
  * CostTraits<Transition>::infinity(): the strategy throws
- * InvalidArgumentError for a sum that would reach it. f(n) is an estimate. For an integer type it stops at the
- * largest value.
+ * InvalidArgumentError for a sum that would reach it. f(n) is an estimate.
+ * For an arithmetic type it stops at the largest finite value, and no sum
+ * past that value is formed.
  */
 template<typename State, typename Transition, typename StateIndexer, typename HeuristicFunc,
          typename TransitionComparator = std::less<Transition>>
@@ -122,8 +123,8 @@ public:
                 Estimate(successor_vertex, goal_vertex, context);
             debug::AssertValidHeuristic(h_cost, "A* RelaxVertex: heuristic value");
 
-            // An estimate, so a sum too large for an integer cost type
-            // stops at the largest value of the type
+            // An estimate, so a sum too large for an arithmetic cost type
+            // stops at the largest finite value of the type
             const Transition f_cost =
                 cost_checks::SaturatingSum(new_g_cost, h_cost);
             successor_info.SetHCost(h_cost);
@@ -207,8 +208,8 @@ MakeAStarStrategy(const HeuristicFunc& heuristic, const TransitionComparator& co
  * when it relaxes an edge that would bring a path cost to
  * CostTraits<Transition>::infinity() or past it. That value stands for a
  * vertex not reached.
- * For an integer type the sum of a path cost and a heuristic value stops at
- * the largest value.
+ * For an arithmetic type the sum of a path cost and a heuristic value stops
+ * at the largest finite value.
  *
  * Every entry point takes, as its last argument, an optional comparator of
  * costs. SearchStrategy says what a comparator must satisfy. A search that

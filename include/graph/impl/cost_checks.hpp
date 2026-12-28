@@ -5,10 +5,10 @@
  *   type: whether it is negative, NaN or infinite, whether a sum of two
  *   costs reaches the value that stands for a vertex not reached, and
  *   whether a sum of two integer costs fits the type. For a cost type that
- *   is not arithmetic IsUsableEdgeCost() answers that the cost is usable,
- *   and does not copy it; the other checks take an arithmetic type. These
- *   checks run in every build; debug_checks.hpp holds the assertions of a
- *   debug build.
+ *   is not arithmetic each check answers that nothing is wrong and does not
+ *   copy the cost, and SaturatingSum() adds as the type adds. SumReaches()
+ *   alone takes an arithmetic type only. These checks run in every build;
+ *   debug_checks.hpp holds the assertions of a debug build.
  *
  * Copyright (c) 2026 Ruixiang Du (rdu)
  */
@@ -116,6 +116,22 @@ inline T SumAsStored(T a, T b) noexcept {
 #endif
 }
 
+/// For a floating-point type: true if `a + b` is past the largest finite
+/// value of the type, so that forming the sum would overflow. Neither may be
+/// NaN, and one of them must not be negative. No sum is formed here.
+///
+/// The difference below is exact where it decides: the larger value is then
+/// at least half the largest one. With a smaller one the difference is more
+/// than half the largest value however it rounds, and so more than the
+/// smaller value. A test of the values as they come is not exact, and lets
+/// by one sum that rounds to the IEEE infinity.
+template <typename T>
+inline bool SumPassesLargest(T a, T b) noexcept {
+  const T larger = a < b ? b : a;
+  const T smaller = a < b ? a : b;
+  return smaller > std::numeric_limits<T>::max() - larger;
+}
+
 /// For a floating-point type: true if `path_cost + edge_cost`, rounded to
 /// the type, is not smaller than `limit`, the value that stands for a vertex
 /// a search has not reached. True as well if the sum is past the largest
@@ -123,16 +139,11 @@ inline T SumAsStored(T a, T b) noexcept {
 /// IEEE infinity. Neither cost may be NaN, negative or infinite.
 ///
 /// A sum past the largest finite value is not formed, so the test raises no
-/// overflow in the floating-point environment. The difference below is
-/// exact where it decides: the larger cost is then at least half the
-/// largest value. With a smaller one the difference is more than half the
-/// largest value however it rounds, and so more than the smaller cost.
+/// overflow in the floating-point environment.
 template <typename T>
 inline typename std::enable_if<std::is_floating_point<T>::value, bool>::type
 SumReaches(T path_cost, T edge_cost, T limit) noexcept {
-  const T larger = path_cost < edge_cost ? edge_cost : path_cost;
-  const T smaller = path_cost < edge_cost ? path_cost : edge_cost;
-  if (smaller > std::numeric_limits<T>::max() - larger) {
+  if (SumPassesLargest(path_cost, edge_cost)) {
     return true;
   }
   return !(SumAsStored(path_cost, edge_cost) < limit);
@@ -159,10 +170,11 @@ SumOutOfRange(const T& /*a*/, const T& /*b*/) noexcept {
   return false;
 }
 
-/// `path_cost + estimate`, and for an integer type the largest value of the
-/// type if the sum would pass it. `path_cost` must not be negative. A* orders
-/// its open list by this sum: a consistent heuristic may give any value for
-/// a vertex that cannot reach the goal, so a large sum is not an error.
+/// `path_cost + estimate`, and for an arithmetic type the largest finite
+/// value of the type if the sum would pass it. `path_cost` must not be
+/// negative. A* orders its open list by this sum: a consistent heuristic may
+/// give a large value for a vertex that cannot reach the goal, so a large
+/// sum is not an error. No sum is formed that overflows.
 template <typename T>
 inline typename std::enable_if<std::is_integral<T>::value, T>::type
 SaturatingSum(T path_cost, T estimate) noexcept {
@@ -174,7 +186,17 @@ SaturatingSum(T path_cost, T estimate) noexcept {
 }
 
 template <typename T>
-inline typename std::enable_if<!std::is_integral<T>::value, T>::type
+inline typename std::enable_if<std::is_floating_point<T>::value, T>::type
+SaturatingSum(T path_cost, T estimate) noexcept {
+  if (SumPassesLargest(path_cost, estimate)) {
+    return std::numeric_limits<T>::max();
+  }
+  return path_cost + estimate;
+}
+
+/// A cost type that is not arithmetic is added as it is.
+template <typename T>
+inline typename std::enable_if<!std::is_arithmetic<T>::value, T>::type
 SaturatingSum(const T& path_cost, const T& estimate) {
   return path_cost + estimate;
 }

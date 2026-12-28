@@ -1800,18 +1800,18 @@ MUTANTS = [
          new="  (void)limit; return !(SumAsStored(path_cost, edge_cost) < std::numeric_limits<T>::max());"),
     dict(id="w167", what="path cost: a floating-point sum past the largest finite value is formed",
          file="impl/cost_checks.hpp",
-         old="  if (smaller > std::numeric_limits<T>::max() - larger) {",
-         new="  if (false && smaller > std::numeric_limits<T>::max() - larger) {"),
+         old="  if (SumPassesLargest(path_cost, edge_cost)) {",
+         new="  if (false && SumPassesLargest(path_cost, edge_cost)) {"),
     dict(id="w168", what="path cost: the test that keeps a sum from overflowing takes the costs as they come, not the larger first",
          file="impl/cost_checks.hpp",
-         old="  const T larger = path_cost < edge_cost ? edge_cost : path_cost;\n"
-             "  const T smaller = path_cost < edge_cost ? path_cost : edge_cost;",
-         new="  const T larger = path_cost;\n"
-             "  const T smaller = edge_cost;"),
+         old="  const T larger = a < b ? b : a;\n"
+             "  const T smaller = a < b ? a : b;",
+         new="  const T larger = a;\n"
+             "  const T smaller = b;"),
     dict(id="w169", what="path cost: a floating-point sum that is exactly the largest finite value counts as past it",
          file="impl/cost_checks.hpp",
-         old="  if (smaller > std::numeric_limits<T>::max() - larger) {",
-         new="  if (smaller >= std::numeric_limits<T>::max() - larger) {"),
+         old="  return smaller > std::numeric_limits<T>::max() - larger;",
+         new="  return smaller >= std::numeric_limits<T>::max() - larger;"),
     dict(id="w170", what="path cost: an integer sum is compared with the largest value of the type, not with the limit",
          file="impl/cost_checks.hpp",
          old="  return edge_cost >= limit - path_cost;",
@@ -1828,6 +1828,11 @@ MUTANTS = [
          file="search/search_algorithm.hpp",
          old="            if (budget.TimedOutBetweenExpansions(++edges_looked_at)) {",
          new="            if (budget.TimedOutBetweenExpansions(edges_looked_at++)) {"),
+    # --- A*: the sum of a path cost and an estimate, floating-point (round 14)
+    dict(id="w174", what="A*: the sum of a floating-point path cost and an estimate is formed past the largest finite value",
+         file="impl/cost_checks.hpp",
+         old="  if (SumPassesLargest(path_cost, estimate)) {",
+         new="  if (false && SumPassesLargest(path_cost, estimate)) {"),
 ]
 
 

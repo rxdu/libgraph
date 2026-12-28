@@ -624,6 +624,46 @@ TYPED_TEST(FloatingPathCostRangeTest, TheRefusedSumIsNotFormed) {
   }
 }
 
+// A* adds a heuristic value to a path cost to order its open list. That sum
+// is an estimate and not the cost of a path, so it stops at the largest
+// finite value, and the search forms no sum past it. A consistent heuristic
+// may give a vertex that cannot reach the goal a value as large as it likes:
+// vertex 3 is such a vertex in both graphs. In the second the two values add
+// up to half a gap past the largest value, the sum that a test of one value
+// against the largest value less the other lets by.
+TYPED_TEST(FloatingPathCostRangeTest,
+           TheSumOfAPathCostAndAnEstimateStopsAtTheLargestValue) {
+  using Cost = TypeParam;
+  const Cost largest = std::numeric_limits<Cost>::max();
+  const Cost below = std::nextafter(largest, Cost{0});
+  const Cost gap = largest - below;
+  struct Case {
+    Cost to_dead_end;
+    Cost estimate_of_dead_end;
+  };
+  for (const Case& c : {Case{largest / 4, largest},
+                        Case{static_cast<Cost>(gap + gap / 2), below}}) {
+    // 0 -> 3 is the way to the dead end, and 0 -> 2 the way to the goal
+    Graph<Node, Cost> graph;
+    graph.AddEdge(Node{0}, Node{3}, c.to_dead_end);
+    graph.AddEdge(Node{0}, Node{2}, c.to_dead_end);
+    const Cost estimate = c.estimate_of_dead_end;
+    const auto heuristic = [estimate](Node from, Node) {
+      return from.id == 3 ? estimate : Cost{0};
+    };
+    SearchContext<Node, Cost> context;
+
+    ASSERT_EQ(std::feclearexcept(FE_OVERFLOW), 0);
+    const auto result = AStar::SearchWithResult(graph, context, Node{0},
+                                                Node{2}, heuristic);
+    EXPECT_EQ(std::fetestexcept(FE_OVERFLOW), 0);
+    EXPECT_TRUE(result.found);
+    EXPECT_EQ(result.total_cost, c.to_dead_end);
+    ASSERT_TRUE(context.HasSearchInfo(3));
+    EXPECT_EQ(context.GetSearchInfo(3).GetFCost(), largest);
+  }
+}
+
 // The test of a sum takes the value that stands for "not reached". A program
 // may choose a value below the largest one of the type, or the IEEE
 // infinity. With the IEEE infinity a path may cost the largest finite value;
