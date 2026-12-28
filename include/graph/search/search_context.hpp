@@ -1172,15 +1172,20 @@ public:
 
   /// @return Whether a search keeps a parent for a vertex
   bool HasParent(VertexId vertex_id) const {
-    return HasSearchInfo(vertex_id) && GetSearchInfo(vertex_id).HasParent();
+    const auto found = search_data_.find(vertex_id);
+    return found != search_data_.end() && found->second.info.HasParent();
   }
 
   /**
    * @brief Reconstruct path from search results
+   *
+   * The last search reached a vertex when the vertex has a parent or is the
+   * start vertex. What the context held before that search does not count.
+   *
    * @param graph Pointer to the graph
    * @param goal_id ID of the goal vertex
-   * @return Vector of states representing the path from start to goal
-   * @throws ElementNotFoundError if the context holds nothing for goal_id
+   * @return Vector of states representing the path from start to goal;
+   *         empty if the last search did not reach the goal
    * @throws DataCorruptionError if the parent links form a cycle
    */
   template<typename PathState = State>
@@ -1219,8 +1224,8 @@ public:
    * @param graph Pointer to the graph
    * @param goal_id ID of the goal vertex
    * @param path_cost Receives the cost of the path
-   * @return Vector of states representing the path from start to goal
-   * @throws ElementNotFoundError if the context holds nothing for goal_id
+   * @return Vector of states representing the path from start to goal;
+   *         empty if the last search did not reach the goal
    * @throws DataCorruptionError if the parent links form a cycle, or if no
    *         edge joins two consecutive vertices of the path
    */
@@ -1263,43 +1268,22 @@ public:
 private:
   /// The ids of the vertices on the path to `goal_id`, from the goal back to
   /// the start, found by following the parent links. Empty if the goal was
-  /// not reached.
-  /// @throws ElementNotFoundError if the context holds nothing for goal_id
+  /// not reached: a vertex is reached when it has a parent or is the start
+  /// vertex.
   /// @throws DataCorruptionError if the parent links form a cycle
   std::vector<VertexId> PathVertexIds(VertexId goal_id) const {
-    if (!HasSearchInfo(goal_id)) {
-      throw ElementNotFoundError("Goal vertex", goal_id);
-    }
-
-    // Check if goal was reached
-    const auto& goal_info = GetSearchInfo(goal_id);
-    if (!goal_info.HasParent()) {
-      // Goal has no parent - check if it's the start vertex (single node path)
-      // Use explicit start vertex tracking if available (more reliable)
-      if (HasStartVertex()) {
-        if (goal_id != start_vertex_id_) {
-          return std::vector<VertexId>(); // No path found - goal is unreachable
-        }
-        // goal_id == start_vertex_id_ means single-vertex path
-      } else {
-        // Fallback: check if there's another vertex without a parent
-        // This is the legacy behavior for backward compatibility
-        for (const auto& pair : search_data_) {
-          if (!pair.second.info.HasParent() && pair.first != goal_id) {
-            return std::vector<VertexId>(); // No path found - there's a different start vertex
-          }
-        }
-      }
+    std::vector<VertexId> vertex_path;
+    if (!IsStartVertex(goal_id) && !HasParent(goal_id)) {
+      return vertex_path;
     }
 
     // Build path backwards from goal to start
-    std::vector<VertexId> vertex_path;
     VertexId current_id = goal_id;
-
     for (;;) {
-      // A path visits a vertex once, so it is no longer than the number of
-      // vertices this context holds. A longer walk is going round a cycle.
-      if (vertex_path.size() >= search_data_.size()) {
+      // A path visits a vertex once, so it holds no more vertices than this
+      // context, and one more if its first vertex has no entry here. A
+      // longer walk is going round a cycle.
+      if (vertex_path.size() > search_data_.size()) {
         throw DataCorruptionError(
             "parent cycle",
             "the parent links from vertex " + std::to_string(goal_id) +
@@ -1307,22 +1291,21 @@ private:
       }
       vertex_path.push_back(current_id);
 
-      // Stop if we've reached the start vertex (explicit termination)
-      if (HasStartVertex() && current_id == start_vertex_id_) {
+      // The start ends the path, and so does a vertex without a parent in
+      // a context filled by hand
+      const auto found = search_data_.find(current_id);
+      if (IsStartVertex(current_id) || found == search_data_.end() ||
+          !found->second.info.HasParent()) {
         break;
       }
-
-      if (!HasSearchInfo(current_id)) {
-        break; // Safety check
-      }
-      const auto& info = GetSearchInfo(current_id);
-      if (!info.HasParent()) {
-        break;
-      }
-      current_id = info.GetParent();
+      current_id = found->second.info.GetParent();
     }
 
     return vertex_path;
+  }
+
+  bool IsStartVertex(VertexId vertex_id) const noexcept {
+    return has_start_vertex_ && vertex_id == start_vertex_id_;
   }
 };
 

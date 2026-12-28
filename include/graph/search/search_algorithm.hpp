@@ -596,14 +596,7 @@ private:
         const SearchContextType& context,
         int64_t goal_id) {
         
-        try {
-            return context.template ReconstructPath<State>(graph, goal_id);
-        } catch (const ElementNotFoundError&) {
-            // Goal vertex not reached - return empty path
-            return Path<State>();
-        }
-        // Any other error propagates: it reports corrupted search data, and
-        // an empty path would report it as "no path".
+        return context.template ReconstructPath<State>(graph, goal_id);
     }
 
     /**
@@ -621,13 +614,8 @@ private:
         int64_t goal_id,
         Transition& path_cost) {
 
-        try {
-            return context.template ReconstructPath<State>(graph, goal_id,
-                                                           path_cost);
-        } catch (const ElementNotFoundError&) {
-            // Goal vertex not reached - return empty path
-            return Path<State>();
-        }
+        return context.template ReconstructPath<State>(graph, goal_id,
+                                                       path_cost);
     }
 };
 

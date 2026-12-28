@@ -300,7 +300,7 @@ MUTANTS = [
     dict(id="r3", what="context: path reconstruction follows a parent cycle "
                        "without end",
          file="search/search_context.hpp",
-         old="if (vertex_path.size() >= search_data_.size()) {",
+         old="if (vertex_path.size() > search_data_.size()) {",
          new="if (false) {"),
     dict(id="f1", what="DFS: a new vertex waits behind the branch that reached it",
          file="search/dfs.hpp",
@@ -1040,8 +1040,20 @@ MUTANTS = [
          new="", count=3),
     dict(id="w26", what="search context: the walk back to the start stops at a vertex of id -1",
          file="search/search_context.hpp",
-         old="      if (!info.HasParent()) {\n        break;\n      }\n      current_id = info.GetParent();",
-         new="      if (!info.HasParent() || info.GetParent() == -1) {\n        break;\n      }\n      current_id = info.GetParent();"),
+         old="          !found->second.info.HasParent()) {\n        break;",
+         new="          !found->second.info.HasParent() ||\n          found->second.info.GetParent() == -1) {\n        break;"),
+    dict(id="w27", what="search context: a vertex without a parent counts as reached when no start is set",
+         file="search/search_context.hpp",
+         old="    if (!IsStartVertex(goal_id) && !HasParent(goal_id)) {",
+         new="    if (has_start_vertex_ && !IsStartVertex(goal_id) && !HasParent(goal_id)) {"),
+    dict(id="w28", what="search context: the start is not reached unless it has a parent",
+         file="search/search_context.hpp",
+         old="    if (!IsStartVertex(goal_id) && !HasParent(goal_id)) {",
+         new="    if (!HasParent(goal_id)) {"),
+    dict(id="w29", what="search context: the path to a vertex the context holds nothing for throws",
+         file="search/search_context.hpp",
+         old="    if (!IsStartVertex(goal_id) && !HasParent(goal_id)) {",
+         new="    if (!IsStartVertex(goal_id) && !GetSearchInfo(goal_id).HasParent()) {"),
 ]
 
 

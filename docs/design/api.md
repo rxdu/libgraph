@@ -376,6 +376,8 @@ std::vector<PathState> ReconstructPath(const GraphType* graph, int64_t goal_id,
                                        Transition& path_cost) const;
 ```
 
+Both return an empty path for a vertex the last search did not reach. A vertex is reached when it has a parent or is the start vertex.
+
 ### Flexible Attribute System
 
 ```cpp

@@ -191,6 +191,73 @@ TEST(VertexMinusOneTest, AParentIsSetAndCleared) {
   EXPECT_FALSE(info.HasParent());
 }
 
+// ---------------------------------------------------------------------
+// The path to a vertex the last search did not reach is empty
+// ---------------------------------------------------------------------
+
+TEST(UnreachedVertexTest, ThePathIsEmptyWhateverTheContextHeldBefore) {
+  // 3 cannot be reached from 0
+  Graph<Node> graph;
+  graph.AddEdge(Node{0}, Node{1}, 1.0);
+  graph.AddEdge(Node{3}, Node{1}, 1.0);
+
+  SearchContext<Node> fresh;
+  Dijkstra::Search(graph, fresh, Node{0}, Node{1});
+  ASSERT_FALSE(fresh.HasSearchInfo(3));
+  EXPECT_TRUE(fresh.ReconstructPath(&graph, 3).empty());
+  double cost = 7.0;
+  EXPECT_TRUE(fresh.ReconstructPath(&graph, 3, cost).empty());
+  EXPECT_EQ(cost, 0.0);
+
+  // A context whose earlier search met the vertex
+  SearchContext<Node> reused;
+  Dijkstra::Search(graph, reused, Node{3}, Node{1});
+  Dijkstra::Search(graph, reused, Node{0}, Node{1});
+  ASSERT_TRUE(reused.HasSearchInfo(3));
+  EXPECT_TRUE(reused.ReconstructPath(&graph, 3).empty());
+  cost = 7.0;
+  EXPECT_TRUE(reused.ReconstructPath(&graph, 3, cost).empty());
+  EXPECT_EQ(cost, 0.0);
+
+  // A context that no search has used
+  SearchContext<Node> unused;
+  EXPECT_TRUE(unused.ReconstructPath(&graph, 0).empty());
+  EXPECT_TRUE(unused.ReconstructPath(&graph, 99).empty());
+}
+
+TEST(UnreachedVertexTest, TheStartIsReachedAndItsPathIsItself) {
+  Graph<Node> graph;
+  graph.AddEdge(Node{0}, Node{1}, 1.0);
+  SearchContext<Node> context;
+  Dijkstra::Search(graph, context, Node{0}, Node{1});
+  EXPECT_EQ(Ids(context.ReconstructPath(&graph, 0)), (IdList{0}));
+
+  // A start set by hand, for which the context holds nothing
+  SearchContext<Node> by_hand;
+  by_hand.SetStartVertexId(1);
+  EXPECT_EQ(Ids(by_hand.ReconstructPath(&graph, 1)), (IdList{1}));
+  EXPECT_TRUE(by_hand.ReconstructPath(&graph, 0).empty());
+}
+
+// A context filled by hand, with no start: a vertex without a parent is
+// not reached, also when it is the only vertex the context holds. Release
+// 3.x looked for another vertex without a parent to decide.
+TEST(UnreachedVertexTest, WithoutAStartAVertexWithoutAParentIsNotReached) {
+  Graph<Node> graph;
+  graph.AddEdge(Node{0}, Node{1}, 1.0);
+  graph.AddEdge(Node{1}, Node{2}, 1.0);
+
+  SearchContext<Node> context;
+  context.GetSearchInfo(0);
+  EXPECT_TRUE(context.ReconstructPath(&graph, 0).empty());
+
+  // The parent links still give the path to a vertex that has a parent
+  context.SetParent(1, 0);
+  context.SetParent(2, 1);
+  EXPECT_EQ(Ids(context.ReconstructPath(&graph, 2)), (IdList{0, 1, 2}));
+  EXPECT_TRUE(context.ReconstructPath(&graph, 0).empty());
+}
+
 // A strategy written for 3.x says "no parent" for its start with
 // SetParent(-1). The start of a search has no parent whatever its strategy
 // wrote.

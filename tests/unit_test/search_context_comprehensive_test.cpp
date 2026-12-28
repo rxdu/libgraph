@@ -481,8 +481,8 @@ TEST_F(SearchContextComprehensiveTest, ReconstructPathFunctionality) {
   EXPECT_EQ(path[2].id, 3);
   EXPECT_EQ(path[3].id, 4);
   
-  // Test with non-existent goal
-  EXPECT_THROW(context_->ReconstructPath(graph_.get(), 999), ElementNotFoundError);
+  // A vertex the context holds nothing for was not reached
+  EXPECT_TRUE(context_->ReconstructPath(graph_.get(), 999).empty());
   
   // Test with unreachable goal (no parent chain)
   auto& info5 = context_->GetSearchInfo(5);
