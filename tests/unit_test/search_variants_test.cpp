@@ -348,7 +348,7 @@ public:
                               vertex_iterator,
                               typename Base::SearchContextType&) const {
         info.SetGCost(Cost{});
-        info.SetParent(-1);
+        info.ClearParent();
     }
     bool RelaxVertexImpl(SearchInfo& current, SearchInfo& successor,
                          vertex_iterator, vertex_iterator, const Cost& cost,

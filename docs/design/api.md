@@ -70,7 +70,7 @@ struct MultiGoalResult {
     Cost total_cost{};          // Sum of the costs of the path's edges; Cost{} when found is false
     size_t nodes_expanded{0};   // Number of vertices expanded during search
     bool found{false};          // True if any goal was reached
-    int64_t goal_vertex_id{-1}; // Vertex ID of the reached goal (-1 if not found)
+    int64_t goal_vertex_id{-1}; // Vertex ID of the reached goal; -1 if not found, and `found` tells that from a goal of id -1
     size_t goal_index{0};       // Index in the goals vector (valid only if found)
 
     explicit operator bool() const noexcept;
@@ -358,9 +358,11 @@ void SetMultiGoalSearch(bool is_multi_goal) noexcept;  // Set mode
 
 ```cpp
 void SetStartVertexId(int64_t vertex_id);       // Set start vertex
-int64_t GetStartVertexId() const noexcept;      // Get start vertex ID
+int64_t GetStartVertexId() const noexcept;      // Get start vertex ID, -1 if none is set
 bool HasStartVertex() const noexcept;           // Check if set
 ```
+
+Every `int64_t` is the id of a vertex, -1 included. `GetStartVertexId()` and `GetParent()` return -1 for "none", and `HasStartVertex()` and `HasParent()` tell "none" from a vertex of id -1.
 
 ### Path Reconstruction
 
@@ -425,8 +427,10 @@ struct SearchVertexInfo {
     template<typename T> void SetFCost(const T& cost);
 
     // Parent tracking
-    int64_t GetParent() const;
-    void SetParent(int64_t parent);
+    int64_t GetParent() const;       // -1 for a vertex without a parent
+    bool HasParent() const noexcept;
+    void SetParent(int64_t parent);  // Any id, -1 included
+    void ClearParent() noexcept;     // Leaves the vertex without a parent
 
     // Attributes by name: a caller's own data, and the six fields above
     template<typename T> void SetAttribute(const std::string& key, const T& value);

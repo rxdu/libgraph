@@ -64,7 +64,7 @@ public:
         info.SetFCost(Transition{});  // Same as g_cost for Dijkstra
         info.SetChecked(false);
         info.SetInOpenList(false);
-        info.SetParent(-1);
+        info.ClearParent();
     }
 
     bool RelaxVertexImpl(SearchInfo& current_info, SearchInfo& successor_info,

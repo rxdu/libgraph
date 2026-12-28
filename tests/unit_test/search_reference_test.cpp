@@ -115,7 +115,7 @@ public:
     void InitializeVertexImpl(SearchInfo& info, vertex_iterator,
                               vertex_iterator, Base::SearchContextType&) const {
         info.SetGCost(0.0);
-        info.SetParent(-1);
+        info.ClearParent();
     }
 
     bool RelaxVertexImpl(SearchInfo& current, SearchInfo& successor,
@@ -1058,7 +1058,7 @@ public:
     void InitializeVertexImpl(SearchInfo& info, vertex_iterator,
                               vertex_iterator, Base::SearchContextType&) const {
         info.SetFCost(Rank());
-        info.SetParent(-1);
+        info.ClearParent();
     }
 
     bool RelaxVertexImpl(SearchInfo&, SearchInfo& successor, vertex_iterator,

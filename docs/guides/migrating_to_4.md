@@ -162,3 +162,6 @@ These calls compile as before and return something else.
 | `Graph::AddUndirectedEdgeWithResult(a, b, c)` when one or both directions are there | assigned the cost and returned `true` | assigns the cost, adds the direction that is missing and returns `false` |
 | `Dijkstra` and `AStar` when the search expands a vertex with an edge of negative or NaN cost | a path that need not be the shortest, or no path | throws `InvalidArgumentError` naming the edge |
 | `Graph::ValidateEdgeWeight(w)` for a negative `w` | returned | throws `InvalidArgumentError` |
+| a search on a graph with a vertex of id -1, through that vertex, to it or from it | no path | the path |
+| `info.SetParent(-1)` on a context filled by hand | the vertex has no parent | the vertex has the parent -1; write `info.ClearParent()`, or set no parent at all |
+| `info.HasAttribute("parent_id")` for the start vertex after a search | `true`, and the attribute read -1 | `false` |

@@ -146,7 +146,7 @@ struct MultiGoalResult {
     Cost total_cost{};
     size_t nodes_expanded{0};   ///< Number of vertices expanded during search
     bool found{false};          ///< True if any goal was reached
-    int64_t goal_vertex_id{-1}; ///< Vertex ID of the reached goal (-1 if not found)
+    int64_t goal_vertex_id{-1}; ///< Vertex ID of the reached goal; -1 if not found, and `found` tells that from a goal of id -1
     size_t goal_index{0};       ///< Index in the goals vector (valid only if found)
 
     /// True if a path was found. Explicit: use it in a condition.
@@ -238,6 +238,10 @@ public:
    *
    * A field that was never set is "unset": it reads as false, -1 or
    * CostTraits<T>::infinity(), and the attribute functions do not list it.
+   *
+   * A vertex has a parent when its parent field is set. Any id is the id of
+   * a vertex, -1 included, so HasParent() and not the value of GetParent()
+   * tells whether there is one.
    *
    * The six fields are also reachable by name through the attribute
    * functions, under "is_checked", "is_in_openlist", "parent_id", "g_cost",
@@ -334,12 +338,21 @@ public:
       SetCost(kFCost, f_cost_, cost, std::is_same<T, Transition>());
     }
 
+    /// @return The parent, or -1 for a vertex without one. A vertex of id
+    ///         -1 can be a parent: HasParent() tells the two apart.
     VertexId GetParent() const { return parent_; }
 
+    /// Whether the vertex has a parent
+    bool HasParent() const noexcept { return (set_ & kParent) != 0; }
+
+    /// Gives the vertex a parent. Every id names a vertex, -1 included.
     void SetParent(VertexId parent) {
       parent_ = parent;
       MarkSet(kParent);
     }
+
+    /// Leaves the vertex without a parent
+    void ClearParent() noexcept { Unset(kParent); }
 
     /// Where the open list of a search keeps this vertex's slot number. For
     /// the open list alone, which sets it back to 0 when the vertex leaves
@@ -634,9 +647,10 @@ private:
   /// This provides thread-safe storage for data that needs to be per-search, not per-vertex
   std::unique_ptr<AttributeMap> context_attributes_;
 
-  /// Explicitly tracked start vertex for reliable path reconstruction
-  /// Set by search algorithms at initialization, -1 means not set
+  /// The start vertex of the search, set by the search when it begins.
+  /// Read only while has_start_vertex_ is true: every id names a vertex.
   VertexId start_vertex_id_ = -1;
+  bool has_start_vertex_ = false;
 
   /// Number of vertices expanded during the current/last search
   /// Useful for diagnostics and heuristic tuning
@@ -655,6 +669,7 @@ private:
     touched_.clear();
     context_attributes_.reset();
     start_vertex_id_ = -1;
+    has_start_vertex_ = false;
     nodes_expanded_ = 0;
     is_multi_goal_search_ = false;
   }
@@ -690,6 +705,7 @@ public:
         touched_(std::move(other.touched_)),
         context_attributes_(std::move(other.context_attributes_)),
         start_vertex_id_(other.start_vertex_id_),
+        has_start_vertex_(other.has_start_vertex_),
         nodes_expanded_(other.nodes_expanded_),
         is_multi_goal_search_(other.is_multi_goal_search_) {
     other.ClearAfterMove();
@@ -701,6 +717,7 @@ public:
       touched_ = std::move(other.touched_);
       context_attributes_ = std::move(other.context_attributes_);
       start_vertex_id_ = other.start_vertex_id_;
+      has_start_vertex_ = other.has_start_vertex_;
       nodes_expanded_ = other.nodes_expanded_;
       is_multi_goal_search_ = other.is_multi_goal_search_;
       other.ClearAfterMove();
@@ -902,6 +919,7 @@ public:
     }
     // Reset start vertex tracking
     start_vertex_id_ = -1;
+    has_start_vertex_ = false;
     // Reset nodes expanded counter
     nodes_expanded_ = 0;
     // Reset multi-goal flag
@@ -934,17 +952,20 @@ public:
    *
    * Called by search algorithms during initialization to enable reliable
    * path reconstruction. This avoids the need to iterate through all vertices
-   * to find which one has parent_id == -1.
+   * to find which one has no parent.
    *
-   * @param vertex_id The ID of the start vertex
+   * @param vertex_id The ID of the start vertex. Every id names a vertex,
+   *        -1 included.
    */
   void SetStartVertexId(VertexId vertex_id) {
     start_vertex_id_ = vertex_id;
+    has_start_vertex_ = true;
   }
 
   /**
    * @brief Get the start vertex ID
-   * @return The start vertex ID, or -1 if not set
+   * @return The start vertex ID, or -1 if not set. A vertex of id -1 can be
+   *         the start: HasStartVertex() tells the two apart.
    */
   VertexId GetStartVertexId() const noexcept {
     return start_vertex_id_;
@@ -952,10 +973,10 @@ public:
 
   /**
    * @brief Check if start vertex has been set
-   * @return True if start vertex ID is valid (not -1)
+   * @return True if a start vertex has been set since the last Reset()
    */
   bool HasStartVertex() const noexcept {
-    return start_vertex_id_ != -1;
+    return has_start_vertex_;
   }
 
   // =========================================================================
@@ -1142,10 +1163,16 @@ public:
     GetSearchInfo(vertex_id).SetParent(parent_id);
   }
 
-  /// @return The parent a search keeps for a vertex, or -1 if the context
-  ///         holds nothing for it
+  /// @return The parent a search keeps for a vertex, or -1 if the vertex
+  ///         has none. A vertex of id -1 can be a parent: HasParent() tells
+  ///         the two apart.
   VertexId GetParent(VertexId vertex_id) const {
     return HasSearchInfo(vertex_id) ? GetSearchInfo(vertex_id).GetParent() : -1;
+  }
+
+  /// @return Whether a search keeps a parent for a vertex
+  bool HasParent(VertexId vertex_id) const {
+    return HasSearchInfo(vertex_id) && GetSearchInfo(vertex_id).HasParent();
   }
 
   /**
@@ -1246,7 +1273,7 @@ private:
 
     // Check if goal was reached
     const auto& goal_info = GetSearchInfo(goal_id);
-    if (goal_info.GetParent() == -1) {
+    if (!goal_info.HasParent()) {
       // Goal has no parent - check if it's the start vertex (single node path)
       // Use explicit start vertex tracking if available (more reliable)
       if (HasStartVertex()) {
@@ -1255,10 +1282,10 @@ private:
         }
         // goal_id == start_vertex_id_ means single-vertex path
       } else {
-        // Fallback: check if there's another vertex with parent_id == -1
+        // Fallback: check if there's another vertex without a parent
         // This is the legacy behavior for backward compatibility
         for (const auto& pair : search_data_) {
-          if (pair.second.info.GetParent() == -1 && pair.first != goal_id) {
+          if (!pair.second.info.HasParent() && pair.first != goal_id) {
             return std::vector<VertexId>(); // No path found - there's a different start vertex
           }
         }
@@ -1269,10 +1296,7 @@ private:
     std::vector<VertexId> vertex_path;
     VertexId current_id = goal_id;
 
-    // Use explicit start vertex for termination if available
-    VertexId termination_id = HasStartVertex() ? start_vertex_id_ : -1;
-
-    while (current_id != -1) {
+    for (;;) {
       // A path visits a vertex once, so it is no longer than the number of
       // vertices this context holds. A longer walk is going round a cycle.
       if (vertex_path.size() >= search_data_.size()) {
@@ -1284,7 +1308,7 @@ private:
       vertex_path.push_back(current_id);
 
       // Stop if we've reached the start vertex (explicit termination)
-      if (HasStartVertex() && current_id == termination_id) {
+      if (HasStartVertex() && current_id == start_vertex_id_) {
         break;
       }
 
@@ -1292,6 +1316,9 @@ private:
         break; // Safety check
       }
       const auto& info = GetSearchInfo(current_id);
+      if (!info.HasParent()) {
+        break;
+      }
       current_id = info.GetParent();
     }
 

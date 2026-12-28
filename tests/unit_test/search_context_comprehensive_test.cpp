@@ -433,7 +433,7 @@ TEST_F(SearchContextComprehensiveTest, ReconstructPathStopsOnAParentCycle) {
 
   // 1 is the start; 2, 3 and 4 point at each other in a ring.
   context_->SetStartVertexId(1);
-  context_->GetSearchInfo(1).SetParent(-1);
+  context_->GetSearchInfo(1).ClearParent();
   context_->GetSearchInfo(2).SetParent(4);
   context_->GetSearchInfo(3).SetParent(2);
   context_->GetSearchInfo(4).SetParent(3);
@@ -461,7 +461,7 @@ TEST_F(SearchContextComprehensiveTest, ReconstructPathFunctionality) {
   
   // Set up search context as if a search was performed: 1 -> 2 -> 3 -> 4
   auto& info1 = context_->GetSearchInfo(1);
-  info1.SetParent(-1); // Start vertex
+  info1.ClearParent(); // Start vertex
   
   auto& info2 = context_->GetSearchInfo(2);
   info2.SetParent(1);
@@ -486,7 +486,7 @@ TEST_F(SearchContextComprehensiveTest, ReconstructPathFunctionality) {
   
   // Test with unreachable goal (no parent chain)
   auto& info5 = context_->GetSearchInfo(5);
-  info5.SetParent(-1); // Isolated
+  info5.ClearParent(); // Isolated
   
   auto empty_path = context_->ReconstructPath(graph_.get(), 5);
   EXPECT_TRUE(empty_path.empty());
@@ -636,7 +636,7 @@ TEST_F(SearchContextComprehensiveTest, PathReconstructionWithStartVertex) {
   // Start = 1, Goal = 4
   context_->SetStartVertexId(1);
 
-  context_->GetSearchInfo(1).SetParent(-1);  // Start has no parent
+  context_->GetSearchInfo(1).ClearParent();  // Start has no parent
   context_->GetSearchInfo(2).SetParent(1);
   context_->GetSearchInfo(3).SetParent(2);
   context_->GetSearchInfo(4).SetParent(3);
@@ -653,7 +653,7 @@ TEST_F(SearchContextComprehensiveTest, PathReconstructionWithStartVertex) {
   // Test single-vertex path (start == goal)
   context_->Reset();
   context_->SetStartVertexId(1);
-  context_->GetSearchInfo(1).SetParent(-1);
+  context_->GetSearchInfo(1).ClearParent();
 
   auto single_path = context_->ReconstructPath<ContextTestState>(graph_.get(), 1);
   ASSERT_EQ(single_path.size(), 1);

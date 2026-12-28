@@ -41,7 +41,8 @@ struct InfoModel {
     double g = kUnsetCost;
     double h = kUnsetCost;
     double f = kUnsetCost;
-    int64_t parent = -1;
+    bool has_parent = false;
+    int64_t parent = -1;  // read only while has_parent is true
     bool has_tag = false;
     int tag = 0;
 };
@@ -49,7 +50,8 @@ struct InfoModel {
 struct ContextModel {
     std::map<int64_t, InfoModel> infos;
     std::size_t nodes_expanded = 0;
-    int64_t start = -1;
+    bool has_start = false;
+    int64_t start = -1;  // read only while has_start is true
     bool has_note = false;
     int note = 0;
 
@@ -57,6 +59,7 @@ struct ContextModel {
     void Reset() {
         for (auto& entry : infos) entry.second = InfoModel();
         nodes_expanded = 0;
+        has_start = false;
         start = -1;
         has_note = false;
     }
@@ -69,6 +72,8 @@ struct ContextModel {
     }
 };
 
+// Ids run from -1, which is the id of a vertex like any other
+const int64_t kFirstId = -1;
 const int kIdRange = 16;
 
 // Reads one vertex's data through the accessor functions and by the name of
@@ -102,7 +107,10 @@ const int kIdRange = 16;
     if (info.GetFCost<double>() != want.f || f_field != want.f) {
         return ::testing::AssertionFailure() << "vertex " << id << ": f cost";
     }
-    if (info.GetParent() != want.parent || parent_field != want.parent) {
+    const int64_t want_parent = want.has_parent ? want.parent : -1;
+    if (info.GetParent() != want_parent || parent_field != want_parent ||
+        info.HasParent() != want.has_parent ||
+        info.HasAttribute("parent_id") != want.has_parent) {
         return ::testing::AssertionFailure() << "vertex " << id << ": parent";
     }
     if (info.HasAttribute("tag") != want.has_tag ||
@@ -119,12 +127,17 @@ const int kIdRange = 16;
         return ::testing::AssertionFailure()
                << "size " << context.Size() << ", model has " << model.infos.size();
     }
-    for (int64_t id = 0; id < kIdRange; ++id) {
+    for (int64_t id = kFirstId; id < kFirstId + kIdRange; ++id) {
         auto want = model.infos.find(id);
         if (context.HasSearchInfo(id) != (want != model.infos.end())) {
             return ::testing::AssertionFailure()
                    << "vertex " << id << ": HasSearchInfo is "
                    << context.HasSearchInfo(id);
+        }
+        if (context.HasParent(id) !=
+            (want != model.infos.end() && want->second.has_parent)) {
+            return ::testing::AssertionFailure()
+                   << "vertex " << id << ": SearchContext::HasParent";
         }
         if (want == model.infos.end()) continue;
         auto result = InfoMatches(context.GetSearchInfo(id), want->second, id);
@@ -139,8 +152,8 @@ const int kIdRange = 16;
                << "nodes expanded " << context.GetNodesExpanded() << ", model has "
                << model.nodes_expanded;
     }
-    if (context.GetStartVertexId() != model.start ||
-        context.HasStartVertex() != (model.start != -1)) {
+    if (context.GetStartVertexId() != (model.has_start ? model.start : -1) ||
+        context.HasStartVertex() != model.has_start) {
         return ::testing::AssertionFailure() << "start vertex id";
     }
     if (context.HasContextAttribute("note") != model.has_note ||
@@ -154,7 +167,7 @@ const int kIdRange = 16;
 // Applies one random operation to both and returns a description of it.
 std::string ApplyRandomOperation(std::mt19937& rng, ContextType& context,
                                  ContextModel& model) {
-    const int64_t id = rng() % kIdRange;
+    const int64_t id = kFirstId + static_cast<int64_t>(rng() % kIdRange);
     const double cost = static_cast<double>(rng() % 1000);
     const int number = static_cast<int>(rng() % 1000);
     const bool flag = rng() % 2 == 0;
@@ -178,11 +191,19 @@ std::string ApplyRandomOperation(std::mt19937& rng, ContextType& context,
         if (by_name) context.GetSearchInfo(id).SetAttribute("f_cost", cost);
         else context.GetSearchInfo(id).SetFCost(cost);
         model.infos[id].f = cost;
+    } else if (choice < 41) {
+        // One parent in sixteen is the vertex -1
+        const int64_t parent = kFirstId + number % kIdRange;
+        what << "parent of " << id << " = " << parent;
+        if (by_name) context.GetSearchInfo(id).SetAttribute("parent_id", parent);
+        else context.GetSearchInfo(id).SetParent(parent);
+        model.infos[id].has_parent = true;
+        model.infos[id].parent = parent;
     } else if (choice < 44) {
-        what << "parent of " << id << " = " << number;
-        if (by_name) context.GetSearchInfo(id).SetAttribute("parent_id", int64_t{number});
-        else context.GetSearchInfo(id).SetParent(number);
-        model.infos[id].parent = number;
+        what << "no parent for " << id;
+        if (by_name) context.GetSearchInfo(id).RemoveAttribute("parent_id");
+        else context.GetSearchInfo(id).ClearParent();
+        model.infos[id].has_parent = false;
     } else if (choice < 56) {
         what << "is_checked of " << id << " = " << flag;
         if (by_name) context.GetSearchInfo(id).SetAttribute("is_checked", flag);
@@ -209,6 +230,7 @@ std::string ApplyRandomOperation(std::mt19937& rng, ContextType& context,
     } else if (choice < 89) {
         what << "SetStartVertexId(" << id << ")";
         context.SetStartVertexId(id);
+        model.has_start = true;
         model.start = id;
     } else if (choice < 93) {
         what << "SetContextAttribute(note, " << number << ")";
@@ -270,6 +292,7 @@ TEST(SearchVertexInfoTest, MovedAndCopiedInfoReadTheirOwnData) {
     InfoModel want;
     want.checked = true;
     want.g = 4.0;
+    want.has_parent = true;
     want.parent = 9;
 
     std::unique_ptr<InfoType> source(new InfoType());
@@ -323,7 +346,7 @@ TEST(SearchContextClearTest, ClearLeavesNothingOfTheLastSearch) {
     EXPECT_EQ(context.GetNodesExpanded(), 0u);
     EXPECT_FALSE(context.HasContextAttribute("note"));
 
-    context.GetSearchInfo(1).SetParent(-1);
+    context.GetSearchInfo(1).ClearParent();
     context.GetSearchInfo(5).SetParent(1);
     context.GetSearchInfo(9).SetParent(5);
     const auto path = context.ReconstructPath(&graph, 9);

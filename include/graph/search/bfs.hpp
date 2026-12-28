@@ -85,7 +85,7 @@ private:
         // Initialize start vertex
         auto& start_info = context.GetSearchInfo(start_it);
         start_info.SetChecked(true);
-        start_info.SetParent(-1);
+        start_info.ClearParent();
 
         // Check if the start is a goal
         if (is_goal(start_it)) {

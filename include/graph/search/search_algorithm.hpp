@@ -377,6 +377,7 @@ private:
         // Initialize start vertex
         auto& start_info = context.GetSearchInfo(start);
         strategy.InitializeVertex(start_info, start, goal, context);
+        start_info.ClearParent();  // whatever the strategy wrote
         PushToOpenList(openlist, strategy, start_info, start);
         
         // Main search loop
@@ -441,6 +442,7 @@ private:
         // Initialize start vertex
         auto& start_info = context.GetSearchInfo(start);
         strategy.InitializeVertex(start_info, start, goal, context);
+        start_info.ClearParent();  // whatever the strategy wrote
         PushToOpenList(openlist, strategy, start_info, start);
 
         // Main search loop with limit checking
@@ -505,6 +507,7 @@ private:
         // Initialize start vertex
         auto& start_info = context.GetSearchInfo(start);
         strategy.InitializeVertex(start_info, start, dummy_goal, context);
+        start_info.ClearParent();  // whatever the strategy wrote
         PushToOpenList(openlist, strategy, start_info, start);
 
         // Main search loop. A start that is itself a goal is the first

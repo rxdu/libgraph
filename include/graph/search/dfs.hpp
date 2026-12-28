@@ -81,7 +81,7 @@ private:
 
         auto& start_info = context.GetSearchInfo(start_it);
         start_info.SetChecked(true);
-        start_info.SetParent(-1);
+        start_info.ClearParent();
         context.IncrementNodesExpanded();
         if (is_goal(start_it)) return start_it;
 

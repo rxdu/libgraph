@@ -85,7 +85,7 @@ public:
         info.SetFCost(f_cost);
         info.SetChecked(false);
         info.SetInOpenList(false);
-        info.SetParent(-1);
+        info.ClearParent();
     }
 
     bool RelaxVertexImpl(SearchInfo& current_info, SearchInfo& successor_info,
