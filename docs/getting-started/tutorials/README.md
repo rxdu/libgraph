@@ -42,14 +42,15 @@ cmake --build .
 
 ## Tutorial Format
 
-Each tutorial follows a consistent structure:
+Each tutorial has these parts:
 
-1. **Learning Objectives** - What you'll accomplish
-2. **Complete Example** - Working code you can run
-3. **Step-by-Step Explanation** - How each part works
-4. **Key Concepts** - Important principles to remember
-5. **Exercises** - Practice problems to reinforce learning
-6. **Next Steps** - Preview of upcoming topics
+- **Overview** - What you will accomplish
+- **Complete Example** - Working code you can run, and how to run it
+- **Step-by-Step Explanation** - How each part works
+- **Key Concepts** - Important principles to remember
+- **Practice Exercises** - Problems to reinforce learning
+- **Common Pitfalls** - Mistakes to avoid
+- **Next Steps** - Preview of upcoming topics
 
 ---
 

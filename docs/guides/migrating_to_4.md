@@ -205,7 +205,7 @@ These calls compile as before and return something else.
 | a search of `SearchAlgorithm` with a strategy whose `IsGoalReachedImpl` accepts a vertex other than the goal it was given | no path, or the path to the goal it was given | the path to the vertex the strategy accepted |
 | `SearchContext::GetGCost<T>(id)` for a vertex the context holds nothing for, with a cost type that is not arithmetic | a default-made value, which reads as "reached at no cost" | `CostTraits<T>::infinity()` |
 | `std::iterator_traits<Graph::const_vertex_iterator>::value_type` | `const Vertex` | `Vertex`, as the standard's containers give |
-| `AStar::SearchMultiGoal()` | never called its heuristic | calls it once for each goal at each vertex it estimates; a heuristic that is not consistent can now give a path that is not the shortest |
+| `AStar::SearchMultiGoal()` | never called its heuristic | calls it once for each entry of the goal list that names a vertex, at each vertex it estimates; a heuristic that is not consistent can now give a path that is not the shortest |
 | `DynamicPriorityQueue::Pop()` or `Peek()` on an empty queue | a default-constructed element | throws `std::out_of_range` |
 | `context.IncrementContextCounter(key)` when the attribute holds a value that is not an `int64_t`, such as an `int` | replaced the value with 1 and returned 1 | throws `std::bad_cast`; the value stays. Set a counter's first value as `int64_t` |
 | `context.IncrementContextCounter(key)` when the counter holds the largest `int64_t` | undefined behaviour | throws `std::overflow_error`; the value stays |

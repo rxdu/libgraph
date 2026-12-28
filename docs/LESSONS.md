@@ -175,3 +175,9 @@ Operational lessons from work on this repository. A lesson that a rule, a check 
 - **Pattern:** ADR 0023 recommended accepting every negative and infinite heuristic value, on the claim that such a value gives a right path. The agent had probed one negative value, -1, and positive infinity. The next review probed -1e17 and negative infinity, which give wrong paths, and the recommendation had to change after the owner had been shown it.
 - **Correction:** Before a recommendation goes to the owner, the claim that decides it is tested over the range of the values it speaks of: the smallest, the largest, both signs, the infinities and NaN, not one convenient value. A proposed ADR gets its facts checked by a reviewer before the question is put, where the session can wait for one.
 - **Context:** Any decision record whose recommendation rests on "values of this kind are harmless".
+
+### A helper called with a caller's type is called with its namespace
+
+- **Pattern:** Round 18 fixed `get_ptr()` to take an address with `std::addressof`, and searched the headers for other addresses taken with `&`. It did not ask what else a caller's type can redirect. The call to `get_ptr()` itself had no namespace, and neither had two cost checks, so a function of the same name beside the caller's type was called in their place. The next review found it.
+- **Correction:** A fix for one way a caller's type reaches into the library is followed by a search for the others: a call without a namespace, an operator the type may overload, a macro of the platform. A new helper function at namespace scope that takes a state or a cost gets a function of the same name in `tests/unit_test/caller_namespace_test.cpp`, which fails if the library calls it.
+- **Context:** Every header under `include/graph/`; any function template whose argument has a type the caller chose.

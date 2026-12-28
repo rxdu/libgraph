@@ -2,7 +2,8 @@
  * example_state.hpp
  *
  * Created on: Apr 15, 2016
- * Description:
+ * Description: a state with an id, which graph_type_demo.cpp holds by
+ * value, by pointer and by std::shared_ptr.
  *
  * Copyright (c) 2017 Ruixiang Du (rdu)
  */

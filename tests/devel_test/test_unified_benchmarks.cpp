@@ -3,7 +3,8 @@
  *
  * Created on: Aug 2025
  * Description: Unified performance benchmark suite combining micro and large-scale tests
- *              Outputs all results to a single comprehensive report file
+ *              Prints one report to standard output; scripts/run_unified_benchmarks.sh
+ *              writes it to a file
  *
  * Copyright (c) 2025 Ruixiang Du (rdu)
  */
@@ -758,7 +759,7 @@ private:
 int main() {
     std::cout << "Running Unified Performance Benchmark Suite...\n";
     std::cout << "===============================================\n";
-    std::cout << "This will generate a comprehensive single-file report.\n\n";
+    std::cout << "The report follows on standard output.\n\n";
     
     UnifiedBenchmarkSuite suite;
     suite.RunAllBenchmarks();

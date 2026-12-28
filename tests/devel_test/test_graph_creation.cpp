@@ -1,10 +1,12 @@
 /*
- * graph_demo.cpp
+ * test_graph_creation.cpp
  *
  *  Created on: Mar 30, 2016
  *      Author: rdu
  *
- *  Description: demo on how to create a graph and perform A* search on the graph.
+ *  Description: builds a graph of value states and a graph of pointer states,
+ *  and prints their edges before and after one edge cost is changed. It runs
+ *  no search.
  *
  */
 

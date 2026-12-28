@@ -139,6 +139,8 @@ struct NetworkCost {
 
 A comparator orders a cost type that has no `operator<`, or that a search should order another way. Every entry point of `Dijkstra` and `AStar` takes one as its last argument.
 
+A comparator is a function, or a function object that can be copied. The search calls it through a `const` reference, so a functor whose call operator is not `const` does not compile.
+
 The comparator says which of two costs is the smaller. A search relies on three things:
 
 - It is a strict weak ordering, as `std::less` is.
@@ -911,6 +913,8 @@ In a build without `NDEBUG`, `Dijkstra` and `AStar` also check each edge as they
 - For `AStar`, the estimate of the vertex the edge leads to is finite and not negative. With one goal the estimate is the heuristic value; in `AStar::SearchMultiGoal` it is the smallest heuristic value over the goals, so a NaN towards a goal that is not the first of the list is not seen. The estimate of the start is not checked.
 
 A check that fails stops the program with `assert`. The checks are compiled away when `NDEBUG` is defined, and a cost type that is not arithmetic is not checked at all.
+
+Build every part of one program that includes a search header with the same `NDEBUG` setting, shared libraries loaded into it included. The checks sit in inline functions, of which a program keeps one copy. Where one part is built with `NDEBUG` and another without, the language does not say in which parts the checks run.
 
 Adding an edge checks nothing: the calls below return. A search that expands `a` throws for each of them in every build.
 

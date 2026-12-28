@@ -1,9 +1,9 @@
 /*
  * tuple_cost_demo.cpp
  * 
- * Demonstrates using std::tuple for automatic lexicographic cost comparison
- * in network routing scenarios. Shows how tuple-based costs provide built-in
- * hierarchical comparison without manual operator overloading.
+ * Demonstrates a cost type that keeps its criteria in a std::tuple, in a
+ * network routing scenario. The tuple compares lexicographically, so each
+ * comparison operator of the cost type is one line that forwards to it.
  * 
  * Example use case:
  * - Network routing with priority levels, distance, and latency optimization
@@ -22,9 +22,9 @@ namespace xmotion {
 /**
  * @brief Using std::tuple for automatic lexicographic comparison
  * 
- * std::tuple provides built-in lexicographic comparison operators,
- * making it easier to implement multi-criteria costs without
- * manually overloading all comparison operators.
+ * std::tuple provides built-in lexicographic comparison operators, so
+ * each operator of a multi-criteria cost forwards to the tuple and
+ * compares no member itself.
  */
 struct TupleCost {
     std::tuple<int, double, double> values;  // (priority_level, distance, time)

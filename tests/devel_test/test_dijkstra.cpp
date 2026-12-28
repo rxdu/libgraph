@@ -1,8 +1,9 @@
 /*
- * basic_example.cpp
+ * test_dijkstra.cpp
  *
  * Created on: Nov 22, 2017 12:03
- * Description:
+ * Description: builds two small graphs, one of pointer states and one of
+ * value states, runs a Dijkstra search on each and prints the paths.
  *
  * Copyright (c) 2017 Ruixiang Du (rdu)
  */

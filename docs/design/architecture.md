@@ -36,11 +36,15 @@ class Graph;
 
 `State` is the data a vertex holds. The graph stores a copy of it. A state can be a value, a raw pointer or a `std::shared_ptr`.
 
+A state type or a cost type may have its own unary `operator&`, as a member or as a function that takes that type. A function template in the type's namespace that takes any type, such as `template <class T> T* operator&(T&)`, also applies to the library's own classes, and the library does not compile beside one.
+
 ### StateIndexer
 
 The indexer maps a state to an `int64_t` that identifies its vertex. Two states with the same index are the same vertex.
 
-`DefaultIndexer` (`include/graph/impl/default_indexer.hpp`) works for a state that has a member `id`, a member `id_` or a member function `GetId()`, and for a pointer or `std::shared_ptr` to such a state. A state of an integer type is its own id. Any other state needs its own indexer:
+An indexer is a class with a default constructor. The graph makes one for itself and one for each vertex, so an indexer cannot carry data of the caller's, and a pointer to a function cannot be one: such a graph does not compile. The call operator of an indexer is `const` and returns a value that converts to `int64_t`.
+
+`DefaultIndexer` (`include/graph/impl/default_indexer.hpp`) works for a state that has a member `id`, a member `id_` or a member function `GetId()`, and for a pointer or `std::shared_ptr` to such a state. A state of an integer type is its own id. Any other state needs its own indexer, and so does a class marked `final`, which `DefaultIndexer` cannot inspect:
 
 ```cpp
 #include <cstdint>
@@ -272,7 +276,7 @@ Addition must keep the order: if `a < b`, then `b + c < a + c` must not hold. Di
 
 ### Custom heuristic
 
-A* takes a callable that returns the estimated cost from one state to another. The search calls it through a `const` reference, so a lambda marked `mutable` or a functor whose call operator is not `const` does not compile. [Heuristic Requirements](search_algorithms.md#heuristic-requirements) says what the estimate must satisfy for the path to be a shortest one.
+A* takes a callable that returns the estimated cost from one state to another. The callable must be copyable: every entry point of `AStar` but `SearchMultiGoal` copies it. The search calls it through a `const` reference, so a lambda marked `mutable` or a functor whose call operator is not `const` does not compile. [Heuristic Requirements](search_algorithms.md#heuristic-requirements) says what the estimate must satisfy for the path to be a shortest one.
 
 ```cpp
 #include <cmath>
