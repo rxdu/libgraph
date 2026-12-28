@@ -898,11 +898,19 @@ MUTANTS = [
     dict(id="t11", what="tree: swap exchanges the vertices and leaves the roots",
          file="tree.hpp",
          old="    std::swap(root_id_, other.root_id_);\n", new=""),
-    dict(id="t12", what="tree: the parent of a detached branch's top is read "
-                        "from an empty list",
+    # The replacement gives a wrong vertex, not a read of the empty list: that
+    # read is undefined, and with libstdc++ it gives a null pointer, which is
+    # the right answer (docs/LESSONS.md).
+    dict(id="t12", what="tree: the top of a detached branch is given as its "
+                        "own parent",
          file="impl/tree_impl.hpp",
-         old="if (&(*vtx) == RootVertexPtr() || vtx->vertices_from.empty()) {",
-         new="if (&(*vtx) == RootVertexPtr()) {"),
+         old="  if (&(*vtx) == RootVertexPtr() || vtx->vertices_from.empty()) {\n"
+             "    return nullptr;\n  }\n"
+             "  return vtx->vertices_from.front();",
+         new="  if (&(*vtx) == RootVertexPtr()) {\n"
+             "    return nullptr;\n  }\n"
+             "  return vtx->vertices_from.empty() ? &(*vtx)\n"
+             "                                    : vtx->vertices_from.front();"),
     dict(id="t13", what="tree: a vertex of a detached branch reports a depth",
          file="impl/tree_impl.hpp",
          old="  return current == root ? depth : -1;",

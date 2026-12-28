@@ -500,6 +500,26 @@ The five checks ran on 2026-12-28 at the commit `521e1a9`, which holds the 24 an
 
 The run took 87 minutes while two reviewers used the same machine, so it is not a measure of the check's run time.
 
+### Checks at `180689c`, and the planted bug they replaced
+
+The five checks ran on 2026-12-28 at the commit `180689c`, which holds the changes of rounds 7 to 10:
+
+| Check | Result |
+|---|---|
+| Coverage build, `make test` | 662 of 662 tests passed |
+| ASan and UBSan, Debug | `utests` 618 passed, `allocation_tests` 20 passed |
+| TSan, Debug | `utests` 618 passed |
+| Docs check | 24 blocks compiled, 5 outputs compared, 0 failures; 142 fragments not compiled |
+| Mutation check, 6 jobs | 256 of 258 planted bugs killed; none stale. `s2` survived, as the check expects. `t12` survived |
+
+The commit was not pushed, because of `t12`.
+
+`t12` removed the test for an empty list of parents in `Tree::ParentVertexPtr()`, so the function read the first element of an empty `std::list`. That read is undefined. With libstdc++ it gives a null pointer. Until the commit `898f0b2` the function looked up the id of that vertex, so the planted bug crashed and counted as found. Since `898f0b2` the function returns the pointer, and a null pointer is the right answer for a vertex without a parent: the planted bug changed nothing a test could see. A probe of the changed headers at `-O0` and `-O3` gave the right answer three times out of three. The library was right throughout; the planted bug measured nothing. The two full runs after `898f0b2` were stopped before they reached it.
+
+`t12` now gives the top of a detached branch as its own parent, which six tests notice. Eleven planted bugs of the run were found only by a crash or a hang; `TODO.md` has the item to check them. `docs/LESSONS.md` has the lesson.
+
+The mutation stage took 107 minutes while a reviewer used the same machine.
+
 ## Where the work stood after the first six rounds
 
 
