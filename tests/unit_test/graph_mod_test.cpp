@@ -160,14 +160,37 @@ TEST(UndirectedSelfLoopTest, RemovingItReportsTheRemoval) {
   graph.AddUndirectedEdge(1, 2, 3.0);
   ASSERT_EQ(graph.GetEdgeCount(), 3u);
 
-  EXPECT_TRUE(graph.RemoveUndirectedEdge(1, 1));
+  EXPECT_EQ(graph.RemoveUndirectedEdge(1, 1), 1u);
   EXPECT_EQ(graph.GetEdgeCount(), 2u);
   EXPECT_FALSE(graph.HasEdge(1, 1));
-  EXPECT_FALSE(graph.RemoveUndirectedEdge(1, 1)) << "nothing was left to remove";
+  EXPECT_EQ(graph.RemoveUndirectedEdge(1, 1), 0u) << "nothing was left to remove";
   EXPECT_NO_THROW(graph.ValidateStructure());
 
-  EXPECT_TRUE(graph.RemoveUndirectedEdge(2, 1));
+  EXPECT_EQ(graph.RemoveUndirectedEdge(2, 1), 2u);
   EXPECT_EQ(graph.GetEdgeCount(), 0u);
+}
+
+// As std::map::erase, RemoveUndirectedEdge() returns how many it removed:
+// the directed edges between the two vertices that the graph held.
+TEST(UndirectedEdgeTest, RemovingReturnsTheNumberOfDirectedEdgesRemoved) {
+  Graph<int> graph;
+  graph.AddUndirectedEdge(1, 2, 3.0);
+  graph.AddEdge(3, 4, 1.0);
+  graph.AddEdge(6, 5, 1.0);
+
+  EXPECT_EQ(graph.RemoveUndirectedEdge(1, 2), 2u);
+  EXPECT_EQ(graph.RemoveUndirectedEdge(1, 2), 0u);
+  EXPECT_EQ(graph.RemoveUndirectedEdge(3, 4), 1u) << "only 3 to 4 was there";
+  EXPECT_FALSE(graph.HasEdge(3, 4)) << "and it is removed";
+  EXPECT_EQ(graph.RemoveUndirectedEdge(5, 6), 1u) << "only 6 to 5 was there";
+  EXPECT_FALSE(graph.HasEdge(6, 5));
+  EXPECT_EQ(graph.RemoveUndirectedEdge(7, 8), 0u) << "neither vertex is there";
+  EXPECT_EQ(graph.GetEdgeCount(), 0u);
+
+  // In a condition, the result says that the graph changed
+  graph.AddEdge(3, 4, 1.0);
+  EXPECT_TRUE(graph.RemoveUndirectedEdge(4, 3));
+  EXPECT_NO_THROW(graph.ValidateStructure());
 }
 
 TEST_F(GraphModificationTest, RemoveVertexWithEdge) {

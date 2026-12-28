@@ -228,7 +228,7 @@ bool RemoveEdge(State sstate, State dstate);
 
 // Add and remove undirected edges (bidirectional)
 void AddUndirectedEdge(State sstate, State dstate, Transition trans);
-bool RemoveUndirectedEdge(State sstate, State dstate);
+std::size_t RemoveUndirectedEdge(State sstate, State dstate);  // the number of directed edges removed: 0, 1 or 2
 
 // Query edges
 bool HasEdge(State from, State to) const;

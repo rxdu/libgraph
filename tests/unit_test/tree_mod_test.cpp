@@ -197,9 +197,11 @@ TEST_F(TreeModificationTest, EdgeMod) {
   ASSERT_EQ(tree.GetEdgeCount(), 5u)
       << "Failed to add a unedge from pointer-type tree";
 
-  tree.RemoveUndirectedEdge(nodes[4], nodes[5]);
+  EXPECT_EQ(tree.RemoveUndirectedEdge(nodes[4], nodes[5]), 1u);
   ASSERT_EQ(tree.GetEdgeCount(), 4u)
       << "Failed to remove a unedge from pointer-type tree";
+  EXPECT_EQ(tree.RemoveUndirectedEdge(nodes[4], nodes[5]), 0u)
+      << "nothing was left to remove";
 }
 
 TEST_F(TreeModificationTest, SubtreeMod) {

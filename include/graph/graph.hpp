@@ -306,9 +306,10 @@ public:
   void AddUndirectedEdge(State sstate, State dstate, Transition trans);
 
   /// Removes the edge from sstate to dstate and the edge back, whichever of
-  /// the two the graph holds. Returns true if it removed both, or, when the
-  /// two states are one vertex, the one edge from that vertex to itself.
-  bool RemoveUndirectedEdge(State sstate, State dstate);
+  /// the two the graph holds. Returns the number of directed edges it
+  /// removed, as std::map::erase returns a count: 0, 1 or 2, and at most 1
+  /// when the two states are one vertex.
+  std::size_t RemoveUndirectedEdge(State sstate, State dstate);
 
   /// This functions is used to access all edges of a graph
   std::vector<edge_iterator> GetAllEdges() const;

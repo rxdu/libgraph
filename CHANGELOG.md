@@ -25,6 +25,7 @@ Release 4.0.0 removes the interfaces that 3.x deprecated or labelled as legacy. 
 - **The search overloads without a `SearchContext` are no longer called legacy or unsafe for threads.** Each makes a context for the call, and concurrent calls on a graph that no thread changes are safe. The headers, `docs/design/api.md` and the README said otherwise.
 - **`Graph::GetEdgeWeight()` throws `ElementNotFoundError` for an edge the graph does not hold.** It returned `Transition{}`, which for a number is the cost of an edge of cost 0. `HasEdge()` is the test, and `GetVertex(from)->FindEdge(to)` the lookup that does not throw.
 - **`Graph::AddEdgeWithResult()` and `Graph::AddUndirectedEdgeWithResult()` tell whether the edge is new, as `std::map::insert_or_assign` does.** Each now adds the vertices that are missing, as `AddEdge()` does, and returns `false` for an edge that was there, which takes the new cost. They returned `true` for such an edge, against their comments, and `false` for a missing vertex, which they did not add. `Tree::AddEdgeWithResult()` is unchanged: it returns whether the tree accepted the edge.
+- **`RemoveUndirectedEdge()` of `Graph` and `Tree` returns the number of directed edges it removed**, as `std::map::erase` returns a count. `Graph`'s returned `true` only when it removed both directions, so it returned `false` after removing one. In a condition the result now means "something was removed"; a caller that needs both directions compares it with 2.
 
 ### Added
 - **`DefaultIndexer` takes an integer state**, which is its own vertex id, so `Graph<int>` compiles with the default indexer.
@@ -52,7 +53,7 @@ Release 4.0.0 removes the interfaces that 3.x deprecated or labelled as legacy. 
 - **The headers no longer declare `void_t` in the global namespace or `enable_if_t` in namespace `std`**, and no longer leave the macros `GENERATE_HAS_MEM_VAR` and `GENERATE_HAS_MEM_FUNC` defined. A program with its own `void_t` did not compile. The unused `xmotion::is_shared_ptr` is removed.
 - **`Vertex::CheckNeighbour()` takes a state.** Two overloads matched a state and one had no definition, so the call was ambiguous. The function is now `const`.
 - **`Graph<int64_t>` and `Graph<long>` compile.** `GetNeighbors(State)` and `GetNeighbors(int64_t)` were one signature for them.
-- **`Graph::RemoveUndirectedEdge(a, a)` returns `true` when it removes the edge from `a` to itself.** It removed the edge and returned `false`.
+- **`Graph::RemoveUndirectedEdge(a, a)` reports that it removed the edge from `a` to itself.** It removed the edge and returned `false`.
 - **A multi-goal search whose start is a goal leaves the start checked.** It left the start marked as in the open list.
 - **The docs no longer say that `Reserve()` keeps a search from allocating**, and four performance figures that no measurement supports are withdrawn from `docs/design/thread-safety.md`, `docs/guides/performance.md` and `README.md`.
 - **Every include guard starts with `XMOTION_GRAPH_`.** A guard such as `GRAPH_HPP` or `BFS_HPP` could be another library's, and the second header would then be left out without a message.

@@ -262,16 +262,16 @@ void Graph<State, Transition, StateIndexer>::AddUndirectedEdge(
 }
 
 template <typename State, typename Transition, typename StateIndexer>
-bool Graph<State, Transition, StateIndexer>::RemoveUndirectedEdge(
+std::size_t Graph<State, Transition, StateIndexer>::RemoveUndirectedEdge(
     State sstate, State dstate) {
   const int64_t src_id = GetStateIndex(sstate);
   const int64_t dst_id = GetStateIndex(dstate);
   // An edge from a vertex to itself is one edge, not a pair
-  if (src_id == dst_id) return RemoveEdgeById(src_id, dst_id);
+  if (src_id == dst_id) return RemoveEdgeById(src_id, dst_id) ? 1 : 0;
 
-  const bool forward = RemoveEdgeById(src_id, dst_id);
-  const bool backward = RemoveEdgeById(dst_id, src_id);
-  return forward && backward;
+  const std::size_t forward = RemoveEdgeById(src_id, dst_id) ? 1 : 0;
+  const std::size_t backward = RemoveEdgeById(dst_id, src_id) ? 1 : 0;
+  return forward + backward;
 }
 
 template <typename State, typename Transition, typename StateIndexer>

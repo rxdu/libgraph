@@ -797,8 +797,17 @@ MUTANTS = [
     dict(id="g6", what="RemoveUndirectedEdge: an edge from a vertex to itself "
                        "is removed and reported as not removed",
          file="impl/graph_impl.hpp",
-         old="  if (src_id == dst_id) return RemoveEdgeById(src_id, dst_id);",
-         new="  if (src_id == dst_id && false) return RemoveEdgeById(src_id, dst_id);"),
+         old="  if (src_id == dst_id) return RemoveEdgeById(src_id, dst_id) ? 1 : 0;",
+         new="  if (src_id == dst_id) return RemoveEdgeById(src_id, dst_id) ? 0 : 0;"),
+    dict(id="w5", what="RemoveUndirectedEdge: one direction removed is "
+                       "reported as none",
+         file="impl/graph_impl.hpp",
+         old="  return forward + backward;",
+         new="  return forward + backward == 2 ? 2 : 0;"),
+    dict(id="w6", what="tree: RemoveUndirectedEdge reports a removal as none",
+         file="tree.hpp",
+         old="    return GraphType::RemoveEdge(sstate, dstate) ? 1 : 0;",
+         new="    return GraphType::RemoveEdge(sstate, dstate) ? 0 : 0;"),
     # --- What a function of Graph leaves behind when it fails
     dict(id="x1", what="graph: a failed AddEdge leaves the edge without the "
                        "entry in its destination",

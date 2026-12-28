@@ -172,13 +172,14 @@ std::string ApplyRandomOperation(std::mt19937& rng, GraphType& graph,
         model.AddArc(b, a, cost);
     } else {
         what << "RemoveUndirectedEdge(" << a << ", " << b << ")";
-        const bool removed =
+        const std::size_t removed =
             graph.RemoveUndirectedEdge(ModelNode{a}, ModelNode{b});
-        // True only when both directions were there. An edge from a vertex
-        // to itself is one edge, and its removal is a removal.
+        // The number of directed edges that were there. An edge from a
+        // vertex to itself is one edge.
         const bool forward = model.RemoveArc(a, b);
-        const bool backward = a == b ? forward : model.RemoveArc(b, a);
-        EXPECT_EQ(removed, forward && backward) << what.str();
+        const bool backward = a == b ? false : model.RemoveArc(b, a);
+        EXPECT_EQ(removed, (forward ? 1u : 0u) + (backward ? 1u : 0u))
+            << what.str();
     }
     return what.str();
 }

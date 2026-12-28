@@ -218,9 +218,11 @@ class Tree : private Graph<State, Transition, StateIndexer> {
     AddEdge(sstate, dstate, trans);
   }
 
-  /// Same with RemoveEdge()
-  bool RemoveUndirectedEdge(State sstate, State dstate) {
-    return GraphType::RemoveEdge(sstate, dstate);
+  /// Removes the edge from sstate to dstate, as RemoveEdge() does: an
+  /// edge of a tree has one direction. Returns the number of edges it
+  /// removed, 0 or 1, as Graph::RemoveUndirectedEdge() returns a count.
+  std::size_t RemoveUndirectedEdge(State sstate, State dstate) {
+    return GraphType::RemoveEdge(sstate, dstate) ? 1 : 0;
   }
 
   /// This function removes a subtree including the specified vertex

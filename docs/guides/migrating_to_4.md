@@ -117,7 +117,9 @@ These calls compile as before and return something else.
 | `Tree::IsValidTree()` and `Tree::GetTreeHeight()` on a chain of 300,000 vertices | a call-stack overflow | the answer |
 | `Tree::GetTreeHeight()` when the edge lists hold a cycle | a call-stack overflow | `-1` |
 | `AddEdgeWithResult()` and `AddUndirectedEdgeWithResult()` of `Graph`, and `Tree::AddEdgeWithResult()`, when the call runs out of memory or a copy throws | `false` | the exception |
-| `Graph::RemoveUndirectedEdge(a, a)` when the graph holds the edge from `a` to itself | removed it and returned `false` | removes it and returns `true` |
+| `Graph::RemoveUndirectedEdge(a, a)` when the graph holds the edge from `a` to itself | removed it and returned `false` | removes it and returns 1 |
+| `Graph::RemoveUndirectedEdge(a, b)` when the graph holds one of the two directions | removed it and returned `false` | removes it and returns 1 |
+| `Graph::RemoveUndirectedEdge(a, b)` when the graph holds both directions | `true` | 2: the return type is `std::size_t`, the number of directed edges removed |
 | `AStar::SearchMultiGoal()` and `Dijkstra::SearchMultiGoal()` when the start is one of the goals | left the start marked as in the open list and not checked | leaves it checked, as any expanded vertex |
 | `AStar::Search` on a graph whose cost type is narrower than `int` | a path, not always a shortest one | a shortest path |
 | the context after a search that returned at once: a null graph, a start or goal not in the graph, no goal | what the search before it left | reset, as after any search |
