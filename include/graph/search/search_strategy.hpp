@@ -11,8 +11,11 @@
 #define XMOTION_GRAPH_SEARCH_SEARCH_STRATEGY_HPP
 
 #include <functional>
+#include <string>
+
 #include "graph/exceptions.hpp"
 #include "graph/graph.hpp"
+#include "graph/impl/cost_checks.hpp"
 #include "graph/search/search_context.hpp"
 
 namespace xmotion {
@@ -56,7 +59,8 @@ protected:
     /// than CostTraits<Transition>::infinity(), and under which adding an
     /// edge cost never gives a smaller cost. A path whose cost is
     /// infinity() itself reads as "not reached", so the search does not
-    /// find it. With a comparator that reverses the order, such as
+    /// find it; for an integer cost type Dijkstra and A* throw before a
+    /// path cost gets there, see ExtendedPathCost(). With a comparator that reverses the order, such as
     /// std::greater, no vertex could be reached: Dijkstra and A* refuse
     /// it, see RequireInfinityComesLast().
     TransitionComparator cost_comparator_;
@@ -156,6 +160,26 @@ protected:
 
     bool AcceptsEdgeCostImpl(const Transition& /*edge_cost*/) const noexcept {
         return true;
+    }
+
+    /// The cost of a path that `edge_cost` extends to the vertex
+    /// `successor_id`: `path_cost + edge_cost`. `path_cost` must not be
+    /// negative. Dijkstra and A* form every path cost here.
+    /// @throws InvalidArgumentError for an integer cost type, if the sum
+    ///         would reach or pass the largest value of the type. That
+    ///         value stands for a vertex not reached, and a larger sum has
+    ///         no value in the type.
+    static Transition ExtendedPathCost(const Transition& path_cost,
+                                       const Transition& edge_cost,
+                                       int64_t successor_id) {
+        if (cost_checks::SumReachesLargest(path_cost, edge_cost)) {
+            throw InvalidArgumentError(
+                "the cost of a path to vertex " + std::to_string(successor_id) +
+                " does not fit the cost type: the sum of its edge costs "
+                "would reach or pass the largest value of the type, which "
+                "stands for a vertex not reached");
+        }
+        return path_cost + edge_cost;
     }
 
     /// For a strategy to call when it initialises the start of a search.

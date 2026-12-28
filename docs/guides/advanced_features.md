@@ -142,10 +142,14 @@ A comparator orders a cost type that has no `operator<`, or that a search should
 The comparator says which of two costs is the smaller. A search relies on three things:
 
 - It is a strict weak ordering, as `std::less` is.
-- Every cost a path can have is smaller than `CostTraits<Cost>::infinity()`. A vertex the search has not reached holds that value, so a path whose cost is exactly `infinity()` is not found. For an arithmetic cost type `infinity()` is the largest value of the type. A build with assertions stops at an integer path cost that reaches it, and at a floating-point path cost that is infinite.
+- Every cost a path can have is smaller than `CostTraits<Cost>::infinity()`. A vertex the search has not reached holds that value. For an arithmetic cost type `infinity()` is the largest value of the type.
 - Adding an edge cost to a path cost never gives a smaller cost.
 
-`AStar` also adds a heuristic value to a path cost, for every vertex it reaches. That sum has to fit the cost type; for a signed integer type a larger sum is undefined behaviour. The sum may equal the largest value of the type.
+For an integer cost type `Dijkstra` and `AStar` check the first of these as they search. A search throws `InvalidArgumentError` when it relaxes an edge that would bring a path cost to the largest value of the type or past it. The search checks an edge when it relaxes it, so it throws for such a sum on a path the answer does not use, and it does not see an edge beyond its goal. For a floating-point cost and for a cost type of your own nothing is checked: a path whose cost is exactly `infinity()` is not found, and a build with assertions stops at a floating-point path cost that is infinite.
+
+`AStar` also adds a heuristic value to a path cost, to order the vertices it has reached. For an integer cost type that sum stops at the largest value of the type, since a consistent heuristic may give any value for a vertex that cannot reach the goal.
+
+The `total_cost` of a `BFS` or `DFS` result is the sum of the edge costs of the path. For an integer cost type the search throws `InvalidArgumentError` if that sum leaves the range of the type; `Search()`, which returns the path alone, adds no costs.
 
 A comparator that reverses the order, such as `std::greater`, breaks the second: no cost is then smaller than the value of an unreached vertex, so no vertex could be reached. `Dijkstra` and `AStar` throw `InvalidArgumentError` when a search starts with a comparator that orders `infinity()` before the cost of an empty path, which is `Cost{}`. The searches do not find a path of largest cost.
 

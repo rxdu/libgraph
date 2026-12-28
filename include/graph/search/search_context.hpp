@@ -53,6 +53,7 @@
 #include <cstdint>
 #include "graph/exceptions.hpp"
 #include "graph/attributes.hpp"
+#include "graph/impl/cost_checks.hpp"
 #include "graph/impl/default_indexer.hpp"
 
 namespace xmotion {
@@ -1235,6 +1236,8 @@ public:
    *         empty if the last search did not reach the goal
    * @throws DataCorruptionError if the parent links form a cycle, or if no
    *         edge joins two consecutive vertices of the path
+   * @throws InvalidArgumentError for an integer cost type, if the sum
+   *         passes the range of the type at any edge of the path
    */
   template<typename PathState = State>
   std::vector<PathState> ReconstructPath(const GraphType* graph, VertexId goal_id,
@@ -1261,6 +1264,13 @@ public:
               "path without an edge",
               "no edge joins vertex " + std::to_string(previous->vertex_id) +
                   " to vertex " + std::to_string(*it) + " on the path");
+        }
+        if (cost_checks::SumOutOfRange(total, edge->cost)) {
+          throw InvalidArgumentError(
+              "the cost of the path to vertex " + std::to_string(goal_id) +
+              " does not fit the cost type: the sum of its edge costs "
+              "passes the range of the type at the edge to vertex " +
+              std::to_string(*it));
         }
         total = total + edge->cost;
       }

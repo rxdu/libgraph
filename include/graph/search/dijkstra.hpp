@@ -71,7 +71,7 @@ public:
     }
 
     bool RelaxVertexImpl(SearchInfo& current_info, SearchInfo& successor_info,
-                        vertex_iterator /*successor_vertex*/, vertex_iterator /*goal_vertex*/,
+                        vertex_iterator successor_vertex, vertex_iterator /*goal_vertex*/,
                         const Transition& edge_cost,
                         typename Base::SearchContextType& /*context*/) const {
 
@@ -79,7 +79,8 @@ public:
         debug::AssertValidEdgeCost(edge_cost, "Dijkstra RelaxVertex: edge cost");
 
         Transition current_g_cost = current_info.template GetGCost<Transition>();
-        Transition new_cost = current_g_cost + edge_cost;
+        Transition new_cost = Base::ExtendedPathCost(
+            current_g_cost, edge_cost, successor_vertex->vertex_id);
 
         debug::AssertValidGCost(new_cost, "Dijkstra RelaxVertex: new g-cost");
         debug::AssertCostNotOverflowed(new_cost, "Dijkstra RelaxVertex: g-cost overflow check");
@@ -127,6 +128,10 @@ MakeDijkstraStrategy(const TransitionComparator& comp = TransitionComparator{}) 
  * A search throws InvalidArgumentError for such a cost on an edge out of a
  * vertex it expands. It stops at its goal, so it does not see every edge:
  * Graph::ValidateAllEdgeWeights() checks them all.
+ *
+ * For an integer cost type, a search also throws InvalidArgumentError when
+ * it relaxes an edge that would bring a path cost to the largest value of
+ * the type or past it. That value stands for a vertex not reached.
  */
 class Dijkstra final {
 public:

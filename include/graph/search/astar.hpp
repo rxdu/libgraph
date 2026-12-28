@@ -38,8 +38,9 @@ namespace xmotion {
  * - h(n) is the heuristic estimate from node n to goal
  * - f(n) is the estimated total cost through node n
  *
- * f(n) is computed for every vertex the search reaches and has to fit
- * Transition: for a signed integer type a larger sum is undefined behaviour.
+ * For an integer cost type, g(n) must stay below the largest value of the
+ * type: the strategy throws InvalidArgumentError for a sum that would reach
+ * it. f(n) is an estimate, and stops at the largest value.
  */
 template<typename State, typename Transition, typename StateIndexer, typename HeuristicFunc,
          typename TransitionComparator = std::less<Transition>>
@@ -98,7 +99,8 @@ public:
         debug::AssertValidEdgeCost(edge_cost, "A* RelaxVertex: edge cost");
 
         Transition current_g_cost = current_info.template GetGCost<Transition>();
-        Transition new_g_cost = current_g_cost + edge_cost;
+        Transition new_g_cost = Base::ExtendedPathCost(
+            current_g_cost, edge_cost, successor_vertex->vertex_id);
 
         debug::AssertValidGCost(new_g_cost, "A* RelaxVertex: new g-cost");
         debug::AssertCostNotOverflowed(new_g_cost, "A* RelaxVertex: g-cost overflow check");
@@ -115,8 +117,10 @@ public:
                 debug::AssertValidHeuristic(h_cost, "A* RelaxVertex: heuristic value");
             }
 
-            // As in InitializeVertexImpl: the sum is stored as a Transition
-            const Transition f_cost = new_g_cost + h_cost;
+            // An estimate, so a sum too large for an integer cost type
+            // stops at the largest value of the type
+            const Transition f_cost =
+                cost_checks::SaturatingSum(new_g_cost, h_cost);
             successor_info.SetHCost(h_cost);
             successor_info.SetFCost(f_cost);
             return true;
@@ -161,6 +165,11 @@ MakeAStarStrategy(const HeuristicFunc& heuristic, const TransitionComparator& co
  * for such a cost on an edge out of a vertex it expands. It stops at its
  * goal, so it does not see every edge: Graph::ValidateAllEdgeWeights()
  * checks them all.
+ *
+ * For an integer cost type, a search also throws InvalidArgumentError when
+ * it relaxes an edge that would bring a path cost to the largest value of
+ * the type or past it. That value stands for a vertex not reached. The sum
+ * of a path cost and a heuristic value stops at the largest value.
  *
  * Every entry point takes, as its last argument, an optional comparator of
  * costs. SearchStrategy says what a comparator must satisfy. A search throws

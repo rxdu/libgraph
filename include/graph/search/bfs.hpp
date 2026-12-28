@@ -267,7 +267,8 @@ public:
      *
      * @return A result with found false if either vertex is not in the
      *         graph, or the goal cannot be reached
-     * @throws InvalidArgumentError if the graph pointer is null
+     * @throws InvalidArgumentError if the graph pointer is null, or if the
+     *         cost type is an integer and the sum leaves its range
      */
     template<typename State, typename Transition, typename StateIndexer,
              typename VertexIdentifier>

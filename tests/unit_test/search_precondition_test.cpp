@@ -271,6 +271,225 @@ TEST(ReversedComparatorTest, AComparatorInTheRightOrderIsAccepted) {
 }
 
 // ---------------------------------------------------------------------
+// A sum of costs that does not fit an integer cost type
+// ---------------------------------------------------------------------
+
+template <typename Cost>
+Graph<Node, Cost> Chain(std::initializer_list<Cost> costs) {
+  Graph<Node, Cost> graph;
+  int64_t id = 0;
+  for (Cost cost : costs) {
+    graph.AddEdge(Node{id}, Node{id + 1}, cost);
+    ++id;
+  }
+  return graph;
+}
+
+template <typename Cost>
+Cost NoEstimate(Node, Node) {
+  return Cost{};
+}
+
+template <typename Cost>
+class PathCostRangeTest : public ::testing::Test {};
+
+using IntegerCosts = ::testing::Types<int, unsigned, std::uint8_t, std::int8_t,
+                                      std::int64_t, std::uint64_t>;
+TYPED_TEST_SUITE(PathCostRangeTest, IntegerCosts);
+
+// The largest value of the type stands for "not reached", so a path may
+// cost one less and no more.
+TYPED_TEST(PathCostRangeTest, APathCostBelowTheLargestValueIsFound) {
+  using Cost = TypeParam;
+  const Cost largest = std::numeric_limits<Cost>::max();
+  const Cost half = static_cast<Cost>(largest / 2);
+  // half + half is largest - 1
+  const auto graph = Chain<Cost>({half, half});
+  SearchContext<Node, Cost> context;
+
+  const auto dijkstra =
+      Dijkstra::SearchWithResult(graph, context, Node{0}, Node{2});
+  EXPECT_TRUE(dijkstra.found);
+  EXPECT_EQ(dijkstra.total_cost, static_cast<Cost>(largest - 1));
+
+  const auto astar = AStar::SearchWithResult(graph, context, Node{0}, Node{2},
+                                             NoEstimate<Cost>);
+  EXPECT_TRUE(astar.found);
+  EXPECT_EQ(astar.total_cost, static_cast<Cost>(largest - 1));
+}
+
+TYPED_TEST(PathCostRangeTest, APathCostThatReachesTheLargestValueThrows) {
+  using Cost = TypeParam;
+  const Cost largest = std::numeric_limits<Cost>::max();
+  const Cost half = static_cast<Cost>(largest / 2);
+  SearchContext<Node, Cost> context;
+
+  // One edge of the largest value, and two that add up to it
+  for (const auto& graph :
+       {Chain<Cost>({largest, Cost{0}}),
+        Chain<Cost>({half, static_cast<Cost>(half + 1)})}) {
+    EXPECT_THROW(Dijkstra::Search(graph, context, Node{0}, Node{2}),
+                 InvalidArgumentError);
+    EXPECT_THROW(
+        AStar::Search(graph, context, Node{0}, Node{2}, NoEstimate<Cost>),
+        InvalidArgumentError);
+    EXPECT_THROW(Dijkstra::SearchAll(graph, context, Node{0}),
+                 InvalidArgumentError);
+  }
+}
+
+TYPED_TEST(PathCostRangeTest, APathCostThatPassesTheLargestValueThrows) {
+  using Cost = TypeParam;
+  const Cost largest = std::numeric_limits<Cost>::max();
+  const Cost most = static_cast<Cost>(largest - 1);
+  SearchContext<Node, Cost> context;
+  const std::vector<Node> goals{Node{2}};
+
+  // most + most wraps to largest - 3 in an unsigned type, and is undefined
+  // in a signed one
+  const auto graph = Chain<Cost>({most, most});
+  EXPECT_THROW(Dijkstra::Search(graph, context, Node{0}, Node{2}),
+               InvalidArgumentError);
+  EXPECT_THROW(Dijkstra::SearchWithResult(graph, context, Node{0}, Node{2}),
+               InvalidArgumentError);
+  EXPECT_THROW(Dijkstra::SearchMultiGoal(graph, context, Node{0}, goals),
+               InvalidArgumentError);
+  EXPECT_THROW(
+      AStar::Search(graph, context, Node{0}, Node{2}, NoEstimate<Cost>),
+      InvalidArgumentError);
+  EXPECT_THROW(AStar::SearchMultiGoal(graph, context, Node{0}, goals,
+                                      NoEstimate<Cost>),
+               InvalidArgumentError);
+}
+
+// The search adds the cost of an edge when it relaxes the edge. It stops at
+// its goal, so an edge beyond the goal is not added.
+TYPED_TEST(PathCostRangeTest, AnEdgeTheSearchDoesNotRelaxIsNotAdded) {
+  using Cost = TypeParam;
+  const Cost most = static_cast<Cost>(std::numeric_limits<Cost>::max() - 1);
+  // 0 -> 1 is the search; 1 -> 2 -> 3 lies beyond the goal
+  const auto graph = Chain<Cost>({Cost{1}, most, most});
+  SearchContext<Node, Cost> context;
+
+  const auto result =
+      Dijkstra::SearchWithResult(graph, context, Node{0}, Node{1});
+  EXPECT_TRUE(result.found);
+  EXPECT_EQ(result.total_cost, Cost{1});
+}
+
+TYPED_TEST(PathCostRangeTest, TheMessageNamesTheVertex) {
+  using Cost = TypeParam;
+  const Cost most = static_cast<Cost>(std::numeric_limits<Cost>::max() - 1);
+  const auto graph = Chain<Cost>({most, most});
+  SearchContext<Node, Cost> context;
+  try {
+    Dijkstra::Search(graph, context, Node{0}, Node{2});
+    FAIL() << "no exception";
+  } catch (const InvalidArgumentError& error) {
+    EXPECT_NE(std::string(error.what()).find("vertex 2"), std::string::npos)
+        << error.what();
+  }
+}
+
+// A* adds a heuristic value to a path cost to order its open list. A
+// consistent heuristic may give any value for a vertex that cannot reach
+// the goal, so that sum is not an error: it stops at the largest value.
+TYPED_TEST(PathCostRangeTest, TheEstimateOfAStarStopsAtTheLargestValue) {
+  using Cost = TypeParam;
+  const Cost largest = std::numeric_limits<Cost>::max();
+  const Cost far = static_cast<Cost>(largest / 2 + 10);
+
+  // 0 -> 1 -> 2 is the path; 0 -> 3 is a dead end a long way off
+  Graph<Node, Cost> graph;
+  graph.AddEdge(Node{0}, Node{1}, Cost{1});
+  graph.AddEdge(Node{1}, Node{2}, Cost{1});
+  graph.AddEdge(Node{0}, Node{3}, far);
+  const auto estimate = [far](Node from, Node) {
+    return from.id == 3 ? far : Cost{0};
+  };
+  SearchContext<Node, Cost> context;
+
+  const auto result = AStar::SearchWithResult(graph, context, Node{0}, Node{2},
+                                              estimate);
+  EXPECT_TRUE(result.found);
+  EXPECT_EQ(result.total_cost, Cost{2});
+  EXPECT_EQ(context.GetSearchInfo(3).GetGCost(), far);
+  EXPECT_EQ(context.GetSearchInfo(3).GetHCost(), far);
+  EXPECT_EQ(context.GetSearchInfo(3).GetFCost(), largest);
+}
+
+// BFS and DFS add no costs while they search. Their results hold the sum
+// of the edge costs of the path, and an edge cost may be negative there.
+TYPED_TEST(PathCostRangeTest, TheCostOfABfsOrDfsPathMayBeTheLargestValue) {
+  using Cost = TypeParam;
+  const Cost largest = std::numeric_limits<Cost>::max();
+  const Cost half = static_cast<Cost>(largest / 2);
+  const auto graph = Chain<Cost>({half, static_cast<Cost>(half + 1)});
+  SearchContext<Node, Cost> context;
+
+  EXPECT_EQ(BFS::SearchWithResult(graph, context, Node{0}, Node{2}).total_cost,
+            largest);
+  EXPECT_EQ(DFS::SearchWithResult(graph, context, Node{0}, Node{2}).total_cost,
+            largest);
+}
+
+TYPED_TEST(PathCostRangeTest, TheCostOfABfsOrDfsPathThatDoesNotFitThrows) {
+  using Cost = TypeParam;
+  const Cost largest = std::numeric_limits<Cost>::max();
+  const Cost half = static_cast<Cost>(largest / 2);
+  // half + (half + 2) is one more than the largest value
+  const auto graph = Chain<Cost>({half, static_cast<Cost>(half + 2)});
+  SearchContext<Node, Cost> context;
+  const std::vector<Node> goals{Node{2}};
+
+  EXPECT_THROW(BFS::SearchWithResult(graph, context, Node{0}, Node{2}),
+               InvalidArgumentError);
+  EXPECT_THROW(DFS::SearchWithResult(graph, context, Node{0}, Node{2}),
+               InvalidArgumentError);
+  EXPECT_THROW(BFS::SearchMultiGoal(graph, context, Node{0}, goals),
+               InvalidArgumentError);
+  EXPECT_THROW(DFS::SearchMultiGoal(graph, context, Node{0}, goals),
+               InvalidArgumentError);
+
+  // The search itself is sound: the path is there without its cost
+  EXPECT_EQ(BFS::Search(graph, context, Node{0}, Node{2}).size(), 3u);
+  Cost cost{};
+  EXPECT_THROW(context.ReconstructPath(&graph, 2, cost), InvalidArgumentError);
+  EXPECT_EQ(context.ReconstructPath(&graph, 2).size(), 3u);
+}
+
+TEST(PathCostSumTest, ANegativeSumOfABfsPathThatDoesNotFitThrows) {
+  const int smallest = std::numeric_limits<int>::min();
+  SearchContext<Node, int> context;
+
+  // -1073741824 twice is the smallest int
+  const auto fits = Chain<int>({smallest / 2, smallest / 2});
+  EXPECT_EQ(BFS::SearchWithResult(fits, context, Node{0}, Node{2}).total_cost,
+            smallest);
+
+  const auto below = Chain<int>({smallest / 2, smallest / 2 - 1});
+  EXPECT_THROW(BFS::SearchWithResult(below, context, Node{0}, Node{2}),
+               InvalidArgumentError);
+
+  // A cost above the range and one below it, which add up within it
+  const auto mixed = Chain<int>({2000000000, 2000000000, -2000000000});
+  EXPECT_THROW(BFS::SearchWithResult(mixed, context, Node{0}, Node{3}),
+               InvalidArgumentError)
+      << "the costs are added from the first edge to the last";
+}
+
+// A floating-point sum has no value that wraps: nothing is checked
+TEST(PathCostSumTest, AFloatingPointCostIsNotChecked) {
+  const double big = std::numeric_limits<double>::max() / 4;
+  const auto graph = Chain<double>({big, big});
+  SearchContext<Node, double> context;
+  const auto result =
+      Dijkstra::SearchWithResult(graph, context, Node{0}, Node{2});
+  EXPECT_TRUE(result.found);
+  EXPECT_EQ(result.total_cost, big + big);
+}
+
+// ---------------------------------------------------------------------
 // A null graph
 // ---------------------------------------------------------------------
 
