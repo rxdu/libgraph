@@ -417,8 +417,11 @@ private:
     /**
      * @brief Search with termination limits
      *
-     * Asks traversal::SearchBudget before each expansion, stops when a
-     * limit is reached, and sets limit_reached if it stopped for that reason.
+     * Asks traversal::SearchBudget before each expansion, and for the
+     * timeout at each edge it looks at. Stops when a limit is reached, and
+     * sets limit_reached if it stopped for that reason. A search that the
+     * timeout stops among the edges of a vertex has counted that vertex as
+     * expanded.
      *
      * @return The vertex at which the strategy's stop condition held, or
      *         vertex_end() if the open list ran empty or a limit stopped
@@ -443,6 +446,7 @@ private:
 
         // The timeout counts from here
         const traversal::SearchBudget<> budget(limits);
+        std::size_t edges_looked_at = 0;
 
         OpenList openlist(kOpenListInitialCapacity, OpenListComparator(strategy));
 
@@ -477,7 +481,11 @@ private:
             }
 
             // Expand neighbors
-            ExpandNeighbors(graph, context, current, goal, strategy, openlist);
+            if (!ExpandNeighbors(graph, context, current, goal, strategy,
+                                 openlist, budget, edges_looked_at)) {
+                limit_reached = true;  // the timeout passed among the edges
+                break;
+            }
         }
 
         // The open list ran empty, or a limit stopped the search
@@ -545,12 +553,7 @@ private:
         return graph->vertex_end();
     }
 
-    /**
-     * @brief Expand neighbors of current vertex
-     *
-     * Pushes every relaxed successor with its new priority. A successor that
-     * is in the open list already has its priority lowered in place.
-     */
+    /// Expands a vertex in a search without limits
     static void ExpandNeighbors(
         const GraphType* graph,
         SearchContextType& context,
@@ -558,10 +561,44 @@ private:
         vertex_iterator goal,
         const SearchStrategy& strategy,
         OpenList& openlist) {
+        std::size_t edges_looked_at = 0;
+        ExpandNeighbors(graph, context, current, goal, strategy, openlist,
+                        traversal::NoBudget(), edges_looked_at);
+    }
+
+    /**
+     * @brief Expand neighbors of current vertex
+     *
+     * Pushes every relaxed successor with its new priority. A successor that
+     * is in the open list already has its priority lowered in place.
+     *
+     * Asks the budget for the timeout at each edge, so that the time
+     * between two readings of the clock does not grow with the number of
+     * edges of a vertex. See docs/adr/0022.
+     *
+     * @param edges_looked_at The edges the search has looked at so far.
+     *        The function counts each edge of this vertex into it.
+     * @return false if the timeout passed. The edges from that one on are
+     *         then not looked at.
+     */
+    template <typename Budget>
+    static bool ExpandNeighbors(
+        const GraphType* graph,
+        SearchContextType& context,
+        vertex_iterator current,
+        vertex_iterator goal,
+        const SearchStrategy& strategy,
+        OpenList& openlist,
+        const Budget& budget,
+        std::size_t& edges_looked_at) {
 
         auto& current_info = context.GetSearchInfo(current);
 
         for (const auto& edge : current->edges_to) {
+            if (budget.TimedOutBetweenExpansions(++edges_looked_at)) {
+                return false;
+            }
+
             // Asked before the test below, so that an edge to a vertex the
             // search has finished with is checked too
             if (!strategy.AcceptsEdgeCost(edge.cost)) {
@@ -585,6 +622,7 @@ private:
                 PushToOpenList(openlist, strategy, successor_info, successor);
             }
         }
+        return true;
     }
 
     /// Out of line, so that the loop over the edges holds a test and a call

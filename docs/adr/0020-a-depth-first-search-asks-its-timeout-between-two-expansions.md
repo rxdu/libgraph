@@ -1,6 +1,6 @@
 # ADR 0020: A depth-first search asks its timeout between two expansions
 
-- **Status:** Accepted
+- **Status:** Superseded by [ADR 0022](0022-every-search-reads-the-clock-by-its-edges-as-well-as-by-its-expansions.md), which keeps this decision for `DFS` and extends it to the other searches
 - **Decided:** 2026-12-28, by the agent, as the fix of a defect a review found. The owner confirmed it on 2026-12-28, in the answer to Q28 of [ADR 0021](0021-the-release-of-4-takes-the-recommended-answer-to-four-questions.md).
 - **Supersedes:** nothing. [ADR 0014](0014-every-search-loop-asks-one-limit-test.md) stands: `traversal::SearchBudget` still decides every limit. This record adds a second question to it.
 

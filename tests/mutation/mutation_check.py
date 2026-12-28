@@ -426,15 +426,19 @@ MUTANTS = [
          new="                limit_reached = false;\n                break;\n"),
     dict(id="l4", what="BFS: a limit stop at the goal is not reported",
          file="search/bfs.hpp",
-         old="                    limit_reached = true;\n"
+         old="                    budget.Exhausted(context.GetNodesExpanded())) {\n"
+             "                    limit_reached = true;\n"
              "                    return graph->vertex_end();",
-         new="                    limit_reached = false;\n"
+         new="                    budget.Exhausted(context.GetNodesExpanded())) {\n"
+             "                    limit_reached = false;\n"
              "                    return graph->vertex_end();"),
     dict(id="l5", what="BFS: a search stopped at the goal leaves it reached",
          file="search/bfs.hpp",
-         old="                    limit_reached = true;\n"
+         old="                    budget.Exhausted(context.GetNodesExpanded())) {\n"
+             "                    limit_reached = true;\n"
              "                    return graph->vertex_end();",
-         new="                    neighbor_info.SetChecked(true);\n"
+         new="                    budget.Exhausted(context.GetNodesExpanded())) {\n"
+             "                    neighbor_info.SetChecked(true);\n"
              "                    limit_reached = true;\n"
              "                    return graph->vertex_end();"),
     dict(id="l6", what="DFS: the limit is not asked",
@@ -1745,6 +1749,40 @@ MUTANTS = [
          file="impl/cost_checks.hpp",
          old="  return !(path_cost + edge_cost < std::numeric_limits<T>::max());",
          new="  return !(path_cost + edge_cost <= std::numeric_limits<T>::max());"),
+    # --- The timeout asked at the edges of BFS, Dijkstra and A* (ADR 0022)
+    dict(id="w159", what="bfs: the timeout is not asked at an edge",
+         file="search/bfs.hpp",
+         old="                if (budget.TimedOutBetweenExpansions(++edges_looked_at)) {",
+         new="                if (false && budget.TimedOutBetweenExpansions(++edges_looked_at)) {"),
+    dict(id="w160", what="bfs: a stop at an edge is not reported",
+         file="search/bfs.hpp",
+         old="                if (budget.TimedOutBetweenExpansions(++edges_looked_at)) {\n"
+             "                    limit_reached = true;",
+         new="                if (budget.TimedOutBetweenExpansions(++edges_looked_at)) {\n"
+             "                    limit_reached = false;"),
+    dict(id="w161", what="bfs: the search goes on after it finds the timeout passed at an edge",
+         file="search/bfs.hpp",
+         old="                if (budget.TimedOutBetweenExpansions(++edges_looked_at)) {\n"
+             "                    limit_reached = true;\n"
+             "                    return graph->vertex_end();",
+         new="                if (budget.TimedOutBetweenExpansions(++edges_looked_at)) {\n"
+             "                    limit_reached = true;\n"
+             "                    continue;"),
+    dict(id="w162", what="search: the timeout is not asked at an edge",
+         file="search/search_algorithm.hpp",
+         old="            if (budget.TimedOutBetweenExpansions(++edges_looked_at)) {",
+         new="            if (false && budget.TimedOutBetweenExpansions(++edges_looked_at)) {"),
+    dict(id="w163", what="search: a stop at an edge is not reported",
+         file="search/search_algorithm.hpp",
+         old="                limit_reached = true;  // the timeout passed among the edges\n"
+             "                break;",
+         new="                break;"),
+    dict(id="w164", what="search: the search goes on after it finds the timeout passed at an edge",
+         file="search/search_algorithm.hpp",
+         old="                limit_reached = true;  // the timeout passed among the edges\n"
+             "                break;",
+         new="                limit_reached = true;  // the timeout passed among the edges\n"
+             "                continue;"),
 ]
 
 

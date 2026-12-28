@@ -36,8 +36,10 @@ namespace traversal {
  * the time kClockPeriod expansions take. A timeout of 0 has passed without
  * a look at the clock.
  *
- * A loop whose steps between two expansions have no bound also asks
- * TimedOutBetweenExpansions() at each such step.
+ * An expansion looks at every edge of its vertex, and a depth-first search
+ * makes steps that expand nothing, so the time of kClockPeriod expansions
+ * has no bound of its own. A loop also asks TimedOutBetweenExpansions() at
+ * each step that is not an expansion. See docs/adr/0022.
  *
  * The timeout is compared in whole milliseconds, the unit the caller gave
  * it in. It is never turned into a duration of the clock, which cannot hold
@@ -73,10 +75,10 @@ public:
                (nodes_expanded % kClockPeriod == 1 && TimedOut());
     }
 
-    /// For a loop that can make any number of steps between two expansions.
-    /// A depth-first search is one: it passes over each edge to a vertex it
-    /// has reached, and it steps back from each vertex to its parent. The
-    /// loop asks at every such step.
+    /// For the steps of a loop that are not an expansion. In BFS, Dijkstra
+    /// and A* such a step is an edge the search looks at. In a depth-first
+    /// search it is an edge to a vertex the search has reached, or a step
+    /// back from a vertex to its parent. The loop asks at every such step.
     /// @param steps The steps of that kind the loop has made, this one
     ///        included
     /// @return True if the timeout has passed. The clock is read at every

@@ -56,6 +56,9 @@ private:
      * Asks the budget before it counts an expansion. A start that is a goal
      * is counted without a question, and before the start is taken from the
      * queue the count is 0, where no budget stops a search.
+     * Asks the budget for the timeout at each edge it looks at, so that the
+     * time between two readings of the clock does not grow with the number
+     * of edges of a vertex. See docs/adr/0022.
      * A search the budget stops sets limit_reached. It leaves a goal it was
      * about to count neither checked nor counted.
      *
@@ -96,6 +99,7 @@ private:
         std::queue<vertex_iterator> queue;
 
         queue.push(start_it);
+        std::size_t edges_looked_at = 0;
 
         // BFS main loop
         while (!queue.empty()) {
@@ -110,6 +114,11 @@ private:
 
             // Explore neighbors
             for (const auto& edge : current->edges_to) {
+                if (budget.TimedOutBetweenExpansions(++edges_looked_at)) {
+                    limit_reached = true;
+                    return graph->vertex_end();
+                }
+
                 // edge.dst is now Vertex* (stable pointer), convert to iterator
                 vertex_iterator neighbor = graph->FindVertex(edge.dst->vertex_id);
                 auto& neighbor_info = context.GetSearchInfo(neighbor);

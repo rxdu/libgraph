@@ -166,12 +166,11 @@ struct MultiGoalResult {
  *
  * Bounds the number of expansions or the duration of a search. A search that
  * reaches a limit returns no path and sets PathResult::limit_reached. The
- * duration is checked after the start vertex and then once every 100
- * expansions, so a search can run past its timeout by the time 100
- * expansions take. An expansion looks at every edge of its vertex, so that
- * time grows with the number of edges a vertex has. DFS also checks it once
- * every 100 steps that expand nothing: an edge to a vertex it has reached,
- * or a step back to the parent.
+ * duration is checked after the start vertex, then once every 100
+ * expansions, and once every 100 edges the search looks at. A search can
+ * run past its timeout by the time 100 expansions and 100 edges take. DFS
+ * counts an edge only if it leads to a vertex the search has reached, and
+ * counts a step back to the parent as an edge. See docs/adr/0022.
  *
  * The duration counts from the start of the search itself. A search first
  * resets its context, which takes time in proportion to what the search
@@ -181,7 +180,9 @@ struct MultiGoalResult {
  * expansion or no time is left. A limit that is not set holds kNoLimit.
  * Whatever its limits, a search expands its start vertex before it asks
  * them, so a search from a start that is its goal finds it, and a search
- * with a limit of zero stops after that one expansion.
+ * with a limit of zero stops after that one expansion. A timeout can stop
+ * a search among the edges of a vertex, the start included; the vertex is
+ * then counted as expanded.
  */
 struct SearchLimits {
     /// The value of a limit that is not set: the largest size_t
