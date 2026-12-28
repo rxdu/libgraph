@@ -35,6 +35,17 @@ protected:
     }
 };
 
+TEST_F(EnhancedErrorHandlingTest, GetVertexSafeReturnsTheVertexOfTheId) {
+    EXPECT_EQ(graph.GetVertexSafe(1).vertex_id, 1);
+    EXPECT_EQ(graph.GetVertexSafe(2).vertex_id, 2);
+    EXPECT_EQ(&graph.GetVertexSafe(2), graph.GetVertex(2));
+
+    const auto& const_graph = graph;
+    EXPECT_EQ(const_graph.GetVertexSafe(1).vertex_id, 1);
+    EXPECT_EQ(const_graph.GetVertexSafe(2).vertex_id, 2);
+    EXPECT_EQ(&const_graph.GetVertexSafe(1), const_graph.GetVertex(1));
+}
+
 TEST_F(EnhancedErrorHandlingTest, ElementNotFoundError) {
     // Test GetVertexSafe with non-existent vertex
     EXPECT_THROW({

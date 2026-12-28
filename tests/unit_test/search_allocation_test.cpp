@@ -488,6 +488,39 @@ TEST(AllocationFailureTest, AVertexInfoIsUnchangedByACopyAssignmentThatRanOutOfM
   EXPECT_GT(failures, 0);
 }
 
+// Reserve(n) keeps the table from rehashing and the list of touched
+// entries from growing, so n new vertices cost one allocation each: the
+// entry of the vertex.
+TEST(ReserveTest, AReservedContextAllocatesOnlyTheEntryOfEachNewVertex) {
+  const std::uint64_t count = 5000;
+  GridContext context;
+  context.Reserve(count);
+  const std::uint64_t before = allocation_count;
+  for (std::uint64_t id = 0; id < count; ++id) {
+    context.GetSearchInfo(static_cast<int64_t>(id));
+  }
+  EXPECT_EQ(allocation_count - before, count);
+}
+
+// Graph::reserve(n) keeps the vertex table from rehashing while n vertices
+// are added. One vertex added to a table with room costs `each`
+// allocations; with a rehash among them the n vertices would cost more.
+TEST(ReserveTest, AReservedGraphDoesNotRehashWhileItFills) {
+  const std::uint64_t count = 5000;
+  GridGraph graph;
+  graph.reserve(count);
+  std::uint64_t before = allocation_count;
+  graph.AddVertex(Cell{0});
+  const std::uint64_t each = allocation_count - before;
+  ASSERT_GT(each, 0u);
+
+  before = allocation_count;
+  for (std::uint64_t id = 1; id < count; ++id) {
+    graph.AddVertex(Cell{static_cast<int64_t>(id)});
+  }
+  EXPECT_EQ(allocation_count - before, each * (count - 1));
+}
+
 // A copy assignment that runs out of memory leaves the target as it was
 TEST(AllocationFailureTest, AnAttributeMapIsUnchangedByACopyAssignmentThatRanOutOfMemory) {
   AttributeMap source;

@@ -8,6 +8,9 @@
  */
 
 #include <algorithm>
+#include <cstdint>
+#include <cstdlib>
+#include <utility>
 #include <random>
 #include <set>
 #include <vector>
@@ -256,40 +259,76 @@ TEST_F(DeterminismTest, ConstructionOrderIndependence) {
   EXPECT_EQ(path1.back().id, path2.back().id);
 }
 
-TEST_F(DeterminismTest, HashIndependence) {
-  // Verify that vertex ID ordering doesn't affect results
-  // This tests for hash-map iteration order dependencies
+// The same grid built twice. The vertices are added in opposite orders, and
+// one table is given room first, so the two vertex tables visit their
+// vertices in different orders and the vertices lie at other addresses.
+// The edges are added in one order, so a vertex has the same edge list in
+// both. Every edge costs 1, so most pairs have many shortest paths: a search
+// that followed the order of the table, or the addresses of the vertices,
+// would choose differently in the two graphs.
+TEST(HashOrderTest, ASearchDoesNotFollowTheOrderOfTheVertexTable) {
+  const int width = 12;
+  const auto build = [width](bool reversed) {
+    TestGraph graph;
+    if (reversed) graph.reserve(1 << 16);
+    for (int i = 0; i < width * width; ++i) {
+      const int64_t id = reversed ? width * width - 1 - i : i;
+      graph.AddVertex(TestState{id});
+    }
+    for (int y = 0; y < width; ++y) {
+      for (int x = 0; x < width; ++x) {
+        const int64_t id = int64_t(y) * width + x;
+        if (x + 1 < width) {
+          graph.AddUndirectedEdge(TestState{id}, TestState{id + 1}, 1.0);
+        }
+        if (y + 1 < width) {
+          graph.AddUndirectedEdge(TestState{id}, TestState{id + width}, 1.0);
+        }
+      }
+    }
+    return graph;
+  };
+  const TestGraph first = build(false);
+  const TestGraph second = build(true);
+  const TestGraph copy(first);
 
-  // Create graph with non-sequential IDs
-  Graph<TestState> graph;
-  std::vector<int64_t> ids = {100, 5, 42, 17, 88, 3, 71, 29, 56, 12};
+  const auto order = [](const TestGraph& graph) {
+    std::vector<int64_t> ids;
+    for (auto it = graph.vertex_begin(); it != graph.vertex_end(); ++it) {
+      ids.push_back(it->vertex_id);
+    }
+    return ids;
+  };
+  ASSERT_NE(order(first), order(second))
+      << "the two tables visit their vertices in one order, so the "
+         "comparison below would show nothing";
 
-  for (int64_t id : ids) {
-    graph.AddVertex(TestState{id});
-  }
-
-  // Connect in order of the vector
-  for (size_t i = 0; i < ids.size() - 1; ++i) {
-    graph.AddEdge(TestState{ids[i]}, TestState{ids[i + 1]}, 1.0);
-    graph.AddEdge(TestState{ids[i + 1]}, TestState{ids[i]}, 1.0);
-  }
-
-  TestState start{ids.front()};
-  TestState goal{ids.back()};
-
-  // Get reference path
-  TestSearchContext ref_context;
-  auto ref_path = Dijkstra::Search(&graph, ref_context, start, goal);
-  ASSERT_FALSE(ref_path.empty());
-  auto ref_ids = PathToIds(ref_path);
-
-  // Run many times to detect hash-order dependencies
-  for (int i = 0; i < 500; ++i) {
-    TestSearchContext context;
-    auto path = Dijkstra::Search(&graph, context, start, goal);
-    auto path_ids = PathToIds(path);
-
-    EXPECT_EQ(path_ids, ref_ids) << "Hash-order dependency detected on run " << i;
+  const auto manhattan = [width](TestState a, TestState b) {
+    return static_cast<double>(std::abs(a.id % width - b.id % width) +
+                               std::abs(a.id / width - b.id / width));
+  };
+  const int64_t last = int64_t(width) * width - 1;
+  const std::vector<std::pair<int64_t, int64_t>> pairs = {
+      {0, last}, {last, 0}, {width - 1, last - width + 1}, {5, 137},
+      {77, 14},  {60, 83},  {last / 2, 0}};
+  for (const TestGraph* other : {&second, &copy}) {
+    for (const auto& pair : pairs) {
+      const TestState start{pair.first};
+      const TestState goal{pair.second};
+      TestSearchContext a, b;
+      EXPECT_EQ(PathToIds(Dijkstra::Search(first, a, start, goal)),
+                PathToIds(Dijkstra::Search(*other, b, start, goal)))
+          << "Dijkstra, " << pair.first << " to " << pair.second;
+      EXPECT_EQ(PathToIds(AStar::Search(first, a, start, goal, manhattan)),
+                PathToIds(AStar::Search(*other, b, start, goal, manhattan)))
+          << "A*, " << pair.first << " to " << pair.second;
+      EXPECT_EQ(PathToIds(BFS::Search(first, a, start, goal)),
+                PathToIds(BFS::Search(*other, b, start, goal)))
+          << "BFS, " << pair.first << " to " << pair.second;
+      EXPECT_EQ(PathToIds(DFS::Search(first, a, start, goal)),
+                PathToIds(DFS::Search(*other, b, start, goal)))
+          << "DFS, " << pair.first << " to " << pair.second;
+    }
   }
 }
 

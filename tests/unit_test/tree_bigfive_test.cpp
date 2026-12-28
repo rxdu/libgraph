@@ -125,7 +125,13 @@ Tree<TestState> CreateTree() {
 
 TEST_F(TreeBigFiveTest, MoveConstructor) {
   // create a tree
-  Tree<TestState> move_tree(CreateTree());
+  // std::move: from a temporary the compiler may build the tree in place
+  // and never call the move constructor
+  Tree<TestState> source = CreateTree();
+  Tree<TestState> move_tree(std::move(source));
+  EXPECT_EQ(source.GetVertexCount(), 0u);
+  EXPECT_EQ(source.GetRootVertex(), source.vertex_end());
+  ASSERT_NE(move_tree.GetRootVertex(), move_tree.vertex_end());
 
   ASSERT_EQ(move_tree.GetVertexCount(), 6u)
       << "Failed to add vertices to moved tree ";

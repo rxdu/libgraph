@@ -787,7 +787,8 @@ public:
   /**
    * @brief Reset the nodes expanded counter to zero
    *
-   * Called at the start of a new search.
+   * Reset() and Clear() set it to zero as well, and every search entry
+   * point calls Reset(); none calls this function.
    */
   void ResetNodesExpanded() noexcept {
     nodes_expanded_ = 0;

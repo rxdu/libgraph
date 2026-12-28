@@ -129,7 +129,11 @@ Graph<TestState> CreateGraph() {
 
 TEST_F(GraphBigFiveTest, MoveConstructor) {
   // create a graph
-  Graph<TestState> move_graph(CreateGraph());
+  // std::move: from a temporary the compiler may build the graph in place
+  // and never call the move constructor
+  Graph<TestState> source = CreateGraph();
+  Graph<TestState> move_graph(std::move(source));
+  EXPECT_EQ(source.GetVertexCount(), 0u);
 
   ASSERT_EQ(move_graph.GetVertexCount(), 6u)
       << "Failed to add vertices to moved graph ";

@@ -598,17 +598,27 @@ TEST_F(SearchContextComprehensiveTest, StartVertexTracking) {
   EXPECT_EQ(context_->GetStartVertexId(), 999);
 }
 
+TEST_F(SearchContextComprehensiveTest, ResetNodesExpandedSetsTheCountToZero) {
+  context_->IncrementNodesExpanded();
+  context_->IncrementNodesExpanded();
+  ASSERT_EQ(context_->GetNodesExpanded(), 2u);
+  context_->ResetNodesExpanded();
+  EXPECT_EQ(context_->GetNodesExpanded(), 0u);
+}
+
 // Test configurable pre-allocation
 TEST_F(SearchContextComprehensiveTest, ConfigurablePreallocation) {
   // Test constructor with explicit reserve size
   SearchContext<ContextTestState, double, DefaultIndexer<ContextTestState>> large_context(10000);
 
-  // Capacity should be at least what we requested
-  EXPECT_GE(large_context.Capacity(), 1);  // unordered_map bucket_count >= 1 initially
+  // The capacity is at least what was asked for
+  EXPECT_GE(large_context.Capacity(), 10000u);
 
   // Test Reserve method
   SearchContext<ContextTestState, double, DefaultIndexer<ContextTestState>> resizable_context;
+  EXPECT_LT(resizable_context.Capacity(), 5000u);
   resizable_context.Reserve(5000);
+  EXPECT_GE(resizable_context.Capacity(), 5000u);
 
   // Should be able to add many entries without issues
   for (int i = 0; i < 1000; ++i) {

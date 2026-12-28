@@ -1331,6 +1331,52 @@ MUTANTS = [
          file="search/search_context.hpp",
          old="    if (current == std::numeric_limits<int64_t>::max()) {\n      throw std::overflow_error(",
          new="    if (false && current == std::numeric_limits<int64_t>::max()) {\n      throw std::overflow_error("),
+    dict(id="w93", what="context: Reserve does not reserve the table",
+         file="search/search_context.hpp",
+         old="    search_data_.reserve(n);\n    touched_.reserve(n);",
+         new="    touched_.reserve(n);"),
+    dict(id="w94", what="context: Reserve does not reserve the list of touched entries",
+         file="search/search_context.hpp",
+         old="    search_data_.reserve(n);\n    touched_.reserve(n);",
+         new="    search_data_.reserve(n);"),
+    dict(id="w95", what="graph: reserve does nothing",
+         file="graph.hpp",
+         old="  void reserve(size_t n) { vertex_map_.reserve(n); }",
+         new="  void reserve(size_t n) { (void)n; }"),
+    dict(id="w96", what="context: ResetNodesExpanded leaves the count",
+         file="search/search_context.hpp",
+         old="  void ResetNodesExpanded() noexcept {\n    nodes_expanded_ = 0;",
+         new="  void ResetNodesExpanded() noexcept {"),
+    dict(id="w97", what="graph: GetVertexSafe returns some vertex, not the one of the id",
+         file="graph.hpp",
+         old="  Vertex& GetVertexSafe(int64_t vertex_id) {\n"
+             "    auto* vertex = GetVertex(vertex_id);\n"
+             "    if (!vertex) {\n"
+             "      throw ElementNotFoundError(\"Vertex\", vertex_id);\n"
+             "    }\n"
+             "    return *vertex;",
+         new="  Vertex& GetVertexSafe(int64_t vertex_id) {\n"
+             "    auto* vertex = GetVertex(vertex_id);\n"
+             "    if (!vertex) {\n"
+             "      throw ElementNotFoundError(\"Vertex\", vertex_id);\n"
+             "    }\n"
+             "    return *vertex_map_.begin()->second;"),
+    dict(id="w98", what="graph: GetVertexSafe of a const graph returns some vertex, not the one of the id",
+         file="graph.hpp",
+         old="    const auto* vertex = GetVertex(vertex_id);\n"
+             "    if (!vertex) {\n"
+             "      throw ElementNotFoundError(\"Vertex\", vertex_id);\n"
+             "    }\n"
+             "    return *vertex;",
+         new="    const auto* vertex = GetVertex(vertex_id);\n"
+             "    if (!vertex) {\n"
+             "      throw ElementNotFoundError(\"Vertex\", vertex_id);\n"
+             "    }\n"
+             "    return *vertex_map_.begin()->second;"),
+    dict(id="w99", what="attributes: IsEmpty is true for a map that holds an attribute",
+         file="attributes.hpp",
+         old="        return attributes_.empty();",
+         new="        return true || attributes_.empty();"),
     dict(id="w100", what="vertex info: a copy assignment copies the fields before the allocation that can fail",
          file="search/search_context.hpp",
          old="      std::unique_ptr<AttributeMap> copy;\n"
@@ -1343,6 +1389,10 @@ MUTANTS = [
              "      if (other.attributes) {\n"
              "        copy.reset(new AttributeMap(*other.attributes));\n"
              "      }"),
+    dict(id="w101", what="search: equal priorities ordered by the addresses of the vertices, which differ from one build of a graph to the next",
+         file="search/search_algorithm.hpp",
+         old="return x.vertex->vertex_id < y.vertex->vertex_id;",
+         new="return std::less<const void*>()(&*x.vertex, &*y.vertex);"),
 ]
 
 

@@ -184,6 +184,7 @@ TEST_F(SimpleAttributeTest, SearchContextClearAndReset) {
     context.SetContextAttribute("run", 7);
     EXPECT_EQ(context.Size(), 2);
     context.Reset();
+    EXPECT_FALSE(context.HasContextAttribute("run"));
     EXPECT_FALSE(context.HasVertexAttribute(1, "temp_value"));
     EXPECT_FALSE(context.HasVertexAttribute(2, "visited"));
     EXPECT_EQ(context.GetVertexAttributeOr<int>(1, "temp_value", -1), -1);
@@ -234,6 +235,15 @@ TEST_F(SimpleAttributeTest, ModernizedSearchVertexInfoUsage) {
 // ---------------------------------------------------------------------
 // A string literal as an attribute value
 // ---------------------------------------------------------------------
+
+TEST(AttributeMapTest, IsEmptyUntilItHoldsAnAttribute) {
+    AttributeMap attributes;
+    EXPECT_TRUE(attributes.IsEmpty());
+    attributes.SetAttribute("count", 1);
+    EXPECT_FALSE(attributes.IsEmpty());
+    attributes.RemoveAttribute("count");
+    EXPECT_TRUE(attributes.IsEmpty());
+}
 
 // A counter is a context attribute of type int64_t
 TEST(ContextCounterTest, StartsAtOneAndCountsFromAValueTheCallerSet) {
