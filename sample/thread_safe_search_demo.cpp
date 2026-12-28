@@ -202,7 +202,7 @@ void DemoSearchWithAndWithoutAContext() {
     std::cout << "\n3. SearchContext capabilities:\n";
     if (context.HasSearchInfo(start.id)) {
         auto& start_info = context.GetSearchInfo(start.id);
-        std::cout << "   Start node cost: " << start_info.GetGCost<double>() << "\n";
+        std::cout << "   Start node cost: " << start_info.GetGCost() << "\n";
         std::cout << "   Start node checked: " << start_info.GetChecked() << "\n";
         
         // Add custom attributes

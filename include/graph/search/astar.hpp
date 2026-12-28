@@ -76,10 +76,8 @@ public:
             h_cost = heuristic_(vertex->state, goal_vertex->state);
         }
 
-        // A sum is brought back to Transition before it is stored: for a
-        // cost type narrower than int the sum is an int, and a cost set
-        // with another type is kept as a named attribute, not as the field
-        // the open list reads.
+        // For a cost type narrower than int the sum is an int. It is
+        // brought back to Transition here, where the conversion shows.
         const Transition f_cost = Transition{} + h_cost;
         info.SetHCost(h_cost);
         info.SetFCost(f_cost);

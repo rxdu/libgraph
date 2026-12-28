@@ -65,8 +65,8 @@ With `graph.get()` in place of `*graph`, a null pointer gives an empty path or `
 | `info.is_in_openlist = true;` | `info.SetInOpenList(true);` |
 | `info.parent_id = 7;` | `info.SetParent(7);` |
 | `int64_t p = info.parent_id;` | `int64_t p = info.GetParent();` |
-| `info.g_cost = 2.5;` | `info.SetGCost(2.5);` The argument must have the cost type of the context: `SetGCost(0)` on a context of `double` costs stores an `int` attribute and leaves the field unset, where the assignment converted. Write `SetGCost(0.0)` |
-| `double g = info.g_cost;` | `double g = info.GetGCost<double>();` |
+| `info.g_cost = 2.5;` | `info.SetGCost(2.5);` The argument is converted to the cost type of the context, as the assignment converted |
+| `double g = info.g_cost;` | `double g = info.GetGCost();` It returns the cost type of the context |
 
 `h_cost` and `f_cost` follow `g_cost`, with `SetHCost`, `GetHCost`, `SetFCost` and `GetFCost`. The members read and wrote a cost as `double` whatever the context's `Transition` was; the functions take the cost type. The names still work with the attribute functions: `info.GetAttribute<double>("g_cost")`.
 
@@ -167,3 +167,5 @@ These calls compile as before and return something else.
 | `info.HasAttribute("parent_id")` for the start vertex after a search | `true`, and the attribute read -1 | `false` |
 | `context.ReconstructPath(graph, id)` when the context holds nothing for `id` | throws `ElementNotFoundError` | an empty path |
 | `context.ReconstructPath(graph, id)` on a context filled by hand, with no start set, for the one vertex without a parent | the path of that one vertex | an empty path; call `SetStartVertexId(id)` to name the start |
+| `info.GetGCost()` on a context whose cost type is not `double` | `CostTraits<double>::infinity()`, whatever the cost was | the cost, in the cost type of the context |
+| `info.SetGCost(0)` on a context of `double` costs | stored an attribute of type `int`; the cost read as not set | sets a cost of 0.0 |

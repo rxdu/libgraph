@@ -306,36 +306,36 @@ public:
       MarkSet(kInOpenList);
     }
 
-    // Cost values. T is the context's Transition type; with another T the
-    // value is read or written as an attribute of that type.
-    template<typename T = double>
+    // Cost values, in the cost type of the context. A cost that was never
+    // set reads as CostTraits<Transition>::infinity(). A setter converts
+    // its argument to the cost type, so SetGCost(0) sets a cost of zero in
+    // a context of double costs.
+    Transition GetGCost() const { return GetCost(kGCost, g_cost_); }
+    void SetGCost(const Transition& cost) { SetCost(kGCost, g_cost_, cost); }
+
+    Transition GetHCost() const { return GetCost(kHCost, h_cost_); }
+    void SetHCost(const Transition& cost) { SetCost(kHCost, h_cost_, cost); }
+
+    Transition GetFCost() const { return GetCost(kFCost, f_cost_); }
+    void SetFCost(const Transition& cost) { SetCost(kFCost, f_cost_, cost); }
+
+    // The same costs with the type named. With the cost type of the context
+    // these are the functions above. With another T they read the attribute
+    // of that type that SetAttribute() stored under "g_cost", "h_cost" or
+    // "f_cost", or CostTraits<T>::infinity() if there is none.
+    template<typename T>
     T GetGCost() const {
       return GetCost<T>(kGCost, g_cost_, std::is_same<T, Transition>());
     }
 
     template<typename T>
-    void SetGCost(const T& cost) {
-      SetCost(kGCost, g_cost_, cost, std::is_same<T, Transition>());
-    }
-
-    template<typename T = double>
     T GetHCost() const {
       return GetCost<T>(kHCost, h_cost_, std::is_same<T, Transition>());
     }
 
     template<typename T>
-    void SetHCost(const T& cost) {
-      SetCost(kHCost, h_cost_, cost, std::is_same<T, Transition>());
-    }
-
-    template<typename T = double>
     T GetFCost() const {
       return GetCost<T>(kFCost, f_cost_, std::is_same<T, Transition>());
-    }
-
-    template<typename T>
-    void SetFCost(const T& cost) {
-      SetCost(kFCost, f_cost_, cost, std::is_same<T, Transition>());
     }
 
     /// @return The parent, or -1 for a vertex without one. A vertex of id
@@ -505,10 +505,14 @@ public:
       if (field == kParent) parent_ = -1;
     }
 
+    Transition GetCost(unsigned char field, const Transition& member) const {
+      return (set_ & field) != 0 ? member : CostTraits<Transition>::infinity();
+    }
+
     template<typename T>
     T GetCost(unsigned char field, const Transition& member,
               std::true_type) const {
-      return (set_ & field) != 0 ? member : CostTraits<T>::infinity();
+      return GetCost(field, member);
     }
 
     template<typename T>
@@ -516,17 +520,10 @@ public:
       return GetAttributeOr<T>(NameOf(field), CostTraits<T>::infinity());
     }
 
-    template<typename T>
-    void SetCost(unsigned char field, Transition& member, const T& cost,
-                 std::true_type) {
+    void SetCost(unsigned char field, Transition& member,
+                 const Transition& cost) {
       member = cost;
       MarkSet(field);
-    }
-
-    template<typename T>
-    void SetCost(unsigned char field, Transition&, const T& cost,
-                 std::false_type) {
-      SetAttribute(NameOf(field), cost);
     }
 
     template<typename Member, typename T>
@@ -1134,23 +1131,22 @@ public:
   // SHORTCUTS TO THE SEARCH INFO OF A VERTEX
   // =========================================================================
 
-  /**
-   * @brief Set g-cost with flexible type support
-   * @param vertex_id Vertex identifier
-   * @param cost The cost value
-   */
-  template<typename T>
-  void SetGCost(VertexId vertex_id, const T& cost) {
+  /// Set the g cost a search keeps for a vertex. The argument is converted
+  /// to the cost type of the context.
+  void SetGCost(VertexId vertex_id, const Transition& cost) {
     GetSearchInfo(vertex_id).SetGCost(cost);
   }
 
-  /**
-   * @brief Get g-cost with flexible type support
-   * @param vertex_id Vertex identifier
-   * @return The g cost of the vertex, or CostTraits<T>::infinity() if the
-   *         context holds nothing for it
-   */
-  template<typename T = double>
+  /// @return The g cost of the vertex, or CostTraits<Transition>::infinity()
+  ///         if it has none
+  Transition GetGCost(VertexId vertex_id) const {
+    return GetGCost<Transition>(vertex_id);
+  }
+
+  /// The g cost with the type named, as SearchVertexInfo::GetGCost<T>()
+  /// @return The g cost of the vertex, or CostTraits<T>::infinity() if the
+  ///         context holds nothing for it
+  template<typename T>
   T GetGCost(VertexId vertex_id) const {
     if (HasSearchInfo(vertex_id)) {
       return GetSearchInfo(vertex_id).template GetGCost<T>();

@@ -9,6 +9,7 @@
  */
 
 #include <cstdint>
+#include <type_traits>
 #include <vector>
 
 #include "gtest/gtest.h"
@@ -256,6 +257,69 @@ TEST(UnreachedVertexTest, WithoutAStartAVertexWithoutAParentIsNotReached) {
   context.SetParent(2, 1);
   EXPECT_EQ(Ids(context.ReconstructPath(&graph, 2)), (IdList{0, 1, 2}));
   EXPECT_TRUE(context.ReconstructPath(&graph, 0).empty());
+}
+
+// ---------------------------------------------------------------------
+// A cost is read and written in the cost type of the context
+// ---------------------------------------------------------------------
+
+TEST(CostAccessorTest, ACostIsReadInTheCostTypeOfTheContext) {
+  Graph<Node, int> graph;
+  graph.AddEdge(Node{0}, Node{1}, 3);
+  SearchContext<Node, int> context;
+  Dijkstra::Search(graph, context, Node{0}, Node{1});
+
+  const auto& info = context.GetSearchInfo(1);
+  static_assert(std::is_same<decltype(info.GetGCost()), int>::value,
+                "GetGCost() returns the cost type of the context");
+  static_assert(std::is_same<decltype(info.GetHCost()), int>::value, "");
+  static_assert(std::is_same<decltype(info.GetFCost()), int>::value, "");
+  static_assert(std::is_same<decltype(context.GetGCost(1)), int>::value, "");
+  EXPECT_EQ(info.GetGCost(), 3);
+  EXPECT_EQ(info.GetGCost<int>(), 3);
+  EXPECT_EQ(info.GetHCost(), 0);
+  EXPECT_EQ(info.GetFCost(), 3);
+  EXPECT_EQ(context.GetGCost(1), 3);
+  EXPECT_EQ(context.GetGCost<int>(1), 3);
+
+  // A cost that was never set, and a vertex the context holds nothing for
+  SearchContext<Node, int>::SearchVertexInfo unset;
+  EXPECT_EQ(unset.GetGCost(), CostTraits<int>::infinity());
+  EXPECT_EQ(unset.GetHCost(), CostTraits<int>::infinity());
+  EXPECT_EQ(unset.GetFCost(), CostTraits<int>::infinity());
+  EXPECT_EQ(context.GetGCost(99), CostTraits<int>::infinity());
+}
+
+TEST(CostAccessorTest, ASetterConvertsItsArgumentToTheCostType) {
+  SearchContext<Node> context;  // costs are double
+  auto& info = context.GetSearchInfo(4);
+
+  info.SetGCost(0);
+  info.SetHCost(2);
+  info.SetFCost(2.5f);
+  EXPECT_EQ(info.GetGCost(), 0.0);
+  EXPECT_EQ(info.GetGCost<double>(), 0.0);
+  EXPECT_EQ(info.GetHCost(), 2.0);
+  EXPECT_EQ(info.GetFCost(), 2.5);
+  EXPECT_EQ(info.GetAttribute<double>("g_cost"), 0.0)
+      << "the cost is the field, of the cost type";
+  EXPECT_EQ(info.GetGCost<int>(), CostTraits<int>::infinity())
+      << "no attribute of type int was stored";
+
+  context.SetGCost(5, 7);
+  EXPECT_EQ(context.GetGCost(5), 7.0);
+  EXPECT_EQ(context.GetSearchInfo(5).GetGCost(), 7.0);
+}
+
+// A cost of another type is an attribute, written by name
+TEST(CostAccessorTest, ACostOfAnotherTypeIsAnAttribute) {
+  SearchContext<Node> context;
+  auto& info = context.GetSearchInfo(4);
+  info.SetAttribute("g_cost", 3);
+  EXPECT_EQ(info.GetGCost<int>(), 3);
+  EXPECT_EQ(info.GetGCost(), CostTraits<double>::infinity())
+      << "the field of the cost type is not set";
+  EXPECT_EQ(context.GetGCost<int>(4), 3);
 }
 
 // A strategy written for 3.x says "no parent" for its start with

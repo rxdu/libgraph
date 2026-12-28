@@ -9,7 +9,10 @@
 
 #include <cstdint>
 
+#include <string>
+
 #include "graph/graph.hpp"
+#include "graph/search/search_context.hpp"
 #include "graph/tree.hpp"
 
 #ifndef CASE
@@ -55,6 +58,9 @@ void Control(NodeGraph& graph, const NodeGraph& const_graph, NodeTree& tree,
   cells.AddEdge(7, 8, 1.0);
   xmotion::Graph<Node, double, OffsetIndexer> offset_nodes;
   offset_nodes.AddEdge(Node{7}, Node{8}, 1.0);
+  // A cost of a type that converts to the cost type
+  xmotion::SearchContext<Node> context;
+  context.GetSearchInfo(1).SetGCost(0);
   xmotion::Tree<Node, double, OffsetIndexer> offset_tree;
   offset_tree.AddEdge(Node{7}, Node{8}, 1.0);
 }
@@ -103,5 +109,12 @@ void Case() {
 void Case() {
   xmotion::Tree<long, double, OffsetIndexer> tree;  // MUST FAIL
   tree.AddEdge(7, 8, 1.0);
+}
+#endif
+
+//! CASE 7: a cost of a type that does not convert to the cost type
+#if CASE == 7
+void Case(xmotion::SearchContext<Node>& context) {
+  context.GetSearchInfo(1).SetGCost(std::string("far"));  // MUST FAIL
 }
 #endif

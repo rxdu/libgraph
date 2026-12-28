@@ -590,9 +590,9 @@ MUTANTS = [
          new=""),
     dict(id="i4", what="vertex info: an unset cost reads as its stored value",
          file="search/search_context.hpp",
-         old="return (set_ & field) != 0 ? member : CostTraits<T>::infinity();",
+         old="return (set_ & field) != 0 ? member : CostTraits<Transition>::infinity();",
          new="return ((set_ & field) != 0 || true) ? member "
-             ": CostTraits<T>::infinity();"),
+             ": CostTraits<Transition>::infinity();"),
     dict(id="i5", what="vertex info: HasAttribute does not see a set field",
          file="search/search_context.hpp",
          old="      if ((set_ & FieldOf(key)) != 0) {\n        return true;",
@@ -668,9 +668,9 @@ MUTANTS = [
     # --- cost traits
     dict(id="k1", what="context: an unvisited vertex's cost ignores CostTraits",
          file="search/search_context.hpp",
-         old="return (set_ & field) != 0 ? member : CostTraits<T>::infinity();",
+         old="return (set_ & field) != 0 ? member : CostTraits<Transition>::infinity();",
          new="return (set_ & field) != 0 ? member "
-             ": std::numeric_limits<T>::max();"),
+             ": std::numeric_limits<Transition>::max();"),
     dict(id="k2", what="context: the g cost of a vertex it holds nothing for "
                        "ignores CostTraits",
          file="search/search_context.hpp",
@@ -1054,6 +1054,18 @@ MUTANTS = [
          file="search/search_context.hpp",
          old="    if (!IsStartVertex(goal_id) && !HasParent(goal_id)) {",
          new="    if (!IsStartVertex(goal_id) && !GetSearchInfo(goal_id).HasParent()) {"),
+    dict(id="w30", what="vertex info: GetHCost() without a type reads the g cost",
+         file="search/search_context.hpp",
+         old="    Transition GetHCost() const { return GetCost(kHCost, h_cost_); }",
+         new="    Transition GetHCost() const { return GetCost(kGCost, g_cost_); }"),
+    dict(id="w31", what="vertex info: SetFCost stores the cost and does not mark it set",
+         file="search/search_context.hpp",
+         old="    void SetFCost(const Transition& cost) { SetCost(kFCost, f_cost_, cost); }",
+         new="    void SetFCost(const Transition& cost) { f_cost_ = cost; }"),
+    dict(id="w32", what="search context: GetGCost(id) without a type reads as a cost of zero",
+         file="search/search_context.hpp",
+         old="    return GetGCost<Transition>(vertex_id);",
+         new="    return HasSearchInfo(vertex_id) ? Transition{} : GetGCost<Transition>(vertex_id);"),
 ]
 
 
