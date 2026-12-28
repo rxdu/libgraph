@@ -36,6 +36,9 @@ namespace traversal {
  * the time kClockPeriod expansions take. A timeout of 0 has passed without
  * a look at the clock.
  *
+ * A loop whose steps between two expansions have no bound also asks
+ * TimedOutBetweenExpansions() at each such step.
+ *
  * The timeout is compared in whole milliseconds, the unit the caller gave
  * it in. It is never turned into a duration of the clock, which cannot hold
  * every number of milliseconds a size_t can.
@@ -70,6 +73,19 @@ public:
                (nodes_expanded % kClockPeriod == 1 && TimedOut());
     }
 
+    /// For a loop that can make any number of steps between two expansions.
+    /// A depth-first search is one: it passes over each edge to a vertex it
+    /// has reached. The loop asks at every such step.
+    /// @param steps The steps of that kind the loop has made, this one
+    ///        included
+    /// @return True if the timeout has passed. The clock is read at every
+    ///         kClockPeriod-th step. A maximum of expansions does not count:
+    ///         the step expands nothing.
+    bool TimedOutBetweenExpansions(std::size_t steps) const {
+        return timeout_ms_ != SearchLimits::kNoLimit &&
+               steps % kClockPeriod == 0 && TimedOut();
+    }
+
 private:
     /// A time before the budget was made is not past any timeout.
     bool TimedOut() const {
@@ -100,6 +116,7 @@ inline void RequireGraph(const GraphType* graph) {
 /// The budget of a search without limits. Its test costs nothing.
 struct NoBudget {
     bool Exhausted(std::size_t) const noexcept { return false; }
+    bool TimedOutBetweenExpansions(std::size_t) const noexcept { return false; }
 };
 
 /// Goal test of a search for one vertex. With vertex_end() as the goal no

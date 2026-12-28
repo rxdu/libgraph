@@ -19,6 +19,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <thread>
 #include <vector>
 
 #include "graph/graph.hpp"
@@ -552,6 +553,117 @@ TEST(SearchBudgetTest, ATimeoutOfAnySizeIsComparedWithoutOverflow) {
                   static_cast<std::uintmax_t>(latest) >= timeout)
             << timeout;
     }
+}
+
+// A depth-first search passes over the edges to vertices it has reached, and
+// there can be any number of them between two expansions. It asks the budget
+// at each, with its count of them.
+TEST(SearchBudgetTest, BetweenExpansionsTheClockIsReadEveryHundredthStep) {
+    SetClock::Set(0);
+    const Budget budget(SearchLimits::Timeout(10));
+    SetClock::Set(1000);  // long past the timeout
+    // Every step of two full periods, so that no shorter period passes
+    for (std::size_t step = 1; step <= 99; ++step) {
+        EXPECT_FALSE(budget.TimedOutBetweenExpansions(step)) << step;
+    }
+    EXPECT_EQ(SetClock::reads, 0);
+    EXPECT_TRUE(budget.TimedOutBetweenExpansions(100));
+    EXPECT_EQ(SetClock::reads, 1);
+    for (std::size_t step = 101; step <= 199; ++step) {
+        EXPECT_FALSE(budget.TimedOutBetweenExpansions(step)) << step;
+    }
+    EXPECT_EQ(SetClock::reads, 1);
+    EXPECT_TRUE(budget.TimedOutBetweenExpansions(200));
+    EXPECT_EQ(SetClock::reads, 2);
+}
+
+TEST(SearchBudgetTest, BetweenExpansionsATimeoutThatHasNotPassedStopsNothing) {
+    SetClock::Set(500);
+    const Budget budget(SearchLimits::Timeout(10));
+    SetClock::Set(509);
+    EXPECT_FALSE(budget.TimedOutBetweenExpansions(100));
+    EXPECT_EQ(SetClock::reads, 1);
+    SetClock::Set(510);
+    EXPECT_TRUE(budget.TimedOutBetweenExpansions(100));
+}
+
+// Without a timeout the clock is never read, and a maximum of expansions
+// says nothing about a step that expands nothing.
+TEST(SearchBudgetTest, BetweenExpansionsOnlyATimeoutCounts) {
+    SetClock::Set(0);
+    const Budget unlimited(SearchLimits::Unlimited());
+    const Budget few(SearchLimits::MaxExpansions(1));
+    SetClock::Set(1000000);
+    for (std::size_t step = 1; step <= 300; ++step) {
+        EXPECT_FALSE(unlimited.TimedOutBetweenExpansions(step)) << step;
+        EXPECT_FALSE(few.TimedOutBetweenExpansions(step)) << step;
+    }
+    EXPECT_EQ(SetClock::reads, 0);
+    EXPECT_FALSE(traversal::NoBudget().TimedOutBetweenExpansions(100));
+}
+
+// A cost whose default constructor waits once, when the test says so. A
+// depth-first search reads no cost; it makes one when it first meets a
+// vertex, which is the only code of the caller it runs.
+struct WaitingCost {
+    static int made;
+    static int wait_at;  // the number of the construction that waits
+    static std::chrono::milliseconds wait;
+    static bool waited;
+
+    WaitingCost() {
+        if (++made == wait_at) {
+            std::this_thread::sleep_for(wait);
+            waited = true;
+        }
+    }
+    explicit WaitingCost(double) {}
+    // The result of a search sums the costs of its path
+    WaitingCost operator+(const WaitingCost&) const { return WaitingCost(0.0); }
+};
+int WaitingCost::made = 0;
+int WaitingCost::wait_at = 0;
+std::chrono::milliseconds WaitingCost::wait(0);
+bool WaitingCost::waited = false;
+
+// The timeout passes while a depth-first search still expands, after its one
+// reading of the clock for fewer than 101 expansions. What is left is the
+// way back: thousands of edges to vertices it has reached, and no expansion.
+// The search stops there and reports the limit. It ran to its end and
+// reported "cannot be reached", however long the way back took.
+//
+// The test waits on the clock the search reads, so the timeout has passed on
+// a machine of any speed.
+TEST(DfsTimeoutTest, TheTimeoutIsAskedAtTheEdgesTheSearchPassesOver) {
+    const int64_t last = 80;  // fewer than SearchBudget::kClockPeriod
+    Graph<Node, WaitingCost, Indexer> graph;
+    // The first edge of each vertex leads on; the others lead back
+    for (int64_t i = 0; i < last; ++i) {
+        graph.AddEdge(Node{i}, Node{i + 1}, WaitingCost(1.0));
+    }
+    for (int64_t i = 2; i <= last; ++i) {
+        for (int64_t back = 0; back + 1 < i; ++back) {
+            graph.AddEdge(Node{i}, Node{back}, WaitingCost(1.0));
+        }
+    }
+    graph.AddVertex(Node{1000});  // the goal, which no edge leads to
+
+    SearchContext<Node, WaitingCost, Indexer> context;
+    WaitingCost::made = 0;
+    WaitingCost::waited = false;
+    WaitingCost::wait = std::chrono::milliseconds(30);
+    // After the search has met its second vertex and asked the clock, and
+    // before it has met its last
+    WaitingCost::wait_at = 40;
+
+    const auto result = DFS::SearchWithLimits(&graph, context, int64_t{0},
+                                              int64_t{1000},
+                                              SearchLimits::Timeout(20));
+    WaitingCost::wait_at = 0;
+
+    ASSERT_TRUE(WaitingCost::waited) << WaitingCost::made;
+    EXPECT_FALSE(result.found);
+    EXPECT_TRUE(result.limit_reached);
 }
 
 // The same through the entry points, on the clock they read. The first

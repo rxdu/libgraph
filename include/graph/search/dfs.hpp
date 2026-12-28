@@ -56,6 +56,10 @@ private:
      * A search the budget stops sets limit_reached. It leaves the vertex it
      * was about to count neither checked nor counted.
      *
+     * Asks the budget for the timeout at each edge it passes over, which is
+     * an edge to a vertex it has reached. The way back from a branch can
+     * hold any number of them and no expansion.
+     *
      * @return The goal reached, or vertex_end() if the search reached none
      */
     template<typename State, typename Transition, typename StateIndexer,
@@ -89,6 +93,7 @@ private:
         // next of its edges to try
         std::vector<std::pair<vertex_iterator, edge_iterator>> stack;
         stack.emplace_back(start_it, start_it->edges_to.begin());
+        std::size_t edges_passed_over = 0;
 
         while (!stack.empty()) {
             auto& frame = stack.back();
@@ -101,7 +106,13 @@ private:
 
             vertex_iterator next = graph->FindVertex(edge.dst->vertex_id);
             auto& next_info = context.GetSearchInfo(next);
-            if (next_info.GetChecked()) continue;
+            if (next_info.GetChecked()) {
+                if (budget.TimedOutBetweenExpansions(++edges_passed_over)) {
+                    limit_reached = true;
+                    break;
+                }
+                continue;
+            }
 
             if (budget.Exhausted(context.GetNodesExpanded())) {
                 limit_reached = true;

@@ -168,7 +168,8 @@ struct MultiGoalResult {
  * reaches a limit returns no path and sets PathResult::limit_reached. The
  * duration is checked after the start vertex and then once every 100
  * expansions, so a search can run past its timeout by the time 100
- * expansions take.
+ * expansions take. DFS also checks it once every 100 edges it passes over
+ * because they lead to a vertex it has reached.
  *
  * A limit is a number, and zero is a number: with a limit of zero no
  * expansion or no time is left. A limit that is not set holds kNoLimit.

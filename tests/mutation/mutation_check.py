@@ -442,8 +442,10 @@ MUTANTS = [
          new="            (void)budget;\n\n"),
     dict(id="l7", what="DFS: a limit stop is not reported",
          file="search/dfs.hpp",
-         old="                limit_reached = true;\n",
-         new="                limit_reached = false;\n"),
+         old="            if (budget.Exhausted(context.GetNodesExpanded())) {\n"
+             "                limit_reached = true;\n",
+         new="            if (budget.Exhausted(context.GetNodesExpanded())) {\n"
+             "                limit_reached = false;\n"),
     dict(id="l8", what="DFS: a search stopped at a vertex leaves it reached",
          file="search/dfs.hpp",
          old="                limit_reached = true;\n                break;\n",
@@ -1410,6 +1412,27 @@ MUTANTS = [
          file="impl/cost_checks.hpp",
          old="  return !IsNegativeOrNaN(cost) && !IsInfinite(cost);",
          new="  return !IsInfinite(cost);"),
+    # --- The timeout of a depth-first search between two expansions (ADR 0020)
+    dict(id="w104", what="dfs: the timeout is not asked at an edge the search passes over",
+         file="search/dfs.hpp",
+         old="                if (budget.TimedOutBetweenExpansions(++edges_passed_over)) {",
+         new="                if (false && budget.TimedOutBetweenExpansions(++edges_passed_over)) {"),
+    dict(id="w108", what="dfs: a stop at an edge the search passes over is not reported",
+         file="search/dfs.hpp",
+         old="                    limit_reached = true;\n",
+         new="                    limit_reached = false;\n"),
+    dict(id="w105", what="budget: between two expansions the timeout never counts as passed",
+         file="search/traversal_support.hpp",
+         old="               steps % kClockPeriod == 0 && TimedOut();",
+         new="               steps % kClockPeriod == 0 && TimedOut() && false;"),
+    dict(id="w106", what="budget: between two expansions the clock is read at every step",
+         file="search/traversal_support.hpp",
+         old="               steps % kClockPeriod == 0 && TimedOut();",
+         new="               TimedOut();"),
+    dict(id="w107", what="budget: between two expansions the clock is read when there is no timeout",
+         file="search/traversal_support.hpp",
+         old="        return timeout_ms_ != SearchLimits::kNoLimit &&\n               steps",
+         new="        return steps"),
 ]
 
 
