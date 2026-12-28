@@ -116,8 +116,6 @@ Release 4.0.0 removes the interfaces that 3.x deprecated or labelled as legacy. 
 - **The docs no longer promise which of several paths of equal cost a search returns.** `docs/guides/advanced_features.md` said that ties are broken by vertex id, which [ADR 0003](docs/adr/0003-tests-compare-results-with-an-independent-reference.md) keeps out of the interface. A search still returns the same path each time it runs on the same graph.
 - **Two sketches in the guides and the graph of the Doxygen main page are corrected.** The memory pool of `docs/guides/advanced_features.md` did not compile and is removed: the library takes no allocator. The graph of the Doxygen main page had edges cheaper than the straight-line distance between their ends, so the heuristic the same page gives for A\* overestimated on it; its costs are now at least that distance. The time-expanded route search of `docs/guides/examples.md` searched to one goal stamped with a time that no layer of its graph has, so it could find no route; it now searches to the destination in every layer with `AStar::SearchMultiGoal`.
 
-## [Unreleased]
-
 ## [3.7.0] - 2026-12-28
 
 Every program that compiled with 3.6.0 compiles with this release. Two results change, both under "Fixed": `goal_index` of a multi-goal search whose list names a vertex that is not in the graph, and a search with a timeout too large for the clock.
