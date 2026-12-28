@@ -1331,6 +1331,18 @@ MUTANTS = [
          file="search/search_context.hpp",
          old="    if (current == std::numeric_limits<int64_t>::max()) {\n      throw std::overflow_error(",
          new="    if (false && current == std::numeric_limits<int64_t>::max()) {\n      throw std::overflow_error("),
+    dict(id="w100", what="vertex info: a copy assignment copies the fields before the allocation that can fail",
+         file="search/search_context.hpp",
+         old="      std::unique_ptr<AttributeMap> copy;\n"
+             "      if (other.attributes) {\n"
+             "        copy.reset(new AttributeMap(*other.attributes));\n"
+             "      }\n"
+             "      CopyFieldsFrom(other);",
+         new="      CopyFieldsFrom(other);\n"
+             "      std::unique_ptr<AttributeMap> copy;\n"
+             "      if (other.attributes) {\n"
+             "        copy.reset(new AttributeMap(*other.attributes));\n"
+             "      }"),
 ]
 
 

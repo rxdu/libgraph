@@ -608,12 +608,14 @@ public:
     }
 
     void CopyFrom(const SearchVertexInfo& other) {
-      CopyFieldsFrom(other);
+      // The copy of the attributes can run out of memory. It comes before
+      // the first change, so that a failed assignment changes nothing.
+      std::unique_ptr<AttributeMap> copy;
       if (other.attributes) {
-        attributes.reset(new AttributeMap(*other.attributes));
-      } else {
-        attributes.reset();
+        copy.reset(new AttributeMap(*other.attributes));
       }
+      CopyFieldsFrom(other);
+      attributes = std::move(copy);
     }
 
     void MoveFrom(SearchVertexInfo& other) {

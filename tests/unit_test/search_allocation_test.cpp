@@ -464,6 +464,30 @@ TEST(AllocationFailureTest, ACostIsKeptWhenAnAttributeOfItsNameRunsOutOfMemory) 
   EXPECT_GT(failures, 1);
 }
 
+// The copy of the attributes can fail; the fields are copied after it
+TEST(AllocationFailureTest, AVertexInfoIsUnchangedByACopyAssignmentThatRanOutOfMemory) {
+  using Info = SearchContext<Cell>::SearchVertexInfo;
+  Info source;
+  source.SetGCost(9.0);
+  source.SetParent(3);
+  source.SetAttribute("note", std::string(64, 's'));
+  const int failures = FailEachAllocationOf<Info>(
+      [] {
+        Info info;
+        info.SetGCost(2.5);
+        info.SetChecked(true);
+        info.SetAttribute("mine", 7);
+        return info;
+      },
+      [&source](Info& info) { info = source; },
+      [](Info& info) {
+        return info.GetGCost() == 2.5 && info.GetChecked() &&
+               !info.HasParent() && info.GetAttribute<int>("mine") == 7 &&
+               !info.HasAttribute("note");
+      });
+  EXPECT_GT(failures, 0);
+}
+
 // A copy assignment that runs out of memory leaves the target as it was
 TEST(AllocationFailureTest, AnAttributeMapIsUnchangedByACopyAssignmentThatRanOutOfMemory) {
   AttributeMap source;
