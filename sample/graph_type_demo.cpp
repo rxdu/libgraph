@@ -60,7 +60,7 @@ void SharedPtrTypeGraphDemo() {
   graph_sharedptr.AddEdge(nodes[8], nodes[7], 2.5);
 
   auto all_edges = graph_sharedptr.GetAllEdges();
-  for (auto &e : all_edges) e->PrintEdge();
+  for (auto &e : all_edges) std::cout << "Edge: src - " << e->src->vertex_id << " , dst - " << e->dst->vertex_id << " , cost - " << e->cost << std::endl;
 
   // no need to deallocate memory, all data structures are copied to graph
 }
@@ -97,7 +97,7 @@ void ValueTypeGraphDemo() {
   graph_val.AddEdge(nodes[8], nodes[7], 2.5);
 
   auto all_edges = graph_val.GetAllEdges();
-  for (auto &e : all_edges) e->PrintEdge();
+  for (auto &e : all_edges) std::cout << "Edge: src - " << e->src->vertex_id << " , dst - " << e->dst->vertex_id << " , cost - " << e->cost << std::endl;
 
   // no need to deallocate memory, all data structures are copied to graph
 }
@@ -134,7 +134,7 @@ void PointerTypeGraphDemo() {
   graph_ptr.AddEdge(nodes[8], nodes[7], 2.5);
 
   auto all_edges = graph_ptr.GetAllEdges();
-  for (auto &e : all_edges) e->PrintEdge();
+  for (auto &e : all_edges) std::cout << "Edge: src - " << e->src->vertex_id << " , dst - " << e->dst->vertex_id << " , cost - " << e->cost << std::endl;
 
   // need to delete all nodes, the graph only maintains pointers to these nodes
   for (auto e : nodes) delete e;

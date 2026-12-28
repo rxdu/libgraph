@@ -139,7 +139,6 @@ class Tree : private Graph<State, Transition, StateIndexer> {
   using GraphType::GetEdgeWeight;
   using GraphType::GetVertexCount;
   using GraphType::GetEdgeCount;
-  using GraphType::GetEdgeCountStd;
   using GraphType::empty;
   using GraphType::size;
   using GraphType::reserve;

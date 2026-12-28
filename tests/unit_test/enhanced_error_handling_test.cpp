@@ -177,36 +177,6 @@ TEST_F(EnhancedErrorHandlingTest, ExceptionDetails) {
         EXPECT_EQ(e.GetConstraint(), "tree property");
         EXPECT_NE(std::string(e.what()).find("Structure violation (tree property): Adding edge would create cycle"), std::string::npos);
     }
-    
-    try {
-        throw SearchError("Dijkstra", "Invalid heuristic function");
-        FAIL() << "Expected SearchError";
-    } catch (const SearchError& e) {
-        EXPECT_EQ(e.GetAlgorithm(), "Dijkstra");
-        EXPECT_NE(std::string(e.what()).find("Search error in Dijkstra: Invalid heuristic function"), std::string::npos);
-    }
-}
-
-TEST_F(EnhancedErrorHandlingTest, MemoryErrorDetails) {
-    // Test MemoryError with size information
-    try {
-        throw MemoryError("Allocation failed", 1024);
-        FAIL() << "Expected MemoryError";
-    } catch (const MemoryError& e) {
-        EXPECT_EQ(e.GetRequestedSize(), 1024);
-        EXPECT_NE(std::string(e.what()).find("requested: 1024 bytes"), std::string::npos);
-    }
-}
-
-TEST_F(EnhancedErrorHandlingTest, UnsupportedOperationError) {
-    // Test UnsupportedOperationError
-    try {
-        throw UnsupportedOperationError("concurrent writes", "Not supported in current implementation");
-        FAIL() << "Expected UnsupportedOperationError";
-    } catch (const UnsupportedOperationError& e) {
-        EXPECT_EQ(e.GetOperation(), "concurrent writes");
-        EXPECT_NE(std::string(e.what()).find("Unsupported operation 'concurrent writes': Not supported in current implementation"), std::string::npos);
-    }
 }
 
 }  // namespace

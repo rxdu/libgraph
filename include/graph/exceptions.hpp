@@ -97,66 +97,6 @@ public:
 };
 
 /**
- * @brief An error of a search algorithm
- * 
- * The library throws this class nowhere.
- */
-class SearchError : public GraphException {
-private:
-    std::string algorithm_;
-    
-public:
-    SearchError(const std::string& algorithm, const std::string& message)
-        : GraphException("Search error in " + algorithm + ": " + message),
-          algorithm_(algorithm) {}
-          
-    const std::string& GetAlgorithm() const noexcept { return algorithm_; }
-};
-
-/**
- * @brief A lack of memory
- * 
- * The library throws this class nowhere. An operation that cannot get
- * memory lets std::bad_alloc through.
- */
-class MemoryError : public GraphException {
-private:
-    size_t requested_size_;
-    
-public:
-    explicit MemoryError(const std::string& message)
-        : GraphException("Memory error: " + message), requested_size_(0) {}
-        
-    MemoryError(const std::string& message, size_t requested_size)
-        : GraphException("Memory error: " + message + " (requested: " + 
-                        std::to_string(requested_size) + " bytes)"),
-          requested_size_(requested_size) {}
-          
-    size_t GetRequestedSize() const noexcept { return requested_size_; }
-};
-
-/**
- * @brief An operation that is not supported
- * 
- * The library throws this class nowhere.
- */
-class UnsupportedOperationError : public GraphException {
-private:
-    std::string operation_;
-    
-public:
-    explicit UnsupportedOperationError(const std::string& operation)
-        : GraphException("Unsupported operation: " + operation),
-          operation_(operation) {}
-          
-    UnsupportedOperationError(const std::string& operation, const std::string& reason)
-        : GraphException("Unsupported operation '" + operation + "': " + reason),
-          operation_(operation) {}
-          
-    const std::string& GetOperation() const noexcept { return operation_; }
-};
-
-/**
  * @brief Exception thrown when graph data is corrupted or inconsistent
  * 
  * Thrown by:

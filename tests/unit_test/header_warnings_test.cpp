@@ -118,7 +118,7 @@ TEST(HeaderWarningsTest, PriorityQueueEntryPoints) {
   EXPECT_TRUE(queue.Contains(Item{2, 0.0}));
   EXPECT_EQ(queue.Peek().id, 1);
   EXPECT_EQ(queue.Pop().id, 1);
-  EXPECT_EQ(queue.GetQueueElementNumber(), 1u);
+  EXPECT_EQ(queue.size(), 1u);
   DynamicPriorityQueue<Item, ItemLess> copy(queue);
   DynamicPriorityQueue<Item, ItemLess> moved(std::move(copy));
   copy = moved;

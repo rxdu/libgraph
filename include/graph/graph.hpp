@@ -683,11 +683,6 @@ public:
    *  @return Number of vertices as size_t
    */
   size_t GetVertexCount() const noexcept { return vertex_map_.size(); }
-  
-  /** Get edge count using size_t (alias for existing GetEdgeCount for consistency)
-   *  @return Number of edges as size_t
-   */
-  size_t GetEdgeCountStd() const noexcept { return GetEdgeCount(); }
   ///@}
   ///@}
 

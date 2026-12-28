@@ -90,6 +90,16 @@ A `Tree` no longer converts to a `Graph`. [ADR 0015](../adr/0015-a-tree-is-built
 
 The CMake target no longer defines `MINIMAL_PRINTOUT` for the projects that link it; no header read it. `INSTALL_LIBDIR`, `INSTALL_BINDIR`, `INSTALL_INCLUDEDIR` and `INSTALL_CMAKEDIR` had no effect and are gone: set `CMAKE_INSTALL_INCLUDEDIR` to move the headers.
 
+### Names that nothing in the library used
+
+| 3.x | 4.0 |
+|---|---|
+| `Graph::GetEdgeCountStd()` | `Graph::GetEdgeCount()`, which it returned |
+| `DynamicPriorityQueue::GetQueueElementNumber()` | `size()`, which returns the same number |
+| `Edge::PrintEdge()`, `Vertex::PrintVertex()`, `DynamicPriorityQueue::PrintQueue()` | none: the library writes nothing to standard output. Print `edge.src->vertex_id`, `edge.dst->vertex_id` and `edge.cost` |
+| `SearchError`, `MemoryError`, `UnsupportedOperationError` | none: the library threw none of them. A lack of memory is `std::bad_alloc` |
+| `Edge::GraphType`, `Vertex::GraphType` | `Graph<State, Transition, StateIndexer>` |
+
 ## Names the Headers No Longer Leak
 
 These were helpers of `include/graph/impl/default_indexer.hpp`, never an interface. A program that used one through a library header now declares its own.
@@ -101,6 +111,7 @@ These were helpers of `include/graph/impl/default_indexer.hpp`, never an interfa
 | the macros `GENERATE_HAS_MEM_VAR` and `GENERATE_HAS_MEM_FUNC` | none: they are undefined at the end of the header |
 | `xmotion::is_shared_ptr` | none |
 | `std::numeric_limits`, through `graph/graph.hpp`, which no longer includes `<limits>` | include `<limits>` |
+| `std::cout` and `std::endl`, through `graph/graph.hpp` or `graph/impl/dynamic_priority_queue.hpp`, which no longer include `<iostream>` | include `<iostream>` |
 
 ## Kept and Relabelled
 

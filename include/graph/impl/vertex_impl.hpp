@@ -10,7 +10,6 @@
 #ifndef XMOTION_GRAPH_IMPL_VERTEX_IMPL_HPP
 #define XMOTION_GRAPH_IMPL_VERTEX_IMPL_HPP
 
-#include <iostream>
 
 namespace xmotion {
 
@@ -78,11 +77,6 @@ Vertex<State, Transition, StateIndexer>::GetNeighbours() {
   for (auto it = edge_begin(); it != edge_end(); ++it)
     nbs.push_back(it->dst);
   return nbs;
-}
-
-template <typename State, typename Transition, typename StateIndexer>
-void Vertex<State, Transition, StateIndexer>::PrintVertex() const {
-  std::cout << "Vertex: id - " << vertex_id << std::endl;
 }
 
 }  // namespace xmotion

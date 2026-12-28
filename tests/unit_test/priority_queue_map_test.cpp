@@ -126,7 +126,7 @@ TEST(DynamicPriorityQueueMapTest, StressTest) {
   }
   
   // Verify we have the expected number of elements
-  EXPECT_EQ(pq.GetQueueElementNumber(), 100);
+  EXPECT_EQ(pq.size(), 100);
   
   // Pop all remaining and verify heap property
   double last_value = -1;

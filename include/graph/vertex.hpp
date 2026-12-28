@@ -33,7 +33,6 @@ class Graph;
 /// even when vertices are added.
 template <typename State, typename Transition, typename StateIndexer>
 struct Vertex {
-  using GraphType = Graph<State, Transition, StateIndexer>;
   using EdgeType = Edge<State, Transition, StateIndexer>;
   using VertexType = Vertex<State, Transition, StateIndexer>;
 
@@ -112,9 +111,6 @@ struct Vertex {
   /// Return all neighbors of this vertex (vertices connected by outgoing edges)
   /// Returns stable Vertex* pointers instead of iterators for rehash safety
   std::vector<VertexType*> GetNeighbours();
-
-  /// Print vertex information
-  void PrintVertex() const;
   ///@}
 };
 

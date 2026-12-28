@@ -72,14 +72,6 @@ TEST_F(EdgeIndependentTest, EdgeEquality) {
   EXPECT_FALSE(edge1 == edge4) << "Edges with different cost should not be equal";
 }
 
-TEST_F(EdgeIndependentTest, EdgePrintFunctionality) {
-  // Test that PrintEdge doesn't crash (output testing is complex)
-  Graph<TestState>::Edge edge(src_vertex, dst_vertex, 2.5);
-
-  // This should not crash or throw
-  EXPECT_NO_THROW(edge.PrintEdge()) << "PrintEdge should not throw exceptions";
-}
-
 TEST_F(EdgeIndependentTest, EdgeTypeAliases) {
   // Test that Edge type aliases work correctly
   using EdgeType = Graph<TestState>::Edge;

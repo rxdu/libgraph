@@ -29,8 +29,6 @@ struct Vertex;
 /// This ensures edges remain valid even when vertices are added to the graph.
 template <typename State, typename Transition, typename StateIndexer>
 struct Edge {
-  // Forward declarations
-  using GraphType = Graph<State, Transition, StateIndexer>;
   using VertexType = Vertex<State, Transition, StateIndexer>;
 
   Edge(VertexType* source, VertexType* destination, Transition c)
@@ -44,9 +42,6 @@ struct Edge {
 
   /// Check if current edge is identical to the other (all src, dst, cost)
   bool operator==(const Edge& other) const;
-
-  /// Print edge information, assuming member "cost" is printable
-  void PrintEdge() const;
 };
 
 }  // namespace xmotion

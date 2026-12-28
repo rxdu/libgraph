@@ -31,7 +31,6 @@
 #include <unordered_map>
 #include <algorithm>
 #include <utility>
-#include <iostream>
 #include <functional>
 
 #include "graph/impl/default_indexer.hpp"
@@ -259,23 +258,12 @@ class DynamicPriorityQueue {
   bool Empty() const noexcept { return (element_num_ == 0); }
 
   /// Get number of elements in the queue
-  std::size_t GetQueueElementNumber() const noexcept { return element_num_; }
-  
-  /// Get queue size (STL-compatible name)
   std::size_t size() const noexcept { return element_num_; }
 
   /// Check whether an element is in the queue
   bool Contains(const T& element) const {
     const std::size_t* position = positions_.Find(element);
     return position != nullptr && Holds(position);
-  }
-
-  /// Print queue (for debugging)
-  void PrintQueue() {
-    for (std::size_t i = 1; i < element_num_ + 1; ++i) {
-      std::cout << array_[i] << " ";
-    }
-    std::cout << std::endl;
   }
 
  private:

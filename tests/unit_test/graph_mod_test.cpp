@@ -92,7 +92,6 @@ TEST_F(GraphModificationTest, EdgeMod) {
   {
     auto edges = graph.GetAllEdges();
     for (auto &edge : edges) {
-      edge->PrintEdge();
     }
   }
 
@@ -479,7 +478,7 @@ TEST_F(GraphModificationTest, StandardizedCountingMethods) {
   
   // Test empty graph
   ASSERT_EQ(graph.GetVertexCount(), 0) << "Empty graph should have 0 vertices";
-  ASSERT_EQ(graph.GetEdgeCountStd(), 0) << "Empty graph should have 0 edges";
+  ASSERT_EQ(graph.GetEdgeCount(), 0) << "Empty graph should have 0 edges";
   
   // Add vertices and edges
   graph.AddVertex(nodes[0]);
@@ -490,12 +489,12 @@ TEST_F(GraphModificationTest, StandardizedCountingMethods) {
   
   // Test counting methods return size_t
   size_t vertex_count = graph.GetVertexCount();
-  size_t edge_count = graph.GetEdgeCountStd();
+  size_t edge_count = graph.GetEdgeCount();
   
   ASSERT_EQ(vertex_count, 3) << "Should have 3 vertices";
   ASSERT_EQ(edge_count, 2) << "Should have 2 edges";
   
-  ASSERT_EQ(graph.GetEdgeCountStd(), graph.GetEdgeCount()) 
+  ASSERT_EQ(graph.GetEdgeCount(), graph.GetEdgeCount()) 
       << "Std method should match existing GetEdgeCount";
   
   // Verify type compatibility

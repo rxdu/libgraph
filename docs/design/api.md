@@ -830,12 +830,12 @@ struct Edge {
 ```cpp
 class GraphException : public std::runtime_error;        // Base exception
 class InvalidArgumentError : public GraphException;      // Invalid parameters
-class ElementNotFoundError : public GraphException;      // A vertex that is not there
+class ElementNotFoundError : public GraphException;      // A vertex or an edge that is not there
 class StructureViolationError : public GraphException;   // A change a Tree refuses
 class DataCorruptionError : public GraphException;       // A broken invariant of a graph or a context
 ```
 
-`include/graph/exceptions.hpp` names the functions that throw each class. It also declares `SearchError`, `MemoryError` and `UnsupportedOperationError`, which the library throws nowhere. An operation that cannot get memory lets `std::bad_alloc` through.
+`include/graph/exceptions.hpp` names the functions that throw each class. An operation that cannot get memory lets `std::bad_alloc` through.
 
 **Usage:**
 ```cpp

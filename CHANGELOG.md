@@ -19,6 +19,7 @@ Release 4.0.0 removes the interfaces that 3.x deprecated or labelled as legacy. 
 - **The `std::shared_ptr<Graph>` overloads of `Dijkstra`, `AStar`, `BFS` and `DFS`.** Pass the graph by reference (`*graph`) or by pointer (`graph.get()`).
 
 - **The compile definition `MINIMAL_PRINTOUT`**, which the CMake target passed to every project that linked it. No header reads it.
+- **Public names that nothing in the library used**: `Graph::GetEdgeCountStd()`, `DynamicPriorityQueue::GetQueueElementNumber()`, the exception classes `SearchError`, `MemoryError` and `UnsupportedOperationError`, the aliases `Edge::GraphType` and `Vertex::GraphType`, and the three functions that wrote to standard output, `Edge::PrintEdge()`, `Vertex::PrintVertex()` and `DynamicPriorityQueue::PrintQueue()`. No library header includes `<iostream>` any more.
 
 ### Changed
 - **The library leaves the settings of a project that adds it with `add_subdirectory` alone.** It forced the build type to `Release` in that project's cache, defined `BUILD_TESTING` as `OFF` before the project's own `include(CTest)`, and wrote its own CPack settings into the project's build. All three now happen only when the library is the project being built.
