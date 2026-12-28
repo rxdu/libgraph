@@ -36,6 +36,8 @@ add_executable(utests
     unit_test/vertex_independent_test.cpp
     unit_test/stl_iterator_compatibility_test.cpp
     unit_test/state_indexer_test.cpp
+    unit_test/caller_namespace_test.cpp
+    unit_test/macro_names_test.cpp
     unit_test/parameterized_state_test.cpp
     unit_test/memory_management_test.cpp
     unit_test/error_condition_test.cpp

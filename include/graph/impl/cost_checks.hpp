@@ -83,7 +83,9 @@ IsInfinite(const T& /*cost*/) noexcept {
 /// there. A cost type that is not arithmetic is not checked.
 template <typename T>
 inline bool IsUsableEdgeCost(const T& cost) noexcept {
-  return !IsNegativeOrNaN(cost) && !IsInfinite(cost);
+  // Named with the namespace: a call without it would also look in the
+  // namespace of a caller's cost type, and run a function of this name there
+  return !cost_checks::IsNegativeOrNaN(cost) && !cost_checks::IsInfinite(cost);
 }
 
 template <typename T>
@@ -129,7 +131,7 @@ template <typename T>
 inline bool SumPassesLargest(T a, T b) noexcept {
   const T larger = a < b ? b : a;
   const T smaller = a < b ? a : b;
-  return smaller > std::numeric_limits<T>::max() - larger;
+  return smaller > (std::numeric_limits<T>::max)() - larger;
 }
 
 /// For a floating-point type: true if `path_cost + edge_cost`, rounded to
@@ -154,14 +156,14 @@ SumReaches(T path_cost, T edge_cost, T limit) noexcept {
 template <typename T>
 inline typename std::enable_if<IsSignedInteger<T>::value, bool>::type
 SumOutOfRange(T a, T b) noexcept {
-  return b > T(0) ? a > std::numeric_limits<T>::max() - b
-                  : a < std::numeric_limits<T>::min() - b;
+  return b > T(0) ? a > (std::numeric_limits<T>::max)() - b
+                  : a < (std::numeric_limits<T>::min)() - b;
 }
 
 template <typename T>
 inline typename std::enable_if<IsUnsignedInteger<T>::value, bool>::type
 SumOutOfRange(T a, T b) noexcept {
-  return a > std::numeric_limits<T>::max() - b;
+  return a > (std::numeric_limits<T>::max)() - b;
 }
 
 template <typename T>
@@ -179,8 +181,8 @@ template <typename T>
 inline typename std::enable_if<std::is_integral<T>::value, T>::type
 SaturatingSum(T path_cost, T estimate) noexcept {
   if (estimate > T(0) &&
-      path_cost > std::numeric_limits<T>::max() - estimate) {
-    return std::numeric_limits<T>::max();
+      path_cost > (std::numeric_limits<T>::max)() - estimate) {
+    return (std::numeric_limits<T>::max)();
   }
   return static_cast<T>(path_cost + estimate);
 }
@@ -189,7 +191,7 @@ template <typename T>
 inline typename std::enable_if<std::is_floating_point<T>::value, T>::type
 SaturatingSum(T path_cost, T estimate) noexcept {
   if (SumPassesLargest(path_cost, estimate)) {
-    return std::numeric_limits<T>::max();
+    return (std::numeric_limits<T>::max)();
   }
   return path_cost + estimate;
 }

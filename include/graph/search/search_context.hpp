@@ -90,7 +90,7 @@ struct CostTraits {
         static_assert(std::is_arithmetic<T>::value, 
             "CostTraits<T>::infinity() must be specialized for non-arithmetic cost types. "
             "Specialize CostTraits<YourType> and give it a static infinity().");
-        return std::numeric_limits<T>::max();
+        return (std::numeric_limits<T>::max)();
     }
 };
 
@@ -1086,7 +1086,7 @@ public:
   int64_t IncrementContextCounter(const std::string& key) {
     const int64_t current =
         HasContextAttribute(key) ? GetContextAttribute<int64_t>(key) : 0;
-    if (current == std::numeric_limits<int64_t>::max()) {
+    if (current == (std::numeric_limits<int64_t>::max)()) {
       throw std::overflow_error("Context counter '" + key +
                                 "' holds the largest value of int64_t");
     }

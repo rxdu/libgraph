@@ -21,6 +21,7 @@
 #define XMOTION_GRAPH_SEARCH_DIJKSTRA_HPP
 
 #include <functional>
+#include <type_traits>
 #include <vector>
 #include "graph/search/search_algorithm.hpp"
 #include "graph/search/search_strategy.hpp"
@@ -114,9 +115,13 @@ public:
  */
 template<typename State, typename Transition, typename StateIndexer,
          typename TransitionComparator = std::less<Transition>>
-DijkstraStrategy<State, Transition, StateIndexer, TransitionComparator> 
+DijkstraStrategy<State, Transition, StateIndexer,
+                 typename std::decay<TransitionComparator>::type>
 MakeDijkstraStrategy(const TransitionComparator& comp = TransitionComparator{}) {
-    return DijkstraStrategy<State, Transition, StateIndexer, TransitionComparator>(comp);
+    // std::decay, so that a comparator passed as the name of a function is
+    // kept as a pointer to it
+    return DijkstraStrategy<State, Transition, StateIndexer,
+                            typename std::decay<TransitionComparator>::type>(comp);
 }
 
 /**
@@ -174,7 +179,7 @@ public:
             return Path<State>();
         }
 
-        auto strategy = MakeDijkstraStrategy<State, Transition, StateIndexer,
+        auto strategy = xmotion::MakeDijkstraStrategy<State, Transition, StateIndexer,
                                              TransitionComparator>(comp);
         return SearchAlgorithm<decltype(strategy), State, Transition, StateIndexer>
             ::Search(graph, context, start_it, goal_it, strategy);
@@ -250,7 +255,7 @@ public:
             return PathResult<State, Transition>();
         }
 
-        auto strategy = MakeDijkstraStrategy<State, Transition, StateIndexer,
+        auto strategy = xmotion::MakeDijkstraStrategy<State, Transition, StateIndexer,
                                              TransitionComparator>(comp);
         return SearchAlgorithm<decltype(strategy), State, Transition, StateIndexer>
             ::SearchWithLimits(graph, context, start_it, goal_it, strategy,
@@ -278,7 +283,7 @@ public:
         auto start_it = graph->FindVertex(start);
         if (start_it == graph->vertex_end()) return false;
 
-        auto strategy = MakeDijkstraStrategy<State, Transition, StateIndexer,
+        auto strategy = xmotion::MakeDijkstraStrategy<State, Transition, StateIndexer,
                                              TransitionComparator>(comp);
         auto dummy_goal = graph->vertex_end();
 
@@ -334,7 +339,7 @@ public:
             goal_iters.push_back(graph->FindVertex(g));
         }
 
-        auto strategy = MakeDijkstraStrategy<State, Transition, StateIndexer,
+        auto strategy = xmotion::MakeDijkstraStrategy<State, Transition, StateIndexer,
                                              TransitionComparator>(comp);
         return SearchAlgorithm<decltype(strategy), State, Transition, StateIndexer>
             ::SearchMultiGoal(graph, context, start_it, goal_iters, strategy);

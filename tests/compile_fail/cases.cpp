@@ -28,6 +28,16 @@ struct Node {
 using NodeGraph = xmotion::Graph<Node>;
 using NodeTree = xmotion::Tree<Node>;
 
+// An indexer type that is a pointer to a function
+using FunctionIndexer = int64_t (*)(const Node&);
+
+// An indexer that is made from a number, and has no default constructor
+struct ScaledIndexer {
+  explicit ScaledIndexer(int64_t scale) : scale_(scale) {}
+  int64_t operator()(const Node& node) const { return scale_ * node.id; }
+  int64_t scale_;
+};
+
 // An indexer that is not the identity
 struct OffsetIndexer {
   int64_t operator()(int cell) const { return 1000 + cell; }
@@ -132,5 +142,24 @@ void Case() {
 void Case() {
   const xmotion::SearchLimits limits{5, 0};  // MUST FAIL
   (void)limits;
+}
+#endif
+
+//! CASE 10: a graph whose indexer is a pointer to a function, which the graph
+//! would make as a null pointer
+//! EXPECT: the StateIndexer must be a class
+#if CASE == 10
+void Case() {
+  xmotion::Graph<Node, double, FunctionIndexer> graph;  // MUST FAIL
+  graph.AddVertex(Node{1});
+}
+#endif
+
+//! CASE 11: a graph whose indexer has no default constructor
+//! EXPECT: the StateIndexer must be a class
+#if CASE == 11
+void Case() {
+  xmotion::Graph<Node, double, ScaledIndexer> graph;  // MUST FAIL
+  graph.AddVertex(Node{1});
 }
 #endif

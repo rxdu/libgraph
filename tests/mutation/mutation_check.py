@@ -681,13 +681,13 @@ MUTANTS = [
          file="search/search_context.hpp",
          old="return (set_ & field) != 0 ? member : CostTraits<Transition>::infinity();",
          new="return (set_ & field) != 0 ? member "
-             ": std::numeric_limits<Transition>::max();"),
+             ": (std::numeric_limits<Transition>::max)();"),
     dict(id="k2", what="context: the g cost of a vertex it holds nothing for "
                        "ignores CostTraits",
          file="search/search_context.hpp",
          old="    return CostTraits<T>::infinity();\n  }\n\n"
              "  /// Set the parent a search keeps for a vertex",
-         new="    return std::numeric_limits<T>::max();\n  }\n\n"
+         new="    return (std::numeric_limits<T>::max)();\n  }\n\n"
              "  /// Set the parent a search keeps for a vertex"),
     dict(id="n1", what="search: a function that copies a cost is noexcept, so "
                        "a copy that throws ends the program",
@@ -945,7 +945,7 @@ MUTANTS = [
              "    static int32_t Below(const Vertex* v) {\n"
              "      int32_t most = 0;\n"
              "      for (const auto& edge : v->edges_to) {\n"
-             "        most = std::max(most, Below(edge.dst) + 1);\n"
+             "        most = (std::max)(most, Below(edge.dst) + 1);\n"
              "      }\n"
              "      return most;\n"
              "    }\n"
@@ -1176,32 +1176,32 @@ MUTANTS = [
          new="            current_g_cost, edge_cost, successor_vertex->vertex_id - 1);"),
     dict(id="w58", what="A*: the estimate of an integer cost type is added without a limit",
          file="impl/cost_checks.hpp",
-         old="  if (estimate > T(0) &&\n      path_cost > std::numeric_limits<T>::max() - estimate) {",
-         new="  if (false && estimate > T(0) &&\n      path_cost > std::numeric_limits<T>::max() - estimate) {"),
+         old="  if (estimate > T(0) &&\n      path_cost > (std::numeric_limits<T>::max)() - estimate) {",
+         new="  if (false && estimate > T(0) &&\n      path_cost > (std::numeric_limits<T>::max)() - estimate) {"),
     dict(id="w59", what="A*: an estimate that passes the largest value stops one below it",
          file="impl/cost_checks.hpp",
-         old="      path_cost > std::numeric_limits<T>::max() - estimate) {\n    return std::numeric_limits<T>::max();",
-         new="      path_cost > std::numeric_limits<T>::max() - estimate) {\n    return std::numeric_limits<T>::max() - 1;"),
+         old="      path_cost > (std::numeric_limits<T>::max)() - estimate) {\n    return (std::numeric_limits<T>::max)();",
+         new="      path_cost > (std::numeric_limits<T>::max)() - estimate) {\n    return (std::numeric_limits<T>::max)() - 1;"),
     dict(id="w60", what="path sum: a sum above the range of a signed type is returned",
          file="impl/cost_checks.hpp",
-         old="  return b > T(0) ? a > std::numeric_limits<T>::max() - b\n",
+         old="  return b > T(0) ? a > (std::numeric_limits<T>::max)() - b\n",
          new="  return b > T(0) ? false\n"),
     dict(id="w61", what="path sum: a sum below the range of a signed type is returned",
          file="impl/cost_checks.hpp",
-         old="                  : a < std::numeric_limits<T>::min() - b;",
+         old="                  : a < (std::numeric_limits<T>::min)() - b;",
          new="                  : false;"),
     dict(id="w62", what="path sum: a sum above the range of an unsigned type is returned",
          file="impl/cost_checks.hpp",
-         old="  return a > std::numeric_limits<T>::max() - b;\n}\n\ntemplate <typename T>\ninline typename std::enable_if<!std::is_integral<T>::value, bool>::type\nSumOutOfRange",
-         new="  return a > std::numeric_limits<T>::max() - b && false;\n}\n\ntemplate <typename T>\ninline typename std::enable_if<!std::is_integral<T>::value, bool>::type\nSumOutOfRange"),
+         old="  return a > (std::numeric_limits<T>::max)() - b;\n}\n\ntemplate <typename T>\ninline typename std::enable_if<!std::is_integral<T>::value, bool>::type\nSumOutOfRange",
+         new="  return a > (std::numeric_limits<T>::max)() - b && false;\n}\n\ntemplate <typename T>\ninline typename std::enable_if<!std::is_integral<T>::value, bool>::type\nSumOutOfRange"),
     dict(id="w63", what="path sum: a sum that equals the largest value is refused",
          file="impl/cost_checks.hpp",
-         old="  return b > T(0) ? a > std::numeric_limits<T>::max() - b\n",
-         new="  return b > T(0) ? a >= std::numeric_limits<T>::max() - b\n"),
+         old="  return b > T(0) ? a > (std::numeric_limits<T>::max)() - b\n",
+         new="  return b > T(0) ? a >= (std::numeric_limits<T>::max)() - b\n"),
     dict(id="w64", what="path sum: a sum that equals the smallest value is refused",
          file="impl/cost_checks.hpp",
-         old="                  : a < std::numeric_limits<T>::min() - b;",
-         new="                  : a <= std::numeric_limits<T>::min() - b;"),
+         old="                  : a < (std::numeric_limits<T>::min)() - b;",
+         new="                  : a <= (std::numeric_limits<T>::min)() - b;"),
     dict(id="w65", what="path sum: the cost of a path is added without a check",
          file="search/search_context.hpp",
          old="        if (cost_checks::SumOutOfRange(total, edge->cost)) {",
@@ -1346,8 +1346,8 @@ MUTANTS = [
          new="        GetContextAttributeOr<int64_t>(key, 0);"),
     dict(id="w92", what="context counter: a counter at the largest value is added to",
          file="search/search_context.hpp",
-         old="    if (current == std::numeric_limits<int64_t>::max()) {\n      throw std::overflow_error(",
-         new="    if (false && current == std::numeric_limits<int64_t>::max()) {\n      throw std::overflow_error("),
+         old="    if (current == (std::numeric_limits<int64_t>::max)()) {\n      throw std::overflow_error(",
+         new="    if (false && current == (std::numeric_limits<int64_t>::max)()) {\n      throw std::overflow_error("),
     dict(id="w93", what="context: Reserve does not reserve the table",
          file="search/search_context.hpp",
          old="    search_data_.reserve(n);\n    touched_.reserve(n);",
@@ -1413,12 +1413,12 @@ MUTANTS = [
     # --- An infinite edge cost (ADR 0019)
     dict(id="w102", what="cost checks: Dijkstra and A* take an edge of infinite cost for one they can use",
          file="impl/cost_checks.hpp",
-         old="  return !IsNegativeOrNaN(cost) && !IsInfinite(cost);",
-         new="  return !IsNegativeOrNaN(cost);"),
+         old="  return !cost_checks::IsNegativeOrNaN(cost) && !cost_checks::IsInfinite(cost);",
+         new="  return !cost_checks::IsNegativeOrNaN(cost);"),
     dict(id="w103", what="cost checks: Dijkstra and A* take an edge of negative or NaN cost for one they can use",
          file="impl/cost_checks.hpp",
-         old="  return !IsNegativeOrNaN(cost) && !IsInfinite(cost);",
-         new="  return !IsInfinite(cost);"),
+         old="  return !cost_checks::IsNegativeOrNaN(cost) && !cost_checks::IsInfinite(cost);",
+         new="  return !cost_checks::IsInfinite(cost);"),
     # --- The timeout of a depth-first search between two expansions (ADR 0020)
     dict(id="w104", what="dfs: the timeout is not asked at an edge the search passes over",
          file="search/dfs.hpp",
@@ -1793,11 +1793,11 @@ MUTANTS = [
          old="        return cost_checks::SumReaches(path_cost, edge_cost,\n"
              "                                       CostTraits<Transition>::infinity());",
          new="        return cost_checks::SumReaches(path_cost, edge_cost,\n"
-             "                                       std::numeric_limits<Transition>::max());"),
+             "                                       (std::numeric_limits<Transition>::max)());"),
     dict(id="w166", what="path cost: a floating-point sum is compared with the largest value of the type, not with the limit",
          file="impl/cost_checks.hpp",
          old="  return !(SumAsStored(path_cost, edge_cost) < limit);",
-         new="  (void)limit; return !(SumAsStored(path_cost, edge_cost) < std::numeric_limits<T>::max());"),
+         new="  (void)limit; return !(SumAsStored(path_cost, edge_cost) < (std::numeric_limits<T>::max)());"),
     dict(id="w167", what="path cost: a floating-point sum past the largest finite value is formed",
          file="impl/cost_checks.hpp",
          old="  if (SumPassesLargest(path_cost, edge_cost)) {",
@@ -1810,12 +1810,12 @@ MUTANTS = [
              "  const T smaller = b;"),
     dict(id="w169", what="path cost: a floating-point sum that is exactly the largest finite value counts as past it",
          file="impl/cost_checks.hpp",
-         old="  return smaller > std::numeric_limits<T>::max() - larger;",
-         new="  return smaller >= std::numeric_limits<T>::max() - larger;"),
+         old="  return smaller > (std::numeric_limits<T>::max)() - larger;",
+         new="  return smaller >= (std::numeric_limits<T>::max)() - larger;"),
     dict(id="w170", what="path cost: an integer sum is compared with the largest value of the type, not with the limit",
          file="impl/cost_checks.hpp",
          old="  return edge_cost >= limit - path_cost;",
-         new="  (void)limit; return edge_cost >= std::numeric_limits<T>::max() - path_cost;"),
+         new="  (void)limit; return edge_cost >= (std::numeric_limits<T>::max)() - path_cost;"),
     dict(id="w171", what="path cost: the sum is tested as it is evaluated, not as it is stored",
          file="impl/cost_checks.hpp",
          old="  volatile T sum = a + b;",
@@ -1840,6 +1840,18 @@ MUTANTS = [
     dict(id="w176", what="search info: the address of a cost is taken with the cost's own operator&",
          file="search/search_context.hpp",
          old="      return std::addressof(member);", new="      return &member;"),
+    # --- A caller's namespace with the names of the library's helpers
+    # --- (round 19). A comparator given as a function, and min and max as
+    # --- macros, have no planted bug: without the fix a test file does not
+    # --- compile, which this check counts as a bug that no longer applies.
+    dict(id="w177", what="indexer: get_ptr is called without its namespace, so a caller's get_ptr is found",
+         file="impl/default_indexer.hpp",
+         old="    return static_cast<int64_t>(xmotion::get_ptr(state)->id);",
+         new="    return static_cast<int64_t>(get_ptr(state)->id);", count=2),
+    dict(id="w178", what="cost checks: the checks of an edge cost are called without their namespace",
+         file="impl/cost_checks.hpp",
+         old="  return !cost_checks::IsNegativeOrNaN(cost) && !cost_checks::IsInfinite(cost);",
+         new="  return !IsNegativeOrNaN(cost) && !IsInfinite(cost);"),
 ]
 
 

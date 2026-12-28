@@ -275,7 +275,7 @@ int32_t Tree<State, Transition, StateIndexer>::LevelsBelowRoot() const {
     const Vertex* vertex = queue.front().first;
     const int32_t depth = queue.front().second;
     queue.pop();
-    height = std::max(height, depth);
+    height = (std::max)(height, depth);
     for (const auto& edge : vertex->edges_to) {
       if (!met.insert(edge.dst).second) return -1;
       queue.push(std::make_pair(static_cast<const Vertex*>(edge.dst), depth + 1));

@@ -95,6 +95,14 @@ class Graph {
                 "id and takes the default indexer only; wrap the integer in a "
                 "struct to give it another id");
 
+  // The graph and each vertex make their own indexer, so the indexer of a
+  // pointer-to-function type would be a null pointer
+  static_assert(std::is_class<StateIndexer>::value &&
+                    std::is_default_constructible<StateIndexer>::value,
+                "xmotion::Graph: the StateIndexer must be a class with a "
+                "default constructor; the graph makes the indexer itself, so "
+                "a pointer to a function cannot be one");
+
 public:
   // Use independent Edge and Vertex classes
   using Edge = xmotion::Edge<State, Transition, StateIndexer>;

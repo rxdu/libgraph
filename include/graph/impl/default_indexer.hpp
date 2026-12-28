@@ -160,13 +160,13 @@ struct DefaultIndexer {
   template <typename T = State,
             indexer_detail::enable_if_t<check_GetId<T>::value, bool> = true>
   int64_t operator()(T state) const {
-    return static_cast<int64_t>(get_ptr(state)->GetId());
+    return static_cast<int64_t>(xmotion::get_ptr(state)->GetId());
   }
 
   template <typename T = State,
             indexer_detail::enable_if_t<check_GetId<T>::value, bool> = true>
   int64_t operator()(std::shared_ptr<T> state) const {
-    return static_cast<int64_t>(get_ptr(state)->GetId());
+    return static_cast<int64_t>(xmotion::get_ptr(state)->GetId());
   }
 
   // check id
@@ -174,14 +174,14 @@ struct DefaultIndexer {
             indexer_detail::enable_if_t<!check_GetId<T>::value && check_id<T>::value,
                              bool> = true>
   int64_t operator()(T state) const {
-    return static_cast<int64_t>(get_ptr(state)->id);
+    return static_cast<int64_t>(xmotion::get_ptr(state)->id);
   }
 
   template <typename T = State,
             indexer_detail::enable_if_t<!check_GetId<T>::value && check_id<T>::value,
                              bool> = true>
   int64_t operator()(std::shared_ptr<T> state) const {
-    return static_cast<int64_t>(get_ptr(state)->id);
+    return static_cast<int64_t>(xmotion::get_ptr(state)->id);
   }
 
   // check id_, for a state that has neither GetId() nor id. Without that
@@ -192,7 +192,7 @@ struct DefaultIndexer {
                                             check_id_<T>::value,
                                         bool> = true>
   int64_t operator()(T state) const {
-    return static_cast<int64_t>(get_ptr(state)->id_);
+    return static_cast<int64_t>(xmotion::get_ptr(state)->id_);
   }
 
   template <typename T = State,
@@ -201,7 +201,7 @@ struct DefaultIndexer {
                                             check_id_<T>::value,
                                         bool> = true>
   int64_t operator()(std::shared_ptr<T> state) const {
-    return static_cast<int64_t>(get_ptr(state)->id_);
+    return static_cast<int64_t>(xmotion::get_ptr(state)->id_);
   }
 };
 }  // namespace xmotion

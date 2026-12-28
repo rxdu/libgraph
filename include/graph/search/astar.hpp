@@ -184,9 +184,13 @@ private:
  */
 template<typename State, typename Transition, typename StateIndexer, typename HeuristicFunc,
          typename TransitionComparator = std::less<Transition>>
-AStarStrategy<State, Transition, StateIndexer, typename std::decay<HeuristicFunc>::type, TransitionComparator>
+AStarStrategy<State, Transition, StateIndexer, typename std::decay<HeuristicFunc>::type,
+              typename std::decay<TransitionComparator>::type>
 MakeAStarStrategy(const HeuristicFunc& heuristic, const TransitionComparator& comp = TransitionComparator{}) {
-    return AStarStrategy<State, Transition, StateIndexer, typename std::decay<HeuristicFunc>::type, TransitionComparator>(
+    // std::decay, so that a heuristic or a comparator passed as the name of
+    // a function is kept as a pointer to it
+    return AStarStrategy<State, Transition, StateIndexer, typename std::decay<HeuristicFunc>::type,
+                         typename std::decay<TransitionComparator>::type>(
         heuristic, comp);
 }
 
@@ -254,7 +258,7 @@ public:
             return Path<State>();
         }
         
-        auto strategy = MakeAStarStrategy<State, Transition, StateIndexer, HeuristicFunc, TransitionComparator>(
+        auto strategy = xmotion::MakeAStarStrategy<State, Transition, StateIndexer, HeuristicFunc, TransitionComparator>(
             std::move(heuristic), comp);
         
         return SearchAlgorithm<decltype(strategy), State, Transition, StateIndexer>
@@ -335,7 +339,7 @@ public:
             return PathResult<State, Transition>();
         }
 
-        auto strategy = MakeAStarStrategy<State, Transition, StateIndexer,
+        auto strategy = xmotion::MakeAStarStrategy<State, Transition, StateIndexer,
                                           HeuristicFunc, TransitionComparator>(
             std::move(heuristic), comp);
         return SearchAlgorithm<decltype(strategy), State, Transition, StateIndexer>
@@ -400,7 +404,7 @@ public:
 
         // The strategy estimates from the goals, so it is given them
         AStarStrategy<State, Transition, StateIndexer, HeuristicFunc,
-                      TransitionComparator>
+                      typename std::decay<TransitionComparator>::type>
             strategy(std::move(heuristic), comp, &goal_iters,
                      graph->vertex_end());
         return SearchAlgorithm<decltype(strategy), State, Transition, StateIndexer>

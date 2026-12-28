@@ -7,6 +7,10 @@
  * Copyright (c) 2025 Ruixiang Du (rdu)
  *
  * These checks are compiled away in release mode (when NDEBUG is defined).
+ * Every translation unit of one program that includes this header must be
+ * built with the same NDEBUG setting: a program keeps one copy of an inline
+ * function, so with both settings the language does not say in which units
+ * the checks run.
  * A cost that is not of an arithmetic type is not checked in any build; its
  * overloads take it by reference, so they do not copy it either.
  * They help catch common errors during development:
@@ -156,7 +160,7 @@ inline typename std::enable_if<std::is_integral<CostType>::value>::type
 AssertCostNotOverflowed(CostType cost, const char* /*context*/ = nullptr) noexcept {
 #ifndef NDEBUG
     // For integral types, check against max value (potential overflow indicator)
-    assert(cost < std::numeric_limits<CostType>::max() &&
+    assert(cost < (std::numeric_limits<CostType>::max)() &&
            "Cost may have overflowed (at max value)");
 #else
     (void)cost;

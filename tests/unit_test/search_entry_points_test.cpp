@@ -243,6 +243,62 @@ TEST(SearchEntryPointsTest, TheNewEntryPointsOfAStarTakeAComparator) {
             cheapest);
 }
 
+// A comparator may be a function, passed by its name as a heuristic may be
+bool EffortIsLess(const Effort& a, const Effort& b) {
+  return a.value < b.value;
+}
+
+TEST(SearchEntryPointsTest, AComparatorMayBeAFunctionPassedByItsName) {
+  const Graph<Node, Effort> graph = EffortGraph();
+  SearchContext<Node, Effort> context;
+  const IdList cheapest{0, 1, 2, 3};
+  const std::vector<Node> goals{Node{3}, Node{2}};
+  const SearchLimits enough = SearchLimits::MaxExpansions(10);
+
+  EXPECT_EQ(
+      Ids(Dijkstra::Search(graph, context, Node{0}, Node{3}, EffortIsLess)),
+      cheapest);
+  EXPECT_EQ(Ids(Dijkstra::Search(graph, Node{0}, Node{3}, EffortIsLess)),
+            cheapest);
+  EXPECT_EQ(Ids(Dijkstra::SearchWithResult(graph, context, Node{0}, Node{3},
+                                           EffortIsLess)
+                    .path),
+            cheapest);
+  EXPECT_EQ(Ids(Dijkstra::SearchWithLimits(graph, context, Node{0}, Node{3},
+                                           enough, EffortIsLess)
+                    .path),
+            cheapest);
+  EXPECT_TRUE(Dijkstra::SearchAll(graph, context, Node{0}, EffortIsLess));
+  EXPECT_EQ(Dijkstra::SearchMultiGoal(graph, context, Node{0}, goals,
+                                      EffortIsLess)
+                .goal_vertex_id,
+            2);
+
+  EXPECT_EQ(Ids(AStar::Search(graph, context, Node{0}, Node{3}, NoEffort,
+                              EffortIsLess)),
+            cheapest);
+  EXPECT_EQ(
+      Ids(AStar::Search(graph, Node{0}, Node{3}, NoEffort, EffortIsLess)),
+      cheapest);
+  EXPECT_EQ(Ids(AStar::SearchWithResult(graph, context, Node{0}, Node{3},
+                                        NoEffort, EffortIsLess)
+                    .path),
+            cheapest);
+  EXPECT_EQ(Ids(AStar::SearchWithLimits(graph, context, Node{0}, Node{3},
+                                        NoEffort, enough, EffortIsLess)
+                    .path),
+            cheapest);
+  EXPECT_EQ(AStar::SearchMultiGoal(graph, context, Node{0}, goals, NoEffort,
+                                   EffortIsLess)
+                .goal_vertex_id,
+            2);
+
+  // A pointer to the function is the same comparator
+  EXPECT_EQ(
+      Ids(Dijkstra::Search(graph, context, Node{0}, Node{3}, &EffortIsLess)),
+      cheapest);
+}
+
 // ---------------------------------------------------------------------
 // A* to the nearest of several goals
 // ---------------------------------------------------------------------
