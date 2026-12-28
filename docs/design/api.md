@@ -466,8 +466,8 @@ void Reserve(size_t n);                 // Reserve hash buckets for n vertices; 
 size_t Capacity() const noexcept;       // Number of hash buckets
 void Clear();                           // Remove all search data
 void Reset();                           // Reset values, preserve memory (efficient for reuse)
-size_t Size() const;                    // Number of vertices with search info
-bool Empty() const;                     // Check if empty
+size_t Size() const;                    // Number of entries: the vertices met since the last Clear(); Reset() keeps them
+bool Empty() const;                     // Whether Size() is 0
 ```
 
 ### Search Information Access
@@ -480,7 +480,8 @@ SearchVertexInfo& GetSearchInfo(vertex_iterator vertex_it);
 // Const access (throws ElementNotFoundError if not found)
 const SearchVertexInfo& GetSearchInfo(int64_t vertex_id) const;
 
-// Check existence
+// Whether the context holds an entry for the vertex. Reset() keeps the entries,
+// so this is also true of a vertex that only an earlier search met
 bool HasSearchInfo(int64_t vertex_id) const;
 ```
 
@@ -536,6 +537,8 @@ A function that returns `const T&` gives a reference to the stored value. It sta
 template<typename T>
 void SetVertexAttribute(int64_t vertex_id, const std::string& key, const T& value);
 
+// Throws ElementNotFoundError for a vertex without an entry, std::out_of_range
+// for a key that is not set, std::bad_cast for a value that is not a T
 template<typename T>
 const T& GetVertexAttribute(int64_t vertex_id, const std::string& key) const;
 
