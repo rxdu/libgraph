@@ -1433,6 +1433,272 @@ MUTANTS = [
          file="search/traversal_support.hpp",
          old="        return timeout_ms_ != SearchLimits::kNoLimit &&\n               steps",
          new="        return steps"),
+    # --- Small public functions: an iterator, an equality, a form that takes a
+    # state, an accessor, and what a search leaves in its context
+    dict(id="w109", what='graph: the post-increment of a const vertex iterator returns the advanced iterator',
+         file="graph.hpp",
+         old="const_vertex_iterator operator++(int) { const_vertex_iterator tmp(*this); ++iter_; return tmp; }",
+         new="const_vertex_iterator operator++(int) { ++iter_; return *this; }"),
+    dict(id="w110", what='graph: the post-increment of a vertex iterator returns the advanced iterator',
+         file="graph.hpp",
+         old="    vertex_iterator operator++(int) { vertex_iterator tmp(*this); ++iter_; return tmp; }",
+         new="    vertex_iterator operator++(int) { ++iter_; return *this; }"),
+    dict(id="w111", what='graph: swap of a const vertex iterator does nothing',
+         file="graph.hpp",
+         old='void swap(const_vertex_iterator& other) noexcept {\n'
+             '      std::swap(iter_, other.iter_);',
+         new='void swap(const_vertex_iterator& other) noexcept {\n'
+             '      (void)other;'),
+    dict(id="w112", what='graph: swap of a vertex iterator does nothing',
+         file="graph.hpp",
+         old='void swap(vertex_iterator& other) noexcept {\n'
+             '      std::swap(iter_, other.iter_);',
+         new='void swap(vertex_iterator& other) noexcept {\n'
+             '      (void)other;'),
+    dict(id="w113", what='graph: vertex_iterator::Equal is true for any two iterators',
+         file="impl/graph_impl.hpp",
+         old="  return a->vertex_id == b->vertex_id;",
+         new="  (void)a; (void)b; return true;"),
+    dict(id="w114", what='graph: vertex_iterator::Hash hashes the address of the iterator object',
+         file="impl/graph_impl.hpp",
+         old="  return std::hash<int64_t>()(iter->vertex_id);",
+         new="  return std::hash<const void*>()(&iter);"),
+    dict(id="w115", what='graph: GetVertex by state returns null',
+         file="graph.hpp",
+         old='  Vertex* GetVertex(T state) {\n'
+             '    return GetVertex(GetStateIndex(state));',
+         new='  Vertex* GetVertex(T state) {\n'
+             '    (void)state; return nullptr;'),
+    dict(id="w116", what='graph: GetVertex by state of a const graph returns null',
+         file="graph.hpp",
+         old='  const Vertex* GetVertex(T state) const {\n'
+             '    return GetVertex(GetStateIndex(state));',
+         new='  const Vertex* GetVertex(T state) const {\n'
+             '    (void)state; return nullptr;'),
+    dict(id="w117", what='vertex: any two vertices are equal',
+         file="impl/vertex_impl.hpp",
+         old="  return vertex_id == other.vertex_id;",
+         new="  (void)other; return true;"),
+    dict(id="w118", what='vertex: no two vertices are equal',
+         file="impl/vertex_impl.hpp",
+         old="  return vertex_id == other.vertex_id;",
+         new="  (void)other; return false;"),
+    dict(id="w119", what='edge: two edges with different sources are equal',
+         file="impl/edge_impl.hpp",
+         old="  if (src == other.src && dst == other.dst && cost == other.cost) return true;",
+         new="  if (dst == other.dst && cost == other.cost) return true;"),
+    dict(id="w120", what='tree: AddEdgeWithResult adds the vertices that are missing',
+         file="impl/tree_impl.hpp",
+         old='  if (GraphType::FindVertex(from) == GraphType::vertex_end() ||\n'
+             '      GraphType::FindVertex(to) == GraphType::vertex_end()) {\n'
+             '    return false;\n'
+             '  }\n',
+         new=""),
+    dict(id="w121", what='tree: IsValidTree accepts a vertex with two parents',
+         file="impl/tree_impl.hpp",
+         old="      if (it->vertices_from.size() != 1) return false;",
+         new="      if (it->vertices_from.empty()) return false;"),
+    dict(id="w122", what='tree: IsValidTree accepts a root that has a parent',
+         file="impl/tree_impl.hpp",
+         old="      if (!it->vertices_from.empty()) return false;",
+         new=""),
+    dict(id="w123", what='tree: GetChildren by state returns no child',
+         file="tree.hpp",
+         old="    return GetChildren(GraphType::GetStateIndex(state));",
+         new="    (void)state; return std::vector<const_vertex_iterator>();"),
+    dict(id="w124", what='tree: GetSubtreeSize by state returns 0',
+         file="tree.hpp",
+         old="    return GetSubtreeSize(GraphType::GetStateIndex(state));",
+         new="    (void)state; return 0;"),
+    dict(id="w125", what='exceptions: GetCorruptionType returns an empty string',
+         file="exceptions.hpp",
+         old="    const std::string& GetCorruptionType() const noexcept { return corruption_type_; }",
+         new="    const std::string& GetCorruptionType() const noexcept { static const std::string none; return none; }"),
+    dict(id="w126", what='exceptions: an ElementNotFoundError made with a message has the id 0',
+         file="exceptions.hpp",
+         old="          element_id_(-1), element_type_(element_type) {}",
+         new="          element_id_(0), element_type_(element_type) {}"),
+    dict(id="w127", what='result: PathResult::empty is false for an empty path',
+         file="search/search_context.hpp",
+         old='    bool empty() const noexcept { return path.empty(); }\n'
+             '\n'
+             '    /// Get path length (number of waypoints)',
+         new='    bool empty() const noexcept { return false; }\n'
+             '\n'
+             '    /// Get path length (number of waypoints)'),
+    dict(id="w128", what='result: PathResult::size is 0',
+         file="search/search_context.hpp",
+         old='    /// Get path length (number of waypoints)\n'
+             '    size_t size() const noexcept { return path.size(); }',
+         new='    /// Get path length (number of waypoints)\n'
+             '    size_t size() const noexcept { return 0; }'),
+    dict(id="w129", what='result: MultiGoalResult::empty is false for an empty path',
+         file="search/search_context.hpp",
+         old='    /// Check if path is empty\n'
+             '    bool empty() const noexcept { return path.empty(); }',
+         new='    /// Check if path is empty\n'
+             '    bool empty() const noexcept { return false; }'),
+    dict(id="w130", what='result: MultiGoalResult::size is 0',
+         file="search/search_context.hpp",
+         old='    /// Get path length\n'
+             '    size_t size() const noexcept { return path.size(); }',
+         new='    /// Get path length\n'
+             '    size_t size() const noexcept { return 0; }'),
+    dict(id="w131", what="vertex info: a copy from an info without attributes keeps the target's attributes",
+         file="search/search_context.hpp",
+         old='      std::unique_ptr<AttributeMap> copy;\n'
+             '      if (other.attributes) {\n'
+             '        copy.reset(new AttributeMap(*other.attributes));\n'
+             '      }\n'
+             '      CopyFieldsFrom(other);\n'
+             '      attributes = std::move(copy);',
+         new='      if (other.attributes) {\n'
+             '        std::unique_ptr<AttributeMap> copy(new AttributeMap(*other.attributes));\n'
+             '        CopyFieldsFrom(other);\n'
+             '        attributes = std::move(copy);\n'
+             '      } else {\n'
+             '        CopyFieldsFrom(other);\n'
+             '      }'),
+    dict(id="w132", what='context: move assignment leaves the context attributes behind',
+         file="search/search_context.hpp",
+         old='      context_attributes_ = std::move(other.context_attributes_);\n',
+         new=""),
+    dict(id="w133", what='context: move assignment leaves the multi-goal flag behind',
+         file="search/search_context.hpp",
+         old='      nodes_expanded_ = other.nodes_expanded_;\n'
+             '      is_multi_goal_search_ = other.is_multi_goal_search_;\n'
+             '      other.ClearAfterMove();',
+         new='      nodes_expanded_ = other.nodes_expanded_;\n'
+             '      other.ClearAfterMove();'),
+    dict(id="w134", what='context: move construction leaves the context attributes behind',
+         file="search/search_context.hpp",
+         old='        context_attributes_(std::move(other.context_attributes_)),\n'
+             '        start_vertex_id_(other.start_vertex_id_),',
+         new='        context_attributes_(),\n'
+             '        start_vertex_id_(other.start_vertex_id_),'),
+    dict(id="w135", what='context: move construction leaves the multi-goal flag behind',
+         file="search/search_context.hpp",
+         old='        nodes_expanded_(other.nodes_expanded_),\n'
+             '        is_multi_goal_search_(other.is_multi_goal_search_) {',
+         new='        nodes_expanded_(other.nodes_expanded_),\n'
+             '        is_multi_goal_search_(false) {'),
+    dict(id="w136", what='context: a moved-from context keeps its count of expansions',
+         file="search/search_context.hpp",
+         old='    has_start_vertex_ = false;\n'
+             '    nodes_expanded_ = 0;\n'
+             '    is_multi_goal_search_ = false;\n'
+             '  }',
+         new='    has_start_vertex_ = false;\n'
+             '    is_multi_goal_search_ = false;\n'
+             '  }'),
+    dict(id="w137", what='context: a moved-from context keeps its multi-goal flag',
+         file="search/search_context.hpp",
+         old='    has_start_vertex_ = false;\n'
+             '    nodes_expanded_ = 0;\n'
+             '    is_multi_goal_search_ = false;\n'
+             '  }',
+         new='    has_start_vertex_ = false;\n'
+             '    nodes_expanded_ = 0;\n'
+             '  }'),
+    dict(id="w138", what='context: the const GetSearchInfo of a vertex_iterator reads the entry of the next id',
+         file="search/search_context.hpp",
+         old='  const SearchVertexInfo& GetSearchInfo(vertex_iterator vertex_it) const {\n'
+             '    return GetSearchInfo(vertex_it->vertex_id);',
+         new='  const SearchVertexInfo& GetSearchInfo(vertex_iterator vertex_it) const {\n'
+             '    return GetSearchInfo(vertex_it->vertex_id + 1);'),
+    dict(id="w139", what='context: the const GetSearchInfo of a const_vertex_iterator reads the entry of the next id',
+         file="search/search_context.hpp",
+         old='  const SearchVertexInfo& GetSearchInfo(const_vertex_iterator vertex_it) const {\n'
+             '    return GetSearchInfo(vertex_it->vertex_id);',
+         new='  const SearchVertexInfo& GetSearchInfo(const_vertex_iterator vertex_it) const {\n'
+             '    return GetSearchInfo(vertex_it->vertex_id + 1);'),
+    dict(id="w140", what='context: ReconstructPath gives the part of the path before a vertex the graph no longer has',
+         file="search/search_context.hpp",
+         old='        // If vertex not found, path reconstruction failed\n'
+             '        return std::vector<PathState>(); // Return empty path on failure\n'
+             '      }\n'
+             '    }\n'
+             '\n'
+             '    return path;',
+         new='        break;\n'
+             '      }\n'
+             '    }\n'
+             '\n'
+             '    return path;'),
+    dict(id="w141", what='context: ReconstructPath with a cost gives the part of the path before a vertex the graph no longer has',
+         file="search/search_context.hpp",
+         old='      if (vertex_it == graph->vertex_end()) {\n'
+             '        // If vertex not found, path reconstruction failed\n'
+             '        return std::vector<PathState>(); // Return empty path on failure\n'
+             '      }',
+         new='      if (vertex_it == graph->vertex_end()) {\n'
+             '        break;\n'
+             '      }'),
+    dict(id="w142", what='context: ReconstructPath with a cost leaves the cost untouched when it gives no path',
+         file="search/search_context.hpp",
+         old='    path_cost = Transition{};\n'
+             '    std::vector<PathState> path;',
+         new="    std::vector<PathState> path;"),
+    dict(id="w143", what='dijkstra: the start gets no h cost and no f cost',
+         file="search/dijkstra.hpp",
+         old="        info.SetHCost(Transition{});  // Dijkstra doesn't use heuristic\n"
+             '        info.SetFCost(Transition{});  // Same as g_cost for Dijkstra\n',
+         new=""),
+    dict(id="w144", what='astar: the start gets no h cost',
+         file="search/astar.hpp",
+         old='        info.SetHCost(h_cost);\n',
+         new=""),
+    dict(id="w145", what='search: a vertex pushed to the open list is not flagged as in it',
+         file="search/search_algorithm.hpp",
+         old='        info.SetInOpenList(true);\n',
+         new='        (void)info;\n'),
+    dict(id="w146", what='queue: the constructor with an indexer drops the indexer',
+         file="impl/dynamic_priority_queue.hpp",
+         old="      : positions_(indexer), Compare(compare) {",
+         new='      : Compare(compare) {\n'
+             '    (void)indexer;'),
+    dict(id="w147", what='queue: the position store made with an indexer drops the indexer',
+         file="impl/dynamic_priority_queue.hpp",
+         old="  MapPositions(const ItemIndexer& indexer) : GetItemIndex(indexer) {}",
+         new="  MapPositions(const ItemIndexer& indexer) { (void)indexer; }"),
+    dict(id="w148", what='context: the default constructor reserves nothing',
+         file="search/search_context.hpp",
+         old='  SearchContext() {\n'
+             '    Reserve(DEFAULT_RESERVE_SIZE);',
+         new="  SearchContext() {"),
+    dict(id="w149", what='queue: the default constructor ignores its capacity',
+         file="impl/dynamic_priority_queue.hpp",
+         old='  DynamicPriorityQueue(std::size_t initial_capacity = 100) {\n'
+             '    array_.resize(initial_capacity);\n'
+             '    position_.resize(initial_capacity);',
+         new='  DynamicPriorityQueue(std::size_t initial_capacity = 100) {\n'
+             '    (void)initial_capacity;'),
+    dict(id="w150", what='search: a vertex taken from the open list stays flagged as in it',
+         file="search/search_algorithm.hpp",
+         old='        // Main search loop\n'
+             '        while (!openlist.Empty()) {\n'
+             '            vertex_iterator current = openlist.Pop().vertex;\n'
+             '\n'
+             '            auto& current_info = context.GetSearchInfo(current);\n'
+             '            current_info.SetInOpenList(false);\n',
+         new='        // Main search loop\n'
+             '        while (!openlist.Empty()) {\n'
+             '            vertex_iterator current = openlist.Pop().vertex;\n'
+             '\n'
+             '            auto& current_info = context.GetSearchInfo(current);\n'),
+    dict(id="w151", what='search with limits: a vertex taken from the open list stays flagged as in it',
+         file="search/search_algorithm.hpp",
+         old='            }\n'
+             '\n'
+             '            vertex_iterator current = openlist.Pop().vertex;\n'
+             '\n'
+             '            auto& current_info = context.GetSearchInfo(current);\n'
+             '            current_info.SetInOpenList(false);\n',
+         new='            }\n'
+             '\n'
+             '            vertex_iterator current = openlist.Pop().vertex;\n'
+             '\n'
+             '            auto& current_info = context.GetSearchInfo(current);\n'),
 ]
 
 

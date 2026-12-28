@@ -502,6 +502,37 @@ TEST(ReserveTest, AReservedContextAllocatesOnlyTheEntryOfEachNewVertex) {
   EXPECT_EQ(allocation_count - before, count);
 }
 
+// A context made without a size has room for 1000 vertices, as the comment
+// of its constructor says
+TEST(ReserveTest, ADefaultContextHasRoomForAThousandVertices) {
+  const std::uint64_t count = 1000;
+  GridContext context;
+  const std::uint64_t before = allocation_count;
+  for (std::uint64_t id = 0; id < count; ++id) {
+    context.GetSearchInfo(static_cast<int64_t>(id));
+  }
+  EXPECT_EQ(allocation_count - before, count);
+}
+
+// A queue made without a capacity has the capacity of 100 its constructor
+// names: it fills as a queue made with that number does.
+TEST(ReserveTest, ADefaultQueueHasTheCapacityItsConstructorNames) {
+  const auto allocations_of_pushes = [](ItemQueue& queue) {
+    const std::uint64_t before = allocation_count;
+    for (int64_t id = 1; id < 100; ++id) {
+      queue.Push(QueueItem{id, static_cast<double>(id)});
+    }
+    return allocation_count - before;
+  };
+  ItemQueue by_default;
+  ItemQueue with_capacity(100);
+  ItemQueue small(1);
+  const std::uint64_t of_default = allocations_of_pushes(by_default);
+  EXPECT_EQ(of_default, allocations_of_pushes(with_capacity));
+  // The count can tell the two apart: a queue that has to grow allocates more
+  EXPECT_LT(of_default, allocations_of_pushes(small));
+}
+
 // Graph::reserve(n) keeps the vertex table from rehashing while n vertices
 // are added. One vertex added to a table with room costs `each`
 // allocations; with a rehash among them the n vertices would cost more.
