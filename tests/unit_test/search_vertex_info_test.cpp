@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <limits>
+#include <memory>
 #include <stdexcept>
 #include <string>
 #include <typeinfo>
@@ -42,6 +43,23 @@ struct StepCost {
   bool operator==(const StepCost& other) const { return steps == other.steps; }
   StepCost operator+(const StepCost& other) const {
     return StepCost(steps + other.steps);
+  }
+};
+
+// A cost type whose unary operator& does not give its address
+struct CostWithItsOwnAddressOf {
+  int steps;
+  CostWithItsOwnAddressOf() : steps(0) {}
+  explicit CostWithItsOwnAddressOf(int s) : steps(s) {}
+  bool operator<(const CostWithItsOwnAddressOf& other) const {
+    return steps < other.steps;
+  }
+  CostWithItsOwnAddressOf operator+(const CostWithItsOwnAddressOf& other) const {
+    return CostWithItsOwnAddressOf(steps + other.steps);
+  }
+  const CostWithItsOwnAddressOf* operator&() const {
+    static const CostWithItsOwnAddressOf decoy(999);
+    return std::addressof(decoy);
   }
 };
 
@@ -84,9 +102,28 @@ struct CostTraits<StepCost> {
     return StepCost(std::numeric_limits<int>::max());
   }
 };
+template <>
+struct CostTraits<CostWithItsOwnAddressOf> {
+  static CostWithItsOwnAddressOf infinity() {
+    return CostWithItsOwnAddressOf(std::numeric_limits<int>::max());
+  }
+};
 }  // namespace xmotion
 
 // ---- The six fields are kept in place ------------------------------------
+
+// A cost read by its attribute name is the cost of the vertex, also for a
+// cost type that overloads unary operator&
+TEST(SearchVertexInfoTest, ACostThatOverloadsAddressOfIsReadByItsName) {
+  SearchContext<Node, CostWithItsOwnAddressOf>::SearchVertexInfo info;
+  info.SetGCost(CostWithItsOwnAddressOf(3));
+
+  EXPECT_EQ(info.GetAttribute<CostWithItsOwnAddressOf>("g_cost").steps, 3);
+  EXPECT_EQ(info.GetAttributeOr<CostWithItsOwnAddressOf>(
+                    "g_cost", CostWithItsOwnAddressOf(5))
+                .steps,
+            3);
+}
 
 TEST(SearchVertexInfoTest, TheSixFieldsNeedNoAttributeMap) {
   Info info;

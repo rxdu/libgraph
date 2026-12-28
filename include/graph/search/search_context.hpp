@@ -581,7 +581,8 @@ public:
 
     template<typename T, typename Member>
     static const T* Pointer(const Member& member, std::true_type) {
-      return &member;
+      // A cost type may overload unary operator&
+      return std::addressof(member);
     }
 
     template<typename T, typename Member>

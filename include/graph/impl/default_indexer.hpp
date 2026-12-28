@@ -97,14 +97,15 @@ GENERATE_HAS_MEM_FUNC(GetId);
 #undef GENERATE_HAS_MEM_VAR
 #undef GENERATE_HAS_MEM_FUNC
 
+// std::addressof, since a state type may overload unary operator&
 template <typename T>
 T *get_ptr(T &obj) {
-  return &obj;
+  return std::addressof(obj);
 }
 
 template <typename T>
 const T *get_ptr(const T &obj) {
-  return &obj;
+  return std::addressof(obj);
 }
 
 template <typename T>

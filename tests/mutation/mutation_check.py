@@ -1833,6 +1833,13 @@ MUTANTS = [
          file="impl/cost_checks.hpp",
          old="  if (SumPassesLargest(path_cost, estimate)) {",
          new="  if (false && SumPassesLargest(path_cost, estimate)) {"),
+    # --- A type that overloads unary operator& (round 18)
+    dict(id="w175", what="indexer: the address of a state is taken with the state's own operator&",
+         file="impl/default_indexer.hpp",
+         old="  return std::addressof(obj);", new="  return &obj;", count=2),
+    dict(id="w176", what="search info: the address of a cost is taken with the cost's own operator&",
+         file="search/search_context.hpp",
+         old="      return std::addressof(member);", new="      return &member;"),
 ]
 
 

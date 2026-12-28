@@ -218,4 +218,38 @@ TEST(IntegerStateTest, AStateOfTheTypeOfAVertexIdCompiles) {
   EXPECT_TRUE(graph.GetNeighbors(99).empty());
 }
 
+// A state whose unary operator& does not give its address, as a handle type
+// may define it. The indexer reads the id of the state it is given, not of
+// the object that operator& names.
+struct StateWithItsOwnAddressOf {
+  int64_t id;
+
+  StateWithItsOwnAddressOf* operator&() {
+    static StateWithItsOwnAddressOf decoy{999};
+    return std::addressof(decoy);
+  }
+  const StateWithItsOwnAddressOf* operator&() const {
+    static const StateWithItsOwnAddressOf decoy{999};
+    return std::addressof(decoy);
+  }
+};
+
+TEST(DefaultIndexerTest, AStateThatOverloadsAddressOfKeepsItsOwnId) {
+  StateWithItsOwnAddressOf state{7};
+  const StateWithItsOwnAddressOf const_state{8};
+  const DefaultIndexer<StateWithItsOwnAddressOf> indexer;
+  EXPECT_EQ(indexer(state), 7);
+  EXPECT_EQ(indexer(const_state), 8);
+
+  Graph<StateWithItsOwnAddressOf> graph;
+  graph.AddEdge(StateWithItsOwnAddressOf{1}, StateWithItsOwnAddressOf{2}, 1.0);
+  graph.AddEdge(StateWithItsOwnAddressOf{2}, StateWithItsOwnAddressOf{3}, 1.0);
+  EXPECT_EQ(graph.GetVertexCount(), 3u);
+  EXPECT_EQ(graph.GetEdgeCount(), 2u);
+  EXPECT_EQ(Dijkstra::Search(graph, StateWithItsOwnAddressOf{1},
+                             StateWithItsOwnAddressOf{3})
+                .size(),
+            3u);
+}
+
 }  // namespace
