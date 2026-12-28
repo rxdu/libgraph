@@ -87,9 +87,10 @@ public:
     }
     
     /**
-     * @brief Initialize vertex when first encountered in search
+     * @brief Set the costs of the start vertex. The search calls it once,
+     * for the start; the other vertices get their costs from RelaxVertex().
      * @param info Search information to initialize
-     * @param vertex The vertex being initialized
+     * @param vertex The start vertex
      * @param goal_vertex The goal vertex (for heuristic calculation)
      * @param context The search context (for accessing context-level attributes)
      */

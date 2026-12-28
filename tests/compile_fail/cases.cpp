@@ -53,9 +53,22 @@ struct alignas(alignof(std::max_align_t)) MaxAlignedNode {
   int64_t id;
 };
 
-// A state whose only `id` is one that every object of the type shares
+// States whose only `id` or `id_` is one that every object of the type
+// shares
 struct NodeWithASharedId {
   static int64_t id;
+};
+
+struct NodeWithASharedIdUnderscore {
+  static int64_t id_;
+};
+
+struct NodeWithAnEnumeratorId {
+  enum { id = 5 };
+};
+
+struct NodeWithAnEnumeratorIdUnderscore {
+  enum { id_ = 5 };
 };
 
 struct LowerWideIdFirst {
@@ -185,8 +198,8 @@ void Case() {
 }
 #endif
 
-// Cases 11 to 16 hold for C++11 and C++14. From C++17 allocated memory is
-// aligned for every type, and the six must compile.
+// Cases 11 to 16 and 21 hold for C++11 and C++14. From C++17 allocated
+// memory is aligned for every type, and the seven must compile.
 
 //! CASE 11: a vertex whose state is aligned more strictly than operator new
 //! aligns for
@@ -258,3 +271,38 @@ void Case() {
   graph.AddVertex(NodeWithASharedId{});  // MUST FAIL
 }
 #endif
+
+//! CASE 18: the same with a static member id_
+#if CASE == 18
+void Case() {
+  xmotion::Graph<NodeWithASharedIdUnderscore> graph;
+  graph.AddVertex(NodeWithASharedIdUnderscore{});  // MUST FAIL
+}
+#endif
+
+//! CASE 19: the same with an enumerator named id
+#if CASE == 19
+void Case() {
+  xmotion::Graph<NodeWithAnEnumeratorId> graph;
+  graph.AddVertex(NodeWithAnEnumeratorId{});  // MUST FAIL
+}
+#endif
+
+//! CASE 20: the same with an enumerator named id_
+#if CASE == 20
+void Case() {
+  xmotion::Graph<NodeWithAnEnumeratorIdUnderscore> graph;
+  graph.AddVertex(NodeWithAnEnumeratorIdUnderscore{});  // MUST FAIL
+}
+#endif
+
+//! CASE 21: a priority queue of elements aligned more strictly than operator
+//! new aligns for, which the program never destroys
+//! EXPECT: an element aligned more strictly than std::max_align_t
+//! UNTIL: c++14
+#if CASE == 21
+xmotion::DynamicPriorityQueue<WideNode, LowerWideIdFirst>* Case() {
+  return new xmotion::DynamicPriorityQueue<WideNode, LowerWideIdFirst>();  // MUST FAIL
+}
+#endif
+

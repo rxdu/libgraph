@@ -29,6 +29,7 @@
 #include <cstdint>
 #include <stdexcept>
 #include <string>
+#include <type_traits>
 #include <vector>
 #include <unordered_map>
 #include <algorithm>
@@ -103,6 +104,7 @@ class DynamicPriorityQueue {
  public:
   /// Construct a queue with initial capacity
   DynamicPriorityQueue(std::size_t initial_capacity = 100) {
+    RequireAlignedStorage();
     array_.resize(initial_capacity);
     position_.resize(initial_capacity);
   }
@@ -111,6 +113,7 @@ class DynamicPriorityQueue {
   /// comparator that carries state
   DynamicPriorityQueue(std::size_t initial_capacity, const Comparator& compare)
       : Compare(compare) {
+    RequireAlignedStorage();
     array_.resize(initial_capacity);
     position_.resize(initial_capacity);
   }
@@ -120,6 +123,7 @@ class DynamicPriorityQueue {
   DynamicPriorityQueue(std::size_t initial_capacity, const Comparator& compare,
                        const ItemIndexer& indexer)
       : positions_(indexer), Compare(compare) {
+    RequireAlignedStorage();
     array_.resize(initial_capacity);
     position_.resize(initial_capacity);
   }
@@ -127,6 +131,7 @@ class DynamicPriorityQueue {
   /// Construct a queue with given elements. Where two elements have the
   /// same item index, the later one replaces the earlier, as with Push().
   DynamicPriorityQueue(const std::vector<T>& elements) {
+    RequireAlignedStorage();
     array_.resize(elements.size() * 2);
     position_.resize(elements.size() * 2);
     for (const T& element : elements) {
@@ -196,15 +201,7 @@ class DynamicPriorityQueue {
 
   /// The elements leave the queue, so a store that keeps the slot numbers
   /// outside the queue is left with none.
-  ~DynamicPriorityQueue() {
-    static_assert(storage_checks::IsAlignedWhenAllocated<T>::value,
-                  "xmotion::DynamicPriorityQueue: an element aligned more "
-                  "strictly than std::max_align_t needs aligned allocation, "
-                  "which C++17 has: without it the object would be stored "
-                  "misaligned. Define XMOTION_GRAPH_ALLOCATION_IS_ALIGNED if "
-                  "the program's own operator new aligns for it");
-    positions_.ReleaseAll(position_, element_num_);
-  }
+  ~DynamicPriorityQueue() { positions_.ReleaseAll(position_, element_num_); }
 
   /// Push new element to queue, update value if element already exists
   void Push(const T& element) {
@@ -248,14 +245,22 @@ class DynamicPriorityQueue {
   /// element can be copied and its move can throw, a move otherwise. If that
   /// throws, the queue holds its elements and its store knows them all; the
   /// root is unchanged after a copy, and as the move left it after a move.
-  /// A throw after it, such as of a copy the compiler makes to return the
-  /// value, finds the root gone.
+  /// If the position store then throws when it is told that the root has
+  /// left, a value that was moved out is put back, and the queue holds the
+  /// elements it held. A throw after that, such as of a copy the compiler
+  /// makes to return the value, finds the root gone.
   T Pop() {
     if (Empty()) ThrowEmpty("Pop");
     T min = std::move_if_noexcept(array_[1]);
     // The store is told with the new value: it may not know a moved-from
-    // element
-    positions_.Release(min, position_[1]);
+    // element. If it throws, a value that was moved out goes back, so the
+    // root is as it was. After a copy the root has kept its value.
+    try {
+      positions_.Release(min, position_[1]);
+    } catch (...) {
+      if (kPopMovesTheRoot) array_[1] = std::move(min);
+      throw;
+    }
     RemoveRoot();
     return min;
   }
@@ -341,6 +346,24 @@ class DynamicPriorityQueue {
     // stored copy: a comparator that reads the priority from outside the
     // element sees the same priority on both.
     PercolateDown(PercolateUp(index));
+  }
+
+  /// Whether std::move_if_noexcept moves an element: where its move cannot
+  /// throw, and where it cannot be copied
+  static constexpr bool kPopMovesTheRoot =
+      std::is_nothrow_move_constructible<T>::value ||
+      !std::is_copy_constructible<T>::value;
+
+  /// Refuses an element type the arrays would store misaligned. Called by
+  /// every constructor that makes the arrays: they hold elements from then
+  /// on, also in a queue that is never destroyed.
+  static void RequireAlignedStorage() {
+    static_assert(storage_checks::IsAlignedWhenAllocated<T>::value,
+                  "xmotion::DynamicPriorityQueue: an element aligned more "
+                  "strictly than std::max_align_t needs aligned allocation, "
+                  "which C++17 has: without it the object would be stored "
+                  "misaligned. Define XMOTION_GRAPH_ALLOCATION_IS_ALIGNED if "
+                  "the program's own operator new aligns for it");
   }
 
   /// Remove the root, which the position store has released

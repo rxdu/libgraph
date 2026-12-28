@@ -149,9 +149,8 @@ MUTANTS = [
     dict(id="h2", what="queue: a destroyed queue leaves its slot numbers in "
                        "the position store",
          file="impl/dynamic_priority_queue.hpp",
-         old="    positions_.ReleaseAll(position_, element_num_);\n  }\n\n"
-             "  /// Push new element to queue",
-         new="  }\n\n  /// Push new element to queue"),
+         old="  ~DynamicPriorityQueue() { positions_.ReleaseAll(position_, element_num_); }",
+         new="  ~DynamicPriorityQueue() {}"),
     dict(id="h3", what="queue: a move assignment keeps the elements it "
                        "replaces in the position store",
          file="impl/dynamic_priority_queue.hpp",
@@ -1704,6 +1703,7 @@ MUTANTS = [
     dict(id="w149", what='queue: the default constructor ignores its capacity',
          file="impl/dynamic_priority_queue.hpp",
          old='  DynamicPriorityQueue(std::size_t initial_capacity = 100) {\n'
+             '    RequireAlignedStorage();\n'
              '    array_.resize(initial_capacity);\n'
              '    position_.resize(initial_capacity);',
          new='  DynamicPriorityQueue(std::size_t initial_capacity = 100) {\n'
@@ -1875,6 +1875,27 @@ MUTANTS = [
               decltype((xmotion::get_ptr(state)->id))>::value &&""",
          new="""          !std::is_void<
               decltype((xmotion::get_ptr(state)->id))>::value &&"""),
+    # --- Round 23
+    dict(id="w186", what="indexer: get_ptr is called without its namespace where id_ is read",
+         file="impl/default_indexer.hpp",
+         old="    return static_cast<int64_t>(xmotion::get_ptr(state)->id_);",
+         new="    return static_cast<int64_t>(get_ptr(state)->id_);"),
+    dict(id="w187", what="indexer: get_ptr is called without its namespace where GetId() is called",
+         file="impl/default_indexer.hpp",
+         old="    return static_cast<int64_t>(xmotion::get_ptr(state)->GetId());",
+         new="    return static_cast<int64_t>(get_ptr(state)->GetId());"),
+    dict(id="w188", what="pq: Pop leaves the root moved-from when the position store throws",
+         file="impl/dynamic_priority_queue.hpp",
+         old="      if (kPopMovesTheRoot) array_[1] = std::move(min);",
+         new=""),
+    dict(id="w189", what="pq: Pop assigns to the root it copied when the position store throws",
+         file="impl/dynamic_priority_queue.hpp",
+         old="      if (kPopMovesTheRoot) array_[1] = std::move(min);",
+         new="      array_[1] = std::move(min);"),
+    dict(id="w190", what="indexer: an argument without a type is read as a null std::shared_ptr",
+         file="impl/default_indexer.hpp",
+         old="  template <typename T>\n  auto operator()(std::shared_ptr<T> state) const",
+         new="  template <typename T = State>\n  auto operator()(std::shared_ptr<T> state) const"),
 ]
 
 

@@ -195,7 +195,8 @@ public:
      * The strategy is given no goal: its goal_vertex names no vertex. A
      * strategy from MakeAStarStrategy() therefore estimates nothing here
      * and the search runs by cost alone; AStar::SearchMultiGoal makes a
-     * strategy that holds the goals.
+     * strategy that holds the goals. The strategy's IsGoalReached() is not
+     * asked: the search stops at the first vertex that is one of the goals.
      *
      * @param graph Const pointer to the graph
      * @param context Reference to search context

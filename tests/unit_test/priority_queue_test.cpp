@@ -1347,6 +1347,127 @@ TEST(DynamicPriorityQueueEmptyTest, PopCopiesAnElementWhoseMoveCanThrow) {
   EXPECT_EQ(queue.Peek().priority, 5);
 }
 
+namespace {
+
+// An element whose value a move takes away, with an indexer that throws on
+// request: the default store calls the indexer when it is told that an
+// element has left.
+struct NamedJob {
+  std::string name;
+  int priority = 0;
+};
+
+struct NamedJobIndexer {
+  static bool the_next_call_throws;
+  int64_t operator()(const NamedJob& job) const {
+    if (the_next_call_throws) {
+      the_next_call_throws = false;
+      throw std::runtime_error("the indexer of a NamedJob");
+    }
+    return static_cast<int64_t>(job.name.size());
+  }
+};
+
+bool NamedJobIndexer::the_next_call_throws = false;
+
+struct LowerNamedPriorityFirst {
+  bool operator()(const NamedJob& a, const NamedJob& b) const {
+    return a.priority < b.priority;
+  }
+};
+
+}  // namespace
+
+// Pop has moved the root out when it tells the store. If the store throws,
+// the value goes back into the root, and the queue is as it was.
+TEST(DynamicPriorityQueueEmptyTest, APopWhoseStoreThrowsPutsTheValueBack) {
+  // Longer than a string keeps inside itself, so that a move empties it
+  const std::string first(40, 'a');
+  const std::string second(50, 'b');
+  DynamicPriorityQueue<NamedJob, LowerNamedPriorityFirst, NamedJobIndexer>
+      queue;
+  queue.Push(NamedJob{second, 2});
+  queue.Push(NamedJob{first, 1});
+
+  NamedJobIndexer::the_next_call_throws = true;
+  EXPECT_THROW(queue.Pop(), std::runtime_error);
+  NamedJobIndexer::the_next_call_throws = false;
+
+  EXPECT_EQ(queue.size(), 2u);
+  EXPECT_EQ(queue.Peek().name, first);
+  EXPECT_TRUE(queue.Contains(NamedJob{first, 1}));
+  EXPECT_EQ(queue.Pop().name, first);
+  EXPECT_EQ(queue.Pop().name, second);
+  EXPECT_TRUE(queue.Empty());
+}
+
+namespace {
+
+// An element that Pop copies out of the root, because its move can throw.
+// It counts its assignments.
+struct CountedJob {
+  int64_t id = 0;
+  int priority = 0;
+  static int assignments;
+
+  CountedJob() = default;
+  CountedJob(int64_t job_id, int job_priority)
+      : id(job_id), priority(job_priority) {}
+  CountedJob(const CountedJob&) = default;
+  CountedJob(CountedJob&& other) noexcept(false)
+      : id(other.id), priority(other.priority) {}
+  CountedJob& operator=(const CountedJob& other) {
+    id = other.id;
+    priority = other.priority;
+    ++assignments;
+    return *this;
+  }
+};
+
+int CountedJob::assignments = 0;
+
+struct CountedJobIndexer {
+  static bool the_next_call_throws;
+  int64_t operator()(const CountedJob& job) const {
+    if (the_next_call_throws) {
+      the_next_call_throws = false;
+      throw std::runtime_error("the indexer of a CountedJob");
+    }
+    return job.id;
+  }
+};
+
+bool CountedJobIndexer::the_next_call_throws = false;
+
+struct LowerCountedPriorityFirst {
+  bool operator()(const CountedJob& a, const CountedJob& b) const {
+    return a.priority < b.priority;
+  }
+};
+
+}  // namespace
+
+// After a copy the root still holds its value, so nothing is put back when
+// the store throws: an assignment there could throw in its turn.
+TEST(DynamicPriorityQueueEmptyTest, APopThatCopiedPutsNothingBack) {
+  ASSERT_FALSE(std::is_nothrow_move_constructible<CountedJob>::value);
+  DynamicPriorityQueue<CountedJob, LowerCountedPriorityFirst, CountedJobIndexer>
+      queue;
+  queue.Push(CountedJob(2, 2));
+  queue.Push(CountedJob(1, 1));
+
+  CountedJob::assignments = 0;
+  CountedJobIndexer::the_next_call_throws = true;
+  EXPECT_THROW(queue.Pop(), std::runtime_error);
+  CountedJobIndexer::the_next_call_throws = false;
+
+  EXPECT_EQ(CountedJob::assignments, 0);
+  EXPECT_EQ(queue.size(), 2u);
+  EXPECT_EQ(queue.Peek().id, 1);
+  EXPECT_EQ(queue.Pop().id, 1);
+  EXPECT_EQ(queue.Pop().id, 2);
+}
+
 // One element in the queue is the boundary: Pop gives it and does not throw
 TEST(DynamicPriorityQueueEmptyTest, TheLastElementIsGiven) {
   TicketQueue queue;

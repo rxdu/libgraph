@@ -113,7 +113,8 @@ using ClassOf = typename std::remove_reference<
  * indexer can read and convert to int64_t. A function, a type, a static
  * member or an enumerator of that name is passed over, and so is a member
  * the indexer may not access. A state gives access to a private or
- * protected member by making DefaultIndexer<State> a friend.
+ * protected id or id_ by making DefaultIndexer<State> a friend. GetId()
+ * counts where it is public; the friend declaration does not reach it.
  *
  * A pointer or a shared_ptr must not be null: it is dereferenced. The id is
  * converted to int64_t, so it must have a value an int64_t can hold.
@@ -121,10 +122,12 @@ using ClassOf = typename std::remove_reference<
 template <typename State>
 struct DefaultIndexer {
  private:
-  // The tests of a member are written in the declarations of this class's
-  // own functions, and nowhere else: that is where a state's friend
-  // declaration gives access, and each function is declared with the
-  // expression it returns, so what is found is what is read.
+  // The tests of id and of id_ are written in the declarations of this
+  // class's own functions: that is where a state's friend declaration gives
+  // access, and each function is declared with the expression it returns,
+  // so what is found is what is read. GetId() is found by the trait above:
+  // a public function that can be called on a temporary and whose result
+  // compares with a bool.
 
   // &U::name is a plain pointer for a static member. For a member of each
   // object it is a pointer to member, and for an enumerator, a bit-field
@@ -179,10 +182,19 @@ struct DefaultIndexer {
     return static_cast<int64_t>(state);
   }
 
-  // a class, a pointer to one or a std::shared_ptr to one: GetId(), else
-  // id, else id_
+  // a class or a pointer to one: GetId(), else id, else id_
   template <typename T = State>
   auto operator()(T state) const
+      -> decltype(Id(state, indexer_detail::Rank<2>())) {
+    return Id(state, indexer_detail::Rank<2>());
+  }
+
+  // a std::shared_ptr to a class, and a class derived from one. T is the
+  // class pointed to, which a caller may name: indexer.operator()<T>(p).
+  // T has no default, so that an argument without a type, such as {}, is
+  // a State and not a null pointer.
+  template <typename T>
+  auto operator()(std::shared_ptr<T> state) const
       -> decltype(Id(state, indexer_detail::Rank<2>())) {
     return Id(state, indexer_detail::Rank<2>());
   }

@@ -34,6 +34,16 @@ struct Handle {
   int64_t id;
 };
 
+// The other two members the default indexer reads
+struct HandleWithIdUnderscore {
+  int64_t id_;
+};
+
+struct HandleWithGetId {
+  int64_t value;
+  int64_t GetId() const { return value; }
+};
+
 struct Cost {
   double value = 0.0;
 
@@ -58,6 +68,17 @@ Handle* get_ptr(Handle&) {
 const Handle* get_ptr(const Handle&) {
   ++calls_of_the_callers_functions;
   static const Handle decoy{999};
+  return &decoy;
+}
+
+HandleWithIdUnderscore* get_ptr(HandleWithIdUnderscore&) {
+  ++calls_of_the_callers_functions;
+  static HandleWithIdUnderscore decoy{999};
+  return &decoy;
+}
+HandleWithGetId* get_ptr(HandleWithGetId&) {
+  ++calls_of_the_callers_functions;
+  static HandleWithGetId decoy{999};
   return &decoy;
 }
 
@@ -177,6 +198,16 @@ TEST(CallerNamespaceTest, TheIndexerReadsTheIdWithTheLibrarysOwnFunction) {
   EXPECT_TRUE(graph.HasVertex(7));
   EXPECT_FALSE(graph.HasVertex(999));
   EXPECT_EQ(xmotion::DefaultIndexer<Handle>()(Handle{7}), 7);
+  EXPECT_EQ(calls_of_the_callers_functions, 0);
+}
+
+TEST(CallerNamespaceTest, TheIndexerReadsIdUnderscoreAndGetIdTheSameWay) {
+  calls_of_the_callers_functions = 0;
+
+  EXPECT_EQ(xmotion::DefaultIndexer<HandleWithIdUnderscore>()(
+                HandleWithIdUnderscore{7}),
+            7);
+  EXPECT_EQ(xmotion::DefaultIndexer<HandleWithGetId>()(HandleWithGetId{8}), 8);
   EXPECT_EQ(calls_of_the_callers_functions, 0);
 }
 

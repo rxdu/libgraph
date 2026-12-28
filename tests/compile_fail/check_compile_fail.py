@@ -123,6 +123,7 @@ def main():
         print(control.stdout)
         failures += 1
 
+    must_compile = 0
     for number in sorted(cases):
         if number == 0:
             continue
@@ -131,6 +132,7 @@ def main():
         place = "cases.cpp:%d:" % case["line"]
         problem = None
         if case["until"] is not None and year > case["until"]:
+            must_compile += 1
             if result.returncode != 0:
                 problem = "it must compile as %s and does not" % args.std
         elif result.returncode == 0:
@@ -145,8 +147,8 @@ def main():
             if result.stdout:
                 print(result.stdout)
 
-    print("%d cases that must not compile, %d failures"
-          % (len(cases) - 1, failures))
+    print("%d cases, of which %d must compile as %s; %d failures"
+          % (len(cases) - 1, must_compile, args.std, failures))
     return 1 if failures else 0
 
 

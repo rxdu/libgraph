@@ -499,3 +499,47 @@ TEST(DefaultIndexerTest, AStaticMemberNamedIdIsPassedOver) {
   graph.AddVertex(StateWithAStaticMemberNamedId{5});
   EXPECT_EQ(SortedVertexIds(graph), (std::vector<int64_t>{4, 5}));
 }
+
+namespace {
+
+struct Waypoint {
+  int64_t id;
+};
+
+// A state that adds to std::shared_ptr by deriving from it
+struct WaypointHandle : std::shared_ptr<Waypoint> {
+  WaypointHandle() = default;
+  explicit WaypointHandle(int64_t id)
+      : std::shared_ptr<Waypoint>(std::make_shared<Waypoint>(Waypoint{id})) {}
+};
+
+}  // namespace
+
+TEST(DefaultIndexerTest, AStateDerivedFromASharedPtrIsReadThroughThePointer) {
+  EXPECT_EQ(DefaultIndexer<WaypointHandle>()(WaypointHandle(4)), 4);
+
+  Graph<WaypointHandle> graph;
+  graph.AddVertex(WaypointHandle(4));
+  graph.AddVertex(WaypointHandle(5));
+  EXPECT_EQ(SortedVertexIds(graph), (std::vector<int64_t>{4, 5}));
+}
+
+// The call operator for a std::shared_ptr takes the type pointed to as its
+// template argument, for a caller who names it
+TEST(DefaultIndexerTest, TheCallForASharedPtrTakesThePointeeAsItsArgument) {
+  const std::shared_ptr<Waypoint> waypoint = std::make_shared<Waypoint>();
+  waypoint->id = 6;
+  const DefaultIndexer<std::shared_ptr<Waypoint>> indexer;
+  EXPECT_EQ(indexer.operator()<Waypoint>(waypoint), 6);
+  EXPECT_EQ(indexer(waypoint), 6);
+}
+
+// An argument without a type of its own is a State. Read as a
+// std::shared_ptr it would be a null pointer.
+TEST(DefaultIndexerTest, AnEmptyBraceIsADefaultState) {
+  struct Cell {
+    int64_t id = 9;
+  };
+  EXPECT_EQ(DefaultIndexer<Cell>()({}), 9);
+}
+

@@ -163,7 +163,8 @@ add_test(NAME cxx11_instantiation COMMAND cxx11_instantiation)
 
 # A C++11 program whose own operator new aligns for a state that the
 # compiler's operator new would store misaligned, and which says so to the
-# library. GCC still warns of the library's `new` of such a type.
+# library. GCC still warns of the library's `new` of such a type where the
+# library's headers are not system headers, as here.
 add_executable(cxx11_aligned_by_the_program cxx11/aligned_by_the_program.cpp)
 target_link_libraries(cxx11_aligned_by_the_program PRIVATE graph)
 target_compile_definitions(cxx11_aligned_by_the_program PRIVATE
