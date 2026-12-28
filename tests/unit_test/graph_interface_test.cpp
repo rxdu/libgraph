@@ -164,6 +164,7 @@ TEST(GraphInterfaceTest, AConstGraphGivesConstEdgesAndVertices) {
   Tree<Node> tree;
   tree.AddEdge(Node{1}, Node{2}, 1.0);
   const Tree<Node>& const_tree = tree;
+  ASSERT_TRUE(const_tree.GetRootVertex() != const_tree.vertex_end());
   EXPECT_EQ(const_tree.GetRootVertex()->GetState().id, 1);
   EXPECT_TRUE(const_tree.GetRootVertex() == tree.GetRootVertex());
   // A tree without a root gives its own end, const or not

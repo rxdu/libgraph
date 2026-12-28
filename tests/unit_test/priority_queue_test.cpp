@@ -536,6 +536,25 @@ TEST(DynamicPriorityQueuePositionsTest, ClearLeavesNoSlotNumberOutsideTheQueue) 
   EXPECT_EQ(JobsWithASlot(jobs), 0u);
 }
 
+// A number inside the queue's arrays, of a slot the queue has left: the
+// queue's record still names the job that last held the slot. Nothing here
+// reads outside an array, whatever the queue answers.
+TEST(DynamicPriorityQueuePositionsTest, ASlotNumberOfASlotTheQueueHasLeftIsNotTrusted) {
+  std::vector<Job> jobs = MakeJobs(2);
+  JobQueue queue(100);
+  queue.Push(JobEntry{1.0, &jobs[0]});  // slot 1
+  queue.Push(JobEntry{2.0, &jobs[1]});  // slot 2
+  queue.Pop();                          // job 0 leaves; job 1 moves to slot 1
+  queue.Pop();                          // job 1 leaves; the queue is empty
+  ASSERT_TRUE(queue.Empty());
+  ASSERT_EQ(jobs[1].slot, 0u);
+
+  jobs[1].slot = 2;
+  EXPECT_FALSE(queue.Contains(JobEntry{0.0, &jobs[1]}));
+  jobs[1].slot = 1;
+  EXPECT_FALSE(queue.Contains(JobEntry{0.0, &jobs[1]}));
+}
+
 // The numbers are kept in memory the queue does not own. The queue uses one
 // only after checking it against its own record, so a number that something
 // else left there, such as a search that an exception ended, is ignored.
@@ -549,7 +568,8 @@ TEST(DynamicPriorityQueuePositionsTest, ASlotNumberTheQueueDidNotWriteIsNotTrust
 
   JobQueue queue(100);
   for (Job& job : jobs) {
-    EXPECT_FALSE(queue.Contains(JobEntry{0.0, &job})) << "job " << job.id;
+    // ASSERT: Update() of a queue that trusts the number writes through it
+    ASSERT_FALSE(queue.Contains(JobEntry{0.0, &job})) << "job " << job.id;
     queue.Update(JobEntry{0.0, &job});
   }
   ASSERT_TRUE(queue.Empty());

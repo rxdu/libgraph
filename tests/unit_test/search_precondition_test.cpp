@@ -22,6 +22,7 @@
 #include "graph/tree.hpp"
 #include "graph/search/astar.hpp"
 #include "graph/search/bfs.hpp"
+#include "graph/search/traversal_support.hpp"
 #include "graph/search/dfs.hpp"
 #include "graph/search/dijkstra.hpp"
 
@@ -584,6 +585,15 @@ TEST(PathCostSumTest, AFloatingPointCostIsNotChecked) {
 // ---------------------------------------------------------------------
 // A null graph
 // ---------------------------------------------------------------------
+
+// The one test every entry point calls, asked directly: a search that skipped
+// it would read through the null pointer
+TEST(NullGraphTest, TheTestOfTheGraphPointerThrowsForNull) {
+  const Graph<Node>* none = nullptr;
+  EXPECT_THROW(traversal::RequireGraph(none), InvalidArgumentError);
+  const Graph<Node> graph;
+  EXPECT_NO_THROW(traversal::RequireGraph(&graph));
+}
 
 TEST(NullGraphTest, DijkstraAndAStarThrow) {
   const Graph<Node>* none = nullptr;

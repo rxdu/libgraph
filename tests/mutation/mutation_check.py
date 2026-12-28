@@ -1699,6 +1699,15 @@ MUTANTS = [
              '            vertex_iterator current = openlist.Pop().vertex;\n'
              '\n'
              '            auto& current_info = context.GetSearchInfo(current);\n'),
+    # --- A default capacity twice the one its constructor names
+    dict(id="w155", what="context: the default constructor reserves room for 2000 vertices",
+         file="search/search_context.hpp",
+         old="DEFAULT_RESERVE_SIZE = 1000;",
+         new="DEFAULT_RESERVE_SIZE = 2000;"),
+    dict(id="w156", what="queue: the default capacity is 200",
+         file="impl/dynamic_priority_queue.hpp",
+         old="  DynamicPriorityQueue(std::size_t initial_capacity = 100) {",
+         new="  DynamicPriorityQueue(std::size_t initial_capacity = 200) {"),
 ]
 
 

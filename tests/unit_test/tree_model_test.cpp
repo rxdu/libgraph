@@ -15,7 +15,10 @@
 
 #include <gtest/gtest.h>
 
+#include <pthread.h>
+
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <map>
 #include <memory>
@@ -561,6 +564,7 @@ TEST(TreeRootTest, AddRootRefusesAVertexThatHasAParent) {
     EXPECT_EQ(tree.AddRoot(TreeNode{4}), tree.vertex_end());
     EXPECT_EQ(tree.GetRootVertex(), tree.vertex_end());
     EXPECT_EQ(tree.GetVertexCount(), 3u);
+    ASSERT_NE(tree.GetParentVertex(4), tree.vertex_end());
     EXPECT_EQ(tree.GetParentVertex(4)->vertex_id, 2);
 
     // The refusal left the tree as it was: its top can still be the root
@@ -882,9 +886,28 @@ TEST(TreeRootTest, SwapExchangesTheRoots) {
     EXPECT_EQ(none.GetRootVertex()->vertex_id, 7);
 }
 
-// The queries that walk the whole tree keep their own stack. A chain of
-// this length overflows the call stack of a function that calls itself once
-// for each level.
+// Runs `body` on a thread whose call stack has `bytes` bytes
+template <typename Body>
+void RunOnACallStackOf(std::size_t bytes, Body body) {
+    pthread_attr_t attributes;
+    ASSERT_EQ(pthread_attr_init(&attributes), 0);
+    ASSERT_EQ(pthread_attr_setstacksize(&attributes, bytes), 0);
+    pthread_t thread;
+    const auto run = [](void* argument) -> void* {
+        (*static_cast<Body*>(argument))();
+        return nullptr;
+    };
+    ASSERT_EQ(pthread_create(&thread, &attributes, run, &body), 0);
+    EXPECT_EQ(pthread_join(thread, nullptr), 0);
+    pthread_attr_destroy(&attributes);
+}
+
+// The queries that walk the whole tree keep their own stack, so the depth of
+// the tree does not decide how much call stack they need. They run here on a
+// call stack of 1 MiB, over a chain of 300,000 vertices. A function that
+// calls itself once for each level needs more: an optimizing build of such a
+// function ran a chain of this length on the usual 8 MiB and overflowed them
+// at 1,000,000 levels, so it needs more than 8 bytes for a level.
 TEST(TreeInvariantTest, QueriesOfADeepTreeDoNotOverflowTheCallStack) {
     const int64_t depth = 300000;
     TreeType tree;
@@ -892,11 +915,13 @@ TEST(TreeInvariantTest, QueriesOfADeepTreeDoNotOverflowTheCallStack) {
         tree.AddEdge(TreeNode{id}, TreeNode{id + 1}, 1.0);
     }
 
-    EXPECT_TRUE(tree.IsValidTree());
-    EXPECT_EQ(tree.GetTreeHeight(), static_cast<int32_t>(depth));
-    EXPECT_TRUE(tree.IsConnected());
-    EXPECT_EQ(tree.GetSubtreeSize(0), static_cast<size_t>(depth) + 1);
-    EXPECT_EQ(tree.GetVertexDepth(depth), static_cast<int32_t>(depth));
+    RunOnACallStackOf(1024 * 1024, [&tree, depth] {
+        EXPECT_TRUE(tree.IsValidTree());
+        EXPECT_EQ(tree.GetTreeHeight(), static_cast<int32_t>(depth));
+        EXPECT_TRUE(tree.IsConnected());
+        EXPECT_EQ(tree.GetSubtreeSize(0), static_cast<size_t>(depth) + 1);
+        EXPECT_EQ(tree.GetVertexDepth(depth), static_cast<int32_t>(depth));
+    });
 }
 
 // A cycle below the root, made in the edge lists, is reported and does not

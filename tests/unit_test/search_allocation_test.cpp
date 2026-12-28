@@ -503,7 +503,8 @@ TEST(ReserveTest, AReservedContextAllocatesOnlyTheEntryOfEachNewVertex) {
 }
 
 // A context made without a size has room for 1000 vertices, as the comment
-// of its constructor says
+// of its constructor says, and for no more in its list of touched entries:
+// the next vertex makes that list grow.
 TEST(ReserveTest, ADefaultContextHasRoomForAThousandVertices) {
   const std::uint64_t count = 1000;
   GridContext context;
@@ -512,25 +513,31 @@ TEST(ReserveTest, ADefaultContextHasRoomForAThousandVertices) {
     context.GetSearchInfo(static_cast<int64_t>(id));
   }
   EXPECT_EQ(allocation_count - before, count);
+
+  const std::uint64_t before_the_next = allocation_count;
+  context.GetSearchInfo(static_cast<int64_t>(count));
+  EXPECT_GT(allocation_count - before_the_next, 1u);
 }
 
 // A queue made without a capacity has the capacity of 100 its constructor
-// names: it fills as a queue made with that number does.
+// names. Over 150 pushes it grows as a queue made with that number does:
+// more often than one made for 200, and less often than one made for 50.
 TEST(ReserveTest, ADefaultQueueHasTheCapacityItsConstructorNames) {
   const auto allocations_of_pushes = [](ItemQueue& queue) {
     const std::uint64_t before = allocation_count;
-    for (int64_t id = 1; id < 100; ++id) {
+    for (int64_t id = 1; id <= 150; ++id) {
       queue.Push(QueueItem{id, static_cast<double>(id)});
     }
     return allocation_count - before;
   };
   ItemQueue by_default;
   ItemQueue with_capacity(100);
-  ItemQueue small(1);
+  ItemQueue larger(200);
+  ItemQueue smaller(50);
   const std::uint64_t of_default = allocations_of_pushes(by_default);
   EXPECT_EQ(of_default, allocations_of_pushes(with_capacity));
-  // The count can tell the two apart: a queue that has to grow allocates more
-  EXPECT_LT(of_default, allocations_of_pushes(small));
+  EXPECT_GT(of_default, allocations_of_pushes(larger));
+  EXPECT_LT(of_default, allocations_of_pushes(smaller));
 }
 
 // Graph::reserve(n) keeps the vertex table from rehashing while n vertices
