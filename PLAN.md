@@ -423,6 +423,22 @@ The reviewer read the four test diffs of round 7 line by line and found every re
 
 Round 8 removed no test and no planted bug. It removed one assertion that could not fail (Y4) and replaced one that compared two containers (Y3). It added 2 tests in `utests`, `ConstAccessTest.AConstTreeGivesTheParentOfAVertex` and `AConstVertexGivesItsNeighbours`; 1 in `allocation_tests`, `AllocationFailureTest.ACostIsKeptWhenAnAttributeOfItsNameRunsOutOfMemory`; and one check to `tests/package`. It added 3 planted bugs, `w85` to `w87`.
 
+### Checks at `521e1a9`, and the planted bug they removed
+
+The five checks ran on 2026-12-28 at the commit `521e1a9`, which holds the 24 answers and the four items of `TODO.md`, while rounds 7 and 8 were reviewed:
+
+| Check | Result |
+|---|---|
+| Coverage build, `make test` | 647 of 647 tests passed; no warning from a library header |
+| ASan and UBSan, Debug | `utests` 607 passed, `allocation_tests` 16 passed |
+| TSan, Debug | `utests` 607 passed |
+| Docs check | 22 blocks compiled, 4 outputs compared, 0 failures; 140 fragments not compiled |
+| Mutation check, 6 jobs | 237 of 239 planted bugs killed; none stale. `s2` survived, as the check expects. `a10` survived |
+
+`a10` stored the f cost of the start of an A* search through `SetFCost(Transition{} + h_cost)`. Until Q11 the setter deduced its type from the argument, so for a cost type narrower than `int` the cost went to another store. Q11 made the setter take the cost type of the context, so the argument is converted and the replacement changes nothing: the bug can no longer be planted. The commit of Q11 ran only the planted bugs it named, and this full run found the leftover. `a10` is removed with the interface it covered, the setter that deduced its type. `a9`, its sibling for a successor, is still detected, because its replacement also leaves out the sum that stops at the largest value; its description now says that.
+
+The run took 87 minutes while two reviewers used the same machine, so it is not a measure of the check's run time.
+
 ## Where the work stood after the first six rounds
 
 

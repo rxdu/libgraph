@@ -737,20 +737,13 @@ MUTANTS = [
              "      positions_ = other.positions_;\n"
              "      Compare = other.Compare;\n"
              "      RebindPositions();"),
-    dict(id="a9", what="A*: the f cost of a successor is stored with the "
-                       "type of the sum, which is int for a narrower "
-                       "cost type",
+    dict(id="a9", what="A*: the f cost of a successor is the plain sum, "
+                       "which does not stop at the largest value of an "
+                       "integer cost type",
          file="search/astar.hpp",
          old="            successor_info.SetFCost(f_cost);",
          new="            successor_info.SetFCost(new_g_cost + h_cost);\n"
              "            (void)f_cost;"),
-    dict(id="a10", what="A*: the f cost of the start is stored with the "
-                        "type of the sum, which is int for a narrower "
-                        "cost type",
-         file="search/astar.hpp",
-         old="        info.SetFCost(f_cost);",
-         new="        info.SetFCost(Transition{} + h_cost);\n"
-             "        (void)f_cost;"),
     dict(id="v1", what="debug checks: the check of an edge cost of a class "
                        "type takes the cost by value, a copy for each edge "
                        "relaxed",
