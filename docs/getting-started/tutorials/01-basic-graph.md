@@ -147,7 +147,7 @@ auto neighbors = city_map.GetNeighbors(home);
 
 **Query Methods:**
 - `HasEdge()`: Check if direct connection exists
-- `GetEdgeWeight()`: Get edge weight (returns default value if no edge)
+- `GetEdgeWeight()`: Get edge weight (throws `ElementNotFoundError` if no edge)
 - `GetNeighbors()`: Get all directly reachable states
 
 ### 6. Graph Statistics

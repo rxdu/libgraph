@@ -232,7 +232,7 @@ bool RemoveUndirectedEdge(State sstate, State dstate);
 
 // Query edges
 bool HasEdge(State from, State to) const;
-Transition GetEdgeWeight(State from, State to) const;
+Transition GetEdgeWeight(State from, State to) const;  // throws ElementNotFoundError if there is no such edge
 std::vector<edge_iterator> GetAllEdges() const;
 ```
 

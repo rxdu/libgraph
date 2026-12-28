@@ -23,6 +23,7 @@ Release 4.0.0 removes the interfaces that 3.x deprecated or labelled as legacy. 
 ### Changed
 - **The library leaves the settings of a project that adds it with `add_subdirectory` alone.** It forced the build type to `Release` in that project's cache, defined `BUILD_TESTING` as `OFF` before the project's own `include(CTest)`, and wrote its own CPack settings into the project's build. All three now happen only when the library is the project being built.
 - **The search overloads without a `SearchContext` are no longer called legacy or unsafe for threads.** Each makes a context for the call, and concurrent calls on a graph that no thread changes are safe. The headers, `docs/design/api.md` and the README said otherwise.
+- **`Graph::GetEdgeWeight()` throws `ElementNotFoundError` for an edge the graph does not hold.** It returned `Transition{}`, which for a number is the cost of an edge of cost 0. `HasEdge()` is the test, and `GetVertex(from)->FindEdge(to)` the lookup that does not throw.
 
 ### Added
 - **`DefaultIndexer` takes an integer state**, which is its own vertex id, so `Graph<int>` compiles with the default indexer.

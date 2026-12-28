@@ -61,7 +61,7 @@ TEST_F(TreeNewFeaturesTest, HasEdgeAndGetEdgeWeight) {
   // Test GetEdgeWeight
   EXPECT_DOUBLE_EQ(tree.GetEdgeWeight(nodes[0], nodes[1]), 1.0);
   EXPECT_DOUBLE_EQ(tree.GetEdgeWeight(nodes[5], nodes[7]), 1.0);
-  EXPECT_DOUBLE_EQ(tree.GetEdgeWeight(nodes[1], nodes[5]), 0.0); // Non-existent edge
+  EXPECT_THROW(tree.GetEdgeWeight(nodes[1], nodes[5]), ElementNotFoundError);
 }
 
 TEST_F(TreeNewFeaturesTest, GetEdgeCount) {

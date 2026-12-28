@@ -53,6 +53,7 @@ public:
  * 
  * Thrown by:
  * - Graph::GetVertexSafe(), for an id the graph does not hold
+ * - Graph::GetEdgeWeight(), for an edge the graph does not hold
  * - Tree::GetParentVertex(), for a vertex the tree does not hold
  * - SearchContext::GetSearchInfo() const and SearchContext::ReconstructPath(),
  *   for a vertex the context holds nothing for

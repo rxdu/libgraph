@@ -931,6 +931,14 @@ MUTANTS = [
              "  };\n"
              "  const Vertex* top = RootVertexPtr();\n"
              "  return top == nullptr ? 0 : Walk::Below(top);\n}"),
+    # --- The interface of 4.0.0 (docs/adr/0017)
+    dict(id="w1", what="graph: GetEdgeWeight gives a cost of zero for an "
+                       "edge that is not there",
+         file="impl/graph_impl.hpp",
+         old="  // A cost of Transition{} here would read as an edge of cost 0\n"
+             "  throw ElementNotFoundError(",
+         new="  if (true) return Transition{};\n"
+             "  throw ElementNotFoundError("),
 ]
 
 

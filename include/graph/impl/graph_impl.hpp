@@ -372,18 +372,20 @@ bool Graph<State, Transition, StateIndexer>::HasEdge(State from, State to) const
 
 template <typename State, typename Transition, typename StateIndexer>
 Transition Graph<State, Transition, StateIndexer>::GetEdgeWeight(State from, State to) const {
-  auto from_it = FindVertex(from);
-  if (from_it == vertex_end()) {
-    return Transition{};
-  }
-  
-  int64_t to_id = GetStateIndex(to);
-  for (const auto& edge : from_it->edges_to) {
-    if (edge.dst->vertex_id == to_id) {
-      return edge.cost;
+  const int64_t from_id = GetStateIndex(from);
+  const int64_t to_id = GetStateIndex(to);
+  const auto from_it = vertex_map_.find(from_id);
+  if (from_it != vertex_map_.end()) {
+    for (const auto& edge : from_it->second->edges_to) {
+      if (edge.dst->vertex_id == to_id) {
+        return edge.cost;
+      }
     }
   }
-  return Transition{};
+  // A cost of Transition{} here would read as an edge of cost 0
+  throw ElementNotFoundError(
+      "Edge", "from vertex " + std::to_string(from_id) + " to vertex " +
+                  std::to_string(to_id));
 }
 
 template <typename State, typename Transition, typename StateIndexer>

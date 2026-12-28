@@ -318,7 +318,7 @@ TEST_F(GraphModificationTest, ConvenienceMethodsEdgeQueries) {
   // Test GetEdgeWeight
   ASSERT_DOUBLE_EQ(graph.GetEdgeWeight(nodes[0], nodes[1]), 1.5);
   ASSERT_DOUBLE_EQ(graph.GetEdgeWeight(nodes[1], nodes[2]), 2.5);
-  ASSERT_DOUBLE_EQ(graph.GetEdgeWeight(nodes[1], nodes[0]), 0.0); // Default for non-existent
+  ASSERT_THROW(graph.GetEdgeWeight(nodes[1], nodes[0]), ElementNotFoundError);
   
   // Test GetEdgeCount
   ASSERT_EQ(graph.GetEdgeCount(), 2) << "Should have 2 edges";

@@ -413,9 +413,14 @@ public:
   bool HasEdge(State from, State to) const;
   
   /** Get the weight/transition of an edge between two states
+   *
+   *  HasEdge() tells whether the edge is there, and
+   *  GetVertex(from)->FindEdge(to) looks it up without throwing.
    *  @param from Source state
    *  @param to Destination state
-   *  @return Edge weight/transition, Transition{} if edge doesn't exist
+   *  @return Edge weight/transition
+   *  @throws ElementNotFoundError if the graph holds no edge from the one
+   *          to the other, or does not hold one of the two vertices
    */
   Transition GetEdgeWeight(State from, State to) const;
   
