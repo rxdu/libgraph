@@ -40,7 +40,8 @@ docs/
 │   ├── architecture.md       # System design and patterns
 │   ├── thread_safety.md      # Concurrent search design
 │   ├── priority_queue.md     # Priority queue internals
-│   └── testing.md            # What each test compares its result with
+│   ├── testing.md            # What each test compares its result with
+│   └── v4_release_review.md  # Decisions pending for the release of 4.0.0
 │
 ├── adr/                      # Design decisions and the alternatives rejected
 ├── LESSONS.md                # Operational lessons from work on this repository

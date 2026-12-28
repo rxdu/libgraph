@@ -1,7 +1,7 @@
 # ADR 0020: A depth-first search asks its timeout between two expansions
 
 - **Status:** Accepted
-- **Decided:** 2026-12-28, by the agent, as the fix of a defect a review found. The owner has not reviewed it.
+- **Decided:** 2026-12-28, by the agent, as the fix of a defect a review found. The owner has not reviewed it: Q28 of [the decisions pending for the release](../design/v4_release_review.md) asks for that.
 - **Supersedes:** nothing. [ADR 0014](0014-every-search-loop-asks-one-limit-test.md) stands: `traversal::SearchBudget` still decides every limit. This record adds a second question to it.
 
 ## Decision
@@ -26,12 +26,14 @@ For the other three searches the work between two questions is the edges of one 
 - **Ask `Exhausted()` at each edge passed over.** It reads the clock by the count of expansions, which does not change on the way back: the clock would be read at every edge or at none. It also compares the count with the maximum of expansions, and would stop a search that needs no further expansion.
 - **Let the budget count its own questions and read the clock at every hundredth.** The budget would then hold a counter that changes in a `const` question, and the moment of each reading would depend on how often each loop asks, which the tests of the period could no longer state.
 - **Count edges in `BFS`, `Dijkstra` and `AStar` too.** Their work between two questions is bounded by the edges of one vertex, and the docs say so. The change would add a comparison to each edge of three more loops for no defect shown.
+  - Retracted on 2026-12-28: "for no defect shown" no longer holds. The clock is read at one question in 100, so the work between two readings is the edges of 100 vertices, and a probe ran each of the three searches 30 ms past a timeout of 1 ms. Q28 of [the decisions pending for the release](../design/v4_release_review.md) holds the probe and reopens this alternative.
 
 ## Consequences
 
 - A `DFS` search with a timeout can now report `limit_reached` where it ran to its end before. A search without a timeout is not changed: `NoBudget` answers `false` without a test, and a budget without a timeout answers before it reads the clock.
 - A `DFS` search with limits makes one more comparison at each step that expands nothing. Its time was not measured.
 - The bound for `DFS`: past its timeout by the time 100 expansions take, or the time 100 steps that expand nothing take.
+  - Corrected on 2026-12-28: the two counts are separate, so between two readings of the clock the search can make up to 99 expansions and 99 such steps, not one or the other.
 - A search that the new question stops may have had nothing left to expand. It reports the limit all the same: it cannot know that without the steps it did not make. Only the last step back is exempt.
 - A timeout of 0 gets no special case in the new question. A search with that timeout stops before its second expansion, and before that it passes over at most one edge, from the start to itself.
 

@@ -168,8 +168,10 @@ struct MultiGoalResult {
  * reaches a limit returns no path and sets PathResult::limit_reached. The
  * duration is checked after the start vertex and then once every 100
  * expansions, so a search can run past its timeout by the time 100
- * expansions take. DFS also checks it once every 100 steps that expand
- * nothing: an edge to a vertex it has reached, or a step back to the parent.
+ * expansions take. An expansion looks at every edge of its vertex, so that
+ * time grows with the number of edges a vertex has. DFS also checks it once
+ * every 100 steps that expand nothing: an edge to a vertex it has reached,
+ * or a step back to the parent.
  *
  * The duration counts from the start of the search itself. A search first
  * resets its context, which takes time in proportion to what the search

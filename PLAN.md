@@ -565,26 +565,6 @@ The commit was not pushed, because of `t12`.
 
 The mutation stage took 107 minutes while a reviewer used the same machine.
 
-## Where the work stood after the first six rounds
-
-
-The six rounds are used. The work stopped on 2026-12-28, as the terms say, and this section says what is left.
-
-Against the four conditions of "Done":
-
-1. **Met.** Every item of the removal list is removed. [ADR 0016](docs/adr/0016-release-4-removes-the-deprecated-and-legacy-interfaces.md) records the decision.
-2. **Met in part.** Every public header was read whole in each of the six rounds. Each finding is fixed or is an item of `TODO.md`; the owner has not yet accepted those items.
-3. **Not met.** Every round found defects, so there were never two clean rounds in a row. Rounds 1 to 4 each found a defect in what a search or a structure returns. Round 5 found none of that kind. Round 6 found one, in a strategy of the caller's own, and none through `Dijkstra`, `AStar`, `BFS`, `DFS`, `Graph` or `Tree`. No reviewer has read the changes of round 6.
-4. **Met.** The checks pass at `598b8a8`, and the one surviving planted bug is the known `s2`.
-
-What is left, in the order it would be done:
-
-1. **A review of round 6's changes**, and rounds after it until two in a row are clean, if the owner wants the third condition met. The diff is `e7193ef..598b8a8`.
-2. **The owner's decisions.** The 24 questions of `docs/design/v4_api_review.md`, each with the agent's recommendation; Q3, Q5 and Q15 gained findings in rounds 4 and 5. The items of `TODO.md` under "Open Findings" that wait for the owner say so. The undecided question under "Decisions" above. Each decided question moves to an ADR.
-3. **Release 3.7.0 first.** Pull request 45 holds its three fixes and waits for the owner's word to merge. `main` is then merged into this branch; history is not rewritten.
-4. **The release step of 4.0.0**, on the owner's word: the version in `CMakeLists.txt` and the package name in `README.md`, which still say 3.6.0; the `[Unreleased]` section of `CHANGELOG.md`, which sits below `[4.0.0]`; the date of `[4.0.0]`; the pull request, the tag and the release.
-5. **This file is deleted** by the last commit of the branch. What a later reader needs from it is in the ADRs, `CHANGELOG.md`, `docs/guides/migrating_to_4.md`, `TODO.md` and `docs/LESSONS.md`.
-
 ### Checks at `f5d2480`
 
 The five checks ran on 2026-12-28 at the commit `f5d2480`, which holds the changes of rounds 11 and 12 and the version labels of 4.0.0:
@@ -613,4 +593,35 @@ The terms allowed six rounds after the first six. All are used, and no round was
 | 11 | B1: a `DFS` search ran past its timeout on its way back from a branch |
 | 12 | C5: the same bound still left out the steps back to the parent |
 
-The owner decides whether 4.0.0 is released from this state or after further rounds. Until then the changelog says "not yet released" and this file stays. Three decisions wait for the owner: the two items of `TODO.md` marked "Waits for the owner", and [ADR 0020](docs/adr/0020-a-depth-first-search-asks-its-timeout-between-two-expansions.md), which the agent decided and the owner has not read.
+The owner decides whether 4.0.0 is released from this state or after further rounds. Until then the changelog says "not yet released" and this file stays. [Decisions pending for the release of 4.0.0](docs/design/v4_release_review.md) holds that question and the three others that wait for the owner.
+
+### The check of the release questions
+
+[Decisions pending for the release of 4.0.0](docs/design/v4_release_review.md) puts four questions to the owner. Before the owner saw it, one agent read the note alone as the owner would, and one checked it against the code and the records with probes of its own. The agent ran each probe again. What the second check found, beyond wording:
+
+| Id | Finding | State |
+|---|---|---|
+| D1 | `BFS`, `Dijkstra` and `AStar` read the clock once in 100 expansions, and an expansion looks at every edge of its vertex: 30 ms past a timeout of 1 ms on a graph of 100 vertices with 30,000 edges each. ADR 0020 rejected counting their edges "for no defect shown". | confirmed by the probe. The docs' bound holds and now says that it grows with the edges of a vertex. ADR 0020 carries a retraction. The change is Q28, not implemented |
+| D2 | To throw at each relaxation whose floating-point sum reaches `infinity()` also throws where the search returns the right path today. | confirmed by the probe. Q15 of ADR 0017 accepted the same for integer costs; Q26 cites it |
+| D3 | The form of `ReconstructPath()` without a cost reads no edge: it returns the old path after an edge is removed. No option made an empty path mean only "not reached". | confirmed by the probe; Q27 holds the table and recommends a stated precondition |
+| D4 | No `SearchMultiGoal` takes limits. | confirmed by reading; an item of `TODO.md` |
+
+## Where the work stood after the first six rounds
+
+
+The six rounds are used. The work stopped on 2026-12-28, as the terms say, and this section says what is left.
+
+Against the four conditions of "Done":
+
+1. **Met.** Every item of the removal list is removed. [ADR 0016](docs/adr/0016-release-4-removes-the-deprecated-and-legacy-interfaces.md) records the decision.
+2. **Met in part.** Every public header was read whole in each of the six rounds. Each finding is fixed or is an item of `TODO.md`; the owner has not yet accepted those items.
+3. **Not met.** Every round found defects, so there were never two clean rounds in a row. Rounds 1 to 4 each found a defect in what a search or a structure returns. Round 5 found none of that kind. Round 6 found one, in a strategy of the caller's own, and none through `Dijkstra`, `AStar`, `BFS`, `DFS`, `Graph` or `Tree`. No reviewer has read the changes of round 6.
+4. **Met.** The checks pass at `598b8a8`, and the one surviving planted bug is the known `s2`.
+
+What is left, in the order it would be done:
+
+1. **A review of round 6's changes**, and rounds after it until two in a row are clean, if the owner wants the third condition met. The diff is `e7193ef..598b8a8`.
+2. **The owner's decisions.** The 24 questions of `docs/design/v4_api_review.md`, each with the agent's recommendation; Q3, Q5 and Q15 gained findings in rounds 4 and 5. The items of `TODO.md` under "Open Findings" that wait for the owner say so. The undecided question under "Decisions" above. Each decided question moves to an ADR.
+3. **Release 3.7.0 first.** Pull request 45 holds its three fixes and waits for the owner's word to merge. `main` is then merged into this branch; history is not rewritten.
+4. **The release step of 4.0.0**, on the owner's word: the version in `CMakeLists.txt` and the package name in `README.md`, which still say 3.6.0; the `[Unreleased]` section of `CHANGELOG.md`, which sits below `[4.0.0]`; the date of `[4.0.0]`; the pull request, the tag and the release.
+5. **This file is deleted** by the last commit of the branch. What a later reader needs from it is in the ADRs, `CHANGELOG.md`, `docs/guides/migrating_to_4.md`, `TODO.md` and `docs/LESSONS.md`.
