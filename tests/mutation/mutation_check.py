@@ -1425,9 +1425,19 @@ def main():
                         help="list the mutants and exit")
     parser.add_argument("--only", nargs="+", metavar="ID",
                         help="run only these mutants")
+    parser.add_argument("--shard", metavar="K/N",
+                        help="run every Nth mutant, starting at the Kth; "
+                             "the N shards together run each mutant once")
     parser.add_argument("--jobs", type=int, default=os.cpu_count() or 2,
                         help="parallel compile jobs")
     args = parser.parse_args()
+
+    shard = None
+    if args.shard:
+        match = re.match(r"^(\d+)/(\d+)$", args.shard)
+        if not match or not 1 <= int(match.group(1)) <= int(match.group(2)):
+            sys.exit("--shard takes K/N with 1 <= K <= N")
+        shard = (int(match.group(1)), int(match.group(2)))
 
     ids = [m["id"] for m in MUTANTS]
     repeated = sorted(set(i for i in ids if ids.count(i) > 1))
@@ -1447,6 +1457,8 @@ def main():
         if unknown:
             sys.exit("unknown mutant id: " + ", ".join(sorted(unknown)))
         selected = [m for m in MUTANTS if m["id"] in args.only]
+    if shard:
+        selected = selected[shard[0] - 1::shard[1]]
 
     root = repo_root()
     work = tempfile.mkdtemp(prefix="libgraph-mutation-")

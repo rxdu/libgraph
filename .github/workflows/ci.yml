@@ -1,40 +1,36 @@
-# This is a basic workflow to help you get started with Actions
-
 name: CI
 
-# Controls when the action will run. Triggers the workflow on push or pull request
-# events but only for the master branch
+# Runs on every push, and on a pull request into main
 on:
   push:
   pull_request:
     branches: [ main ]
 
-# A workflow run is made up of one or more jobs that can run sequentially or in parallel
 jobs:
-  # This workflow contains a single job called "build"
+  # The default build, which is optimized and defines NDEBUG, with g++ on
+  # each supported Ubuntu release. The other g++ jobs build without
+  # optimization.
   build:
-    # The type of runner that the job will run on
     strategy:
       matrix:
         os: [ubuntu-24.04, ubuntu-22.04]
     runs-on: ${{ matrix.os }}
     steps:
-    # Checks-out your repository under $GITHUB_WORKSPACE
     - uses: actions/checkout@v4
     - name: Update submodules
       run: git submodule update --init --recursive
     - name: Configure and build
-      run: mkdir build && cd build && cmake .. && cmake --build .
+      run: mkdir build && cd build && cmake -DBUILD_TESTING=ON .. && cmake --build .
+    - name: Run tests
+      run: cd build && ctest --output-on-failure
 
-  # This workflow contains a single job called "build"
+  # The coverage build, which is not optimized and keeps the assertions
   test:
-    # The type of runner that the job will run on
     strategy:
       matrix:
         os: [ubuntu-24.04, ubuntu-22.04]
     runs-on: ${{ matrix.os }}
     steps:
-    # Checks-out your repository under $GITHUB_WORKSPACE
     - uses: actions/checkout@v4
     - name: Update submodules
       run: git submodule update --init --recursive
@@ -154,15 +150,20 @@ jobs:
       run: cd build && ./bin/utests
 
   # Plants known bugs one at a time and fails if the tests pass with one
-  # planted. It rebuilds the tests once per bug, so it runs on main only.
+  # planted. It rebuilds the tests once per bug, so it runs on main only,
+  # in four jobs that each take every fourth bug.
   # See docs/design/testing.md.
   mutation:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     runs-on: ubuntu-24.04
-    timeout-minutes: 180
+    timeout-minutes: 120
     steps:
     - uses: actions/checkout@v4
     - name: Update submodules
       run: git submodule update --init --recursive
     - name: Run the mutation check
-      run: python3 tests/mutation/mutation_check.py
+      run: python3 tests/mutation/mutation_check.py --shard ${{ matrix.shard }}/4
