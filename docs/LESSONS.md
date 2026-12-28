@@ -84,8 +84,8 @@ Operational lessons from work on this repository. A lesson that a rule, a check 
 
 ### A header is compiled alone and after a program's own names
 - **Pattern:** `attributes.hpp` used `std::vector` without including it and compiled only after another header. `default_indexer.hpp` declared `void_t` in the global namespace, which broke a program that had its own.
-- **Correction:** Held by two checks: the `headers_alone` build target compiles each public header as the only include of a file, and `header_hygiene_test.cpp` includes every header after a global `void_t` of its own.
-- **Context:** Every file under `include/graph/`. A new header needs no registration for the first check; add it to the include list of the second.
+- **Correction:** Held by two checks: the `headers_alone` build target compiles each public header as the only include of a file, and `header_hygiene_test.cpp` includes every header after a global `void_t` of its own. An include alone compiles no template in full: `search_context.hpp` passed the first check for six review rounds while a file that made a `SearchContext` from it alone did not compile. So `headers_alone` also builds one file for each header that can be used without another, which uses what the header declares.
+- **Context:** Every file under `include/graph/`. A new header needs no registration for the include check; add it to the include list of `header_hygiene_test.cpp`, and give it a `tests/headers_alone/use_*.cpp` if its templates can be used without another header.
 
 ### A doc names only files and counts the repository holds
 - **Pattern:** `docs/guides/performance.md` described three scripts, a program and a class that were never in the repository, through several releases. `docs/design/priority_queue.md` and `docs/design/testing.md` gave counts of planted bugs that went stale the next time a bug was planted.
@@ -106,3 +106,8 @@ Operational lessons from work on this repository. A lesson that a rule, a check 
 - **Pattern:** The fourth review found sketches that paired a graph of a custom cost type with a `SearchContext` of the default one. The correction fixed the sites the review listed, and the fifth review found the same defect in `docs/design/thread_safety.md`.
 - **Correction:** Before closing a doc finding, search every doc for the pattern behind it, with a script where the pattern allows one, and state in the round report what the search covered.
 - **Context:** `docs/` and `README.md`. The `TODO.md` item on compiling the fragments would hold this for defects a compiler sees.
+
+### A test of an instruction in the docs does what the instruction says, to the letter
+- **Pattern:** The README told a project to set `GRAPH_INSTALL` to `ON` before `add_subdirectory`. The package test wrote the value into the cache by force, which worked, and passed. `set(GRAPH_INSTALL ON)`, which is what a reader writes, installed nothing: under the CMake policies the library's file selects, `option()` discards a plain variable. The seventh review round found it.
+- **Correction:** A test that covers a documented way of using the library uses the form the doc gives and no stronger one. Where the doc gives no exact form, the doc is completed first and the test follows it.
+- **Context:** `tests/package/`, `README.md`, and any test written to hold a sentence of the docs. The same package test once passed on a build folder left by an earlier run; each of its builds now starts in an empty folder (`package_clean*` in `tests/CMakeLists.txt`).
