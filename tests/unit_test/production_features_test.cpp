@@ -10,6 +10,7 @@
  */
 
 #include <gtest/gtest.h>
+#include <chrono>
 #include <limits>
 #include <cmath>
 
@@ -295,6 +296,63 @@ TEST_F(ProductionFeaturesTest, MultiGoalWithAStarHeuristic) {
     EXPECT_EQ(result.goal_index, 1u);
 }
 
+// goal_index is a place in the list the caller passed. A goal that is not in
+// the graph keeps its place in that list, so the goals after it keep theirs.
+TEST_F(ProductionFeaturesTest, MultiGoalIndexCountsTheGoalsThatAreNotInTheGraph) {
+    const Point start{0, 0};
+    const Point nearest{2, 0};
+    const std::vector<Point> goals = {
+        {10, 10},  // not in the graph
+        {4, 4},
+        {20, 20},  // not in the graph
+        nearest,
+        nearest,   // named twice: the first place is reported
+    };
+    const auto zero = [](const Point&, const Point&) { return 0.0; };
+
+    {
+        ContextType context;
+        const auto result =
+            Dijkstra::SearchMultiGoal(graph.get(), context, start, goals);
+        ASSERT_TRUE(result.found);
+        EXPECT_EQ(result.goal_vertex_id, nearest.GetId());
+        EXPECT_EQ(result.goal_index, 3u);
+    }
+    {
+        ContextType context;
+        const auto result = Dijkstra::SearchMultiGoal(*graph, context, start, goals);
+        ASSERT_TRUE(result.found);
+        EXPECT_EQ(result.goal_index, 3u);
+    }
+    {
+        ContextType context;
+        const auto result =
+            AStar::SearchMultiGoal(graph.get(), context, start, goals, zero);
+        ASSERT_TRUE(result.found);
+        EXPECT_EQ(result.goal_vertex_id, nearest.GetId());
+        EXPECT_EQ(result.goal_index, 3u);
+    }
+    {
+        ContextType context;
+        const auto result =
+            AStar::SearchMultiGoal(*graph, context, start, goals, zero);
+        ASSERT_TRUE(result.found);
+        EXPECT_EQ(result.goal_index, 3u);
+    }
+}
+
+// With every goal outside the graph there is nothing to reach.
+TEST_F(ProductionFeaturesTest, MultiGoalWithAStarAndNoGoalInTheGraphFindsNothing) {
+    ContextType context;
+    const std::vector<Point> goals = {{10, 10}, {20, 20}};
+    const auto result = AStar::SearchMultiGoal(
+        graph.get(), context, Point{0, 0}, goals,
+        [](const Point&, const Point&) { return 0.0; });
+    EXPECT_FALSE(result.found);
+    EXPECT_TRUE(result.path.empty());
+    EXPECT_EQ(result.nodes_expanded, 0u);
+}
+
 // ============================================================================
 // Nodes Expanded Counter Tests
 // ============================================================================
@@ -416,6 +474,57 @@ TEST_F(SearchLimitTest, UnlimitedSearchNeverReportsALimit) {
     const GraphType graph = MakeChain(5);
     EXPECT_FALSE(Run(graph, Point{4, 0}, SearchLimits::Unlimited()).limit_reached);
     EXPECT_FALSE(Run(graph, Point{0, 9}, SearchLimits::Unlimited()).limit_reached);
+}
+
+// Returns zero once the steady clock has moved on by `kWait`. A search reads
+// that clock for its timeout, so a timeout shorter than `kWait` has passed
+// when the first call returns, on a machine of any speed.
+struct WaitingHeuristic {
+    static std::chrono::milliseconds Wait() { return std::chrono::milliseconds(3); }
+
+    double operator()(const Point&, const Point&) const {
+        const auto until = std::chrono::steady_clock::now() + Wait();
+        while (std::chrono::steady_clock::now() < until) {
+        }
+        return 0.0;
+    }
+};
+
+// The search evaluates the heuristic of the start before its loop, and asks
+// its limits before each expansion. A timeout that passes in that first
+// evaluation stops the search before it expands anything.
+TEST_F(SearchLimitTest, ATimeoutThatHasPassedStopsTheSearchBeforeItExpands) {
+    const GraphType graph = MakeChain(5);
+    const auto strategy =
+        MakeAStarStrategy<Point, double, StateIndexer>(WaitingHeuristic());
+    ContextType context;
+    const auto result =
+        SearchAlgorithm<decltype(strategy), Point, double, StateIndexer>::
+            SearchWithLimits(&graph, context, graph.FindVertex(Point{0, 0}),
+                             graph.FindVertex(Point{4, 0}), strategy,
+                             SearchLimits::Timeout(1));
+    EXPECT_FALSE(result.found);
+    EXPECT_TRUE(result.limit_reached);
+    EXPECT_TRUE(result.path.empty());
+    EXPECT_EQ(result.nodes_expanded, 0u);
+}
+
+// The same search with an hour to run finds the goal: a timeout that has not
+// passed stops nothing.
+TEST_F(SearchLimitTest, ATimeoutThatHasNotPassedStopsNothing) {
+    const GraphType graph = MakeChain(5);
+    const auto strategy =
+        MakeAStarStrategy<Point, double, StateIndexer>(WaitingHeuristic());
+    ContextType context;
+    const auto result =
+        SearchAlgorithm<decltype(strategy), Point, double, StateIndexer>::
+            SearchWithLimits(&graph, context, graph.FindVertex(Point{0, 0}),
+                             graph.FindVertex(Point{4, 0}), strategy,
+                             SearchLimits::Timeout(3600 * 1000));
+    EXPECT_TRUE(result.found);
+    EXPECT_FALSE(result.limit_reached);
+    EXPECT_EQ(result.path.size(), 5u);
+    EXPECT_EQ(result.nodes_expanded, 5u);
 }
 
 // Whether a 1 ms timeout stops this search depends on the machine, so the

@@ -235,17 +235,14 @@ public:
         auto start_it = graph->FindVertex(start);
         if (start_it == graph->vertex_end()) return result;
 
-        // Convert goal identifiers to iterators
+        // One iterator per identifier, in the caller's order. An identifier
+        // that names no vertex gives vertex_end(), which the search skips,
+        // so goal_index is a place in the caller's list.
         std::vector<vertex_iterator> goal_iters;
         goal_iters.reserve(goals.size());
         for (const auto& g : goals) {
-            auto it = graph->FindVertex(g);
-            if (it != graph->vertex_end()) {
-                goal_iters.push_back(it);
-            }
+            goal_iters.push_back(graph->FindVertex(g));
         }
-
-        if (goal_iters.empty()) return result;
 
         auto strategy = MakeDijkstraStrategy<State, Transition, StateIndexer>();
         return SearchAlgorithm<decltype(strategy), State, Transition, StateIndexer>

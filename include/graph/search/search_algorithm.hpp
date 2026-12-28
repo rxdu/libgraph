@@ -19,13 +19,13 @@
 #include <vector>
 #include <functional>
 #include <stdexcept>
-#include <chrono>
 #include <unordered_set>
 
 #include "graph/graph.hpp"
 #include "graph/impl/dynamic_priority_queue.hpp"
 #include "graph/search/search_context.hpp"
 #include "graph/search/search_strategy.hpp"
+#include "graph/search/traversal_support.hpp"
 #include "graph/exceptions.hpp"
 
 namespace xmotion {
@@ -391,8 +391,8 @@ private:
     /**
      * @brief Search with termination limits
      *
-     * Stops search when max_expansions or timeout is reached, and sets
-     * limit_reached if it stopped for that reason.
+     * Asks traversal::SearchBudget before each expansion, stops when a
+     * limit is reached, and sets limit_reached if it stopped for that reason.
      *
      * @return True if the search expanded the goal
      */
@@ -413,10 +413,8 @@ private:
         // Track start vertex for reliable path reconstruction
         context.SetStartVertexId(start->vertex_id);
 
-        // Set up timing if timeout is specified
-        using Clock = std::chrono::steady_clock;
-        auto start_time = Clock::now();
-        auto timeout_duration = std::chrono::milliseconds(limits.timeout_ms);
+        // The timeout counts from here
+        const traversal::SearchBudget<> budget(limits);
 
         OpenList openlist(kOpenListInitialCapacity, OpenListComparator(strategy));
 
@@ -427,15 +425,7 @@ private:
 
         // Main search loop with limit checking
         while (!openlist.Empty()) {
-            const bool out_of_expansions =
-                limits.max_expansions > 0 &&
-                context.GetNodesExpanded() >= limits.max_expansions;
-            // The clock is read once every 100 expansions to keep its cost low
-            const bool out_of_time =
-                !out_of_expansions && limits.timeout_ms > 0 &&
-                (context.GetNodesExpanded() % 100 == 0) &&
-                (Clock::now() - start_time >= timeout_duration);
-            if (out_of_expansions || out_of_time) {
+            if (budget.Exhausted(context.GetNodesExpanded())) {
                 limit_reached = true;
                 break;
             }
