@@ -29,11 +29,13 @@
 
 namespace xmotion {
 // A program may choose the value that stands for a vertex not reached.
-// short is the cost type of no other test of this program, which keeps the
-// one definition every part of the program must agree on.
+// Every file of a program must see the same CostTraits of a type, or the
+// program breaks the one-definition rule and each file may get either one.
+// char32_t is an integer type that is never another name for a type some
+// other test file uses as a cost.
 template <>
-struct CostTraits<short> {
-  static short infinity() { return 1000; }
+struct CostTraits<char32_t> {
+  static char32_t infinity() { return 1000; }
 };
 }  // namespace xmotion
 
@@ -652,35 +654,35 @@ TYPED_TEST(FloatingPathCostRangeTest, TheTestOfASumTakesTheValueOfNotReached) {
 // ---------------------------------------------------------------------
 // A value for "not reached" that the program chooses
 // ---------------------------------------------------------------------
-// CostTraits<short>::infinity() is 1000 in this program, see the top of the
+// CostTraits<char32_t>::infinity() is 1000 in this program, see the top of the
 // file. The rule holds for that value: a path may cost 999 and no more.
 
 TEST(ChosenInfinityTest, APathCostBelowTheChosenInfinityIsFound) {
-  ASSERT_EQ(CostTraits<short>::infinity(), 1000);
-  const auto graph = Chain<short>({400, 599});
-  SearchContext<Node, short> context;
+  ASSERT_EQ(CostTraits<char32_t>::infinity(), char32_t{1000});
+  const auto graph = Chain<char32_t>({400, 599});
+  SearchContext<Node, char32_t> context;
 
   const auto dijkstra =
       Dijkstra::SearchWithResult(graph, context, Node{0}, Node{2});
   EXPECT_TRUE(dijkstra.found);
-  EXPECT_EQ(dijkstra.total_cost, 999);
+  EXPECT_EQ(dijkstra.total_cost, char32_t{999});
 
   const auto astar = AStar::SearchWithResult(graph, context, Node{0}, Node{2},
-                                             NoEstimate<short>);
+                                             NoEstimate<char32_t>);
   EXPECT_TRUE(astar.found);
-  EXPECT_EQ(astar.total_cost, 999);
+  EXPECT_EQ(astar.total_cost, char32_t{999});
 }
 
 TEST(ChosenInfinityTest, APathCostThatReachesTheChosenInfinityThrows) {
-  SearchContext<Node, short> context;
+  SearchContext<Node, char32_t> context;
   // One edge of the chosen value; two that add up to it; two that pass it
   for (const auto& graph :
-       {Chain<short>({1000, 0}), Chain<short>({400, 600}),
-        Chain<short>({600, 600})}) {
+       {Chain<char32_t>({1000, 0}), Chain<char32_t>({400, 600}),
+        Chain<char32_t>({600, 600})}) {
     EXPECT_THROW(Dijkstra::Search(graph, context, Node{0}, Node{2}),
                  InvalidArgumentError);
     EXPECT_THROW(
-        AStar::Search(graph, context, Node{0}, Node{2}, NoEstimate<short>),
+        AStar::Search(graph, context, Node{0}, Node{2}, NoEstimate<char32_t>),
         InvalidArgumentError);
   }
 }

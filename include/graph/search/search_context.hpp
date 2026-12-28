@@ -65,6 +65,9 @@ namespace xmotion {
  * Default implementation for arithmetic types uses std::numeric_limits::max().
  * For custom cost types, specialize this template explicitly. A program may
  * specialize it for an arithmetic type as well, to choose another value.
+ * Declare a specialization before the first use of a graph or a search with
+ * that cost type, in every file of the program that uses the type: the
+ * program is ill-formed otherwise, and no compiler has to say so.
  *
  * infinity() is the cost of a vertex that no path has reached. The cost of
  * every path must be smaller: Dijkstra and A* do not find a path whose cost
