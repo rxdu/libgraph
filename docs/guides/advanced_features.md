@@ -147,7 +147,7 @@ The comparator says which of two costs is the smaller. A search relies on three 
 
 `AStar` also adds a heuristic value to a path cost, for every vertex it reaches. That sum has to fit the cost type; for a signed integer type a larger sum is undefined behaviour. The sum may equal the largest value of the type.
 
-A comparator that reverses the order, such as `std::greater`, breaks the second: no cost is then smaller than the value of an unreached vertex, and the search returns no path. The searches do not find a path of largest cost.
+A comparator that reverses the order, such as `std::greater`, breaks the second: no cost is then smaller than the value of an unreached vertex, so no vertex could be reached. `Dijkstra` and `AStar` throw `InvalidArgumentError` when a search starts with a comparator that orders `infinity()` before the cost of an empty path, which is `Cost{}`. The searches do not find a path of largest cost.
 
 This section used to show such a reversed comparator as a way to find maximum-cost paths, with a call to `Dijkstra::Search` that did not compile at the time. That was wrong and is withdrawn.
 

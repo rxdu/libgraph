@@ -9,7 +9,9 @@
  * Copyright (c) 2026 Ruixiang Du (rdu)
  */
 
+#include <cmath>
 #include <cstdint>
+#include <functional>
 #include <limits>
 #include <string>
 #include <vector>
@@ -194,6 +196,79 @@ struct Rank {
   bool operator<(const Rank& other) const { return value < other.value; }
   Rank operator+(const Rank& other) const { return Rank(value + other.value); }
 };
+
+// ---------------------------------------------------------------------
+// A comparator that reverses the order of costs
+// ---------------------------------------------------------------------
+
+// With std::greater an unreached vertex, which holds infinity(), has the
+// best cost there is, so no vertex is ever improved. Release 3.x returned
+// "no path" for a path that exists.
+TEST(ReversedComparatorTest, DijkstraAndAStarRefuseIt) {
+  Graph<Node> graph;
+  graph.AddEdge(Node{0}, Node{1}, 1.0);
+  SearchContext<Node> context;
+  const std::greater<double> reversed;
+  const std::vector<Node> goals{Node{1}};
+  const SearchLimits limits = SearchLimits::MaxExpansions(10);
+
+  EXPECT_THROW(Dijkstra::Search(graph, context, Node{0}, Node{1}, reversed),
+               InvalidArgumentError);
+  EXPECT_THROW(Dijkstra::Search(graph, Node{0}, Node{1}, reversed),
+               InvalidArgumentError);
+  EXPECT_THROW(
+      Dijkstra::SearchWithResult(graph, context, Node{0}, Node{1}, reversed),
+      InvalidArgumentError);
+  EXPECT_THROW(Dijkstra::SearchWithLimits(graph, context, Node{0}, Node{1},
+                                          limits, reversed),
+               InvalidArgumentError);
+  EXPECT_THROW(Dijkstra::SearchAll(graph, context, Node{0}, reversed),
+               InvalidArgumentError);
+  EXPECT_THROW(
+      Dijkstra::SearchMultiGoal(graph, context, Node{0}, goals, reversed),
+      InvalidArgumentError);
+
+  EXPECT_THROW(AStar::Search(graph, context, Node{0}, Node{1}, ZeroHeuristic,
+                             reversed),
+               InvalidArgumentError);
+  EXPECT_THROW(
+      AStar::Search(graph, Node{0}, Node{1}, ZeroHeuristic, reversed),
+      InvalidArgumentError);
+  EXPECT_THROW(AStar::SearchWithResult(graph, context, Node{0}, Node{1},
+                                       ZeroHeuristic, reversed),
+               InvalidArgumentError);
+  EXPECT_THROW(AStar::SearchWithLimits(graph, context, Node{0}, Node{1},
+                                       ZeroHeuristic, limits, reversed),
+               InvalidArgumentError);
+  EXPECT_THROW(AStar::SearchMultiGoal(graph, context, Node{0}, goals,
+                                      ZeroHeuristic, reversed),
+               InvalidArgumentError);
+
+  // The start is its own goal: still an error, the comparator is wrong
+  EXPECT_THROW(Dijkstra::Search(graph, context, Node{0}, Node{0}, reversed),
+               InvalidArgumentError);
+}
+
+TEST(ReversedComparatorTest, AComparatorInTheRightOrderIsAccepted) {
+  Graph<Node> graph;
+  graph.AddEdge(Node{0}, Node{1}, 1.0);
+  SearchContext<Node> context;
+  const std::less<double> less;
+  // A coarser ordering in the same direction is as good
+  const auto by_tenths = [](double a, double b) {
+    return std::floor(a * 10) < std::floor(b * 10);
+  };
+
+  EXPECT_EQ(Dijkstra::Search(graph, context, Node{0}, Node{1}, less).size(),
+            2u);
+  EXPECT_EQ(
+      Dijkstra::Search(graph, context, Node{0}, Node{1}, by_tenths).size(),
+      2u);
+  EXPECT_EQ(AStar::Search(graph, context, Node{0}, Node{1}, ZeroHeuristic,
+                          by_tenths)
+                .size(),
+            2u);
+}
 
 // ---------------------------------------------------------------------
 // A null graph

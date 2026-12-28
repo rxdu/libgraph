@@ -186,3 +186,4 @@ These calls compile as before and return something else.
 | `limits.max_expansions` and `limits.timeout_ms` of a limit that is not set | 0 | `SearchLimits::kNoLimit` |
 | a `Dijkstra` or `AStar` search with limits whose timeout passes before the first expansion | no path, `limit_reached`, 0 expansions | the start is expanded first: the path if the start is the goal, else `limit_reached` and 1 expansion |
 | a search called with a null graph pointer, other than `SearchAlgorithm::Search()` | an empty path, `false`, or `found == false` | throws `InvalidArgumentError` |
+| A search with a comparator that reverses the order of costs, such as `std::greater` | returned an empty path | throws `InvalidArgumentError` |

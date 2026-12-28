@@ -547,7 +547,7 @@ public:
 };
 ```
 
-`TransitionComparator` defaults to `std::less<Transition>`. [Custom Cost Types](../guides/advanced_features.md) says what a comparator must satisfy.
+`TransitionComparator` defaults to `std::less<Transition>`. [Custom Comparators](../guides/advanced_features.md#custom-comparators) says what a comparator must satisfy, and which one a search refuses.
 
 **Usage:**
 ```cpp

@@ -58,6 +58,9 @@ public:
     void InitializeVertexImpl(SearchInfo& info, vertex_iterator /*vertex*/,
                              vertex_iterator /*goal_vertex*/,
                              typename Base::SearchContextType& /*context*/) const {
+        // Once for each search: this function initialises its start
+        this->RequireInfinityComesLast();
+
         // Initialize with zero cost (works for both double and custom cost types)
         info.SetGCost(Transition{});
         info.SetHCost(Transition{});  // Dijkstra doesn't use heuristic
@@ -128,7 +131,9 @@ MakeDijkstraStrategy(const TransitionComparator& comp = TransitionComparator{}) 
 class Dijkstra final {
 public:
     // Every entry point takes, as its last argument, an optional comparator
-    // of costs. SearchStrategy says what a comparator must satisfy.
+    // of costs. SearchStrategy says what a comparator must satisfy. A search
+    // throws InvalidArgumentError for one that orders
+    // CostTraits<Transition>::infinity() before the cost of an empty path.
 
     /**
      * @brief Thread-safe Dijkstra search with external search context

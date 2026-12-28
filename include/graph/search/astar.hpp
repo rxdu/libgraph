@@ -68,6 +68,9 @@ public:
     void InitializeVertexImpl(SearchInfo& info, vertex_iterator vertex,
                              vertex_iterator goal_vertex,
                              typename Base::SearchContextType& context) const {
+        // Once for each search: this function initialises its start
+        this->RequireInfinityComesLast();
+
         info.SetGCost(Transition{});
 
         // In multi-goal mode, goal_vertex is vertex_end() (invalid), skip heuristic
@@ -158,6 +161,11 @@ MakeAStarStrategy(const HeuristicFunc& heuristic, const TransitionComparator& co
  * for such a cost on an edge out of a vertex it expands. It stops at its
  * goal, so it does not see every edge: Graph::ValidateAllEdgeWeights()
  * checks them all.
+ *
+ * Every entry point takes, as its last argument, an optional comparator of
+ * costs. SearchStrategy says what a comparator must satisfy. A search throws
+ * InvalidArgumentError for one that orders CostTraits<Transition>::infinity()
+ * before the cost of an empty path.
  */
 class AStar final {
 public:

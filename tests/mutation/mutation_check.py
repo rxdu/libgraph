@@ -1135,6 +1135,18 @@ MUTANTS = [
          file="search/astar.hpp",
          old="        return SearchWithResult(&graph, context, start, goal,\n                                std::move(heuristic), comp);",
          new="        return SearchWithResult(&graph, context, goal, start,\n                                std::move(heuristic), comp);"),
+    dict(id="w51", what="Dijkstra accepts a comparator that orders infinity first",
+         file="search/dijkstra.hpp",
+         old="        this->RequireInfinityComesLast();\n",
+         new=""),
+    dict(id="w52", what="A* accepts a comparator that orders infinity first",
+         file="search/astar.hpp",
+         old="        this->RequireInfinityComesLast();\n",
+         new=""),
+    dict(id="w53", what="the comparator check compares the cost of the empty path with infinity, and refuses every comparator",
+         file="search/search_strategy.hpp",
+         old="if (cost_comparator_(CostTraits<Transition>::infinity(), Transition{})) {",
+         new="if (cost_comparator_(Transition{}, CostTraits<Transition>::infinity())) {"),
 ]
 
 

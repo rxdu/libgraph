@@ -11,6 +11,7 @@
 #define XMOTION_GRAPH_SEARCH_SEARCH_STRATEGY_HPP
 
 #include <functional>
+#include "graph/exceptions.hpp"
 #include "graph/graph.hpp"
 #include "graph/search/search_context.hpp"
 
@@ -55,8 +56,9 @@ protected:
     /// than CostTraits<Transition>::infinity(), and under which adding an
     /// edge cost never gives a smaller cost. A path whose cost is
     /// infinity() itself reads as "not reached", so the search does not
-    /// find it. A comparator that reverses the order, such as
-    /// std::greater, makes a search return no path.
+    /// find it. With a comparator that reverses the order, such as
+    /// std::greater, no vertex could be reached: Dijkstra and A* refuse
+    /// it, see RequireInfinityComesLast().
     TransitionComparator cost_comparator_;
 
 public:
@@ -154,6 +156,22 @@ protected:
 
     bool AcceptsEdgeCostImpl(const Transition& /*edge_cost*/) const noexcept {
         return true;
+    }
+
+    /// For a strategy to call when it initialises the start of a search.
+    /// An unreached vertex holds CostTraits<Transition>::infinity(), and a
+    /// vertex is reached by a cost the comparator calls smaller. If the
+    /// comparator calls infinity() smaller than the cost of the empty path,
+    /// it has the order reversed and the search would report "no path".
+    /// @throws InvalidArgumentError for such a comparator
+    void RequireInfinityComesLast() const {
+        if (cost_comparator_(CostTraits<Transition>::infinity(), Transition{})) {
+            throw InvalidArgumentError(
+                "the comparator of costs orders CostTraits<Cost>::infinity() "
+                "before the cost of an empty path, so no vertex could be "
+                "reached; a search needs a comparator under which every path "
+                "cost is smaller than infinity()");
+        }
     }
 };
 
