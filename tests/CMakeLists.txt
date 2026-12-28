@@ -161,6 +161,26 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
 endif()
 add_test(NAME cxx11_instantiation COMMAND cxx11_instantiation)
 
+# A C++11 program whose own operator new aligns for a state that the
+# compiler's operator new would store misaligned, and which says so to the
+# library. GCC still warns of the library's `new` of such a type.
+add_executable(cxx11_aligned_by_the_program cxx11/aligned_by_the_program.cpp)
+target_link_libraries(cxx11_aligned_by_the_program PRIVATE graph)
+target_compile_definitions(cxx11_aligned_by_the_program PRIVATE
+    XMOTION_GRAPH_ALLOCATION_IS_ALIGNED)
+set_target_properties(cxx11_aligned_by_the_program PROPERTIES
+    CXX_STANDARD 11 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(cxx11_aligned_by_the_program PRIVATE
+        -pedantic-errors -Wall -Wextra -Wshadow -Werror)
+endif()
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+    target_compile_options(cxx11_aligned_by_the_program PRIVATE
+        -Wno-aligned-new)
+endif()
+add_test(NAME cxx11_aligned_by_the_program
+    COMMAND cxx11_aligned_by_the_program)
+
 # The range check of a path cost where a floating-point sum is evaluated in
 # a wider format than its type. GCC makes x87 arithmetic do so on request.
 # -fexcess-precision=fast is what GCC applies outside a strict -std=c++NN: a

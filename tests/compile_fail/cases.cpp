@@ -7,6 +7,7 @@
  * Copyright (c) 2026 Ruixiang Du (rdu)
  */
 
+#include <cstddef>
 #include <cstdint>
 
 #include <string>
@@ -33,14 +34,28 @@ using NodeTree = xmotion::Tree<Node>;
 // An indexer type that is a pointer to a function
 using FunctionIndexer = int64_t (*)(const Node&);
 
-// Types aligned more strictly than operator new aligns for before C++17
-struct alignas(64) WideNode {
+// Types at the least alignment that operator new does not align for before
+// C++17, and one at the greatest it does align for
+struct alignas(2 * alignof(std::max_align_t)) WideNode {
   int64_t id;
 };
 
-struct alignas(64) WideCost {
+struct alignas(2 * alignof(std::max_align_t)) WideCost {
   double value;
   bool operator<(const WideCost& other) const { return value < other.value; }
+};
+
+struct alignas(2 * alignof(std::max_align_t)) WideIndexer {
+  int64_t operator()(const Node& node) const { return node.id; }
+};
+
+struct alignas(alignof(std::max_align_t)) MaxAlignedNode {
+  int64_t id;
+};
+
+// A state whose only `id` is one that every object of the type shares
+struct NodeWithASharedId {
+  static int64_t id;
 };
 
 struct LowerWideIdFirst {
@@ -77,6 +92,10 @@ void Control(NodeGraph& graph, const NodeGraph& const_graph, NodeTree& tree,
   // caller's for a state that is not an integer
   xmotion::Graph<int> cells;
   cells.AddEdge(7, 8, 1.0);
+  // A state at the alignment of std::max_align_t, which every operator new
+  // aligns for
+  xmotion::Graph<MaxAlignedNode> aligned_nodes;
+  aligned_nodes.AddEdge(MaxAlignedNode{7}, MaxAlignedNode{8}, 1.0);
   xmotion::Graph<Node, double, OffsetIndexer> offset_nodes;
   offset_nodes.AddEdge(Node{7}, Node{8}, 1.0);
   // A cost of a type that converts to the cost type
@@ -166,8 +185,8 @@ void Case() {
 }
 #endif
 
-// Cases 11 to 15 hold for C++11 and C++14. From C++17 allocated memory is
-// aligned for every type, and the five must compile.
+// Cases 11 to 16 hold for C++11 and C++14. From C++17 allocated memory is
+// aligned for every type, and the six must compile.
 
 //! CASE 11: a vertex whose state is aligned more strictly than operator new
 //! aligns for
@@ -217,5 +236,25 @@ void Case() {
 void Case() {
   xmotion::SearchContext<Node, WideCost> context;
   context.GetSearchInfo(1);  // MUST FAIL
+}
+#endif
+
+//! CASE 16: a vertex of a graph whose indexer is of such a type: each vertex
+//! holds an indexer
+//! EXPECT: a StateIndexer aligned more strictly than std::max_align_t
+//! UNTIL: c++14
+#if CASE == 16
+void Case() {
+  xmotion::Graph<Node, double, WideIndexer> graph;
+  graph.AddVertex(Node{1});  // MUST FAIL
+}
+#endif
+
+//! CASE 17: a state whose only id is a static member, which would make
+//! every state the same vertex
+#if CASE == 17
+void Case() {
+  xmotion::Graph<NodeWithASharedId> graph;
+  graph.AddVertex(NodeWithASharedId{});  // MUST FAIL
 }
 #endif

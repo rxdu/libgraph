@@ -1132,14 +1132,23 @@ struct MovedOnlyTicket {
   MovedOnlyTicket(int64_t ticket_id, int ticket_priority)
       : id(ticket_id), priority(ticket_priority) {}
   MovedOnlyTicket(const MovedOnlyTicket&) = delete;
+  // Throws before it takes anything, so the source is as it was
   MovedOnlyTicket(MovedOnlyTicket&& other) noexcept(false)
-      : id(other.id), priority(other.priority) {}
+      : id(other.id), priority(other.priority) {
+    if (moves_before_the_throw > 0 && --moves_before_the_throw == 0) {
+      throw std::runtime_error("the move of a MovedOnlyTicket");
+    }
+  }
+
+  static int moves_before_the_throw;  // 0: no move throws
   MovedOnlyTicket& operator=(const MovedOnlyTicket& other) {
     id = other.id;
     priority = other.priority;
     return *this;
   }
 };
+
+int MovedOnlyTicket::moves_before_the_throw = 0;
 
 struct MovedOnlyTicketId {
   int64_t operator()(const MovedOnlyTicket& ticket) const { return ticket.id; }
@@ -1190,6 +1199,152 @@ TEST(DynamicPriorityQueueOrderTest, PopMovesAnElementThatCannotBeCopied) {
   EXPECT_EQ(queue.Pop().id, 1);
   EXPECT_EQ(queue.Pop().id, 3);
   EXPECT_TRUE(queue.Empty());
+}
+
+// The move of the root is the first thing Pop does to such an element. If it
+// throws, the store has not been told that the root left, so the queue and
+// its store still agree, and the queue takes more elements.
+TEST(DynamicPriorityQueueOrderTest,
+     APopWhoseMoveThrowsLeavesTheStoreKnowingTheRoot) {
+  DynamicPriorityQueue<MovedOnlyTicket, LowerMovedOnlyPriorityFirst,
+                       MovedOnlyTicketId>
+      queue;
+  queue.Push(MovedOnlyTicket(1, 5));
+  queue.Push(MovedOnlyTicket(2, 3));
+  queue.Push(MovedOnlyTicket(3, 8));
+
+  MovedOnlyTicket::moves_before_the_throw = 1;
+  EXPECT_THROW(queue.Pop(), std::runtime_error);
+  MovedOnlyTicket::moves_before_the_throw = 0;
+
+  EXPECT_EQ(queue.size(), 3u);
+  EXPECT_TRUE(queue.Contains(MovedOnlyTicket(2, 3)));
+  // Each of these climbs to the root, over the slot of the failed Pop
+  for (int64_t id = 10; id < 200; ++id) {
+    queue.Push(MovedOnlyTicket(id, -static_cast<int>(id)));
+  }
+  EXPECT_EQ(queue.size(), 193u);
+  EXPECT_EQ(queue.Pop().id, 199);
+}
+
+namespace {
+
+// A position store that writes down the id of each element it is told has
+// left. Its Release() reads the element, as a store keyed by id must.
+struct RecordingPositions {
+  static std::vector<int64_t>& Released() {
+    static std::vector<int64_t> released;
+    return released;
+  }
+  static int64_t IdOf(const MovedFromLosesId& element) {
+    return MovedFromLosesIdIndexer()(element);
+  }
+
+  const std::size_t* Find(const MovedFromLosesId& element) const {
+    const auto found = slots.find(IdOf(element));
+    return found == slots.end() ? nullptr : &found->second;
+  }
+  std::size_t* Obtain(const MovedFromLosesId& element) {
+    return &slots[IdOf(element)];
+  }
+  void Release(const MovedFromLosesId& element, std::size_t*) {
+    Released().push_back(IdOf(element));
+    slots.erase(IdOf(element));
+  }
+  void ReleaseAll(const std::vector<std::size_t*>&, std::size_t) {
+    slots.clear();
+  }
+
+  std::unordered_map<int64_t, std::size_t> slots;
+};
+
+// An element that can be copied, and whose move takes the source's values
+// before it throws. While `armed` is set, a move throws and a copy disarms:
+// the test learns which of the two was made first.
+struct TicketWhoseMoveDamages {
+  int64_t id = 0;
+  int priority = 0;
+  static bool armed;
+
+  TicketWhoseMoveDamages() = default;
+  TicketWhoseMoveDamages(int64_t ticket_id, int ticket_priority)
+      : id(ticket_id), priority(ticket_priority) {}
+  TicketWhoseMoveDamages(const TicketWhoseMoveDamages& other)
+      : id(other.id), priority(other.priority) {
+    armed = false;
+  }
+  TicketWhoseMoveDamages(TicketWhoseMoveDamages&& other) noexcept(false)
+      : id(other.id), priority(other.priority) {
+    other.id = -1;
+    other.priority = -1;
+    if (armed) {
+      armed = false;
+      throw std::runtime_error("the move of a ticket failed");
+    }
+  }
+  TicketWhoseMoveDamages& operator=(const TicketWhoseMoveDamages&) = default;
+};
+
+bool TicketWhoseMoveDamages::armed = false;
+
+struct TicketWhoseMoveDamagesId {
+  int64_t operator()(const TicketWhoseMoveDamages& ticket) const {
+    return ticket.id;
+  }
+};
+
+struct LowerDamagingPriorityFirst {
+  bool operator()(const TicketWhoseMoveDamages& a,
+                  const TicketWhoseMoveDamages& b) const {
+    return a.priority < b.priority;
+  }
+};
+
+}  // namespace
+
+// Pop names the element to the store by the value it moved the root to: the
+// root itself has lost its id by then.
+TEST(DynamicPriorityQueuePositionsTest, PopNamesTheElementItMovedOutToTheStore) {
+  RecordingPositions::Released().clear();
+  DynamicPriorityQueue<MovedFromLosesId, MovedFromLosesIdComparator,
+                       MovedFromLosesIdIndexer, RecordingPositions>
+      queue;
+  for (int64_t id = 1; id <= 3; ++id) {
+    MovedFromLosesId element;
+    element.id.push_back(id);
+    element.key = static_cast<double>(id);
+    queue.Push(element);
+  }
+
+  const MovedFromLosesId popped = queue.Pop();
+
+  ASSERT_EQ(popped.id.size(), 1u);
+  EXPECT_EQ(popped.id[0], 1);
+  EXPECT_EQ(RecordingPositions::Released(), (std::vector<int64_t>{1}));
+}
+
+// An element that can be copied and whose move can throw is copied out of
+// the root: the first thing Pop makes of it is a copy, so a move that
+// throws cannot have taken anything from the root.
+TEST(DynamicPriorityQueueEmptyTest, PopCopiesAnElementWhoseMoveCanThrow) {
+  ASSERT_FALSE(
+      std::is_nothrow_move_constructible<TicketWhoseMoveDamages>::value);
+  DynamicPriorityQueue<TicketWhoseMoveDamages, LowerDamagingPriorityFirst,
+                       TicketWhoseMoveDamagesId>
+      queue;
+  queue.Push(TicketWhoseMoveDamages(1, 5));
+  queue.Push(TicketWhoseMoveDamages(2, 3));
+  queue.Push(TicketWhoseMoveDamages(3, 8));
+
+  TicketWhoseMoveDamages::armed = true;
+  int64_t popped = 0;
+  EXPECT_NO_THROW(popped = queue.Pop().id);
+  TicketWhoseMoveDamages::armed = false;
+
+  EXPECT_EQ(popped, 2);
+  EXPECT_EQ(queue.size(), 2u);
+  EXPECT_EQ(queue.Peek().id, 1);
+  EXPECT_EQ(queue.Peek().priority, 5);
 }
 
 // One element in the queue is the boundary: Pop gives it and does not throw

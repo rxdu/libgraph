@@ -8,7 +8,6 @@
  * Copyright (c) 2018 Ruixiang Du (rdu)
  */
 
-#include <stdio.h>
 #include <vector>
 
 #include "gtest/gtest.h"
@@ -74,10 +73,13 @@ TEST_F(TreeModificationTest, VertexMod) {
   ASSERT_EQ(tree.GetVertexCount(), 0u) << "Tree should have no vertex now";
 
   tree.AddRoot(nodes[0]);
-  tree.AddRoot(nodes[1]);
+  ASSERT_TRUE(tree.AddRoot(nodes[1]) == tree.vertex_end())
+      << "A tree with a root took a second one";
 
   ASSERT_EQ(tree.GetVertexCount(), 1u)
       << "Failed to add vertices to pointer-type tree ";
+  ASSERT_EQ(tree.GetRootVertex()->vertex_id, 0)
+      << "The second AddRoot changed the root";
 
   tree.AddEdge(nodes[0], nodes[1], 1.5);
   ASSERT_EQ(tree.FindVertex(0)->vertex_id, 0)
@@ -104,6 +106,8 @@ TEST_F(TreeModificationTest, VertexMod) {
       << "Failed to remove vertex by associated state from pointer-type tree ";
   ASSERT_TRUE(tree.FindVertex(0) == tree.vertex_end())
       << "Failed to remove vertex by associated state from pointer-type tree ";
+  ASSERT_TRUE(tree.GetRootVertex() == tree.vertex_end())
+      << "A tree whose root was removed still names a root";
 
   tree.AddEdge(nodes[0], nodes[1], 1.5);
   tree.AddEdge(nodes[0], nodes[2], 1.5);
@@ -205,7 +209,9 @@ TEST_F(TreeModificationTest, EdgeMod) {
       << "nothing was left to remove";
 }
 
-TEST_F(TreeModificationTest, SubtreeMod) {
+// An edge added twice keeps the later cost; the depth and the parent of a
+// vertex in a tree of four levels
+TEST_F(TreeModificationTest, EdgeCostUpdateDepthAndParent) {
   // create a tree
   Tree<TestState *> tree;
 
@@ -296,7 +302,18 @@ TEST_F(TreeModificationTest, SubtreeRemove2) {
       << "Failed to remove vertex and subtree by associated state ID from "
          "pointer-type tree ";
   ASSERT_EQ(tree.GetEdgeCount(), 2u)
-      << "Failed to add vertices to pointer-type tree ";
+      << "The edges of the removed subtree were not all removed";
+
+  // The other branch is left, and nothing of the removed one
+  for (int64_t id : {0, 2, 3}) {
+    EXPECT_TRUE(tree.FindVertex(id) != tree.vertex_end()) << "vertex " << id;
+  }
+  for (int64_t id : {1, 4, 5, 6, 7, 8}) {
+    EXPECT_TRUE(tree.FindVertex(id) == tree.vertex_end()) << "vertex " << id;
+  }
+  EXPECT_EQ(tree.GetRootVertex()->vertex_id, 0);
+  EXPECT_EQ(tree.GetParentVertex(3)->vertex_id, 2);
+  EXPECT_TRUE(tree.FindVertex(0)->FindEdge(1) == tree.FindVertex(0)->edge_end());
 }
 
 TEST_F(TreeModificationTest, ClearVertexEdge) {
@@ -329,12 +346,6 @@ TEST_F(TreeModificationTest, VertexAccessEdge) {
   tree.AddEdge(nodes[0], nodes[3], 1.8);
 
   std::vector<int64_t> nc = {1, 2, 3};
-
-  auto neighbours = tree.FindVertex(0)->GetNeighbours();
-  std::vector<int64_t> nids2;
-  for (auto &n : neighbours) nids2.push_back(n->vertex_id);
-  ASSERT_TRUE(nids2 == nc)
-      << "Tree should have 3 neighbors (checked from vertex pointer)";
 
   auto nbs = tree.FindVertex(0)->GetNeighbours();
   std::vector<int64_t> nids;

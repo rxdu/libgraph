@@ -38,7 +38,18 @@ SOURCE = os.path.join(HERE, "cases.cpp")
 CASE = re.compile(r"^//! CASE (\d+): (.*)$")
 EXPECT = re.compile(r"^//! EXPECT: (.*)$")
 UNTIL = re.compile(r"^//! UNTIL: c\+\+(\d+)$")
-STD = re.compile(r"^(?:c|gnu)\+\+(\d+)$")
+STD = re.compile(r"^(?:c|gnu)\+\+(\w+)$")
+# The order of the standards, by the names a compiler takes for each
+STANDARDS = [("98", "03"), ("11", "0x"), ("14", "1y"), ("17", "1z"),
+             ("20", "2a"), ("23", "2b"), ("26", "2c")]
+
+
+def rank_of(name):
+    """Returns the place of a standard in STANDARDS, or None."""
+    for rank, names in enumerate(STANDARDS):
+        if name in names:
+            return rank
+    return None
 MARK = "// MUST FAIL"
 
 
@@ -59,7 +70,10 @@ def read_cases():
                 continue
             found = UNTIL.match(text)
             if found and current is not None:
-                cases[current]["until"] = int(found.group(1))
+                cases[current]["until"] = rank_of(found.group(1))
+                if cases[current]["until"] is None:
+                    sys.exit("cases.cpp: case %d names an unknown standard"
+                             % current)
             found = EXPECT.match(text)
             if found and current is not None:
                 cases[current]["expect"] = found.group(1)
@@ -93,9 +107,10 @@ def main():
 
     cases = read_cases()
     standard = STD.match(args.std)
-    if not standard:
-        sys.exit("--std %s: expected c++NN or gnu++NN" % args.std)
-    year = int(standard.group(1))
+    year = rank_of(standard.group(1)) if standard else None
+    if year is None:
+        sys.exit("--std %s: expected c++NN or gnu++NN, from c++98 on"
+                 % args.std)
     if args.list:
         for number in sorted(cases):
             print("%2d  %s" % (number, cases[number]["what"]))

@@ -29,7 +29,6 @@
 #include <cstdint>
 #include <stdexcept>
 #include <string>
-#include <type_traits>
 #include <vector>
 #include <unordered_map>
 #include <algorithm>
@@ -200,9 +199,10 @@ class DynamicPriorityQueue {
   ~DynamicPriorityQueue() {
     static_assert(storage_checks::IsAlignedWhenAllocated<T>::value,
                   "xmotion::DynamicPriorityQueue: an element aligned more "
-                  "strictly than std::max_align_t needs C++17, where "
-                  "allocated memory is aligned for every type; as C++11 or "
-                  "C++14 it would be stored misaligned");
+                  "strictly than std::max_align_t needs aligned allocation, "
+                  "which C++17 has: without it the object would be stored "
+                  "misaligned. Define XMOTION_GRAPH_ALLOCATION_IS_ALIGNED if "
+                  "the program's own operator new aligns for it");
     positions_.ReleaseAll(position_, element_num_);
   }
 
@@ -244,17 +244,20 @@ class DynamicPriorityQueue {
 
   /// Removes and returns the element the comparator orders first
   /// @throws std::out_of_range if the queue is empty; the queue is unchanged.
-  /// For an element that can be copied and whose move can throw, Pop copies
-  /// the root before it takes it out; if that copy throws, the queue is
-  /// unchanged too. A throw after it, such as of a copy the compiler makes
-  /// to return the value, finds the root gone.
+  /// Pop makes the value it returns from the root first: a copy where the
+  /// element can be copied and its move can throw, a move otherwise. If that
+  /// throws, the queue holds its elements and its store knows them all; the
+  /// root is unchanged after a copy, and as the move left it after a move.
+  /// A throw after it, such as of a copy the compiler makes to return the
+  /// value, finds the root gone.
   T Pop() {
     if (Empty()) ThrowEmpty("Pop");
-    // As std::move_if_noexcept chooses: move where the move cannot throw
-    // or there is no copy to make
-    return TakeRoot(std::integral_constant<
-        bool, std::is_nothrow_move_constructible<T>::value ||
-                  !std::is_copy_constructible<T>::value>());
+    T min = std::move_if_noexcept(array_[1]);
+    // The store is told with the new value: it may not know a moved-from
+    // element
+    positions_.Release(min, position_[1]);
+    RemoveRoot();
+    return min;
   }
 
   /// Update value of an existing element in queue, do nothing if the element
@@ -338,26 +341,6 @@ class DynamicPriorityQueue {
     // stored copy: a comparator that reads the priority from outside the
     // element sees the same priority on both.
     PercolateDown(PercolateUp(index));
-  }
-
-  /// Pop() for an element that Pop moves out: one whose move cannot throw,
-  /// and one that cannot be copied. The store is told before the move: it
-  /// may not know a moved-from element.
-  T TakeRoot(std::true_type) {
-    positions_.Release(array_[1], position_[1]);
-    T min = std::move(array_[1]);
-    RemoveRoot();
-    return min;
-  }
-
-  /// Pop() for an element that can be copied and whose move can throw. The
-  /// root is copied before the store is told, so a throw of that copy
-  /// leaves the root in the queue.
-  T TakeRoot(std::false_type) {
-    T min = array_[1];
-    positions_.Release(array_[1], position_[1]);
-    RemoveRoot();
-    return min;
   }
 
   /// Remove the root, which the position store has released

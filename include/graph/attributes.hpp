@@ -44,10 +44,12 @@ private:
     template<typename T>
     struct AttributeHolder : AttributeBase {
         static_assert(storage_checks::IsAlignedWhenAllocated<T>::value,
-                      "xmotion::AttributeMap: an attribute value aligned more "
-                      "strictly than std::max_align_t needs C++17, where "
-                      "allocated memory is aligned for every type; as C++11 "
-                      "or C++14 it would be stored misaligned");
+                      "xmotion::AttributeMap: an attribute value aligned "
+                      "more strictly than std::max_align_t needs aligned "
+                      "allocation, which C++17 has: without it the object "
+                      "would be stored misaligned. Define "
+                      "XMOTION_GRAPH_ALLOCATION_IS_ALIGNED if the program's "
+                      "own operator new aligns for it");
         T value;
         
         explicit AttributeHolder(const T& v) : value(v) {}
@@ -143,7 +145,8 @@ public:
      * @tparam T Expected type of the attribute
      * @param key Attribute name
      * @return Reference to the attribute value, valid until the key is set
-     *         again or removed, or the map is cleared or destroyed
+     *         again or removed, or the map is assigned to, cleared or
+     *         destroyed
      * @throws std::out_of_range if key doesn't exist
      * @throws std::bad_cast if type doesn't match
      */

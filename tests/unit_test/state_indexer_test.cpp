@@ -399,3 +399,103 @@ TEST(StateIndexerTest, AUnionAFinalClassAndAPrivateConstructorAreIndexers) {
   EXPECT_EQ(VerticesOfATwoVertexGraph<FinalIndexer>(), 2u);
   EXPECT_EQ(VerticesOfATwoVertexGraph<IndexerWithAPrivateConstructor>(), 2u);
 }
+
+namespace {
+
+// States that let DefaultIndexer, and nothing else, read their id
+
+class StateWithAPrivateIdAndAFriend {
+ public:
+  explicit StateWithAPrivateIdAndAFriend(int64_t value) : id_(value) {}
+
+ private:
+  int64_t id_;
+  friend struct xmotion::DefaultIndexer<StateWithAPrivateIdAndAFriend>;
+};
+
+class StateWithAProtectedIdAndAFriend {
+ public:
+  explicit StateWithAProtectedIdAndAFriend(int64_t value) : id(value) {}
+
+ protected:
+  int64_t id;
+  friend struct xmotion::DefaultIndexer<StateWithAProtectedIdAndAFriend>;
+};
+
+class StateHeldByPointerWithAFriend {
+ public:
+  explicit StateHeldByPointerWithAFriend(int64_t value) : id_(value) {}
+
+ private:
+  int64_t id_;
+  friend struct xmotion::DefaultIndexer<StateHeldByPointerWithAFriend*>;
+};
+
+// An id of a class type whose conversion to a number is not const
+struct IdThatConvertsWhenNotConst {
+  int64_t value;
+  operator int64_t() { return value; }
+};
+
+struct StateWithAnIdThatConvertsWhenNotConst {
+  IdThatConvertsWhenNotConst id;
+};
+
+// Something named `id` that every object of the type shares, beside a
+// member `id_` of each object. The shared one cannot tell two states apart.
+struct StateWithAnEnumeratorNamedId {
+  enum { id = 5 };
+  int64_t id_;
+};
+
+struct StateWithAStaticMemberNamedId {
+  static int64_t id;
+  int64_t id_;
+};
+int64_t StateWithAStaticMemberNamedId::id = 99;
+
+}  // namespace
+
+TEST(DefaultIndexerTest, APrivateIdIsReadWhereTheStateMakesTheIndexerAFriend) {
+  Graph<StateWithAPrivateIdAndAFriend> graph;
+  graph.AddVertex(StateWithAPrivateIdAndAFriend(4));
+  graph.AddVertex(StateWithAPrivateIdAndAFriend(5));
+  EXPECT_EQ(SortedVertexIds(graph), (std::vector<int64_t>{4, 5}));
+}
+
+TEST(DefaultIndexerTest, AProtectedIdIsReadWhereTheStateMakesTheIndexerAFriend) {
+  Graph<StateWithAProtectedIdAndAFriend> graph;
+  graph.AddVertex(StateWithAProtectedIdAndAFriend(4));
+  graph.AddVertex(StateWithAProtectedIdAndAFriend(5));
+  EXPECT_EQ(SortedVertexIds(graph), (std::vector<int64_t>{4, 5}));
+}
+
+TEST(DefaultIndexerTest, APrivateIdBehindAPointerIsReadByAFriendIndexer) {
+  StateHeldByPointerWithAFriend first(4);
+  StateHeldByPointerWithAFriend second(5);
+  Graph<StateHeldByPointerWithAFriend*> graph;
+  graph.AddVertex(&first);
+  graph.AddVertex(&second);
+  EXPECT_EQ(SortedVertexIds(graph), (std::vector<int64_t>{4, 5}));
+}
+
+TEST(DefaultIndexerTest, AnIdWhoseConversionIsNotConstIsRead) {
+  Graph<StateWithAnIdThatConvertsWhenNotConst> graph;
+  graph.AddVertex(StateWithAnIdThatConvertsWhenNotConst{{4}});
+  graph.AddVertex(StateWithAnIdThatConvertsWhenNotConst{{5}});
+  EXPECT_EQ(SortedVertexIds(graph), (std::vector<int64_t>{4, 5}));
+}
+
+TEST(DefaultIndexerTest, AnEnumeratorNamedIdIsPassedOver) {
+  Graph<StateWithAnEnumeratorNamedId> graph;
+  graph.AddVertex(StateWithAnEnumeratorNamedId{4});
+  graph.AddVertex(StateWithAnEnumeratorNamedId{5});
+  EXPECT_EQ(SortedVertexIds(graph), (std::vector<int64_t>{4, 5}));
+}
+
+TEST(DefaultIndexerTest, AStaticMemberNamedIdIsPassedOver) {
+  Graph<StateWithAStaticMemberNamedId> graph;
+  graph.AddVertex(StateWithAStaticMemberNamedId{4});
+  graph.AddVertex(StateWithAStaticMemberNamedId{5});
+  EXPECT_EQ(SortedVertexIds(graph), (std::vector<int64_t>{4, 5}));
+}
