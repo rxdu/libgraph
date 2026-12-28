@@ -54,6 +54,13 @@ endif ()
 
 # Sanitizer configuration
 # Note: ASAN and TSAN are mutually exclusive
+# The link option goes into the linker-flag variables: add_link_options
+# needs CMake 3.13, and this file states 3.10.2.
+macro(graph_add_sanitizer_link_option option)
+  foreach (kind EXE SHARED MODULE)
+    set(CMAKE_${kind}_LINKER_FLAGS "${CMAKE_${kind}_LINKER_FLAGS} ${option}")
+  endforeach ()
+endmacro()
 if (ENABLE_ASAN AND ENABLE_TSAN)
   message(FATAL_ERROR "ASAN and TSAN cannot be enabled simultaneously")
 endif ()
@@ -61,19 +68,19 @@ endif ()
 if (ENABLE_ASAN)
   message(STATUS "AddressSanitizer enabled")
   add_compile_options(-fsanitize=address -fno-omit-frame-pointer -g)
-  add_link_options(-fsanitize=address)
+  graph_add_sanitizer_link_option(-fsanitize=address)
 endif ()
 
 if (ENABLE_UBSAN)
   message(STATUS "UndefinedBehaviorSanitizer enabled")
   add_compile_options(-fsanitize=undefined -fno-omit-frame-pointer -g)
-  add_link_options(-fsanitize=undefined)
+  graph_add_sanitizer_link_option(-fsanitize=undefined)
 endif ()
 
 if (ENABLE_TSAN)
   message(STATUS "ThreadSanitizer enabled")
   add_compile_options(-fsanitize=thread -fno-omit-frame-pointer -g)
-  add_link_options(-fsanitize=thread)
+  graph_add_sanitizer_link_option(-fsanitize=thread)
 endif ()
 
 ## Additional cmake module path
@@ -124,6 +131,13 @@ endif ()
 
 # Build tests
 if (GRAPH_IS_TOP_LEVEL AND BUILD_TESTING)
+  # The library, its samples and its install need the version this file
+  # states. The tests need more, for GoogleTest.
+  if (CMAKE_VERSION VERSION_LESS 3.16)
+    message(FATAL_ERROR "The tests need CMake 3.16 or later, which "
+        "GoogleTest requires. This is CMake ${CMAKE_VERSION}. The library "
+        "builds and installs without them: leave BUILD_TESTING off.")
+  endif ()
   message(STATUS "Tests will be built")
   enable_testing()
   include(GoogleTest)

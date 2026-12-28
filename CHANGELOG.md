@@ -102,6 +102,7 @@ Release 4.0.0 removes the interfaces that 3.x deprecated or labelled as legacy. 
 - **The docs state that every path cost must be smaller than `CostTraits<T>::infinity()`.** A path whose cost is exactly that value is not found; the wording of the comparator's conditions allowed it.
 - **`Tree::RemoveSubtree()` changes nothing if it runs out of memory.** It removed the edge above the subtree before it listed the subtree.
 - **`SearchContext::GetGCost<T>(vertex_id)` returns `CostTraits<T>::infinity()` for a vertex the context holds nothing for.** It returned `std::numeric_limits<T>::max()`, which for a cost type that is not arithmetic is a default-made value, so a vertex no search had reached read as one reached at no cost.
+- **The build files work with the CMake version they state.** `-DENABLE_ASAN=ON`, `-DENABLE_UBSAN=ON` and `-DENABLE_TSAN=ON` used `add_link_options`, which CMake 3.10 does not have. The tests need CMake 3.16 for GoogleTest, and the build now says so when asked for them with an older CMake.
 
 ## [Unreleased]
 
