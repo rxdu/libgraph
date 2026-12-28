@@ -1,6 +1,6 @@
 # ADR 0008: A vertex's search fields are stored in place
 
-- **Status:** Accepted. [ADR 0016](0016-release-4-removes-the-deprecated-and-legacy-interfaces.md) supersedes the sentence that the field-like members still work.
+- **Status:** Accepted. [ADR 0016](0016-release-4-removes-the-deprecated-and-legacy-interfaces.md) supersedes the sentence that the field-like members still work. [ADR 0017](0017-release-4-takes-the-recommended-answer-to-each-interface-question.md) supersedes the consequence that a cost set with a type other than `Transition` is kept as an attribute (Q11): the value is converted to `Transition` and stored in the field. [ADR 0012](0012-the-open-list-keeps-a-vertex-s-slot-number-in-its-search-info.md) supersedes the count of allocations on a reused context.
 - **Decided:** 2026-12-25. The project owner approved plain members for the search fields, with the attribute map kept for a caller's own data, after seeing that reading a field by its name would otherwise break. The agent decided the rule for names under "Decision" and the alternatives below.
 
 ## Decision

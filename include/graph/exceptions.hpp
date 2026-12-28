@@ -83,6 +83,7 @@ public:
         : GraphException(element_type + " not found: " + message),
           element_id_(-1), element_type_(element_type) {}
     
+    /// The id the error was made with, or -1 if it was made with a message
     int64_t GetElementId() const noexcept { return element_id_; }
     const std::string& GetElementType() const noexcept { return element_type_; }
 };

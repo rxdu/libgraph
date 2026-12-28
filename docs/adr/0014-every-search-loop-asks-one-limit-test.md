@@ -1,6 +1,6 @@
 # ADR 0014: Every search loop asks one limit test
 
-- **Status:** Accepted
+- **Status:** Accepted. [ADR 0017](0017-release-4-takes-the-recommended-answer-to-each-interface-question.md) supersedes the name of the test of a timeout that has passed, and the sentence that the search stops with no expansion: every search expands its start (Q5). [ADR 0020](0020-a-depth-first-search-asks-its-timeout-at-the-edges-it-passes-over.md) adds a second question to `SearchBudget`.
 - **Decided:** 2026-12-27. The project owner decided that the limit loop of `SearchAlgorithm` runs on `SearchBudget`, on the agent's recommendation. The agent chose the tests and the alternatives below.
 - **Supersedes:** the consequence of [ADR 0013](0013-bfs-and-dfs-offer-the-result-limit-and-multi-goal-searches.md) that `SearchAlgorithm::SearchWithLimits` keeps its own limit test. The rest of ADR 0013 stands.
 

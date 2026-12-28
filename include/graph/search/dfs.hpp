@@ -306,7 +306,9 @@ public:
      *
      * @return A result with found false if the start is not in the graph,
      *         or no goal can be reached
-     * @throws InvalidArgumentError if the graph pointer is null
+     * @throws InvalidArgumentError if the graph pointer is null, or if the
+     *         cost type is an integer and the sum of the path's edge costs
+     *         leaves its range
      */
     template<typename State, typename Transition, typename StateIndexer,
              typename VertexIdentifier>

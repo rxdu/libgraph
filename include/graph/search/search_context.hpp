@@ -610,7 +610,9 @@ public:
 
     void CopyFrom(const SearchVertexInfo& other) {
       // The copy of the attributes can run out of memory. It comes before
-      // the first change, so that a failed assignment changes nothing.
+      // the first change, so that when it fails the assignment has changed
+      // nothing. A cost type whose own copy assignment throws leaves the
+      // fields assigned before it changed, as a standard container does.
       std::unique_ptr<AttributeMap> copy;
       if (other.attributes) {
         copy.reset(new AttributeMap(*other.attributes));
@@ -992,7 +994,8 @@ public:
   }
 
   // =========================================================================
-  // CONTEXT-LEVEL ATTRIBUTES (for algorithm state like DFS counters)
+  // CONTEXT-LEVEL ATTRIBUTES (for a caller's or a strategy's own state; no
+  // search of the library uses them)
   // =========================================================================
 
   /**
@@ -1205,7 +1208,8 @@ public:
    * @param graph Pointer to the graph
    * @param goal_id ID of the goal vertex
    * @return Vector of states representing the path from start to goal;
-   *         empty if the last search did not reach the goal
+   *         empty if the last search did not reach the goal, or if the
+   *         graph no longer has a vertex of the path
    * @throws DataCorruptionError if the parent links form a cycle
    */
   template<typename PathState = State>
@@ -1245,7 +1249,8 @@ public:
    * @param goal_id ID of the goal vertex
    * @param path_cost Receives the cost of the path
    * @return Vector of states representing the path from start to goal;
-   *         empty if the last search did not reach the goal
+   *         empty if the last search did not reach the goal, or if the
+   *         graph no longer has a vertex of the path
    * @throws DataCorruptionError if the parent links form a cycle, or if no
    *         edge joins two consecutive vertices of the path
    * @throws InvalidArgumentError for an integer cost type, if the sum
