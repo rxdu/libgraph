@@ -911,7 +911,7 @@ A cost type that is not arithmetic is not checked by the search or by the two fu
 In a build without `NDEBUG`, `Dijkstra` and `AStar` also check each edge as they relax it, for an arithmetic cost type:
 
 - The cost of the path so far is finite and not negative, and for an integer type it is below the largest value of the type.
-- For `AStar`, the estimate of the vertex the edge leads to is finite and not negative. With one goal the estimate is the heuristic value; in `AStar::SearchMultiGoal` it is the smallest heuristic value over the goals. The estimate of the start is not checked.
+- For `AStar`, the estimate of the vertex the edge leads to is finite and not negative. With one goal the estimate is the heuristic value; in `AStar::SearchMultiGoal` it is the smallest heuristic value over the goals, so a NaN towards a goal that is not the first of the list is not seen. The estimate of the start is not checked.
 
 A check that fails stops the program with `assert`. The checks are compiled away when `NDEBUG` is defined, and a cost type that is not arithmetic is not checked at all.
 

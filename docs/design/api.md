@@ -597,7 +597,7 @@ The six fields are stored in place. A field that was never set is unset: it read
 
 The attribute functions also reach the six fields, under the names `is_checked`, `is_in_openlist`, `parent_id`, `g_cost`, `h_cost` and `f_cost`. [ADR 0008](../adr/0008-search-fields-are-stored-in-place.md) gives the rule for a value of another type under one of these names.
 
-`OpenListSlot()` points at 0 after a search that returned. A search that an exception ended may leave a number there, which a later search ignores. A caller does not write through it. [ADR 0012](../adr/0012-the-open-list-keeps-a-vertex-s-slot-number-in-its-search-info.md) records what it is for.
+After a search that returned, `OpenListSlot()` points at 0 for every vertex that search put in its open list. A search that an exception ended may leave a number there, which a later search ignores. A caller does not write through it. [ADR 0012](../adr/0012-the-open-list-keeps-a-vertex-s-slot-number-in-its-search-info.md) records what it is for.
 
 `Transition` must be default-constructible and copy-assignable.
 

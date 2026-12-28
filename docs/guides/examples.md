@@ -180,7 +180,8 @@ public:
             QuestType::NONE, 
             {}, 
             player.level, 
-            0.0f
+            0.0f,
+            kPlayerStateNumber  // a number no quest has
         };
         
         // Build dynamic graph including only achievable quests
@@ -487,19 +488,19 @@ struct TravelCost {
     double time_minutes;
     double monetary_cost;
     double environmental_impact;  // CO2 equivalent
-    double comfort_level;         // 1.0 = most comfortable
+    double discomfort;            // 0.0 = most comfortable; a route adds up its legs
     
     bool operator<(const TravelCost& other) const {
         // User-customizable priority weights
         double this_score = time_minutes * time_weight + 
                            monetary_cost * cost_weight +
                            environmental_impact * env_weight +
-                           (10.0 - comfort_level) * comfort_weight;
+                           discomfort * comfort_weight;
                            
         double other_score = other.time_minutes * time_weight + 
                             other.monetary_cost * cost_weight +
                             other.environmental_impact * env_weight +
-                            (10.0 - other.comfort_level) * comfort_weight;
+                            other.discomfort * comfort_weight;
                             
         return this_score < other_score;
     }
@@ -508,8 +509,12 @@ struct TravelCost {
         return {time_minutes + other.time_minutes,
                monetary_cost + other.monetary_cost,
                environmental_impact + other.environmental_impact,
-               std::min(comfort_level, other.comfort_level)};
+               discomfort + other.discomfort};
     }
+    // Every member adds up and every weight is positive or zero, so the
+    // score of a sum is the sum of the scores: addition keeps the order,
+    // which a search needs. A member combined with std::min or std::max
+    // would not keep it under a weighted score.
     
     static double time_weight, cost_weight, env_weight, comfort_weight;
 };
@@ -548,7 +553,7 @@ public:
             
             double min_time = std::min({driving_time, transit_time, walking_time});
             
-            return {min_time, 0.0, 0.0, 5.0};  // Optimistic estimate
+            return {min_time, 0.0, 0.0, 0.0};  // Optimistic estimate
         };
         
         SearchContext<TransportationNode, TravelCost> context;
@@ -710,20 +715,20 @@ struct NetworkNode {
 
 struct NetworkCost {
     double latency_ms;
-    double bandwidth_utilization;  // 0.0 to 1.0
-    double reliability_score;      // 0.0 to 1.0, higher is better
+    double bandwidth_utilization;  // 0.0 to 1.0 for one link; a route adds up its links
+    double failure_risk;           // 1.0 - reliability for one link; a route adds up its links
     int hop_count;
     
     bool operator<(const NetworkCost& other) const {
         // Multi-objective optimization for network routing
         double this_score = latency_ms * 0.4 + 
                            bandwidth_utilization * 100 * 0.3 +
-                           (1.0 - reliability_score) * 100 * 0.2 +
+                           failure_risk * 100 * 0.2 +
                            hop_count * 10 * 0.1;
                            
         double other_score = other.latency_ms * 0.4 + 
                             other.bandwidth_utilization * 100 * 0.3 +
-                            (1.0 - other.reliability_score) * 100 * 0.2 +
+                            other.failure_risk * 100 * 0.2 +
                             other.hop_count * 10 * 0.1;
                             
         return this_score < other_score;
@@ -731,10 +736,13 @@ struct NetworkCost {
     
     NetworkCost operator+(const NetworkCost& other) const {
         return {latency_ms + other.latency_ms,
-               std::max(bandwidth_utilization, other.bandwidth_utilization),  // Bottleneck
-               std::min(reliability_score, other.reliability_score),          // Weakest link
+               bandwidth_utilization + other.bandwidth_utilization,
+               failure_risk + other.failure_risk,
                hop_count + other.hop_count};
     }
+    // Every member adds up, so addition keeps the order of the scores. The
+    // bottleneck or the weakest link of a route, taken with std::max or
+    // std::min, would not keep it.
 };
 
 class NetworkRoutingEngine {
@@ -800,7 +808,7 @@ private:
                 NetworkCost updated_cost = {
                     link_stats.current_latency_ms,
                     link_stats.bandwidth_utilization,
-                    link_stats.reliability_score,
+                    1.0 - link_stats.reliability_score,
                     1  // Single hop
                 };
                 
@@ -828,7 +836,7 @@ private:
                 
                 if (cost.latency_ms <= qos.max_latency_ms &&
                     cost.bandwidth_utilization <= qos.max_utilization &&
-                    cost.reliability_score >= qos.min_reliability) {
+                    cost.failure_risk <= 1.0 - qos.min_reliability) {
                     
                     constrained_graph.AddEdge(vertex.state, 
                                             edge.dst->state, 

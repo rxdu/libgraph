@@ -14,11 +14,11 @@
  * Copyright (c) 2017 Ruixiang Du (rdu)
  */
 
-// standard libaray
+// standard library
+#include <cmath>
+#include <cstdint>
 #include <iostream>
 #include <vector>
-#include <ctime>
-#include <cmath>
 
 // user
 #include "graph/graph.hpp"
@@ -34,16 +34,16 @@ struct SimpleState {
   SimpleState() = default;
   SimpleState(int32_t row, int32_t col) : row(row), col(col) {}
 
-  int32_t row;
-  int32_t col;
+  int32_t row = 0;
+  int32_t col = 0;
 };
 
 struct SimpleStateIndexer {
-  int64_t operator()(SimpleState *state) {
+  int64_t operator()(SimpleState *state) const {
     return state->row * COL_SIZE + state->col;
   }
 
-  int64_t operator()(const SimpleState &state) {
+  int64_t operator()(const SimpleState &state) const {
     return state.row * COL_SIZE + state.col;
   }
 };
@@ -60,7 +60,7 @@ double CalcHeuristic(SimpleState *node1, SimpleState *node2) {
   return std::sqrt(dist_row * dist_row + dist_col * dist_col);
 }
 
-int main(int argc, char **argv) {
+int main() {
   SimpleStateIndexer indexer;
 
   std::vector<SimpleState *> nodes;

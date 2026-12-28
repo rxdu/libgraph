@@ -9,7 +9,7 @@
 
 The open list of `SearchAlgorithm` uses a store of its own, `OpenListPositions`. It keeps a vertex's slot number in that vertex's `SearchVertexInfo`, which the search already holds when it pushes the vertex. An open-list entry carries a pointer to the info.
 
-`SearchVertexInfo::OpenListSlot()` gives the place of that number. The queue sets it back to 0 when the vertex is popped and, for the vertices still waiting, when the queue is destroyed, so it is 0 after a search that returned. The number belongs to the info object: a copy, a move and `Reset()` leave it as it is, and the attribute functions do not list it.
+`SearchVertexInfo::OpenListSlot()` gives the place of that number. The queue sets it back to 0 when the vertex is popped and, for the vertices still waiting, when the queue is destroyed, so it is 0 after a search that returned. (Corrected 2026-12-29: that holds for the vertices that search put in its open list. A number that a search ended by an exception left on another vertex stays, and a later search ignores it; `docs/design/api.md` states it so.) The number belongs to the info object: a copy, a move and `Reset()` leave it as it is, and the attribute functions do not list it.
 
 The queue uses a number from a store only after checking it against its own record: the number `s` must be from 1 to the number of elements, and the queue's slot `s` must point back at the place the number came from. A number that fails the check counts as absent.
 

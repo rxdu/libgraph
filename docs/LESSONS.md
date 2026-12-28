@@ -169,3 +169,9 @@ Operational lessons from work on this repository. A lesson that a rule, a check 
 - **Pattern:** Before a test specialised `CostTraits<short>`, the agent searched the tests for another use of `short` as a cost and piped the result through `head`. The lines shown were other matches, the one that mattered was cut, and the comment "short is the cost type of no other test" went into the code. `utests` then broke the one-definition rule and failed in every unoptimised build.
 - **Correction:** A search whose result is "nothing else uses it" prints a count, or every match. A change that specialises a template of the library in a test is built and run without optimization before it is committed: the optimised build inlines the function and hides the second definition.
 - **Context:** `tests/unit_test/`, where every file is linked into one program; any claim that a name or a type is used nowhere else.
+
+### A recommendation's deciding claim is probed at its extremes before it goes to the owner
+
+- **Pattern:** ADR 0023 recommended accepting every negative and infinite heuristic value, on the claim that such a value gives a right path. The agent had probed one negative value, -1, and positive infinity. The next review probed -1e17 and negative infinity, which give wrong paths, and the recommendation had to change after the owner had been shown it.
+- **Correction:** Before a recommendation goes to the owner, the claim that decides it is tested over the range of the values it speaks of: the smallest, the largest, both signs, the infinities and NaN, not one convenient value. A proposed ADR gets its facts checked by a reviewer before the question is put, where the session can wait for one.
+- **Context:** Any decision record whose recommendation rests on "values of this kind are harmless".

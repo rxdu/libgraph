@@ -11,11 +11,14 @@
  * 4. Read a vertex's search data and set custom attributes after a search
  */
 
+#include <cstdlib>
 #include <iostream>
-#include <thread>
-#include <vector>
-#include <mutex>
 #include <memory>
+#include <mutex>
+#include <string>
+#include <thread>
+#include <tuple>
+#include <vector>
 
 #include "graph/graph.hpp"
 #include "graph/search/search_context.hpp"

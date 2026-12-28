@@ -10,7 +10,7 @@
  *
  */
 
-// standard libaray
+// standard library
 #include <iostream>
 #include <vector>
 #include <tuple>
@@ -37,8 +37,6 @@ struct SquareCell {
 
   Index idx;
   int64_t id;
-
-  int64_t GetUniqueID() const { return id; }
 };
 
 double CalcHeuristic(SquareCell node1, SquareCell node2) {
@@ -103,7 +101,7 @@ class GetSquareCellNeighbour {
   }
 };
 
-int main(int argc, char **argv) {
+int main() {
   SquareCell cell_s(0);
   cell_s.idx.x = 0;
   cell_s.idx.y = 0;

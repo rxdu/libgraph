@@ -238,7 +238,7 @@ A* returns a shortest path when the heuristic `h` is consistent:
 
 A consistent heuristic is also admissible: it never overestimates the remaining cost. Admissible alone is not enough. A* expands each vertex once, so it cannot use a cheaper route that reaches a vertex after that vertex was expanded. [ADR 0002](../adr/0002-astar-requires-a-consistent-heuristic.md) has an example and the reason for this design.
 
-Straight-line distance is consistent when every edge costs at least the straight-line distance between its two vertices. The library does not check that the heuristic is consistent. A build without `NDEBUG` stops the program at a heuristic value that is negative, NaN or infinite, see [Debug Assertions](../guides/advanced_features.md#debug-assertions); a build with `NDEBUG` does not look at the value.
+Straight-line distance is consistent when every edge costs at least the straight-line distance between its two vertices. The library does not check that the heuristic is consistent. A build without `NDEBUG` stops the program at an estimate that is negative, NaN or infinite, see [Debug Assertions](../guides/advanced_features.md#debug-assertions); a build with `NDEBUG` does not look at the value. With one goal the estimate is the heuristic value. In `AStar::SearchMultiGoal` it is the smallest heuristic value over the goals, so the assertion does not see every heuristic value.
 
 The sketch below samples states to test the weaker property, admissibility:
 

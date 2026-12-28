@@ -8,7 +8,7 @@
  *
  */
 
-// standard libaray
+// standard library
 #include <iostream>
 #include <vector>
 
@@ -133,7 +133,7 @@ void PointerTypeGraphDemo() {
   for (auto e : nodes) delete e;
 }
 
-int main(int argc, char **argv) {
+int main() {
   std::cout << "\n------------- value type graph -------------\n" << std::endl;
   ValueTypeGraphDemo();
 

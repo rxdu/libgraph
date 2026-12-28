@@ -11,6 +11,8 @@
  */
 
 #include <iostream>
+#include <limits>
+#include <string>
 #include "graph/graph.hpp"
 #include "graph/search/dijkstra.hpp"
 #include "graph/search/astar.hpp"
