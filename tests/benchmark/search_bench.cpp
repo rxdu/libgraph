@@ -42,9 +42,13 @@ void operator delete(void* p, std::size_t) noexcept { std::free(p); }
 
 using namespace xmotion;
 
+namespace {
+
 struct Cell {
   int64_t id;
 };
+
+}  // namespace
 
 static int W = 150;
 double Manhattan(Cell a, Cell b) {

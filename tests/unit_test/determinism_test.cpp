@@ -53,7 +53,6 @@ std::vector<int64_t> PathToIds(const Path<TestState>& path) {
   return ids;
 }
 
-}  // namespace
 
 class DeterminismTest : public ::testing::Test {
  protected:
@@ -83,6 +82,8 @@ class DeterminismTest : public ::testing::Test {
 
   Graph<TestState> graph_;
 };
+
+}  // namespace
 
 TEST_F(DeterminismTest, IdenticalPaths_Dijkstra_1000Runs) {
   TestState start{0};

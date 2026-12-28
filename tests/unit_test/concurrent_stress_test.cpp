@@ -51,7 +51,6 @@ std::vector<int64_t> PathToIds(const Path<TestState>& path) {
   return ids;
 }
 
-}  // namespace
 
 class ConcurrentStressTest : public ::testing::Test {
  protected:
@@ -81,6 +80,8 @@ class ConcurrentStressTest : public ::testing::Test {
 
   Graph<TestState> graph_;
 };
+
+}  // namespace
 
 TEST_F(ConcurrentStressTest, SimultaneousDijkstraSearches_100) {
   const int num_threads = 100;
@@ -411,43 +412,38 @@ TEST_F(ConcurrentStressTest, HighContentionScenario) {
       << "All high-contention searches should succeed";
 }
 
-TEST_F(ConcurrentStressTest, LongRunningConcurrentSearches) {
-  // Test sustained concurrent load
+TEST_F(ConcurrentStressTest, TwentyThreadsRepeatOneSearchAndFindThePathFoundAlone) {
+  // A sustained load of a fixed size: the test waits for no clock, so its
+  // result does not depend on the speed of the machine.
   const int num_threads = 20;
-  const int duration_seconds = 2;
-  std::atomic<int> total_searches{0};
-  std::atomic<int> failed_searches{0};
-  std::atomic<bool> stop_flag{false};
+  const int searches_per_thread = 200;
+
+  TestSearchContext alone_context;
+  const auto alone_ids = PathToIds(
+      Dijkstra::Search(&graph_, alone_context, TestState{0}, TestState{499}));
+  ASSERT_FALSE(alone_ids.empty());
+
+  std::atomic<int> same_paths{0};
 
   std::vector<std::thread> threads;
   threads.reserve(num_threads);
 
   for (int i = 0; i < num_threads; ++i) {
-    threads.emplace_back([this, &total_searches, &failed_searches, &stop_flag]() {
-      while (!stop_flag.load()) {
+    threads.emplace_back([this, &same_paths, &alone_ids]() {
+      for (int search = 0; search < searches_per_thread; ++search) {
         TestSearchContext context;
         auto path = Dijkstra::Search(&graph_, context, TestState{0}, TestState{499});
 
-        total_searches++;
-        if (path.empty()) {
-          failed_searches++;
+        if (PathToIds(path) == alone_ids) {
+          same_paths++;
         }
       }
     });
   }
 
-  // Let searches run for specified duration
-  std::this_thread::sleep_for(std::chrono::seconds(duration_seconds));
-  stop_flag.store(true);
-
-  // Join all threads
   for (auto& thread : threads) {
     thread.join();
   }
 
-  EXPECT_GT(total_searches.load(), 0) << "Some searches should have completed";
-  EXPECT_EQ(failed_searches.load(), 0) << "No searches should have failed";
-
-  RecordProperty("total_searches", total_searches.load());
-  RecordProperty("searches_per_second", total_searches.load() / duration_seconds);
+  EXPECT_EQ(same_paths.load(), num_threads * searches_per_thread);
 }

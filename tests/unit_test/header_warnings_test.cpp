@@ -1,10 +1,13 @@
 /*
  * header_warnings_test.cpp
  *
- * Calls each public entry point of the library once. tests/CMakeLists.txt
- * compiles this file with -Wall -Wextra -Werror, so a warning in a header
- * fails the build. A template gives its warnings only when it is
- * instantiated: an entry point that is not called here is not checked.
+ * Calls each public entry point of the library once, together with
+ * graph_reference_overload_test.cpp, which calls the overloads that take
+ * the graph by reference. tests/CMakeLists.txt compiles both files with
+ * -Wall -Wextra -Wshadow -Wmismatched-tags -Werror, so a warning in a
+ * header fails the build. A template gives its warnings only when it is
+ * instantiated: an entry point that is called in neither file is not
+ * checked.
  *
  * Keep this file free of deprecated calls and of anything else that warns
  * by itself.
@@ -13,6 +16,8 @@
 #include <cmath>
 #include <cstdint>
 #include <memory>
+#include <string>
+#include <tuple>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -21,6 +26,7 @@
 
 #include "graph/graph.hpp"
 #include "graph/tree.hpp"
+#include "graph/attributes.hpp"
 #include "graph/impl/dynamic_priority_queue.hpp"
 #include "graph/search/astar.hpp"
 #include "graph/search/bfs.hpp"
@@ -186,3 +192,352 @@ TEST(HeaderWarningsTest, StrategyEntryPoints) {
                   SearchLimits::MaxExpansions(100))
                   .found);
 }
+
+// The functions the tests above do not reach. Each is called once, in the
+// const form too where there is one.
+
+TEST(HeaderWarningsTest, GraphFunctionsForManyVerticesAndForResults) {
+  typedef std::tuple<Node, Node, double> EdgeSpec;
+  GraphType graph;
+  graph.AddVertices({Node{0}, Node{1}, Node{2}, Node{3}});
+  graph.AddEdges({EdgeSpec(Node{0}, Node{1}, 1.0),
+                  EdgeSpec(Node{1}, Node{2}, 1.0)});
+  EXPECT_TRUE(graph.AddVertexWithResult(Node{4}).second);
+  EXPECT_FALSE(graph.AddVertexWithResult(Node{4}).second);
+  EXPECT_TRUE(graph.AddEdgeWithResult(Node{2}, Node{3}, 1.0));
+  EXPECT_TRUE(graph.AddUndirectedEdgeWithResult(Node{3}, Node{4}, 2.0));
+  const GraphType& const_graph = graph;
+
+  EXPECT_TRUE(const_graph.HasVertex(Node{4}));
+  EXPECT_TRUE(const_graph.HasVertex(4));
+  EXPECT_EQ(const_graph.GetInDegree(3), 2u);
+  EXPECT_EQ(const_graph.GetOutDegree(3), 1u);
+  EXPECT_EQ(const_graph.GetVertexDegree(3), 3u);
+  EXPECT_EQ(const_graph.GetNeighbors(3).size(), 1u);
+  EXPECT_EQ(graph.GetAllEdges().size(), 5u);
+  EXPECT_EQ(const_graph.GetAllEdges().size(), 5u);
+  EXPECT_FALSE(const_graph.empty());
+  EXPECT_EQ(const_graph.size(), 5u);
+
+  EXPECT_EQ(graph.GetVertex(3)->vertex_id, 3);
+  EXPECT_EQ(graph.GetVertex(Node{3})->vertex_id, 3);
+  EXPECT_EQ(const_graph.GetVertex(3)->vertex_id, 3);
+  EXPECT_EQ(const_graph.GetVertex(Node{3})->vertex_id, 3);
+  EXPECT_EQ(const_graph.GetVertex(99), nullptr);
+  EXPECT_EQ(graph.GetVertexSafe(3).vertex_id, 3);
+  EXPECT_EQ(const_graph.GetVertexSafe(3).vertex_id, 3);
+  EXPECT_THROW(const_graph.GetVertexSafe(99), ElementNotFoundError);
+  EXPECT_EQ(graph.FindVertex(3)->vertex_id, 3);
+  EXPECT_EQ(const_graph.FindVertex(3)->vertex_id, 3);
+  EXPECT_EQ(const_graph.FindVertex(Node{3})->vertex_id, 3);
+
+  const_graph.ValidateEdgeWeight(1.0);
+  EXPECT_THROW(const_graph.ValidateEdgeWeight(-1.0), InvalidArgumentError);
+  const_graph.ValidateAllEdgeWeights();
+  const_graph.ValidateStructure();
+
+  EXPECT_EQ(graph.RemoveUndirectedEdge(Node{3}, Node{4}), 2u);
+  EXPECT_TRUE(graph.RemoveVertexWithResult(Node{4}));
+  EXPECT_FALSE(graph.RemoveVertexWithResult(4));
+  graph.RemoveVertex(3);
+  graph.RemoveVertices({Node{2}});
+  EXPECT_EQ(graph.GetVertexCount(), 2u);
+
+  GraphType other;
+  graph.swap(other);
+  EXPECT_TRUE(graph.empty());
+  other.ClearAll();
+  EXPECT_TRUE(other.empty());
+}
+
+TEST(HeaderWarningsTest, GraphIterators) {
+  GraphType graph = MakeGraph();
+  const GraphType& const_graph = graph;
+
+  std::size_t counted = 0;
+  for (auto it = graph.vertex_begin(); it != graph.vertex_end(); it++) {
+    ++counted;
+  }
+  for (auto it = const_graph.vertex_begin(); it != const_graph.vertex_end();
+       it++) {
+    ++counted;
+  }
+  for (auto it = const_graph.vertex_cbegin(); it != const_graph.vertex_cend();
+       ++it) {
+    ++counted;
+  }
+  for (const auto& vertex : const_graph.vertices()) {
+    counted += vertex.vertex_id >= 0 ? 1u : 0u;
+  }
+  EXPECT_EQ(counted, 16u);
+
+  GraphType::vertex_iterator first = graph.FindVertex(0);
+  GraphType::vertex_iterator second = graph.FindVertex(1);
+  first.swap(second);
+  EXPECT_EQ(first->vertex_id, 1);
+  EXPECT_EQ(first.base()->first, 1);
+  GraphType::const_vertex_iterator const_first = first;
+  GraphType::const_vertex_iterator const_second = const_graph.FindVertex(0);
+  const_first.swap(const_second);
+  EXPECT_EQ(const_first->vertex_id, 0);
+  EXPECT_EQ(const_first.base()->first, 0);
+  EXPECT_EQ(GraphType::vertex_iterator(), GraphType::vertex_iterator());
+  EXPECT_EQ(GraphType::const_vertex_iterator(),
+            GraphType::const_vertex_iterator());
+}
+
+TEST(HeaderWarningsTest, VertexAndEdgeFunctions) {
+  GraphType graph = MakeGraph();
+  auto* vertex = graph.GetVertex(0);
+  const auto* const_vertex = vertex;
+
+  EXPECT_EQ(const_vertex->GetVertexID(), 0);
+  EXPECT_EQ(vertex->GetState().id, 0);
+  EXPECT_EQ(const_vertex->GetState().id, 0);
+  EXPECT_NE(vertex->edge_begin(), vertex->edge_end());
+  EXPECT_NE(const_vertex->edge_begin(), const_vertex->edge_end());
+  EXPECT_TRUE(const_vertex->CheckNeighbour(1));
+  EXPECT_TRUE(const_vertex->CheckNeighbour(Node{3}));
+  EXPECT_FALSE(const_vertex->CheckNeighbour(2));
+  EXPECT_EQ(vertex->FindEdge(3)->cost, 5.0);
+  EXPECT_EQ(vertex->FindEdge(Node{3})->cost, 5.0);
+  EXPECT_EQ(const_vertex->FindEdge(3)->cost, 5.0);
+  EXPECT_EQ(const_vertex->FindEdge(Node{3})->cost, 5.0);
+  EXPECT_EQ(vertex->GetNeighbours().size(), 2u);
+  EXPECT_EQ(const_vertex->GetNeighbours().size(), 2u);
+
+  auto edge = vertex->FindEdge(3);
+  const auto& const_edge = *edge;
+  EXPECT_EQ(edge->GetSource(), vertex);
+  EXPECT_EQ(const_edge.GetSource(), vertex);
+  EXPECT_EQ(edge->GetDestination()->vertex_id, 3);
+  EXPECT_EQ(const_edge.GetDestination()->vertex_id, 3);
+  edge->SetCost(4.0);
+  EXPECT_EQ(const_edge.GetCost(), 4.0);
+}
+
+TEST(HeaderWarningsTest, TreeFunctionsOfTheRootTheChildrenAndTheLeaves) {
+  typedef std::tuple<Node, Node, double> EdgeSpec;
+  Tree<Node, double> tree;
+  tree.AddRoot(Node{0});
+  tree.AddEdges({EdgeSpec(Node{0}, Node{1}, 1.0),
+                 EdgeSpec(Node{0}, Node{2}, 1.0),
+                 EdgeSpec(Node{1}, Node{3}, 1.0)});
+  tree.AddUndirectedEdge(Node{1}, Node{4}, 1.0);
+  // Both take two vertices of the tree, and vertex 9 is not one
+  EXPECT_FALSE(tree.AddEdgeWithResult(Node{0}, Node{9}, 1.0));
+  EXPECT_FALSE(tree.AddUndirectedEdgeWithResult(Node{0}, Node{9}, 1.0));
+  const Tree<Node, double>& const_tree = tree;
+
+  EXPECT_EQ(tree.GetRootVertex()->vertex_id, 0);
+  EXPECT_EQ(const_tree.GetRootVertex()->vertex_id, 0);
+  EXPECT_EQ(tree.GetParentVertex(3)->vertex_id, 1);
+  EXPECT_EQ(const_tree.GetParentVertex(3)->vertex_id, 1);
+  EXPECT_EQ(const_tree.GetParentVertex(Node{3})->vertex_id, 1);
+  EXPECT_EQ(const_tree.GetVertexDepth(3), 2);
+  EXPECT_EQ(const_tree.GetLeafNodes().size(), 3u);
+  EXPECT_EQ(const_tree.GetChildren(1).size(), 2u);
+  EXPECT_EQ(const_tree.GetChildren(Node{0}).size(), 2u);
+  EXPECT_EQ(const_tree.GetSubtreeSize(1), 3u);
+  EXPECT_EQ(const_tree.GetSubtreeSize(Node{0}), 5u);
+  EXPECT_TRUE(const_tree.IsConnected());
+  EXPECT_EQ(const_tree.AsGraph().GetEdgeCount(), 4u);
+
+  EXPECT_EQ(tree.RemoveUndirectedEdge(Node{1}, Node{4}), 1u);
+  tree.RemoveSubtree(1);
+  EXPECT_FALSE(const_tree.AsGraph().HasVertex(3));
+
+  Tree<Node, double> other;
+  tree.swap(other);
+  Tree<Node, double> moved(std::move(other));
+  EXPECT_EQ(moved.GetRootVertex()->vertex_id, 0);
+}
+
+TEST(HeaderWarningsTest, AttributeMapFunctions) {
+  AttributeMap attributes;
+  const std::string name = "name";
+  attributes.SetAttribute("count", 3);
+  attributes.SetAttribute(name, std::string("value"));
+  attributes.SetAttribute("text", "characters");
+  const AttributeMap& const_attributes = attributes;
+
+  EXPECT_EQ(const_attributes.GetAttribute<int>("count"), 3);
+  EXPECT_EQ(const_attributes.GetAttribute<std::string>("text"), "characters");
+  EXPECT_EQ(const_attributes.GetAttributeOr<int>("absent", 7), 7);
+  EXPECT_TRUE(const_attributes.HasAttribute("count"));
+  EXPECT_EQ(const_attributes.AttributeCount(), 3u);
+  EXPECT_FALSE(const_attributes.IsEmpty());
+  EXPECT_EQ(const_attributes.GetAttributeKeys().size(), 3u);
+
+  AttributeMap copy(const_attributes);
+  AttributeMap moved(std::move(copy));
+  copy = moved;
+  moved = std::move(copy);
+  EXPECT_TRUE(moved.RemoveAttribute("count"));
+  moved.ClearAttributes();
+  EXPECT_TRUE(moved.IsEmpty());
+}
+
+TEST(HeaderWarningsTest, PriorityQueueConstructors) {
+  DynamicPriorityQueue<Item, ItemLess> with_capacity(4);
+  DynamicPriorityQueue<Item, ItemLess> with_comparator(4, ItemLess());
+  DynamicPriorityQueue<Item, ItemLess> with_indexer(4, ItemLess(),
+                                                    DefaultIndexer<Item>());
+  DynamicPriorityQueue<Item, ItemLess> from_elements(
+      std::vector<Item>{Item{1, 3.0}, Item{2, 1.0}});
+  EXPECT_TRUE(with_capacity.Empty());
+  EXPECT_TRUE(with_comparator.Empty());
+  EXPECT_TRUE(with_indexer.Empty());
+  EXPECT_EQ(from_elements.Peek().id, 2);
+}
+
+TEST(HeaderWarningsTest, SearchContextFunctions) {
+  const GraphType graph = MakeGraph();
+  ContextType context(8);
+  EXPECT_GE(context.Capacity(), 8u);
+  EXPECT_TRUE(context.Empty());
+
+  ASSERT_EQ(Dijkstra::Search(&graph, context, Node{0}, Node{3}).size(), 4u);
+  const ContextType& const_context = context;
+  EXPECT_EQ(const_context.Size(), 4u);
+  EXPECT_GT(const_context.GetNodesExpanded(), 0u);
+  EXPECT_FALSE(const_context.IsMultiGoalSearch());
+  EXPECT_TRUE(const_context.HasStartVertex());
+  EXPECT_EQ(const_context.GetStartVertexId(), 0);
+  EXPECT_TRUE(const_context.HasSearchInfo(3));
+  EXPECT_EQ(const_context.GetGCost(3), 3.0);
+  EXPECT_EQ(const_context.GetGCost<double>(3), 3.0);
+  EXPECT_TRUE(const_context.HasParent(3));
+  EXPECT_EQ(const_context.GetParent(3), 2);
+  EXPECT_EQ(const_context.GetSearchInfo(3).GetParent(), 2);
+  EXPECT_EQ(context.GetSearchInfo(3).GetParent(), 2);
+  EXPECT_EQ(context.GetSearchInfo(graph.FindVertex(3)).GetParent(), 2);
+  EXPECT_EQ(const_context.GetSearchInfo(graph.FindVertex(3)).GetParent(), 2);
+  GraphType changeable = MakeGraph();
+  EXPECT_FALSE(
+      context.GetSearchInfo(changeable.FindVertex(0)).HasParent());
+  EXPECT_FALSE(
+      const_context.GetSearchInfo(changeable.FindVertex(0)).HasParent());
+
+  double path_cost = 0.0;
+  EXPECT_EQ(const_context.ReconstructPath(&graph, 3).size(), 4u);
+  EXPECT_EQ(const_context.ReconstructPath(&graph, 3, path_cost).size(), 4u);
+  EXPECT_EQ(path_cost, 3.0);
+
+  context.SetContextAttribute("label", 5);
+  EXPECT_TRUE(const_context.HasContextAttribute("label"));
+  EXPECT_EQ(const_context.GetContextAttribute<int>("label"), 5);
+  EXPECT_EQ(const_context.GetContextAttributeOr<int>("absent", 9), 9);
+  EXPECT_EQ(context.IncrementContextCounter("counter"), 1);
+  context.SetVertexAttribute(3, "mark", 2);
+  EXPECT_TRUE(const_context.HasVertexAttribute(3, "mark"));
+  EXPECT_EQ(const_context.GetVertexAttribute<int>(3, "mark"), 2);
+  EXPECT_EQ(const_context.GetVertexAttributeOr<int>(3, "absent", 4), 4);
+  EXPECT_FALSE(const_context.GetVertexAttributeKeys(3).empty());
+
+  context.SetGCost(3, 6.0);
+  context.SetParent(3, 0);
+  context.SetStartVertexId(1);
+  context.SetMultiGoalSearch(true);
+  context.IncrementNodesExpanded();
+  context.ResetNodesExpanded();
+  EXPECT_EQ(const_context.GetGCost(3), 6.0);
+  EXPECT_EQ(const_context.GetParent(3), 0);
+  EXPECT_EQ(const_context.GetStartVertexId(), 1);
+  EXPECT_TRUE(const_context.IsMultiGoalSearch());
+  EXPECT_EQ(const_context.GetNodesExpanded(), 0u);
+
+  // Reset() keeps the entries and Clear() frees them
+  context.Reset();
+  EXPECT_FALSE(const_context.HasStartVertex());
+  EXPECT_EQ(const_context.Size(), 4u);
+  context.Clear();
+  EXPECT_TRUE(const_context.Empty());
+}
+
+TEST(HeaderWarningsTest, SearchVertexInfoFunctions) {
+  ContextType context;
+  auto& info = context.GetSearchInfo(1);
+  const auto& const_info = info;
+
+  info.SetChecked(true);
+  info.SetInOpenList(true);
+  info.SetGCost(1.0);
+  info.SetHCost(2.0);
+  info.SetFCost(3.0);
+  info.SetParent(7);
+  EXPECT_TRUE(const_info.GetChecked());
+  EXPECT_TRUE(const_info.GetInOpenList());
+  EXPECT_EQ(const_info.GetGCost(), 1.0);
+  EXPECT_EQ(const_info.GetHCost(), 2.0);
+  EXPECT_EQ(const_info.GetFCost(), 3.0);
+  EXPECT_EQ(const_info.GetGCost<double>(), 1.0);
+  EXPECT_EQ(const_info.GetHCost<double>(), 2.0);
+  EXPECT_EQ(const_info.GetFCost<double>(), 3.0);
+  EXPECT_TRUE(const_info.HasParent());
+  EXPECT_EQ(const_info.GetParent(), 7);
+  EXPECT_EQ(*info.OpenListSlot(), 0u);
+  EXPECT_EQ(*const_info.OpenListSlot(), 0u);
+
+  info.SetAttribute("mark", 2);
+  EXPECT_TRUE(const_info.HasAttribute("mark"));
+  EXPECT_EQ(const_info.GetAttribute<int>("mark"), 2);
+  EXPECT_EQ(const_info.GetAttributeOr<int>("absent", 4), 4);
+  EXPECT_FALSE(const_info.GetAttributeKeys().empty());
+  EXPECT_TRUE(info.RemoveAttribute("mark"));
+
+  auto copy(const_info);
+  auto moved(std::move(copy));
+  EXPECT_EQ(moved.GetParent(), 7);
+
+  info.ClearParent();
+  EXPECT_FALSE(const_info.HasParent());
+  info.Reset();
+  EXPECT_FALSE(const_info.GetChecked());
+}
+
+TEST(HeaderWarningsTest, SearchLimitsAndResults) {
+  EXPECT_FALSE(SearchLimits().HasLimits());
+  EXPECT_FALSE(SearchLimits::Unlimited().HasLimits());
+  EXPECT_TRUE(SearchLimits::MaxExpansions(1).HasLimits());
+  EXPECT_TRUE(SearchLimits::Timeout(1).HasLimits());
+  EXPECT_FALSE(static_cast<bool>(PathResult<Node, double>()));
+  EXPECT_FALSE(static_cast<bool>(MultiGoalResult<Node, double>()));
+  EXPECT_GT(CostTraits<double>::infinity(), 0.0);
+}
+
+// The entry points with a result and with limits, by pointer here and by
+// reference in graph_reference_overload_test.cpp
+TEST(HeaderWarningsTest, SearchEntryPointsWithAResultAndWithLimits) {
+  const GraphType graph = MakeGraph();
+  const std::vector<Node> goals{Node{3}, Node{2}};
+  const SearchLimits limits = SearchLimits::MaxExpansions(100);
+  ContextType context;
+
+  EXPECT_EQ(
+      Dijkstra::SearchWithResult(&graph, context, Node{0}, Node{3}).total_cost,
+      3.0);
+  EXPECT_TRUE(
+      Dijkstra::SearchWithLimits(&graph, context, Node{0}, Node{3}, limits)
+          .found);
+  EXPECT_EQ(AStar::SearchWithResult(&graph, context, Node{0}, Node{3},
+                                    ZeroHeuristic)
+                .total_cost,
+            3.0);
+  EXPECT_TRUE(AStar::SearchWithLimits(&graph, context, Node{0}, Node{3},
+                                      ZeroHeuristic, limits)
+                  .found);
+
+  EXPECT_EQ(BFS::SearchWithResult(&graph, context, Node{0}, Node{3}).path.size(),
+            2u);
+  EXPECT_TRUE(
+      BFS::SearchWithLimits(&graph, context, Node{0}, Node{3}, limits).found);
+  EXPECT_EQ(BFS::SearchMultiGoal(&graph, context, Node{0}, goals).goal_vertex_id,
+            3);
+  EXPECT_EQ(DFS::SearchWithResult(&graph, context, Node{0}, Node{3}).path.size(),
+            4u);
+  EXPECT_TRUE(
+      DFS::SearchWithLimits(&graph, context, Node{0}, Node{3}, limits).found);
+  EXPECT_TRUE(DFS::SearchMultiGoal(&graph, context, Node{0}, goals).found);
+}
+

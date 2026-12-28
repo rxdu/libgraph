@@ -106,10 +106,9 @@ TEST_F(ThreadSafetyTest, ConcurrentVertexReads) {
   auto read_operation = [&]() {
     try {
       std::mt19937 gen(NextSeed());
-      std::uniform_int_distribution<> dis(0, VERTEX_COUNT - 1);
       
       for (int i = 0; i < 100; ++i) {
-        int id = dis(gen);
+        int id = static_cast<int>(gen() % VERTEX_COUNT);
         auto it = graph.FindVertex(ThreadSafeState(id));
         if (it != graph.vertex_end()) {
           successful_finds++;

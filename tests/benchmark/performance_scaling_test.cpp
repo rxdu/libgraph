@@ -77,13 +77,14 @@ class ScopedTimer {
   std::chrono::high_resolution_clock::time_point start_;
 };
 
-}  // namespace
 
 class PerformanceScalingTest : public ::testing::Test {
  protected:
   void SetUp() override {}
   void TearDown() override {}
 };
+
+}  // namespace
 
 // Test graph construction scaling
 TEST_F(PerformanceScalingTest, Construction_1K) {

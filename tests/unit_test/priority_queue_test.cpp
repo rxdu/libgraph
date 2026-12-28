@@ -25,6 +25,8 @@
 
 using namespace xmotion;
 
+namespace {
+
 struct TestElement {
   TestElement() = default;
   TestElement(uint64_t _id, double _value) : id(_id), value(_value){};
@@ -45,10 +47,14 @@ struct TEComparator {
   }
 };
 
+}  // namespace
+
 std::ostream& operator<<(std::ostream& os, const TestElement& e) {
   os << e.value;
   return os;
 }
+
+namespace {
 
 struct DynamicPriorityQueueTest : testing::Test {
   DynamicPriorityQueueTest() {
@@ -65,6 +71,8 @@ struct DynamicPriorityQueueTest : testing::Test {
 
   std::vector<TestElement> elements;
 };
+
+}  // namespace
 
 TEST_F(DynamicPriorityQueueTest, Constructor) {
   DynamicPriorityQueue<TestElement, TEComparator> queue1;
@@ -414,6 +422,8 @@ TEST(MapPositionsTest, AReleasedElementHasNoPlace) {
   EXPECT_EQ(store.Find(second), nullptr);
 }
 
+namespace {
+
 // A position store that keeps each slot number outside the queue, in the
 // object the element points to, as the search's open list keeps it in a
 // vertex's search info.
@@ -445,6 +455,8 @@ struct JobPositions {
     for (std::size_t i = 1; i <= count; ++i) *positions[i] = 0;
   }
 };
+
+}  // namespace
 
 using JobQueue = DynamicPriorityQueue<JobEntry, CheaperJobFirst,
                                       DefaultIndexer<JobEntry>, JobPositions>;
@@ -909,6 +921,8 @@ TEST(DynamicPriorityQueueCopyTest, VectorConstructorKeepsOneElementPerId) {
 // An empty queue, and the order of the queue
 // ---------------------------------------------------------------------
 
+namespace {
+
 struct Ticket {
   int64_t id;
   int priority;
@@ -919,6 +933,8 @@ struct LowerPriorityFirst {
     return a.priority < b.priority;
   }
 };
+
+}  // namespace
 
 using TicketQueue = DynamicPriorityQueue<Ticket, LowerPriorityFirst>;
 

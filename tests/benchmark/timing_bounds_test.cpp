@@ -62,13 +62,14 @@ double Percentile(std::vector<double>& data, double p) {
   return data[idx];
 }
 
-}  // namespace
 
 class TimingBoundsTest : public ::testing::Test {
  protected:
   void SetUp() override {}
   void TearDown() override {}
 };
+
+}  // namespace
 
 TEST_F(TimingBoundsTest, SearchLatency_Distribution) {
   // Create a moderate-sized graph for latency testing

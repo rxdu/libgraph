@@ -204,3 +204,40 @@ TEST(GraphReferenceOverloadTest, VerticesAreNamedByIdToo) {
   EXPECT_EQ(Ids(Dijkstra::Search(graph, int64_t{0}, int64_t{3})), kCheapest);
   EXPECT_EQ(Ids(BFS::Search(graph, int64_t{0}, int64_t{3})), kFewestEdges);
 }
+
+// The entry points with a result and with limits, which the tests above do
+// not call by reference. header_warnings_test.cpp calls them by pointer.
+TEST(GraphReferenceOverloadTest, TheEntryPointsWithAResultAndWithLimits) {
+  const GraphType graph = MakeGraph();
+  const std::vector<Node> goals{Node{3}, Node{2}};
+  const SearchLimits limits = SearchLimits::MaxExpansions(100);
+  ContextType context;
+
+  EXPECT_EQ(Ids(Dijkstra::SearchWithResult(graph, context, Node{0}, Node{3})
+                    .path),
+            kCheapest);
+  EXPECT_EQ(Ids(Dijkstra::SearchWithLimits(graph, context, Node{0}, Node{3},
+                                           limits)
+                    .path),
+            kCheapest);
+  EXPECT_EQ(Ids(AStar::SearchWithResult(graph, context, Node{0}, Node{3},
+                                        ZeroHeuristic)
+                    .path),
+            kCheapest);
+  EXPECT_EQ(Ids(AStar::SearchWithLimits(graph, context, Node{0}, Node{3},
+                                        ZeroHeuristic, limits)
+                    .path),
+            kCheapest);
+
+  EXPECT_EQ(Ids(BFS::SearchWithResult(graph, context, Node{0}, Node{3}).path),
+            kFewestEdges);
+  EXPECT_EQ(Ids(BFS::SearchWithLimits(graph, context, Node{0}, Node{3}, limits)
+                    .path),
+            kFewestEdges);
+  EXPECT_TRUE(BFS::SearchMultiGoal(graph, context, Node{0}, goals).found);
+  EXPECT_TRUE(
+      DFS::SearchWithResult(graph, context, Node{0}, Node{3}).found);
+  EXPECT_TRUE(
+      DFS::SearchWithLimits(graph, context, Node{0}, Node{3}, limits).found);
+  EXPECT_TRUE(DFS::SearchMultiGoal(graph, context, Node{0}, goals).found);
+}
