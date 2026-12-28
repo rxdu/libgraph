@@ -101,6 +101,10 @@ for (auto& future : futures) {
 - Each thread using its own SearchContext
 - Reading graph structure (vertex count, edge iteration, etc.)
 
+### The Caller's Code in Concurrent Searches
+
+Searches that run at once run the caller's code on objects they share. A search copies states out of the graph into its path. It calls the indexer of the graph, the operators of the cost type, and the comparator and the heuristic it is given. The library puts no lock around any of them, so each must be safe to call from several threads at once. A state whose copy changes a counter that is not atomic, or a heuristic that writes to a cache, is a data race.
+
 ### Unsafe Operations (Require External Synchronization)
 
 - Graph modifications (AddVertex, AddEdge, RemoveVertex, etc.)

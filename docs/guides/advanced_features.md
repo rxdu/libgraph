@@ -394,9 +394,18 @@ public:
         ContextGuard(SearchContext<State>* ctx, ContextPool* p) : context_(ctx), pool_(p) {
             context_->Reset();
         }
+
+        // A guard returns its context once, so it moves and does not copy
+        ContextGuard(ContextGuard&& other) noexcept
+            : context_(other.context_), pool_(other.pool_) {
+            other.context_ = nullptr;
+        }
+        ContextGuard(const ContextGuard&) = delete;
+        ContextGuard& operator=(const ContextGuard&) = delete;
+        ContextGuard& operator=(ContextGuard&&) = delete;
         
         ~ContextGuard() {
-            pool_->ReturnContext(context_);
+            if (context_ != nullptr) pool_->ReturnContext(context_);
         }
         
         SearchContext<State>& operator*() { return *context_; }

@@ -47,7 +47,7 @@ A model-based test applies a seeded sequence of random operations to the library
 - The gating suite asserts no duration. A test may wait so that a timeout passes; what it asserts is then the outcome of the search, which the length of the wait does not change.
 - Every type written in a file of `utests` or `timing_tests` sits in an anonymous namespace, or in a namespace named for its file where a specialization in `xmotion` has to name the type. These two programs are linked from several files. Two files that define one global name in two forms break the one-definition rule, and the linker keeps one silently. The one exception is `program_make_void` in `header_hygiene_test.cpp`, which is global to show that the headers leave the name free.
 - A reference implementation or a generator that more than one file uses lives in `tests/support/`. A helper of a few lines, such as a state with an id or a heuristic that returns 0, is written in each file that uses it, in that file's namespace.
-- A new behaviour gets a planted bug in `tests/mutation/mutation_check.py`, and a test that fails with it planted.
+- A new behaviour gets a planted bug in `tests/mutation/mutation_check.py`, and a test that fails with it planted. A behaviour whose only test is that a file compiles gets none: the check reports a planted bug that does not compile as one that no longer applies.
 - A header builds without warnings: a public function added to the library is called in `header_warnings_test.cpp`, and a search function that takes the graph by reference in `graph_reference_overload_test.cpp`.
 
 ## Running the tests

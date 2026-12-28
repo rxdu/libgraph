@@ -181,3 +181,9 @@ Operational lessons from work on this repository. A lesson that a rule, a check 
 - **Pattern:** Round 18 fixed `get_ptr()` to take an address with `std::addressof`, and searched the headers for other addresses taken with `&`. It did not ask what else a caller's type can redirect. The call to `get_ptr()` itself had no namespace, and neither had two cost checks, so a function of the same name beside the caller's type was called in their place. The next review found it.
 - **Correction:** A fix for one way a caller's type reaches into the library is followed by a search for the others: a call without a namespace, an operator the type may overload, a macro of the platform. A new helper function at namespace scope that takes a state or a cost gets a function of the same name in `tests/unit_test/caller_namespace_test.cpp`, which fails if the library calls it.
 - **Context:** Every header under `include/graph/`; any function template whose argument has a type the caller chose.
+
+### A new compile-time check is tried on the forms that compiled before
+
+- **Pattern:** Round 19 added a `static_assert` to `Graph` that the indexer is a class with a default constructor, to refuse a pointer to a function. The whole test suite passed. The next review found that it also refused a valid indexer: a class nested in the class that holds the graph, with a member that has an initial value, for which the trait is not yet known at that point. A union was refused too.
+- **Correction:** A check that refuses a type names the one thing that fails, here a pointer, and asks nothing more. Before it is committed it is compiled against the shapes a caller's type takes: nested in the class that uses it, a union, a `final` class, a class with a private constructor, a lambda type. `StateIndexerTest.AnIndexerNestedInTheClassThatHoldsTheGraph` holds the nested case.
+- **Context:** Any `static_assert` or `enable_if` on a template parameter in `include/graph/`.
