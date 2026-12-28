@@ -10,6 +10,7 @@
 #ifndef XMOTION_GRAPH_ATTRIBUTES_HPP
 #define XMOTION_GRAPH_ATTRIBUTES_HPP
 
+#include <algorithm>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -104,8 +105,7 @@ public:
      * @brief Set an attribute value from a temporary, which is moved from
      *
      * Taken only for a temporary. A named value, const or not, is copied by
-     * the form above. Neither form takes an array, so a string literal is
-     * passed as a std::string. A const temporary is stored under its type
+     * the form above. A const temporary is stored under its type
      * without the const, the type GetAttribute() is asked for; it is
      * copied, since a const value cannot be moved from.
      */
@@ -117,6 +117,20 @@ public:
                 std::move(value))));
     }
     
+    /**
+     * @brief Set an attribute from a string literal or another array of
+     *        characters
+     *
+     * The value is stored as a std::string that holds the characters before
+     * the first '\0' of the array, and GetAttribute<std::string>() reads
+     * it. The map keeps no pointer to the array. A `const char*` is not an
+     * array: the forms above store the pointer.
+     */
+    template<std::size_t N>
+    void SetAttribute(const std::string& key, const char (&value)[N]) {
+        SetAttribute(key, std::string(value, std::find(value, value + N, '\0')));
+    }
+
     /**
      * @brief Get an attribute value
      * @tparam T Expected type of the attribute

@@ -127,6 +127,7 @@ int main() {
   Dijkstra::Search(t.AsGraph(), a, b);
   // attributes
   AttributeMap m; int v = 3; const int cv = 4; m.SetAttribute("a", v); m.SetAttribute("b", cv); m.SetAttribute("c", 5); m.SetAttribute("s", std::string("x"));
+  m.SetAttribute("lit", "text"); m.GetAttribute<std::string>("lit"); ctx.SetVertexAttribute(1, "lit", "text"); ctx.SetContextAttribute("lit", "text"); info.SetAttribute("lit", "text");
   m.GetAttribute<int>("a"); m.GetAttributeOr<int>("q", 1);
   // queue
   DynamicPriorityQueue<QE, QCmp> q; q.Push(QE{1, 2.0}); q.Push(QE{2, 1.0}); q.Push(QE{1, 0.5}); q.Update(QE{2, 0.1}); q.Contains(QE{1, 0}); q.Peek(); q.Pop();

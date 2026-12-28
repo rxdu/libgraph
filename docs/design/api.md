@@ -385,6 +385,8 @@ Both return an empty path for a vertex the last search did not reach. A vertex i
 
 ### Flexible Attribute System
 
+A value is stored under its own type and read with that type. A string literal is stored as a `std::string`.
+
 ```cpp
 // Vertex-level attributes
 template<typename T>

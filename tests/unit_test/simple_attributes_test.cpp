@@ -7,6 +7,7 @@
 
 #include <gtest/gtest.h>
 #include <string>
+#include <typeinfo>
 
 #include "graph/graph.hpp"
 #include "graph/search/search_context.hpp"
@@ -214,6 +215,77 @@ TEST_F(SimpleAttributeTest, ModernizedSearchVertexInfoUsage) {
     EXPECT_EQ(info.GetParent(), -1);
     EXPECT_FALSE(info.HasAttribute("custom_algorithm_data"));
     EXPECT_FALSE(info.HasAttribute("iteration_count"));
+}
+
+// ---------------------------------------------------------------------
+// A string literal as an attribute value
+// ---------------------------------------------------------------------
+
+TEST(AttributeMapTest, AStringLiteralIsStoredAsAString) {
+    AttributeMap attributes;
+    attributes.SetAttribute("planner", "dijkstra");
+
+    EXPECT_TRUE(attributes.HasAttribute("planner"));
+    EXPECT_EQ(attributes.GetAttribute<std::string>("planner"), "dijkstra");
+    EXPECT_EQ(attributes.GetAttribute<std::string>("planner").size(), 8u);
+    EXPECT_THROW(attributes.GetAttribute<const char*>("planner"), std::bad_cast);
+
+    attributes.SetAttribute("empty", "");
+    EXPECT_EQ(attributes.GetAttribute<std::string>("empty"), "");
+}
+
+// The string ends at the first '\0' of the array, and never past the array
+TEST(AttributeMapTest, AnArrayOfCharactersIsStoredUpToItsFirstNul) {
+    AttributeMap attributes;
+
+    char buffer[16] = "ab";
+    attributes.SetAttribute("buffer", buffer);
+    EXPECT_EQ(attributes.GetAttribute<std::string>("buffer"), "ab");
+
+    // The map holds its own characters, not a pointer to the buffer
+    buffer[0] = 'z';
+    EXPECT_EQ(attributes.GetAttribute<std::string>("buffer"), "ab");
+
+    attributes.SetAttribute("cut", "ab\0cd");
+    EXPECT_EQ(attributes.GetAttribute<std::string>("cut"), "ab");
+
+    // An array without a '\0', with other characters after it in memory
+    struct {
+        char full[2];
+        char after[3];
+    } pair = {{'x', 'y'}, "zz"};
+    attributes.SetAttribute("full", pair.full);
+    EXPECT_EQ(attributes.GetAttribute<std::string>("full"), "xy");
+}
+
+// A pointer is not an array: it is stored as the pointer it is
+TEST(AttributeMapTest, APointerToCharactersIsStoredAsAPointer) {
+    AttributeMap attributes;
+    const char* pointer = "text";
+    attributes.SetAttribute("pointer", pointer);
+
+    EXPECT_EQ(attributes.GetAttribute<const char*>("pointer"), pointer);
+    EXPECT_THROW(attributes.GetAttribute<std::string>("pointer"), std::bad_cast);
+}
+
+TEST(AttributeMapTest, ASearchContextTakesAStringLiteral) {
+    SearchContext<SimpleTestState, double, DefaultIndexer<SimpleTestState>>
+        context;
+
+    context.SetVertexAttribute(1, "state", "open");
+    EXPECT_EQ(context.GetVertexAttribute<std::string>(1, "state"), "open");
+
+    context.SetContextAttribute("planner", "astar");
+    EXPECT_EQ(context.GetContextAttribute<std::string>("planner"), "astar");
+
+    auto& info = context.GetSearchInfo(2);
+    info.SetAttribute("note", "blocked");
+    EXPECT_EQ(info.GetAttribute<std::string>("note"), "blocked");
+
+    // Under the name of a search field, as any value of another type
+    info.SetAttribute("g_cost", "far");
+    EXPECT_EQ(info.GetAttribute<std::string>("g_cost"), "far");
+    EXPECT_THROW(info.GetAttribute<double>("g_cost"), std::bad_cast);
 }
 
 }  // namespace

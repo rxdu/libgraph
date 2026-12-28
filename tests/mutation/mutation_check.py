@@ -1251,6 +1251,14 @@ MUTANTS = [
          file="impl/tree_impl.hpp",
          old="  } else if (!root->vertices_from.empty()) {",
          new="  } else {"),
+    dict(id="w80", what="attributes: an array of characters is stored with its '\\0' and what follows",
+         file="attributes.hpp",
+         old="        SetAttribute(key, std::string(value, std::find(value, value + N, '\\0')));",
+         new="        SetAttribute(key, std::string(value, value + N));"),
+    dict(id="w81", what="attributes: an array of characters is read past its end",
+         file="attributes.hpp",
+         old="        SetAttribute(key, std::string(value, std::find(value, value + N, '\\0')));",
+         new="        SetAttribute(key, std::string(value));"),
 ]
 
 
