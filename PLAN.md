@@ -351,7 +351,33 @@ Checks of round 6, run on 2026-12-28 at the commit `598b8a8`; the commit after i
 
 Not run: the Clang build, which CI runs. CI on the commit `e7193ef`, the end of round 5, passed every job, the Clang build included.
 
-## Where the work stands
+## Second phase
+
+On 2026-12-28 the project owner read the report of the first six rounds, which listed four things left, and answered "address all 4". This section says how the agent read that, so that the owner can correct the reading before anything is released.
+
+1. **Release 3.7.0 first.** Read as: merge pull request 45, release 3.7.0 as 3.6.0 was released, and merge `main` into this branch.
+2. **The owner's decisions.** Read as: the owner takes the agent's recommendation on each of the 24 questions of `docs/design/v4_api_review.md`, and on the items of `TODO.md` that waited for the owner. The owner named no option and no trace. Each question is implemented as one commit, so that the owner can strike any one of them by reverting its commit. The questions and their answers move into an ADR when all are implemented.
+3. **Review rounds until two in a row are clean.** As the rounds before: a fresh reviewer, each finding checked against the code, a failing test before a fix, the five checks before a push. At most six further rounds, then a report.
+4. **The release step of 4.0.0.** Read as: the version labels, the changelog and the deletion of this file. The pull request, the merge, the tag and the release of 4.0.0 still wait for the owner's word, because the reading of point 2 has not been confirmed and a release cannot be taken back.
+
+Answers taken for the 24 questions, each the agent's recommendation: Q1 A and C; Q2 C; Q3 A; Q4 A; Q5 A; Q6 A; Q7 A; Q8 A; Q9 A; Q10 A; Q11 B; Q12 A; Q13 A; Q14 A; Q15 A; Q16 A; Q17 A; Q18 A; Q19 A; Q20 void by Q1; Q21 B, nothing changes; Q22 B, nothing changes; Q23 A; Q24 B.
+
+Answers taken for the items of `TODO.md`: an embedded build neither builds the samples nor installs the library's files; the stated minimum of CMake stays and the file is made to work with it, if a CMake of that version can be had to check it; the Doxygen input is corrected, if a `doxygen` can be had to check it; the three doc files with hyphens are renamed to follow the rule of `CLAUDE.md`.
+
+Progress of the second phase:
+
+| Step | State |
+|---|---|
+| Pull request 45 merged | done, 2026-12-28, merge commit `d7420e5` |
+| 3.7.0 released | pull request 46 open |
+| `main` merged into this branch | not yet |
+| The 24 questions | not yet |
+| The items of `TODO.md` | not yet |
+| Review rounds | not yet |
+| Release step | not yet |
+
+## Where the work stood after the first six rounds
+
 
 The six rounds are used. The work stopped on 2026-12-28, as the terms say, and this section says what is left.
 
