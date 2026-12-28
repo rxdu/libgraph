@@ -270,12 +270,25 @@ std::size_t Graph<State, Transition, StateIndexer>::RemoveUndirectedEdge(
 
 template <typename State, typename Transition, typename StateIndexer>
 std::vector<typename Graph<State, Transition, StateIndexer>::edge_iterator>
-Graph<State, Transition, StateIndexer>::GetAllEdges() const {
-  std::vector<typename Graph<State, Transition, StateIndexer>::edge_iterator>
-      edges;
+Graph<State, Transition, StateIndexer>::GetAllEdges() {
+  std::vector<edge_iterator> edges;
   for (auto &vertex_pair : vertex_map_) {
-    auto& vertex = vertex_pair.second;
-    for (auto it = vertex->edge_begin(); it != vertex->edge_end(); ++it)
+    Vertex& vertex = *vertex_pair.second;
+    for (auto it = vertex.edge_begin(); it != vertex.edge_end(); ++it)
+      edges.push_back(it);
+  }
+  return edges;
+}
+
+template <typename State, typename Transition, typename StateIndexer>
+std::vector<
+    typename Graph<State, Transition, StateIndexer>::const_edge_iterator>
+Graph<State, Transition, StateIndexer>::GetAllEdges() const {
+  std::vector<const_edge_iterator> edges;
+  for (const auto &vertex_pair : vertex_map_) {
+    // The vertex as const, so that its edge iterators are const ones
+    const Vertex& vertex = *vertex_pair.second;
+    for (auto it = vertex.edge_begin(); it != vertex.edge_end(); ++it)
       edges.push_back(it);
   }
   return edges;

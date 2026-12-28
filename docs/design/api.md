@@ -233,7 +233,8 @@ std::size_t RemoveUndirectedEdge(State sstate, State dstate);  // the number of 
 // Query edges
 bool HasEdge(State from, State to) const;
 Transition GetEdgeWeight(State from, State to) const;  // throws ElementNotFoundError if there is no such edge
-std::vector<edge_iterator> GetAllEdges() const;
+std::vector<edge_iterator> GetAllEdges();
+std::vector<const_edge_iterator> GetAllEdges() const;  // a const graph gives const edges
 ```
 
 ### Graph Statistics
@@ -801,8 +802,12 @@ struct Vertex {
 
     bool operator==(const Vertex& other) const;  // Same vertex id
     int64_t GetVertexID() const noexcept;
+    State& GetState() noexcept;
+    const State& GetState() const noexcept;
 };
 ```
+
+The data members of `Vertex` and `Edge` are public. The accessor functions are the interface to prefer: `GetState()`, `GetVertexID()`, `edge_begin()` and `edge_end()` of a vertex, and `GetSource()`, `GetDestination()`, `GetCost()` and `SetCost()` of an edge. Through them a vertex or an edge that is `const` gives no way to change the graph. Through the members it does: `dst` of a `const` edge points to a vertex that can be changed. `Graph` and `Tree` cannot keep their invariants against a write through a member; `Graph::ValidateStructure()` reports the damage afterwards.
 
 ---
 
@@ -820,6 +825,13 @@ struct Edge {
     Edge(Vertex* source, Vertex* destination, Transition edge_cost);
 
     bool operator==(const Edge& other) const;  // Same source, destination and cost
+
+    Vertex* GetSource() noexcept;
+    const Vertex* GetSource() const noexcept;
+    Vertex* GetDestination() noexcept;
+    const Vertex* GetDestination() const noexcept;
+    const Transition& GetCost() const noexcept;
+    void SetCost(Transition new_cost);
 };
 ```
 

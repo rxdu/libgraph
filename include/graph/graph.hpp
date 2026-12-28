@@ -321,8 +321,10 @@ public:
   /// when the two states are one vertex.
   std::size_t RemoveUndirectedEdge(State sstate, State dstate);
 
-  /// This functions is used to access all edges of a graph
-  std::vector<edge_iterator> GetAllEdges() const;
+  /// All edges of the graph. A graph that is const gives iterators to const
+  /// edges.
+  std::vector<edge_iterator> GetAllEdges();
+  std::vector<const_edge_iterator> GetAllEdges() const;
 
   /// This function return the vertex iterator with specified id
   inline vertex_iterator FindVertex(int64_t vertex_id) {

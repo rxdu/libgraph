@@ -90,6 +90,10 @@ A `Tree` no longer converts to a `Graph`. [ADR 0015](../adr/0015-a-tree-is-built
 
 The CMake target no longer defines `MINIMAL_PRINTOUT` for the projects that link it; no header read it. `INSTALL_LIBDIR`, `INSTALL_BINDIR`, `INSTALL_INCLUDEDIR` and `INSTALL_CMAKEDIR` had no effect and are gone: set `CMAKE_INSTALL_INCLUDEDIR` to move the headers.
 
+### Writing through a `const` graph or a `const` tree
+
+`GetAllEdges()` of a `const Graph` returns `std::vector<const_edge_iterator>`, and `GetRootVertex()` of a `const Tree` returns a `const_vertex_iterator`. Code that declared the result with `auto` and only reads compiles unchanged. Code that named the type, or that assigned a cost or a state through it, takes a graph or a tree that is not `const`.
+
 ### Names that nothing in the library used
 
 | 3.x | 4.0 |

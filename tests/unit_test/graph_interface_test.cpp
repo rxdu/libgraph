@@ -15,6 +15,7 @@
 #include "gtest/gtest.h"
 
 #include "graph/graph.hpp"
+#include "graph/tree.hpp"
 
 using namespace xmotion;
 
@@ -96,6 +97,76 @@ TEST(GraphInterfaceTest, VertexIteratorsFollowTheConventionsOfTheStandard) {
       [](const G::Vertex& vertex) { return vertex.vertex_id == 2; });
   ASSERT_TRUE(two != graph.vertex_end());
   EXPECT_EQ(two->vertex_id, 2);
+}
+
+// A graph that is const gives const edges, and the accessors of a const
+// edge give const vertices. tests/compile_fail holds the writes that must
+// not compile.
+TEST(GraphInterfaceTest, AConstGraphGivesConstEdgesAndVertices) {
+  using G = Graph<Node>;
+  static_assert(
+      std::is_same<decltype(std::declval<const G&>().GetAllEdges()),
+                   std::vector<G::const_edge_iterator>>::value,
+      "");
+  static_assert(std::is_same<decltype(std::declval<G&>().GetAllEdges()),
+                             std::vector<G::edge_iterator>>::value,
+                "");
+  static_assert(
+      std::is_same<decltype(std::declval<const Tree<Node>&>().GetRootVertex()),
+                   Tree<Node>::const_vertex_iterator>::value,
+      "");
+  static_assert(
+      std::is_same<decltype(std::declval<Tree<Node>&>().GetRootVertex()),
+                   Tree<Node>::vertex_iterator>::value,
+      "");
+
+  G graph;
+  graph.AddEdge(Node{1}, Node{2}, 1.5);
+  graph.AddEdge(Node{2}, Node{3}, 2.5);
+  const G& const_graph = graph;
+
+  const auto const_edges = const_graph.GetAllEdges();
+  ASSERT_EQ(const_edges.size(), 2u);
+  double sum = 0.0;
+  for (const auto& edge : const_edges) {
+    static_assert(
+        std::is_same<decltype(edge->GetDestination()), const G::Vertex*>::value,
+        "");
+    static_assert(
+        std::is_same<decltype(edge->GetSource()), const G::Vertex*>::value, "");
+    static_assert(std::is_same<decltype(edge->GetDestination()->GetState()),
+                               const Node&>::value,
+                  "");
+    static_assert(std::is_same<decltype(edge->GetCost()), const double&>::value,
+                  "");
+    EXPECT_EQ(edge->GetSource(), edge->src);
+    EXPECT_EQ(edge->GetDestination(), edge->dst);
+    EXPECT_EQ(edge->GetDestination()->GetState().id,
+              edge->GetSource()->GetState().id + 1);
+    sum += edge->GetCost();
+  }
+  EXPECT_DOUBLE_EQ(sum, 4.0);
+
+  // A graph that is not const gives edges and vertices that can be changed
+  auto edges = graph.GetAllEdges();
+  ASSERT_EQ(edges.size(), 2u);
+  for (auto& edge : edges) {
+    static_assert(
+        std::is_same<decltype(edge->GetDestination()), G::Vertex*>::value, "");
+    EXPECT_EQ(edge->GetSource(), edge->src);
+    EXPECT_EQ(edge->GetDestination(), edge->dst);
+    EXPECT_EQ(&edge->GetSource()->GetState(), &edge->src->state);
+    edge->SetCost(edge->GetCost() + 10.0);
+  }
+  EXPECT_DOUBLE_EQ(graph.GetEdgeWeight(Node{1}, Node{2}), 11.5);
+  EXPECT_DOUBLE_EQ(graph.GetEdgeWeight(Node{2}, Node{3}), 12.5);
+
+  Tree<Node> tree;
+  tree.AddEdge(Node{1}, Node{2}, 1.0);
+  const Tree<Node>& const_tree = tree;
+  EXPECT_EQ(const_tree.GetRootVertex()->GetState().id, 1);
+  EXPECT_TRUE(const_tree.GetRootVertex() == tree.GetRootVertex());
+  EXPECT_TRUE(Tree<Node>().GetRootVertex() == Tree<Node>().vertex_end());
 }
 
 }  // namespace

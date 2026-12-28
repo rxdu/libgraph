@@ -11,6 +11,7 @@
 #define XMOTION_GRAPH_EDGE_HPP
 
 #include <unordered_map>
+#include <utility>
 
 namespace xmotion {
 
@@ -39,6 +40,21 @@ struct Edge {
   /// Destination vertex pointer (stable across graph modifications)
   VertexType* dst;
   Transition cost;
+
+  /** @name Accessors
+   *  The interface to an edge. Through them an edge that is const gives no
+   *  way to change the graph: its vertices are const too. The members above
+   *  are public as well, and dst of a const edge still points to a vertex
+   *  that can be changed.
+   */
+  ///@{
+  VertexType* GetSource() noexcept { return src; }
+  const VertexType* GetSource() const noexcept { return src; }
+  VertexType* GetDestination() noexcept { return dst; }
+  const VertexType* GetDestination() const noexcept { return dst; }
+  const Transition& GetCost() const noexcept { return cost; }
+  void SetCost(Transition new_cost) { cost = std::move(new_cost); }
+  ///@}
 
   /// Check if current edge is identical to the other (all src, dst, cost)
   bool operator==(const Edge& other) const;

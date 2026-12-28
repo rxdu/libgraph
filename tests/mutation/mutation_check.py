@@ -966,6 +966,18 @@ MUTANTS = [
          file="graph.hpp",
          old="      return a.iter_ == b.iter_;",
          new="      return a.iter_ == b.iter_ && false;"),
+    dict(id="w8", what="edge: the destination of a const edge is its source",
+         file="edge.hpp",
+         old="  const VertexType* GetDestination() const noexcept { return dst; }",
+         new="  const VertexType* GetDestination() const noexcept { return src; }"),
+    dict(id="w9", what="edge: SetCost sets nothing",
+         file="edge.hpp",
+         old="  void SetCost(Transition new_cost) { cost = std::move(new_cost); }",
+         new="  void SetCost(Transition new_cost) { (void)new_cost; }"),
+    dict(id="w10", what="tree: a const tree that has a root reports none",
+         file="tree.hpp",
+         old="    return const_vertex_iterator(has_root_ ? map.find(root_id_) : map.end());",
+         new="    return const_vertex_iterator(has_root_ && false ? map.find(root_id_) : map.end());"),
 ]
 
 

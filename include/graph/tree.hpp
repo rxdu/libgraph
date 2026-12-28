@@ -160,12 +160,14 @@ class Tree : private Graph<State, Transition, StateIndexer> {
   vertex_iterator AddRoot(State state);
 
   /// This function returns the root vertex of the tree, or vertex_end() if
-  /// the tree has none
-  vertex_iterator GetRootVertex() const noexcept {
-    // The lookup needs a non-const map to give a vertex_iterator, which is
-    // what this function has always returned. It changes nothing.
-    auto& map = const_cast<Tree*>(this)->vertex_map_;
+  /// the tree has none. A tree that is const gives a const iterator.
+  vertex_iterator GetRootVertex() noexcept {
+    auto& map = GraphType::vertex_map_;
     return vertex_iterator(has_root_ ? map.find(root_id_) : map.end());
+  }
+  const_vertex_iterator GetRootVertex() const noexcept {
+    const auto& map = GraphType::vertex_map_;
+    return const_vertex_iterator(has_root_ ? map.find(root_id_) : map.end());
   }
 
   /// Returns the parent of a vertex, or vertex_end() for a vertex that has

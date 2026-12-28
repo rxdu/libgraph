@@ -91,6 +91,13 @@ struct Vertex {
   /// Returns the id of current vertex
   int64_t GetVertexID() const noexcept { return vertex_id; }
 
+  /// The state of this vertex. With edge_begin(), edge_end() and the
+  /// accessors of Edge, this is the interface through which a vertex that
+  /// is const gives no way to change the graph. A change to the state must
+  /// leave its vertex id as it is: the graph stores the vertex under it.
+  State& GetState() noexcept { return state; }
+  const State& GetState() const noexcept { return state; }
+
   /// True if this vertex has an edge to the vertex with the given state or
   /// vertex id
   template <typename T>

@@ -120,8 +120,13 @@ if(PYTHON3_EXECUTABLE)
         COMMAND ${PYTHON3_EXECUTABLE}
             ${CMAKE_CURRENT_SOURCE_DIR}/docs/check_doc_snippets.py
             --compiler ${CMAKE_CXX_COMPILER})
+    # Uses of the library that must not compile
+    add_test(NAME compile_fail
+        COMMAND ${PYTHON3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/check_compile_fail.py
+            --compiler ${CMAKE_CXX_COMPILER})
 else()
-    message(WARNING "python3 not found: the doc_snippets test is not registered")
+    message(WARNING "python3 not found: the doc_snippets and compile_fail tests are not registered")
 endif()
 
 # The library as C++11. This program does not link GoogleTest, which makes
