@@ -937,6 +937,8 @@ if (result.found) {
 auto astar_result = AStar::SearchMultiGoal(graph, context, start, goals, heuristic);
 ```
 
+`AStar::SearchMultiGoal` estimates a vertex by the smallest of `heuristic(vertex, goal)` over the goals that are in the graph. It calls the heuristic once for each such goal at each vertex it estimates, so with many goals `Dijkstra::SearchMultiGoal`, which calls none, can be the faster of the two.
+
 ### Edge Costs a Search Refuses
 
 `Dijkstra` and `AStar` return a shortest path only if no edge cost is negative or NaN. In every build, they throw `InvalidArgumentError` for such a cost on an edge out of a vertex they expand. The message names the edge. `BFS` and `DFS` read no cost and refuse none.

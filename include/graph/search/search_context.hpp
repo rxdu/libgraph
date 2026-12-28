@@ -795,8 +795,8 @@ public:
   /**
    * @brief Check if this is a multi-goal search
    *
-   * When true, strategies should not dereference goal_vertex iterators
-   * as they may be vertex_end() (invalid). Use h_cost = 0 instead.
+   * When true, the goal_vertex a strategy is given names no vertex and
+   * must not be dereferenced: the search has several goals.
    *
    * @return True if multi-goal search mode is active
    */

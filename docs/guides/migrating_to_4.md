@@ -189,3 +189,4 @@ These calls compile as before and return something else.
 | A search with a comparator that reverses the order of costs, such as `std::greater` | returned an empty path | throws `InvalidArgumentError` |
 | Dijkstra or A\* with an integer cost type, when a path cost reaches or passes the largest value of the type | undefined behaviour for a signed type, a wrong path for an unsigned one, or no path | throws `InvalidArgumentError` |
 | `SearchWithResult` or `SearchMultiGoal` of `BFS` or `DFS` with an integer cost type, when the sum of the edge costs of the path leaves the range of the type | undefined behaviour for a signed type, a wrapped `total_cost` for an unsigned one | throws `InvalidArgumentError` |
+| `AStar::SearchMultiGoal()` | never called its heuristic | calls it once for each goal at each vertex it estimates; a heuristic that is not consistent can now give a path that is not the shortest |

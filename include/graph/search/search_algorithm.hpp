@@ -189,6 +189,11 @@ public:
      * Returns the path to the first goal reached (which is optimal in
      * terms of path cost for algorithms like Dijkstra and A*).
      *
+     * The strategy is given no goal: its goal_vertex names no vertex. A
+     * strategy from MakeAStarStrategy() therefore estimates nothing here
+     * and the search runs by cost alone; AStar::SearchMultiGoal makes a
+     * strategy that holds the goals.
+     *
      * @param graph Const pointer to the graph
      * @param context Reference to search context
      * @param start Starting vertex iterator

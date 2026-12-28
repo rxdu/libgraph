@@ -61,6 +61,17 @@ public:
     
     AStarStrategy(HeuristicFunc heuristic, const TransitionComparator& comp)
         : Base(comp), heuristic_(std::move(heuristic)) {}
+
+    /// A strategy for a search to the nearest of `goals`, which estimates a
+    /// vertex by the smallest heuristic value over the goals. An entry of
+    /// `goals` equal to `no_vertex` names no vertex and is passed over.
+    /// `goals` must outlive the strategy. AStar::SearchMultiGoal makes its
+    /// strategy with this constructor.
+    AStarStrategy(HeuristicFunc heuristic, const TransitionComparator& comp,
+                  const std::vector<vertex_iterator>* goals,
+                  vertex_iterator no_vertex)
+        : Base(comp), heuristic_(std::move(heuristic)), goals_(goals),
+          no_vertex_(no_vertex) {}
     
     Transition GetPriorityImpl(const SearchInfo& info) const {
         return info.template GetFCost<Transition>();
@@ -74,11 +85,7 @@ public:
 
         info.SetGCost(Transition{});
 
-        // In multi-goal mode, goal_vertex is vertex_end() (invalid), skip heuristic
-        Transition h_cost{};
-        if (!context.IsMultiGoalSearch()) {
-            h_cost = heuristic_(vertex->state, goal_vertex->state);
-        }
+        const Transition h_cost = Estimate(vertex, goal_vertex, context);
 
         // For a cost type narrower than int the sum is an int. It is
         // brought back to Transition here, where the conversion shows.
@@ -110,12 +117,9 @@ public:
         if (this->cost_comparator_(new_g_cost, successor_g_cost)) {
             successor_info.SetGCost(new_g_cost);
 
-            // In multi-goal mode, goal_vertex is vertex_end() (invalid), skip heuristic
-            Transition h_cost{};
-            if (!context.IsMultiGoalSearch()) {
-                h_cost = heuristic_(successor_vertex->state, goal_vertex->state);
-                debug::AssertValidHeuristic(h_cost, "A* RelaxVertex: heuristic value");
-            }
+            const Transition h_cost =
+                Estimate(successor_vertex, goal_vertex, context);
+            debug::AssertValidHeuristic(h_cost, "A* RelaxVertex: heuristic value");
 
             // An estimate, so a sum too large for an integer cost type
             // stops at the largest value of the type
@@ -135,9 +139,41 @@ public:
         return !cost_checks::IsNegativeOrNaN(edge_cost);
     }
 
+private:
+    /// The estimate of the cost from `vertex` to the goal of the search. In
+    /// a search to the nearest of several goals that is the smallest
+    /// heuristic value over the goals: the smallest of several consistent
+    /// heuristics is consistent. `goal_vertex` names no vertex in such a
+    /// search. A strategy made without goals estimates Transition{} there.
+    Transition Estimate(vertex_iterator vertex, vertex_iterator goal_vertex,
+                        const typename Base::SearchContextType& context) const {
+        if (!context.IsMultiGoalSearch()) {
+            return heuristic_(vertex->state, goal_vertex->state);
+        }
+        Transition smallest{};
+        if (goals_ == nullptr) return smallest;
+        bool first = true;
+        for (const vertex_iterator& goal : *goals_) {
+            if (goal == no_vertex_) continue;
+            const Transition estimate = heuristic_(vertex->state, goal->state);
+            if (first || this->cost_comparator_(estimate, smallest)) {
+                smallest = estimate;
+                first = false;
+            }
+        }
+        return smallest;
+    }
+
+public:
     // Use default implementations for optional methods
     using Base::ProcessVertexImpl;
     using Base::IsGoalReachedImpl;
+
+private:
+    /// The goals of a search to the nearest of several goals, or null
+    const std::vector<vertex_iterator>* goals_ = nullptr;
+    /// The entry of `goals_` that names no vertex
+    vertex_iterator no_vertex_{};
 };
 
 /**
@@ -296,19 +332,23 @@ public:
     /**
      * @brief Search to the nearest of multiple goals using A* with min-heuristic
      *
-     * Finds the shortest path from start to the nearest goal. The search
-     * expands by cost alone and never calls the heuristic, so it runs as
-     * Dijkstra::SearchMultiGoal does: a heuristic takes one goal, and the
-     * search has several.
+     * Finds the shortest path from start to the nearest goal. The estimate
+     * of a vertex is the smallest of heuristic(vertex, goal) over the goals
+     * that are in the graph, so the heuristic is called once for each such
+     * goal at each vertex the search estimates. The smallest of several
+     * consistent heuristics is consistent, which is what the search needs
+     * for a shortest path. With many goals the calls may cost more than the
+     * expansions they save: Dijkstra::SearchMultiGoal calls no heuristic.
      *
      * @tparam VertexIdentifier Type used to identify vertices
-     * @tparam HeuristicFunc Heuristic function type; not called
+     * @tparam HeuristicFunc Heuristic function type
      * @param graph Pointer to the graph
      * @param context Search context (will be reset)
      * @param start Starting vertex identifier
      * @param goals Vector of goal vertex identifiers
-     * @param heuristic Function estimating cost to nearest goal
+     * @param heuristic Function estimating the cost from a state to one goal
      * @return MultiGoalResult with path to nearest goal
+     * @throws InvalidArgumentError if the graph pointer is null
      */
     template<typename State, typename Transition, typename StateIndexer,
              typename VertexIdentifier, typename HeuristicFunc,
@@ -342,9 +382,11 @@ public:
             goal_iters.push_back(graph->FindVertex(g));
         }
 
-        auto strategy = MakeAStarStrategy<State, Transition, StateIndexer,
-                                          HeuristicFunc, TransitionComparator>(
-            std::move(heuristic), comp);
+        // The strategy estimates from the goals, so it is given them
+        AStarStrategy<State, Transition, StateIndexer, HeuristicFunc,
+                      TransitionComparator>
+            strategy(std::move(heuristic), comp, &goal_iters,
+                     graph->vertex_end());
         return SearchAlgorithm<decltype(strategy), State, Transition, StateIndexer>
             ::SearchMultiGoal(graph, context, start_it, goal_iters, strategy);
     }

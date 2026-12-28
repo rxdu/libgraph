@@ -44,6 +44,7 @@ Release 4.0.0 removes the interfaces that 3.x deprecated or labelled as legacy. 
 - **For an integer cost type, Dijkstra and A\* throw `InvalidArgumentError` when a path cost would reach or pass the largest value of the type.** A signed sum was undefined behaviour, an unsigned sum wrapped and gave a wrong path, and a path that cost exactly the largest value was reported as no path. The check is one comparison for each relaxed edge; a floating-point cost has none.
 - **The sum of a path cost and a heuristic value in A\* stops at the largest value of an integer cost type.** It was undefined behaviour for a signed type and wrapped for an unsigned one.
 - **`SearchContext::ReconstructPath()` with a path cost, and the results of `BFS` and `DFS`, throw `InvalidArgumentError` when the sum of the edge costs of the path leaves the range of an integer cost type.**
+- **`AStar::SearchMultiGoal()` calls its heuristic.** The estimate of a vertex is the smallest of `heuristic(vertex, goal)` over the goals that are in the graph. The search took the heuristic and never called it, so it ran as `Dijkstra::SearchMultiGoal()` does. A heuristic that is not consistent now changes the path this search returns, as it does for `AStar::Search()`.
 
 ### Added
 - **`DefaultIndexer` takes an integer state**, which is its own vertex id, so `Graph<int>` compiles with the default indexer.

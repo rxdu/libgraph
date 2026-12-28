@@ -613,7 +613,8 @@ public:
         const SearchLimits& limits,
         const TransitionComparator& comp = TransitionComparator{});
 
-    // Multi-goal search with heuristic
+    // Multi-goal search: the estimate of a vertex is the smallest
+    // heuristic(vertex, goal) over the goals
     template<..., typename HeuristicFunc>
     static MultiGoalResult<State, Transition> SearchMultiGoal(
         const Graph<...>* graph,
