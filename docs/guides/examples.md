@@ -4,6 +4,8 @@ This document sketches how libgraph applies in various domains and industries.
 
 The examples are sketches, not programs. They use application types and helper functions that this page does not define, such as `TerrainType` and `CalculateMovementCost`, so they do not compile as shown. The library calls in them are real. A cost type of the caller's also needs a `CostTraits` specialization, which the sketches leave out, and its default value must be the cost of a path with no edge: a member that `operator+` combines with `std::min` or `std::max` needs the value that leaves the other operand unchanged. [Advanced Features](advanced_features.md#multi-criteria-cost-types) shows both. For complete programs, see the [Quick Start](../getting-started/quick_start.md) and the `sample/` folder.
 
+An id is different for every state: the graph keeps one vertex for each id, so two states that share one are one vertex to it, without an error. A hash of a string or of several fields is not an id, because two values can share a hash. A state without a number of its own gets one from a table when it is made ([Advanced Features](advanced_features.md#custom-state-indexing)).
+
 ## Table of Contents
 
 - [Game Development](#game-development)
@@ -24,10 +26,12 @@ struct GamePosition {
     TerrainType terrain;
     
     int64_t GetId() const {
-        // Discretize position for graph representation
-        int64_t ix = static_cast<int64_t>(x * 10);  // 0.1 unit resolution
-        int64_t iy = static_cast<int64_t>(y * 10);
-        int64_t iz = static_cast<int64_t>(z * 10);
+        // Discretize position for graph representation: 0.1 unit resolution.
+        // Each coordinate keeps 20 bits, so two positions get different ids
+        // only inside a cube of 104,857 units a side, centred on the origin.
+        int64_t ix = static_cast<int64_t>(std::floor(x * 10)) & 0xFFFFF;
+        int64_t iy = static_cast<int64_t>(std::floor(y * 10)) & 0xFFFFF;
+        int64_t iz = static_cast<int64_t>(std::floor(z * 10)) & 0xFFFFF;
         return (iz << 40) | (iy << 20) | ix;
     }
     
@@ -155,8 +159,10 @@ struct QuestNode {
     int level_requirement;
     float estimated_time_hours;
     
+    int64_t number;  // one for each quest, given when it is loaded
+
     int64_t GetId() const {
-        return std::hash<std::string>{}(quest_id);
+        return number;  // not a hash of quest_id: two strings can share a hash
     }
 };
 
@@ -227,11 +233,17 @@ struct RobotJointState {
     double timestamp;
     
     int64_t GetId() const {
-        // Discretize joint angles for graph representation
+        // Each joint angle in [-pi, pi) becomes one of 1024 steps of about
+        // 0.006 rad, and the six step numbers fill 60 bits of the id.
+        // A finer grid does not fit an int64_t: number such states from a
+        // table as they are made.
+        const double kPi = 3.14159265358979323846;
         int64_t id = 0;
         for (size_t i = 0; i < 6; ++i) {
-            int64_t discretized = static_cast<int64_t>(joint_angles[i] * 1000);  // 0.001 rad resolution
-            id = id * 1000000 + (discretized + 500000);  // Offset for negative angles
+            int64_t step = static_cast<int64_t>(
+                std::floor((joint_angles[i] + kPi) / (2 * kPi) * 1024));
+            step = std::max<int64_t>(0, std::min<int64_t>(step, 1023));
+            id = id * 1024 + step;
         }
         return id;
     }
@@ -360,18 +372,12 @@ struct MultiRobotState {
     std::vector<RobotPose> robot_positions;
     double timestamp;
     
+    int64_t number;  // given by the planner as it makes the state
+
     int64_t GetId() const {
-        // Combine all robot positions into single ID
-        std::hash<std::string> hasher;
-        std::string state_string;
-        
-        for (const auto& pose : robot_positions) {
-            state_string += std::to_string(pose.x) + "," + 
-                           std::to_string(pose.y) + "," + 
-                           std::to_string(pose.theta) + ";";
-        }
-        
-        return static_cast<int64_t>(hasher(state_string));
+        // The poses of several robots do not fit one int64_t, and a hash of
+        // them is not an id: two states can share a hash
+        return number;
     }
     
     bool IsValidConfiguration() const {
@@ -470,8 +476,10 @@ struct TransportationNode {
     TransportMode mode;  // WALKING, DRIVING, PUBLIC_TRANSIT, CYCLING
     std::string node_id;
     
+    int64_t number;  // one for each node, given when it is loaded
+
     int64_t GetId() const {
-        return std::hash<std::string>{}(node_id);
+        return number;  // not a hash of node_id: two strings can share a hash
     }
 };
 
@@ -683,8 +691,10 @@ struct NetworkNode {
     double cpu_load;
     double available_bandwidth_mbps;
     
+    int64_t number;  // one for each node, given when it is loaded
+
     int64_t GetId() const {
-        return std::hash<std::string>{}(ip_address);
+        return number;  // not a hash of ip_address: two strings can share a hash
     }
 };
 
@@ -831,8 +841,10 @@ struct SocialUser {
     std::vector<std::string> interests;
     double influence_score;
     
+    int64_t number;  // one for each user, given when it is loaded
+
     int64_t GetId() const {
-        return std::hash<std::string>{}(user_id);
+        return number;  // not a hash of user_id: two strings can share a hash
     }
 };
 

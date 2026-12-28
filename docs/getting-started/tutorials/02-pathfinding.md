@@ -474,12 +474,10 @@ You now understand the core pathfinding algorithms in libgraph. Continue your le
 ### Preview: Custom State Types
 ```cpp
 struct GameCharacter {
+    int64_t id;  // different for every character: the default indexer reads it
     std::string name;
     int health, mana;
     Position pos;
-
-    // Custom ID generation
-    int64_t GetId() const { return std::hash<std::string>{}(name); }
 };
 
 Graph<GameCharacter> game_world;

@@ -17,7 +17,7 @@ Found while fixing issue #25 (open list returned longer paths).
 - [ ] **The docs check compiles a complete block with `-fsyntax-only` and runs only the four that claim an output** (`tests/docs/check_doc_snippets.py`). The eleven complete blocks with a `main` ran clean by hand on 2026-12-28.
 - [ ] **Three rules of `docs/design/testing.md` are not true of every test file.** Types at global scope in `priority_queue_test.cpp`, `concurrent_stress_test.cpp` and `determinism_test.cpp`; `rand()` in `priority_queue_map_test.cpp`; `std::uniform_int_distribution` in `thread_safety_test.cpp` (sixth review round, script and `grep`, 2026-12-28). No two files clash today.
 - [ ] **Concurrency tests that assert only "more than none".** `thread_safety_test.cpp:128`, `:170` and `MixedConcurrentSearchAlgorithms` in `threadsafe_search_test.cpp`; two others now compare each result with the same search run alone.
-- [ ] **138 code fragments in the docs are compiled by no check.** A fragment is a code block without a library include; `tests/docs/check_doc_snippets.py` counts them (2026-12-28). A block becomes checked when it includes the headers it needs ([Testing](docs/design/testing.md#documentation-check)).
+- [ ] **139 code fragments in the docs are compiled by no check.** A fragment is a code block without a library include; `tests/docs/check_doc_snippets.py` counts them (2026-12-28). A block becomes checked when it includes the headers it needs ([Testing](docs/design/testing.md#documentation-check)).
 
 Found while reviewing the test suite after issue #25. [ADR 0003](docs/adr/0003-tests-compare-results-with-an-independent-reference.md) holds the review's results and [Testing](docs/design/testing.md) the test design that followed.
 

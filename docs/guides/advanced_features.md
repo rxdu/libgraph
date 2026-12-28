@@ -443,20 +443,18 @@ struct GameState {
 
 struct GameStateIndexer {
     int64_t operator()(const GameState& state) const {
-        // Combine multiple fields into unique ID
-        int64_t id = 0;
+        // Combine the fields into one number, each in bits of its own.
+        // Two states get different ids only while every field stays
+        // inside its range: x and y in 0..65535, the others in 0..255.
+        uint64_t id = 0;
+        id |= static_cast<uint64_t>(state.x & 0xFFFF) << 48;
+        id |= static_cast<uint64_t>(state.y & 0xFFFF) << 32;
+        id |= static_cast<uint64_t>(state.level & 0xFF) << 24;
+        id |= static_cast<uint64_t>(state.health & 0xFF) << 16;
+        id |= static_cast<uint64_t>(state.ammo & 0xFF) << 8;
+        id |= state.inventory.to_ulong() & 0xFF;
         
-        // Position components (assume limited ranges)
-        id |= (static_cast<int64_t>(state.x & 0xFFFF)) << 48;
-        id |= (static_cast<int64_t>(state.y & 0xFFFF)) << 32;
-        id |= (static_cast<int64_t>(state.level & 0xFF)) << 24;
-        
-        // State components
-        id |= (static_cast<int64_t>(state.health & 0xFF)) << 16;
-        id |= (static_cast<int64_t>(state.ammo & 0xFF)) << 8;
-        id |= (state.inventory.to_ulong() & 0xFF);
-        
-        return id;
+        return static_cast<int64_t>(id);
     }
 };
 
@@ -464,42 +462,46 @@ struct GameStateIndexer {
 Graph<GameState, double, GameStateIndexer> game_graph;
 ```
 
-### Hash-Based Indexing
+### A State Without a Number of Its Own
+
+The graph keeps one vertex for each id, so two states with the same id are one vertex to it, and no error says so. A hash is therefore not an id: two names can share a hash. A state that is named by a string, or by more fields than fit an `int64_t`, gets its number from a table when it is made.
 
 ```cpp
-struct ComplexState {
-    std::string location_name;
-    std::vector<int> properties;
-    std::map<std::string, double> attributes;
-    
-    // Provide hash function for indexing
-    struct Hash {
-        size_t operator()(const ComplexState& state) const {
-            size_t h1 = std::hash<std::string>{}(state.location_name);
-            
-            size_t h2 = 0;
-            for (int prop : state.properties) {
-                h2 ^= std::hash<int>{}(prop) + 0x9e3779b9 + (h2 << 6) + (h2 >> 2);
-            }
-            
-            size_t h3 = 0;
-            for (const auto& attr : state.attributes) {
-                h3 ^= std::hash<std::string>{}(attr.first) + 0x9e3779b9 + (h3 << 6) + (h3 >> 2);
-                h3 ^= std::hash<double>{}(attr.second) + 0x9e3779b9 + (h3 << 6) + (h3 >> 2);
-            }
-            
-            return h1 ^ (h2 << 1) ^ (h3 << 2);
-        }
-    };
+#include <cstdint>
+#include <string>
+#include <unordered_map>
+
+#include "graph/graph.hpp"
+
+// Gives each name one number, the same every time it is asked
+class NameTable {
+public:
+    int64_t IdOf(const std::string& name) {
+        auto found = ids_.find(name);
+        if (found != ids_.end()) return found->second;
+        const int64_t id = static_cast<int64_t>(ids_.size());
+        ids_.emplace(name, id);
+        return id;
+    }
+
+private:
+    std::unordered_map<std::string, int64_t> ids_;
 };
 
-struct ComplexStateIndexer {
-    int64_t operator()(const ComplexState& state) const {
-        // Use hash function and convert to int64_t
-        ComplexState::Hash hasher;
-        return static_cast<int64_t>(hasher(state));
-    }
+struct Place {
+    int64_t id;  // from NameTable::IdOf(name); the default indexer reads it
+    std::string name;
 };
+
+int main() {
+    NameTable names;
+    xmotion::Graph<Place> graph;
+    const Place depot{names.IdOf("depot"), "depot"};
+    const Place dock{names.IdOf("dock"), "dock"};
+    graph.AddEdge(depot, dock, 12.0);
+    graph.AddEdge(dock, Place{names.IdOf("depot"), "depot"}, 12.0);
+    return graph.GetVertexCount() == 2 ? 0 : 1;
+}
 ```
 
 ## Graph Validation and Error Handling
