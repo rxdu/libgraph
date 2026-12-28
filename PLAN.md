@@ -373,7 +373,7 @@ Progress of the second phase:
 | `main` merged into this branch | done, `3c2fa3b` |
 | The 24 questions | done: one commit for each answer that changes the library, `1edb09e` to `13b3d2f`. Q13 and Q19 are two commits; Q1 and Q20 are one. [ADR 0017](docs/adr/0017-release-4-takes-the-recommended-answer-to-each-interface-question.md) holds the questions, the answers and what an answer holds beyond its option |
 | The items of `TODO.md` | done: `a57e03c` (embedded build, with the new option `GRAPH_INSTALL`), `a799b0c` (CMake 3.10.3 was had and run), `2cb9876` (Doxygen 1.9.8 was had and run), `3d2b976` (the renames) |
-| Review rounds | rounds 7 to 10 done, none clean; the reports are below |
+| Review rounds | rounds 7 to 11 done, none clean; the reports are below |
 | Release step | not yet |
 
 ### Three items the owner answered
@@ -483,6 +483,28 @@ A fresh reviewer read the commit `6b21393` in a snapshot worktree. Its brief poi
 The reviewer found every "Thrown by" line of `exceptions.hpp` to match the code, round 9's changes to hold, and the shards of the mutation check to be disjoint and complete. It did not read `dfs.hpp`, the second half of `bfs.hpp`, `impl/default_indexer.hpp` and `impl/debug_checks.hpp` line by line, the prose of ADRs 0001 to 0004, 0006 to 0014, 0016 and 0018, or the test files `thread_safety_test.cpp`, `tree_model_test.cpp`, `search_context_interface_test.cpp`, `priority_queue_test.cpp`, `search_variants_test.cpp`, `production_features_test.cpp` and `parameterized_state_test.cpp`. It ran no TSan or Clang check.
 
 Round 10 removed one test, `DeterminismTest.HashIndependence`, which `HashOrderTest` replaces, and no planted bug. `utests` has 618 tests and `allocation_tests` 20; CTest runs 662. The planted bugs are 258, none stale. It is not a clean round: A1 and A11 are defects of the library, the first undefined behaviour in a public function.
+
+### Round 11
+
+A fresh reviewer read the commit `180689c` in a snapshot worktree. Its brief: round 10's changes, a plant of a wrong return value or an empty body in every public function, the headers no round had read line by line (`dfs.hpp`, the second half of `bfs.hpp`, `impl/default_indexer.hpp`, `impl/debug_checks.hpp`), five test files, and the prose of the ADRs. The agent checked each finding against the code.
+
+| Id | Finding | Site | The reviewer's evidence | State |
+|---|---|---|---|---|
+| B1 | A `DFS` search with a timeout checks the clock only before an expansion. On its way back from a branch it passes over any number of edges and never looks. With a timeout of 1 ms over 3,998,000 edges it took 52 ms and reported that the goal cannot be reached. | `include/graph/search/dfs.hpp`, `Run` | a probe, with `BFS` and `Dijkstra` beside it | confirmed by reading, and by a test that failed: `DfsTimeoutTest.TheTimeoutIsAskedAtTheEdgesTheSearchPassesOver`. `SearchBudget` answers a second question and `DFS` asks it at each edge it passes over ([ADR 0020](docs/adr/0020-a-depth-first-search-asks-its-timeout-at-the-edges-it-passes-over.md)). The probe then stopped after 1.0 ms and reported the limit. Planted bugs `w104` to `w108` |
+| B2 | "A copy assignment of a `SearchVertexInfo` that runs out of memory changes nothing" holds for the copy of the attributes only. A cost type whose own copy assignment throws leaves the fields before it assigned. | `include/graph/search/search_context.hpp`, `CopyFrom`; `CHANGELOG.md` | a probe with a cost that throws | confirmed by reading. The agent corrected the sentence and left the code: a copy assignment that leaves a valid object and may leave it changed is what the standard containers give, and the stronger promise would ask every cost type for a copy constructor and a move assignment that cannot throw, which the context does not ask today |
+| B3 | 43 of 219 plants passed every test, each in a build of its own. | 41 public functions of `graph.hpp`, `vertex.hpp`, `edge.hpp`, `tree.hpp`, `exceptions.hpp`, `search_context.hpp`, `dijkstra.hpp`, `astar.hpp`, `search_algorithm.hpp` and `dynamic_priority_queue.hpp` | `plants.log` of the reviewer | confirmed for all 43: each is now a planted bug, `w109` to `w151`, and each is found by a test of `tests/unit_test/small_functions_test.cpp` or by one of two new allocation tests. No new test failed on the unchanged library. The reviewer took two plants in `IsValidTree()` for equivalent; they are not: a parent list changed by hand shows both |
+| B4 | Seven tests cannot fail for the reason their names give, or assert less than they name. | `tests/unit_test/thread_safety_test.cpp`, `tests/unit_test/parameterized_state_test.cpp` | read | confirmed by reading. Five are strengthened. `NoDeadlockInBasicOperations`, `PerformanceUnderHighContention` and the unused result of `DetectDataRace` are in the `TODO.md` item on the concurrency tests |
+| B5 | ADR 0008 and ADR 0014 state behaviour that ADR 0017 changed: a cost set with another type is kept as an attribute, and a search whose timeout has passed stops with no expansion. | `docs/adr/0008-...md`, `docs/adr/0014-...md` | a probe, and read | confirmed. The Status lines of both and the Supersedes line of ADR 0017 point at the change. The count of tests ADR 0008 gives for a test file is a figure of its date and stays |
+| B6 | `SearchMultiGoal` of `BFS` and `DFS` throws for an integer cost whose sum leaves its range, and its `@throws` names only the null graph. A section comment names DFS counters. | `include/graph/search/bfs.hpp`, `dfs.hpp`, `search_context.hpp` | a probe | confirmed; both corrected |
+
+Two things the agent found while it wrote the tests for B3:
+
+- `ReconstructPath()` gives an empty path when the graph has lost a vertex of the path since the search, and the form with a cost throws when it has lost an edge. The comment now says the first; `TODO.md` has the question whether both should throw, which waits for the owner.
+- Planted bug `l7` named a line that B1's fix wrote a second time. The check for stale planted bugs reported it, and `l7` now names its place.
+
+The reviewer found round 10's two fixes and its planted bugs `w91` to `w101` to hold, the results of `BFS` and `DFS` to match its own references in 3,271,152 checks under ASan and UBSan, and no untrue statement about present code in ADRs 0001 to 0004, 0006, 0007, 0009 to 0013, 0016 and 0018 beyond what their Status lines cover. It did not run `scripts/run_unified_benchmarks.sh`, read `astar.hpp` past line 330 only by `grep`, read ADR lines cut at about 1,500 characters and `docs/LESSONS.md` by its headings, and decided about 35 functions by reading their tests without a plant.
+
+Round 11 removed no test and no planted bug. `utests` has 657 tests and `allocation_tests` 22; CTest runs 703. The planted bugs are 308, none stale. It is not a clean round: B1 is a defect of the library, a timeout that a search did not keep.
 
 ### Checks at `521e1a9`, and the planted bug they removed
 
