@@ -72,6 +72,17 @@ IsInfinite(const T& /*cost*/) noexcept {
   return false;
 }
 
+/// True for an edge cost that Dijkstra and A* can search over: not below
+/// zero, not NaN and not infinite. With a negative or NaN cost the path
+/// they return need not be a shortest one. Infinity is the value a vertex
+/// holds that a search has not reached, so an edge of that cost could never
+/// be taken, and the search would report "no path" over an edge that is
+/// there. A cost type that is not arithmetic is not checked.
+template <typename T>
+inline bool IsUsableEdgeCost(const T& cost) noexcept {
+  return !IsNegativeOrNaN(cost) && !IsInfinite(cost);
+}
+
 template <typename T>
 struct IsUnsignedInteger
     : std::integral_constant<bool, std::is_integral<T>::value &&

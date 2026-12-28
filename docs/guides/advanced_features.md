@@ -890,7 +890,7 @@ auto astar_result = AStar::SearchMultiGoal(graph, context, start, goals, heurist
 
 ### Edge Costs a Search Refuses
 
-`Dijkstra` and `AStar` return a shortest path only if no edge cost is negative or NaN. In every build, they throw `InvalidArgumentError` for such a cost on an edge out of a vertex they expand. The message names the edge. `BFS` and `DFS` read no cost and refuse none.
+`Dijkstra` and `AStar` return a shortest path only if no edge cost is negative or NaN, and can never take an edge of infinite cost. In every build, they throw `InvalidArgumentError` for a cost that is negative, NaN or infinite on an edge out of a vertex they expand. To block a passage, remove its edge. The message names the edge. `BFS` and `DFS` read no cost and refuse none.
 
 A search stops at its goal, so it does not look at every edge. In the graph below the cheapest path from 0 to 1 is 0, 2, 1. The search returns 0, 1 and throws nothing, because it reaches its goal before it expands vertex 2.
 
@@ -910,13 +910,12 @@ A cost type that is not arithmetic is not checked by the search or by the two fu
 
 In a build without `NDEBUG`, `Dijkstra` and `AStar` also check each edge as they relax it, for an arithmetic cost type:
 
-- The edge cost is finite.
 - The cost of the path so far is finite and not negative, and for an integer type it is below the largest value of the type.
 - For `AStar`, the estimate of the vertex the edge leads to is finite and not negative. With one goal the estimate is the heuristic value; in `AStar::SearchMultiGoal` it is the smallest heuristic value over the goals. The estimate of the start is not checked.
 
 A check that fails stops the program with `assert`. The checks are compiled away when `NDEBUG` is defined, and a cost type that is not arithmetic is not checked at all.
 
-Adding an edge checks nothing: the calls below return. A search that expands `a` throws for the first and the third in every build. A search that relaxes the second in a build with assertions stops there; without assertions it never takes that edge.
+Adding an edge checks nothing: the calls below return. A search that expands `a` throws for each of them in every build.
 
 ```cpp
 graph.AddEdge(a, b, -5.0);           // Negative cost

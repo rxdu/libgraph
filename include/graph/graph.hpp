@@ -534,8 +534,8 @@ public:
 
   /** Checks the weight of every edge as ValidateEdgeWeight() does
    *
-   *  Dijkstra and A* return a shortest path only if no edge weight is
-   *  negative or NaN. A search checks the edges it looks at and stops at its
+   *  Dijkstra and A* accept no edge weight that is negative, NaN or
+   *  infinite. A search checks the edges it looks at and stops at its
    *  goal, so it does not check the whole graph; this function does. Run it
    *  after building or changing a graph whose weights come from data. It
    *  looks at each edge once.

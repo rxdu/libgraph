@@ -34,7 +34,7 @@ namespace xmotion {
  * Implements Dijkstra's shortest path algorithm using only g(n) cost
  * (actual distance from start). This guarantees finding the optimal path
  * in graphs with non-negative edge weights. For an arithmetic cost type,
- * the strategy accepts no edge cost that is negative or NaN.
+ * the strategy accepts no edge cost that is negative, NaN or infinite.
  */
 template<typename State, typename Transition, typename StateIndexer,
          typename TransitionComparator = std::less<Transition>>
@@ -97,10 +97,10 @@ public:
         return false;
     }
     
-    /// A cost that is negative or NaN is not accepted: with one, the path
-    /// the search returns need not be a shortest path.
+    /// A cost that is negative, NaN or infinite is not accepted;
+    /// cost_checks::IsUsableEdgeCost() says why.
     bool AcceptsEdgeCostImpl(const Transition& edge_cost) const noexcept {
-        return !cost_checks::IsNegativeOrNaN(edge_cost);
+        return cost_checks::IsUsableEdgeCost(edge_cost);
     }
 
     // Use default implementations for optional methods
@@ -123,7 +123,7 @@ MakeDijkstraStrategy(const TransitionComparator& comp = TransitionComparator{}) 
  *
  * The entry points run SearchAlgorithm with DijkstraStrategy and keep the
  * state of a search in a SearchContext. The returned path is a shortest
- * path when no edge cost is negative or NaN.
+ * path when no edge cost is negative, NaN or infinite.
  *
  * A search throws InvalidArgumentError for such a cost on an edge out of a
  * vertex it expands. It stops at its goal, so it does not see every edge:

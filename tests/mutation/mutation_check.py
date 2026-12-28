@@ -983,12 +983,12 @@ MUTANTS = [
          new="  return false;\n"),
     dict(id="w13", what="dijkstra: the strategy accepts every edge cost",
          file="search/dijkstra.hpp",
-         old="        return !cost_checks::IsNegativeOrNaN(edge_cost);",
-         new="        return !cost_checks::IsNegativeOrNaN(edge_cost) || true;"),
+         old="        return cost_checks::IsUsableEdgeCost(edge_cost);",
+         new="        return cost_checks::IsUsableEdgeCost(edge_cost) || true;"),
     dict(id="w14", what="astar: the strategy accepts every edge cost",
          file="search/astar.hpp",
-         old="        return !cost_checks::IsNegativeOrNaN(edge_cost);",
-         new="        return !cost_checks::IsNegativeOrNaN(edge_cost) || true;"),
+         old="        return cost_checks::IsUsableEdgeCost(edge_cost);",
+         new="        return cost_checks::IsUsableEdgeCost(edge_cost) || true;"),
     dict(id="w15", what="search: an edge to a finished vertex is not checked",
          file="search/search_algorithm.hpp",
          old="            if (!strategy.AcceptsEdgeCost(edge.cost)) {",
@@ -1393,6 +1393,15 @@ MUTANTS = [
          file="search/search_algorithm.hpp",
          old="return x.vertex->vertex_id < y.vertex->vertex_id;",
          new="return std::less<const void*>()(&*x.vertex, &*y.vertex);"),
+    # --- An infinite edge cost (ADR 0019)
+    dict(id="w102", what="cost checks: Dijkstra and A* take an edge of infinite cost for one they can use",
+         file="impl/cost_checks.hpp",
+         old="  return !IsNegativeOrNaN(cost) && !IsInfinite(cost);",
+         new="  return !IsNegativeOrNaN(cost);"),
+    dict(id="w103", what="cost checks: Dijkstra and A* take an edge of negative or NaN cost for one they can use",
+         file="impl/cost_checks.hpp",
+         old="  return !IsNegativeOrNaN(cost) && !IsInfinite(cost);",
+         new="  return !IsInfinite(cost);"),
 ]
 
 

@@ -42,9 +42,10 @@ std::vector<int64_t> Ids(const std::vector<Node>& path) {
 }
 
 const double kNaN = std::numeric_limits<double>::quiet_NaN();
+const double kInfinity = std::numeric_limits<double>::infinity();
 
 // ---------------------------------------------------------------------
-// An edge cost that is negative or NaN
+// An edge cost that is negative, NaN or infinite
 // ---------------------------------------------------------------------
 
 class BadEdgeCostTest : public testing::TestWithParam<double> {};
@@ -138,8 +139,68 @@ TEST_P(BadEdgeCostTest, TheGraphCheckFindsIt) {
   EXPECT_THROW(graph.ValidateEdgeWeight(GetParam()), InvalidArgumentError);
 }
 
-INSTANTIATE_TEST_SUITE_P(NegativeAndNaN, BadEdgeCostTest,
-                         testing::Values(-5.0, -1e-300, kNaN));
+INSTANTIATE_TEST_SUITE_P(NegativeNaNAndInfinite, BadEdgeCostTest,
+                         testing::Values(-5.0, -1e-300, kNaN, kInfinity,
+                                         -kInfinity));
+
+// The three values at the top of the range. CostTraits<double>::infinity()
+// is the largest finite double, which a vertex holds that the search has
+// not reached.
+// - One step below it: a cost like any other; the path is found.
+// - At it: the edge is not refused, and its path is not found, since a path
+//   must cost less than infinity() (docs/guides/advanced_features.md).
+// - Positive infinity, which is above it: the search throws.
+TEST(BadEdgeCostTest, TheCostsAtTheTopOfTheRange) {
+  const double unreached = CostTraits<double>::infinity();
+  ASSERT_EQ(unreached, std::numeric_limits<double>::max());
+  const double below = std::nextafter(unreached, 0.0);
+  SearchContext<Node> context;
+
+  Graph<Node> graph;
+  graph.AddEdge(Node{0}, Node{1}, below);
+  const auto found = Dijkstra::SearchWithResult(graph, context, Node{0}, Node{1});
+  ASSERT_TRUE(found.found);
+  EXPECT_EQ(found.total_cost, below);
+  EXPECT_EQ(AStar::Search(graph, Node{0}, Node{1}, ZeroHeuristic).size(), 2u);
+  EXPECT_NO_THROW(graph.ValidateAllEdgeWeights());
+
+  Graph<Node> at;
+  at.AddEdge(Node{0}, Node{1}, unreached);
+  EXPECT_FALSE(Dijkstra::SearchWithResult(at, context, Node{0}, Node{1}).found);
+  EXPECT_TRUE(AStar::Search(at, Node{0}, Node{1}, ZeroHeuristic).empty());
+
+  Graph<Node> above;
+  above.AddEdge(Node{0}, Node{1}, kInfinity);
+  EXPECT_THROW(Dijkstra::SearchWithResult(above, context, Node{0}, Node{1}),
+               InvalidArgumentError);
+  EXPECT_THROW(AStar::Search(above, Node{0}, Node{1}, ZeroHeuristic),
+               InvalidArgumentError);
+
+  // A cost type of another width
+  Graph<Node, float> narrow;
+  narrow.AddEdge(Node{0}, Node{1},
+                 std::nextafter(std::numeric_limits<float>::max(), 0.0f));
+  EXPECT_EQ(Dijkstra::Search(narrow, Node{0}, Node{1}).size(), 2u);
+  narrow.AddEdge(Node{1}, Node{2}, std::numeric_limits<float>::infinity());
+  EXPECT_THROW(Dijkstra::Search(narrow, Node{0}, Node{2}),
+               InvalidArgumentError);
+  EXPECT_THROW(AStar::Search(narrow, Node{0}, Node{2},
+                             [](Node, Node) { return 0.0f; }),
+               InvalidArgumentError);
+}
+
+// The message says what a cost must not be
+TEST(BadEdgeCostTest, TheErrorOfAnInfiniteCostSaysSo) {
+  Graph<Node> graph;
+  graph.AddEdge(Node{0}, Node{1}, kInfinity);
+  try {
+    Dijkstra::Search(graph, Node{0}, Node{1});
+    FAIL() << "expected InvalidArgumentError";
+  } catch (const InvalidArgumentError& error) {
+    EXPECT_NE(std::string(error.what()).find("infinite"), std::string::npos)
+        << error.what();
+  }
+}
 
 // A search stops at its goal, so it does not see every edge. The graph of
 // this test has a cheaper path through an edge of negative cost, and the
