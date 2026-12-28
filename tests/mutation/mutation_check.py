@@ -1235,6 +1235,22 @@ MUTANTS = [
          file="impl/dynamic_priority_queue.hpp",
          old='    if (Empty()) ThrowEmpty("Peek");',
          new='    if (Empty()) ThrowEmpty("Pop");'),
+    dict(id="w76", what="tree: AddRoot refuses every tree that is not empty",
+         file="impl/tree_impl.hpp",
+         old="  if (RootVertexPtr() != nullptr) return GraphType::vertex_end();\n\n  auto root = GraphType::FindVertex(",
+         new="  if (!GraphType::vertex_map_.empty()) return GraphType::vertex_end();\n\n  auto root = GraphType::FindVertex("),
+    dict(id="w77", what="tree: AddRoot makes a vertex that has a parent the root",
+         file="impl/tree_impl.hpp",
+         old="  } else if (!root->vertices_from.empty()) {\n    // A vertex of a detached branch that has a parent: a root has none\n    return GraphType::vertex_end();\n  }",
+         new="  }"),
+    dict(id="w78", what="tree: AddRoot replaces the root of a tree that has one",
+         file="impl/tree_impl.hpp",
+         old="  if (RootVertexPtr() != nullptr) return GraphType::vertex_end();\n\n  auto root = GraphType::FindVertex(",
+         new="  auto root = GraphType::FindVertex("),
+    dict(id="w79", what="tree: AddRoot refuses the top of a detached branch",
+         file="impl/tree_impl.hpp",
+         old="  } else if (!root->vertices_from.empty()) {",
+         new="  } else {"),
 ]
 
 

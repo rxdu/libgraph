@@ -25,9 +25,17 @@ namespace xmotion {
 template <typename State, typename Transition, typename StateIndexer>
 typename Tree<State, Transition, StateIndexer>::vertex_iterator
 Tree<State, Transition, StateIndexer>::AddRoot(State state) {
-  // only add root vertex if tree is empty
-  if (!GraphType::vertex_map_.empty()) return GraphType::vertex_end();
-  auto root = GraphType::ObtainVertexFromVertexMap(state);
+  // A tree has one root. RootVertexPtr() looks the root up, so it also
+  // finds none after the root vertex was removed.
+  if (RootVertexPtr() != nullptr) return GraphType::vertex_end();
+
+  auto root = GraphType::FindVertex(GraphType::GetStateIndex(state));
+  if (root == GraphType::vertex_end()) {
+    root = GraphType::ObtainVertexFromVertexMap(state);
+  } else if (!root->vertices_from.empty()) {
+    // A vertex of a detached branch that has a parent: a root has none
+    return GraphType::vertex_end();
+  }
   has_root_ = true;
   root_id_ = root->vertex_id;
   return root;

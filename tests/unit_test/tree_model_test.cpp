@@ -516,6 +516,111 @@ TEST(TreeRootTest, RemoveVertexOnTheRootLeavesNoRoot) {
     EXPECT_EQ(other.GetTreeHeight(), 0);
 }
 
+// 1 -> 2 -> 4 and 1 -> 3, with the root removed: two branches, topped by
+// vertices 2 and 3, and no root
+void BuildRootlessTree(TreeType& tree) {
+    tree.AddEdge(TreeNode{1}, TreeNode{2}, 1.0);
+    tree.AddEdge(TreeNode{2}, TreeNode{4}, 1.0);
+    tree.AddEdge(TreeNode{1}, TreeNode{3}, 1.0);
+    tree.RemoveVertex(1);
+    ASSERT_EQ(tree.GetRootVertex(), tree.vertex_end());
+    ASSERT_EQ(tree.GetVertexCount(), 3u);
+}
+
+// AddRoot() names the root, so it is what gives a tree that lost its root
+// one again.
+TEST(TreeRootTest, AddRootMakesTheTopOfADetachedBranchTheRoot) {
+    TreeType tree;
+    BuildRootlessTree(tree);
+
+    auto root = tree.AddRoot(TreeNode{2});
+    ASSERT_NE(root, tree.vertex_end());
+    EXPECT_EQ(root->vertex_id, 2);
+    ASSERT_NE(tree.GetRootVertex(), tree.vertex_end());
+    EXPECT_EQ(tree.GetRootVertex()->vertex_id, 2);
+    EXPECT_EQ(tree.GetVertexCount(), 3u) << "no vertex was added";
+    EXPECT_EQ(tree.GetVertexDepth(2), 0);
+    EXPECT_EQ(tree.GetVertexDepth(4), 1);
+    EXPECT_EQ(tree.GetTreeHeight(), 1);
+
+    // The other branch stays detached until an edge attaches it
+    EXPECT_EQ(tree.GetVertexDepth(3), -1);
+    EXPECT_FALSE(tree.IsConnected());
+    tree.AddEdge(TreeNode{2}, TreeNode{3}, 1.0);
+    EXPECT_EQ(tree.GetVertexDepth(3), 1);
+    EXPECT_TRUE(tree.IsConnected());
+    EXPECT_TRUE(tree.IsValidTree());
+    EXPECT_EQ(tree.GetRootVertex()->vertex_id, 2);
+}
+
+// A root has no parent, so a vertex inside a branch cannot become one
+TEST(TreeRootTest, AddRootRefusesAVertexThatHasAParent) {
+    TreeType tree;
+    BuildRootlessTree(tree);
+
+    EXPECT_EQ(tree.AddRoot(TreeNode{4}), tree.vertex_end());
+    EXPECT_EQ(tree.GetRootVertex(), tree.vertex_end());
+    EXPECT_EQ(tree.GetVertexCount(), 3u);
+    EXPECT_EQ(tree.GetParentVertex(4)->vertex_id, 2);
+
+    // The refusal left the tree as it was: its top can still be the root
+    EXPECT_NE(tree.AddRoot(TreeNode{2}), tree.vertex_end());
+    EXPECT_EQ(tree.GetRootVertex()->vertex_id, 2);
+}
+
+TEST(TreeRootTest, AddRootWithANewStateAddsARootWithoutChildren) {
+    TreeType tree;
+    BuildRootlessTree(tree);
+
+    auto root = tree.AddRoot(TreeNode{9});
+    ASSERT_NE(root, tree.vertex_end());
+    EXPECT_EQ(root->vertex_id, 9);
+    EXPECT_EQ(tree.GetRootVertex()->vertex_id, 9);
+    EXPECT_EQ(tree.GetVertexCount(), 4u);
+    EXPECT_EQ(tree.GetTreeHeight(), 0);
+    EXPECT_EQ(tree.GetVertexDepth(2), -1);
+    EXPECT_FALSE(tree.IsConnected());
+
+    tree.AddEdge(TreeNode{9}, TreeNode{2}, 1.0);
+    tree.AddEdge(TreeNode{9}, TreeNode{3}, 1.0);
+    EXPECT_TRUE(tree.IsConnected());
+    EXPECT_TRUE(tree.IsValidTree());
+    EXPECT_EQ(tree.GetTreeHeight(), 2);
+    EXPECT_EQ(tree.GetRootVertex()->vertex_id, 9);
+}
+
+// The id of the root that was removed names no vertex, so it is a new state
+TEST(TreeRootTest, AddRootTakesTheIdOfTheRemovedRoot) {
+    TreeType tree;
+    BuildRootlessTree(tree);
+
+    auto root = tree.AddRoot(TreeNode{1});
+    ASSERT_NE(root, tree.vertex_end());
+    EXPECT_EQ(tree.GetRootVertex()->vertex_id, 1);
+    EXPECT_EQ(tree.GetVertexCount(), 4u);
+    EXPECT_EQ(tree.GetTreeHeight(), 0);
+    EXPECT_EQ(tree.GetParentVertex(2), tree.vertex_end());
+}
+
+TEST(TreeRootTest, AddRootOnATreeThatHasARootChangesNothing) {
+    TreeType tree;
+    tree.AddEdge(TreeNode{1}, TreeNode{2}, 1.0);
+    tree.AddEdge(TreeNode{2}, TreeNode{4}, 1.0);
+    tree.AddEdge(TreeNode{1}, TreeNode{3}, 1.0);
+
+    // The root itself, a vertex below it, and a new state
+    for (int64_t id : {1, 2, 9}) {
+        EXPECT_EQ(tree.AddRoot(TreeNode{id}), tree.vertex_end()) << id;
+        EXPECT_EQ(tree.GetRootVertex()->vertex_id, 1) << id;
+        EXPECT_EQ(tree.GetVertexCount(), 4u) << id;
+    }
+
+    // The top of a detached branch, while the tree has its root
+    ASSERT_TRUE(tree.RemoveEdge(TreeNode{1}, TreeNode{2}));
+    EXPECT_EQ(tree.AddRoot(TreeNode{2}), tree.vertex_end());
+    EXPECT_EQ(tree.GetRootVertex()->vertex_id, 1);
+}
+
 // Detects whether `object.AddVertex(state)`, `AddVertices(states)` and
 // `AddVertexWithResult(state)` can be called. A private member counts as not
 // callable.

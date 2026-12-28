@@ -37,8 +37,9 @@ namespace xmotion {
  * subtree, a caller removes the edge above it with RemoveEdge() and adds
  * another with AddEdge(); between the two calls the subtree is detached.
  * RemoveVertex() detaches what was below the vertex in the same way, and on
- * the root it leaves the tree without a root. IsConnected() and
- * IsValidTree() report whether every vertex is reachable from the root.
+ * the root it leaves the tree without a root, until AddRoot() names one.
+ * IsConnected() and IsValidTree() report whether every vertex is reachable
+ * from the root.
  *
  * @section tree_and_graph Tree and Graph
  *
@@ -47,7 +48,7 @@ namespace xmotion {
  * Graph that read, and those that remove; they are listed under "From
  * Graph" below. Graph's functions that add a vertex alone are not offered,
  * since such a vertex would have no parent and no path from the root:
- * AddRoot() adds the first vertex and AddEdge() every other one.
+ * AddRoot() adds a root and AddEdge() every other vertex.
  *
  * AsGraph() gives the tree as a graph that cannot be changed, which is what
  * a search takes: `Dijkstra::Search(tree.AsGraph(), context, start, goal)`.
@@ -156,8 +157,15 @@ class Tree : private Graph<State, Transition, StateIndexer> {
    *  Add and remove vertices and edges.
    */
   ///@{
-  /// Adds the root vertex to an empty tree.
-  /// @return the root, or vertex_end() if the tree is not empty
+  /// Gives a tree that has no root one. That is an empty tree, and a tree
+  /// whose root RemoveVertex() removed. A state that names no vertex is
+  /// added as a root without children. A state that names a vertex without
+  /// a parent, which is the top of a detached branch, makes that vertex the
+  /// root; its state is not stored again. Other branches stay detached
+  /// until AddEdge() attaches them.
+  /// @return the root, or vertex_end() if the tree has a root, or if the
+  ///         state names a vertex that has a parent; the tree is then
+  ///         unchanged
   vertex_iterator AddRoot(State state);
 
   /// This function returns the root vertex of the tree, or vertex_end() if

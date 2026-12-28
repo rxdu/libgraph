@@ -46,6 +46,7 @@ Release 4.0.0 removes the interfaces that 3.x deprecated or labelled as legacy. 
 - **`SearchContext::ReconstructPath()` with a path cost, and the results of `BFS` and `DFS`, throw `InvalidArgumentError` when the sum of the edge costs of the path leaves the range of an integer cost type.**
 - **`AStar::SearchMultiGoal()` calls its heuristic.** The estimate of a vertex is the smallest of `heuristic(vertex, goal)` over the goals that are in the graph. The search took the heuristic and never called it, so it ran as `Dijkstra::SearchMultiGoal()` does. A heuristic that is not consistent now changes the path this search returns, as it does for `AStar::Search()`.
 - **`DynamicPriorityQueue::Pop()` and `Peek()` throw `std::out_of_range` on an empty queue.** They returned a default-constructed element, which a caller could take for an element of the queue.
+- **`Tree::AddRoot()` works whenever the tree has no root**, which includes a tree whose root `RemoveVertex()` removed. A state that names the top of a detached branch makes that vertex the root, and a new state becomes a root without children. It returned `vertex_end()` for every tree that was not empty, so nothing could give such a tree a root again.
 
 ### Added
 - **`DefaultIndexer` takes an integer state**, which is its own vertex id, so `Graph<int>` compiles with the default indexer.
