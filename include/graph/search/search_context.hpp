@@ -53,6 +53,7 @@
 #include <cstdint>
 #include "graph/exceptions.hpp"
 #include "graph/attributes.hpp"
+#include "graph/graph.hpp"  // SearchContext names the iterators of a Graph
 #include "graph/impl/cost_checks.hpp"
 #include "graph/impl/default_indexer.hpp"
 
@@ -213,10 +214,6 @@ struct SearchLimits {
         return limits;
     }
 };
-
-/// Forward declarations
-template <typename State, typename Transition, typename StateIndexer>
-class Graph;
 
 /**
  * @brief Thread-local search context that externalizes search state from vertices

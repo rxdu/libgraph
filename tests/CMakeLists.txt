@@ -90,6 +90,10 @@ add_test(NAME gtest_all COMMAND utests)
 # Each public header compiles as the only include of a file, with the
 # warnings on. The *_impl.hpp files are parts of the header that includes
 # them and are not meant to stand alone.
+# A template is compiled in full only where it is used, so an include alone
+# does not show that a header brings every definition its templates need.
+# Each file of tests/headers_alone includes one header and uses what the
+# header declares.
 file(GLOB_RECURSE GRAPH_PUBLIC_HEADERS
     RELATIVE ${PROJECT_SOURCE_DIR}/include
     ${PROJECT_SOURCE_DIR}/include/graph/*.hpp)
@@ -104,7 +108,10 @@ foreach(header ${GRAPH_PUBLIC_HEADERS})
         list(APPEND HEADER_ALONE_SOURCES ${header_source})
     endif()
 endforeach()
-add_library(headers_alone OBJECT ${HEADER_ALONE_SOURCES})
+file(GLOB HEADER_USED_ALONE_SOURCES
+    ${CMAKE_CURRENT_SOURCE_DIR}/headers_alone/use_*.cpp)
+add_library(headers_alone OBJECT ${HEADER_ALONE_SOURCES}
+    ${HEADER_USED_ALONE_SOURCES})
 target_include_directories(headers_alone PRIVATE ${PROJECT_SOURCE_DIR}/include)
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     target_compile_options(headers_alone PRIVATE -Wall -Wextra -Wshadow -Werror)
