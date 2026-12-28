@@ -467,7 +467,7 @@ auto path = Dijkstra::Search(graph, start, goal);
 You now understand the core pathfinding algorithms in libgraph. Continue your learning:
 
 - **[Advanced Features](../../guides/advanced_features.md)** - Custom state types, custom indexers, multi-criteria costs
-- **[API Reference](../../design/api.md)** - Complete class and method documentation
+- **[API Reference](../../design/api.md)** - `Graph`, `Tree`, the searches, their results and the search context
 - **[Architecture](../../design/architecture.md)** - Understanding the template system
 - **[Examples](../../guides/examples.md)** - Real-world applications
 

@@ -370,9 +370,9 @@ private:
         
         report_ << "Memory Usage Summary:\n";
         report_ << "---------------------\n";
-        report_ << "  Initial memory: " << MemoryTracker::FormatBytes(initial_memory_) << "\n";
-        report_ << "  Peak memory: " << MemoryTracker::FormatBytes(final_memory) << "\n";
-        report_ << "  Total allocated: " << MemoryTracker::FormatBytes(final_memory - initial_memory_) << "\n\n";
+        report_ << "  Resident memory at the start: " << MemoryTracker::FormatBytes(initial_memory_) << "\n";
+        report_ << "  Resident memory at the end: " << MemoryTracker::FormatBytes(final_memory) << "\n";
+        report_ << "  Growth: " << MemoryTracker::FormatBytes(final_memory - initial_memory_) << "\n\n";
         
         report_ << "Benchmarking Notes:\n";
         report_ << "-------------------\n";

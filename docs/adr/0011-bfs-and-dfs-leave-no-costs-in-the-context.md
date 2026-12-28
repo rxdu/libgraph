@@ -1,6 +1,6 @@
 # ADR 0011: `BFS` and `DFS` leave no costs in the context
 
-- **Status:** Accepted
+- **Status:** Accepted. [ADR 0016](0016-release-4-removes-the-deprecated-and-legacy-interfaces.md) supersedes what this record says of `BfsStrategy` and `DfsStrategy`, which 4.0.0 removed.
 - **Decided:** 2026-12-26. The project owner decided that `BFS` and `DFS` leave no costs, on the agent's recommendation. The owner had first approved keeping the path cost in the g cost after both searches, on a recommendation the agent made before reading ADR 0004. The agent then set out both options, and the owner chose this one.
 
 ## Decision

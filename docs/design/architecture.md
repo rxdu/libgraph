@@ -124,7 +124,7 @@ An undirected edge is two edges, one in each direction.
 - A vertex owns its outgoing edges by value, in `edges_to`.
 - An edge and a `vertices_from` entry hold raw `Vertex*` that own nothing. A `Vertex*` stays valid when the map rehashes, because the map holds the pointer and the vertex itself does not move. A `vertex_iterator` does not stay valid across a rehash.
 - Removing a vertex removes the edges into it from its neighbours' `edges_to`, and removes it from the `vertices_from` of the vertices it pointed at.
-- Copying a graph copies every vertex and edge. The copy shares nothing with the original.
+- Copying a graph copies every vertex and edge, so the copy has vertices and edges of its own. A state is copied as its type copies: for a state that is a pointer or a `std::shared_ptr`, both graphs then point to one object.
 
 ## Search Framework
 

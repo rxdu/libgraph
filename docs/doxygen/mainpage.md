@@ -32,12 +32,14 @@ int main() {
     map.AddVertex(b);
     map.AddVertex(c);
 
-    map.AddEdge(a, c, 2.0);
-    map.AddEdge(c, b, 2.0);
-    map.AddEdge(a, b, 5.0);
+    // Each cost is at least the straight-line distance between its two
+    // locations, which a heuristic for A* may then use as its estimate
+    map.AddEdge(a, c, 5.0);
+    map.AddEdge(c, b, 5.0);
+    map.AddEdge(a, b, 11.0);
 
     auto path = Dijkstra::Search(map, a, b);
-    // Returns: a -> c -> b (cost 4.0, shorter than direct route of 5.0)
+    // Returns: a -> c -> b (cost 10.0, less than the direct edge of 11.0)
 }
 ~~~
 
