@@ -32,7 +32,7 @@ A test cannot set that clock. The one test of the timeout in that loop asserted 
 
 - `include/graph/search/search_algorithm.hpp` includes `traversal_support.hpp` and no longer includes `<chrono>` itself.
 - The timeout counts from the point in `SearchWithLimits` where it counted before: after the context is reset and before the start vertex is initialized.
-- The time of a search with limits was not measured for this change. The budget makes the comparisons the loop made.
+- The time of a search with limits was not measured for this change. The budget makes the comparisons the loop made. Each time it reads the clock, which is once in 100 expansions, it also converts the elapsed time to milliseconds.
 - `SearchLimitTest.ATimeoutThatHasPassedStopsTheSearchBeforeItExpands` and `SearchLimitTest.ATimeoutThatHasNotPassedStopsNothing` (`tests/unit_test/production_features_test.cpp`) test the loop. The first fails with the timeout ignored in the loop as it was before this change, and with planted bug `s6`.
 - Planted bug `s1`, an off-by-one in the loop's own test, is removed with that test; `l9` plants the same bug in `SearchBudget`. Planted bugs `s5` and `s6` are new: the loop does not ask the budget, and the loop does not hand the timeout to the budget.
 - A defect of `SearchBudget` is a defect of every search with limits, and a fix to it reaches every one. One was found while this change was tested and is fixed in `SearchBudget`: a timeout of 9,223,372,036,855 ms or more, about 292 years, overflowed the clock's duration and stopped a search at once.

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.10.2)
-project(graph VERSION 3.6.0)
+project(graph VERSION 3.7.0)
 
 ## True when this is the project being built, false when another project
 ## adds it with add_subdirectory. Settings that reach beyond the library are

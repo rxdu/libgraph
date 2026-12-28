@@ -73,6 +73,10 @@ Release 4.0.0 removes the interfaces that 3.x deprecated or labelled as legacy. 
 
 ## [Unreleased]
 
+## [3.7.0] - 2026-12-28
+
+Every program that compiled with 3.6.0 compiles with this release. Two results change, both under "Fixed": `goal_index` of a multi-goal search whose list names a vertex that is not in the graph, and a search with a timeout too large for the clock.
+
 ### Added
 - **`BFS` and `DFS` offer `SearchWithResult`, `SearchWithLimits` and `SearchMultiGoal`.** Each runs the loop of `Search` and returns its path with the sum of its edge costs and the number of expansions. `SearchWithLimits` stops at a number of expansions or a timeout, and `nodes_expanded` never exceeds `SearchLimits::max_expansions`. `SearchMultiGoal` stops at the first of several goals the search reaches: for `BFS` a goal with the fewest edges from the start. They replace the same searches run through `SearchAlgorithm` with the deprecated `BfsStrategy` and `DfsStrategy`, and work with every cost type that has `operator+` ([Search Algorithms](docs/design/search_algorithms.md#results-limits-and-several-goals-with-bfs-and-dfs), [ADR 0013](docs/adr/0013-bfs-and-dfs-offer-the-result-limit-and-multi-goal-searches.md)).
 
