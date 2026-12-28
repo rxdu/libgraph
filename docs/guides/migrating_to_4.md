@@ -94,6 +94,20 @@ The CMake target no longer defines `MINIMAL_PRINTOUT` for the projects that link
 
 `GetAllEdges()` of a `const Graph` returns `std::vector<const_edge_iterator>`, and `GetRootVertex()` of a `const Tree` returns a `const_vertex_iterator`. Code that declared the result with `auto` and only reads compiles unchanged. Code that named the type, or that assigned a cost or a state through it, takes a graph or a tree that is not `const`.
 
+### An integer state with an indexer of the caller's
+
+`Graph<int, double, MyIndexer>` no longer compiles, also when `MyIndexer` returns the integer itself. An integer state is its own vertex id, and only the default indexer is accepted for it: write `Graph<int>`. A state whose id differs from its value is a struct:
+
+```cpp
+struct Cell {
+    int value;
+};
+struct CellIndexer {
+    int64_t operator()(const Cell& cell) const { return 1000 + cell.value; }
+};
+Graph<Cell, double, CellIndexer> graph;
+```
+
 ### Names that nothing in the library used
 
 | 3.x | 4.0 |

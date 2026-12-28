@@ -179,30 +179,6 @@ TEST(StateIndexerPrecedenceTest, GetIdComesBeforeIdAndIdBeforeId_) {
   EXPECT_TRUE(graph.HasVertex(1));
 }
 
-// An indexer that does not return the state itself, for a state that is an
-// integer. A function that takes a state must not take it for a vertex id.
-struct OffsetIndexer {
-  int64_t operator()(int state) const { return 1000 + state; }
-};
-
-TEST(IntegerStateTest, AddEdgeFindsTheEdgeItAddedBefore) {
-  Graph<int, double, OffsetIndexer> graph;
-  graph.AddEdge(7, 8, 1.0);
-  graph.AddEdge(7, 8, 2.0);
-  graph.AddEdge(7, 8, 3.0);
-
-  EXPECT_EQ(graph.GetVertexCount(), 2u);
-  EXPECT_EQ(graph.GetEdgeCount(), 1u);
-  EXPECT_EQ(graph.GetInDegree(1008), 1u);
-  ASSERT_NE(graph.GetVertex(1007), nullptr);
-  EXPECT_DOUBLE_EQ(graph.GetVertex(1007)->edges_to.front().cost, 3.0);
-
-  graph.AddUndirectedEdge(7, 8, 4.0);
-  graph.AddUndirectedEdge(8, 7, 5.0);
-  EXPECT_EQ(graph.GetEdgeCount(), 2u);
-  EXPECT_NO_THROW(graph.ValidateStructure());
-}
-
 // An integer state is its own vertex id under the default indexer.
 TEST(IntegerStateTest, AnIntegerIsItsOwnIdUnderTheDefaultIndexer) {
   EXPECT_EQ(DefaultIndexer<int>()(7), 7);
@@ -224,13 +200,12 @@ TEST(IntegerStateTest, AnIntegerIsItsOwnIdUnderTheDefaultIndexer) {
   EXPECT_EQ(Dijkstra::Search(graph, 1, 3), (std::vector<int>{1, 2, 3}));
 }
 
-// A state of the type of a vertex id, with an indexer of the caller's
-struct WideIdentity {
-  int64_t operator()(int64_t state) const { return state; }
-};
-
+// A state of the type of a vertex id: the functions that take a state and
+// those that take a vertex id are then one signature. A state of an integer
+// type takes the default indexer only; tests/compile_fail holds the case
+// that must not compile.
 TEST(IntegerStateTest, AStateOfTheTypeOfAVertexIdCompiles) {
-  Graph<int64_t, double, WideIdentity> graph;
+  Graph<int64_t> graph;
   graph.AddEdge(10, 20, 1.5);
   graph.AddEdge(10, 30, 2.5);
 

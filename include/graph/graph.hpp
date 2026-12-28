@@ -84,6 +84,16 @@ namespace xmotion {
 template <typename State, typename Transition = double,
           typename StateIndexer = DefaultIndexer<State>>
 class Graph {
+  // A state of an integer type is its own vertex id: a function called with
+  // an integer takes it for a vertex id, whether the caller meant an id or a
+  // state. The two agree only under the default indexer, which returns the
+  // integer itself.
+  static_assert(!std::is_integral<State>::value ||
+                    std::is_same<StateIndexer, DefaultIndexer<State>>::value,
+                "xmotion::Graph: a state of an integer type is its own vertex "
+                "id and takes the default indexer only; wrap the integer in a "
+                "struct to give it another id");
+
 public:
   // Use independent Edge and Vertex classes
   using Edge = xmotion::Edge<State, Transition, StateIndexer>;

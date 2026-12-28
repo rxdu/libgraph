@@ -25,6 +25,12 @@ struct Node {
 using NodeGraph = xmotion::Graph<Node>;
 using NodeTree = xmotion::Tree<Node>;
 
+// An indexer that is not the identity
+struct OffsetIndexer {
+  int64_t operator()(int cell) const { return 1000 + cell; }
+  int64_t operator()(const Node& node) const { return 1000 + node.id; }
+};
+
 }  // namespace
 
 //! CASE 0: the control, which uses the same objects in ways that are allowed
@@ -42,6 +48,15 @@ void Control(NodeGraph& graph, const NodeGraph& const_graph, NodeTree& tree,
   (void)cost;
   (void)id;
   (void)root;
+
+  // An integer state with the default indexer, and an indexer of the
+  // caller's for a state that is not an integer
+  xmotion::Graph<int> cells;
+  cells.AddEdge(7, 8, 1.0);
+  xmotion::Graph<Node, double, OffsetIndexer> offset_nodes;
+  offset_nodes.AddEdge(Node{7}, Node{8}, 1.0);
+  xmotion::Tree<Node, double, OffsetIndexer> offset_tree;
+  offset_tree.AddEdge(Node{7}, Node{8}, 1.0);
 }
 #endif
 
@@ -70,5 +85,23 @@ void Case(const NodeGraph& const_graph) {
 #if CASE == 4
 void Case(const NodeTree& const_tree) {
   const_tree.GetRootVertex()->state.id = 5;  // MUST FAIL
+}
+#endif
+
+//! CASE 5: a graph whose state is an integer, with an indexer of the caller's
+//! EXPECT: is its own vertex id
+#if CASE == 5
+void Case() {
+  xmotion::Graph<int, double, OffsetIndexer> graph;  // MUST FAIL
+  graph.AddEdge(7, 8, 1.0);
+}
+#endif
+
+//! CASE 6: a tree whose state is an integer, with an indexer of the caller's
+//! EXPECT: is its own vertex id
+#if CASE == 6
+void Case() {
+  xmotion::Tree<long, double, OffsetIndexer> tree;  // MUST FAIL
+  tree.AddEdge(7, 8, 1.0);
 }
 #endif
