@@ -246,9 +246,11 @@ class DynamicPriorityQueue {
   /// throws, the queue holds its elements and its store knows them all; the
   /// root is unchanged after a copy, and as the move left it after a move.
   /// If the position store then throws when it is told that the root has
-  /// left, a value that was moved out is put back, and the queue holds the
-  /// elements it held. A throw after that, such as of a copy the compiler
-  /// makes to return the value, finds the root gone.
+  /// left, a value that was moved out is put back by move assignment, and
+  /// the queue holds the elements it held. If that assignment throws in its
+  /// turn, its exception is the one that leaves Pop, and the root stays as
+  /// the move left it. A throw after the store was told, such as of a copy
+  /// the compiler makes to return the value, finds the root gone.
   T Pop() {
     if (Empty()) ThrowEmpty("Pop");
     T min = std::move_if_noexcept(array_[1]);

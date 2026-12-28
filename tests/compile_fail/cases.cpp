@@ -306,3 +306,19 @@ xmotion::DynamicPriorityQueue<WideNode, LowerWideIdFirst>* Case() {
 }
 #endif
 
+//! CASE 22: the default indexer of a class state called with an integer:
+//! only an integer state is its own id
+#if CASE == 22
+int64_t Case() {
+  return xmotion::DefaultIndexer<Node>()(5);  // MUST FAIL
+}
+#endif
+
+//! CASE 23: the same for a pointer state, where the integer would stand for
+//! a null pointer
+#if CASE == 23
+int64_t Case() {
+  return xmotion::DefaultIndexer<Node*>()(0);  // MUST FAIL
+}
+#endif
+

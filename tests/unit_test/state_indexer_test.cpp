@@ -185,6 +185,9 @@ TEST(StateIndexerPrecedenceTest, GetIdComesBeforeIdAndIdBeforeId_) {
 TEST(IntegerStateTest, AnIntegerIsItsOwnIdUnderTheDefaultIndexer) {
   EXPECT_EQ(DefaultIndexer<int>()(7), 7);
   EXPECT_EQ(DefaultIndexer<int64_t>()(int64_t{-3}), -3);
+  // an argument of another integer type than the state's
+  EXPECT_EQ(DefaultIndexer<int64_t>()(5), 5);
+  EXPECT_EQ(DefaultIndexer<int>()(int64_t{6}), 6);
   EXPECT_EQ(DefaultIndexer<unsigned char>()(static_cast<unsigned char>(200)),
             200);
 

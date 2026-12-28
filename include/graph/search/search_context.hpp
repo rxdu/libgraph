@@ -874,9 +874,12 @@ public:
   }
 
   /**
-   * @brief Check if vertex has search information
+   * @brief Check if the context holds an entry for a vertex
    * @param vertex_id The ID of the vertex
-   * @return True if vertex has search info, false otherwise
+   * @return True if a search on this context has met the vertex since the
+   *         last Clear(). Reset() and the start of a search keep the
+   *         entries, so this is also true of a vertex that only an earlier
+   *         search met.
    */
   bool HasSearchInfo(VertexId vertex_id) const {
     return search_data_.find(vertex_id) != search_data_.end();
@@ -963,16 +966,19 @@ public:
   }
 
   /**
-   * @brief Get the number of vertices with search information
-   * @return Number of vertices in the search context
+   * @brief Get the number of entries the context holds
+   * @return The number of vertices the searches on this context have met
+   *         since the last Clear(). Reset() and the start of a search keep
+   *         the entries.
    */
   size_t Size() const {
     return search_data_.size();
   }
 
   /**
-   * @brief Check if the context is empty
-   * @return True if no vertices have search information
+   * @brief Check if the context holds no entry
+   * @return True if Size() is 0: after construction and after Clear(), not
+   *         after Reset()
    */
   bool Empty() const {
     return search_data_.empty();
@@ -1128,7 +1134,10 @@ public:
    * @return Reference to the attribute value, valid until the key is set
    *         again or removed, or the context is assigned to, reset, cleared
    *         or destroyed
-   * @throws ElementNotFoundError if the context holds nothing for the vertex
+   * @throws ElementNotFoundError if the context holds no entry for the vertex
+   * @throws std::out_of_range if the vertex has an entry and the key is not
+   *         set for it
+   * @throws std::bad_cast if the value is not a T
    */
   template<typename T>
   const T& GetVertexAttribute(VertexId vertex_id, const std::string& key) const {

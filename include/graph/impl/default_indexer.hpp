@@ -174,10 +174,12 @@ struct DefaultIndexer {
   }
 
  public:
-  // an integer is its own id
+  // an integer state is its own id. The indexer of any other state does
+  // not take an integer.
   template <typename T = State,
-            indexer_detail::enable_if_t<std::is_integral<T>::value, bool> =
-                true>
+            indexer_detail::enable_if_t<std::is_integral<T>::value &&
+                                            std::is_integral<State>::value,
+                                        bool> = true>
   int64_t operator()(T state) const {
     return static_cast<int64_t>(state);
   }
