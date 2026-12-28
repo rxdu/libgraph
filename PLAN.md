@@ -624,7 +624,8 @@ Progress of the third phase:
 | Q27, the precondition of `ReconstructPath()` | done: the two comments and the API reference state it. No code changed |
 | Q26, a floating-point path cost that reaches `infinity()` | done: `FloatingPathCostRangeTest` failed before the change. Its time was measured, see ADR 0021 |
 | Q28, the edges counted in `BFS`, `Dijkstra` and `AStar` | done: four tests failed before the change. [ADR 0022](docs/adr/0022-every-search-reads-the-clock-by-its-edges-as-well-as-by-its-expansions.md) holds the measurement: 1 to 2% for `Dijkstra` and `AStar` with a timeout, nothing without limits |
-| Review rounds, from 13 on | round 13 is not clean, see below. Round 14 follows its fixes |
+| Review rounds, from 13 on | rounds 13 and 14 are not clean, see below. Round 15 follows the fixes of round 14 |
+| Q29, a heuristic value that is NaN, negative or infinite | waits for the owner: [ADR 0023](docs/adr/0023-a-heuristic-value-that-is-nan-negative-or-infinite-gets-one-rule-in-every-build.md), `Status: Proposed`. The rounds go on meanwhile |
 
 ### Round 13
 
@@ -652,6 +653,24 @@ The measurement of ADR 0022 was repeated on an idle machine, because the reviewe
 The reviewer found sound, with probes: the deadlines of all four searches on two graphs with many edges, a limit of zero, the readings of the clock by a counting clock, 43,644 comparisons with its own references on 300 random graphs, and the floating-point boundaries under the sanitizers. It did not build the GoogleTest suite, and did not read `docs/guides/examples.md`, `docs/index.md`, the Doxygen main page, `api.md` and `search_algorithms.md` outside the limits and cost sections, or `tree_impl.hpp`, `graph_impl.hpp` and `attributes.hpp`.
 
 Round 13 removed no test and no planted bug. It is not a clean round: E1 to E3 are defects in what the library does, and E4 to E8 untrue statements.
+
+### Round 14
+
+A fresh reviewer read the commit `a43664b` in a snapshot worktree. Its brief: the fixes of round 13, attacked by brute force against an exact reference; the other arithmetic the library does on costs; the files and docs round 13 did not read; every statement the round 13 commits changed; the new tests. The agent checked each finding against the code. The full check run on `a43664b` failed in its coverage, ASan and TSan stages on F1, which the reviewer found as well.
+
+| Id | Class | Finding | Site | Evidence | State |
+|---|---|---|---|---|---|
+| F1 | T | The test of round 13 specialised `CostTraits<short>`, and another file of `utests` uses `short` costs with the primary template. The program broke the one-definition rule: unoptimised, one of the two tests failed, which one by the order of the link. | `tests/unit_test/search_precondition_test.cpp`, `tests/unit_test/search_variants_test.cpp` | the reviewer built `utests` at `-O0` in both link orders; the agent's coverage, ASan and TSan builds failed `SearchVariantsTest.CostTypesNarrowerThanInt` | confirmed. The test uses `char32_t`, which is never another name of a type a test uses as a cost. A Debug build of `utests` passes. The comment of `CostTraits` says where a specialization must be declared. The agent's search for `short` had been cut by `head`, see `docs/LESSONS.md` |
+| F2 | L | A build without `NDEBUG` stops the program at a heuristic value that is negative or infinite. Both satisfy the documented requirement, and a build with `NDEBUG` returns the shortest path with them. The header and the search guide said the heuristic is not checked; the features guide said a debug build checks it. | `include/graph/impl/debug_checks.hpp`, `include/graph/search/astar.hpp` | the reviewer's probe; the agent's probe over 384 random graphs, which also found that a NaN value gives a wrong path in a release build on 78 of them, with no exception | confirmed, and not decided by any record: it is Q29 of [ADR 0023](docs/adr/0023-a-heuristic-value-that-is-nan-negative-or-infinite-gets-one-rule-in-every-build.md), `Status: Proposed`. The code is unchanged. The three statements now agree with it |
+| F3 | L | `AStar` formed the sum of a floating-point path cost and a heuristic value where it overflows. The result was the IEEE infinity and the overflow of the floating-point environment was raised, which the guide said a search does not do. The library's own docs give a dead end the largest value as its estimate. | `include/graph/impl/cost_checks.hpp`, `SaturatingSum()` | the reviewer's probe | confirmed. `FloatingPathCostRangeTest.TheSumOfAPathCostAndAnEstimateStopsAtTheLargestValue` failed before the fix. The sum stops at the largest finite value, as for an integer type, and is not formed past it. Planted bug `w174`; `w167` to `w169` follow the code |
+| F4 | T | `x87_tests` passed with the fix removed in an unoptimised build: GCC then stores every value, which rounds it. Only the mutation check, which builds optimised, saw the planted bug. | `tests/CMakeLists.txt` | the reviewer's builds at four levels | confirmed by a Debug build with the planted bug: it passed, and with `-O2` among the program's own options 2 of its 4 tests fail |
+| F5 | D | "The same entry points" was untrue: only `Dijkstra` has `SearchAll`, and only `BFS` and `DFS` have `TraverseAll` and `IsReachable`. | `README.md`, `docs/design/search_algorithms.md` | read; the agent listed the static functions of the four headers | confirmed; both name the four entry points every class has |
+| F6 | D | The file comment of `cost_checks.hpp` said every check but one takes an arithmetic type. | `include/graph/impl/cost_checks.hpp` | read | confirmed; rewritten |
+| F7 | D | The examples page said its sketches leave out the `CostTraits` specialization; the first has one. | `docs/guides/examples.md` | read | confirmed; corrected |
+
+The reviewer found sound, with probes: `SumReaches()` for `float` on 63.9 million pairs against an exact reference, in four rounding modes and under x87; the integer sums, exhaustive for 8-bit types; every entry point of `Dijkstra` and `AStar` with twelve cost types and five values of `infinity()`; `BFS` and `DFS` without limits against limits that never bind; the overrun figures of ADR 0022. It read `graph_impl.hpp`, `tree_impl.hpp`, `attributes.hpp`, `api.md` and `search_algorithms.md` whole and found no defect in them. It did not read `architecture.md`, `thread_safety.md`, `priority_queue.md`, the tutorials, `quick_start.md`, `performance.md` and the rest of the two guides, nor `search_context.hpp`, `dynamic_priority_queue.hpp`, `default_indexer.hpp`, the vertex and edge headers and the samples whole. It did not run Clang or TSan.
+
+Round 14 removed no test and no planted bug. It is not a clean round: F3 is a defect in what the library does, F2 is one that waits for the owner, and F5 to F7 are untrue statements.
 
 ## Where the work stood after the first six rounds
 

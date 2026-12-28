@@ -163,3 +163,9 @@ Operational lessons from work on this repository. A lesson that a rule, a check 
 - **Pattern:** The test of a sum evaluated in a wider format was first built with `-mfpmath=387` alone. It failed on the code before the fix and passed after it. The planted bug that removes the fix survived: under a strict `-std=c++17` GCC 13 rounds a sum at an assignment, so the build never reached the case the fix is for.
 - **Correction:** A test that depends on compiler flags gets its planted bug in the same change, and the mutation check runs the program. A test that fails before a fix is not yet shown to fail without the fix.
 - **Context:** `tests/x87/`, `tests/mutation/mutation_check.py`, and any test built with flags of its own.
+
+### A search that proves an absence is not cut short
+
+- **Pattern:** Before a test specialised `CostTraits<short>`, the agent searched the tests for another use of `short` as a cost and piped the result through `head`. The lines shown were other matches, the one that mattered was cut, and the comment "short is the cost type of no other test" went into the code. `utests` then broke the one-definition rule and failed in every unoptimised build.
+- **Correction:** A search whose result is "nothing else uses it" prints a count, or every match. A change that specialises a template of the library in a test is built and run without optimization before it is committed: the optimised build inlines the function and hides the second definition.
+- **Context:** `tests/unit_test/`, where every file is linked into one program; any claim that a name or a type is used nowhere else.

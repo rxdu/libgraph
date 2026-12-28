@@ -197,7 +197,10 @@ MakeAStarStrategy(const HeuristicFunc& heuristic, const TransitionComparator& co
  *
  * The returned path is a shortest path when the heuristic h is consistent:
  * h(a) <= cost(a, b) + h(b) for every edge from a to b, and h(goal) == 0.
- * The heuristic is not checked. See docs/adr/0002.
+ * Consistency is not checked. See docs/adr/0002. For an arithmetic cost
+ * type, a build without NDEBUG asserts that each heuristic value a
+ * relaxation asks for is finite and not negative; a build with NDEBUG does
+ * not look at the value.
  *
  * No edge cost may be negative, NaN or infinite. A search throws InvalidArgumentError
  * for such a cost on an edge out of a vertex it expands. It stops at its
