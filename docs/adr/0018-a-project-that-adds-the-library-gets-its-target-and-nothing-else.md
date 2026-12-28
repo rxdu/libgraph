@@ -1,7 +1,7 @@
 # ADR 0018: A project that adds the library gets its target and nothing else
 
 - **Status:** Accepted
-- **Decided:** 2026-12-28. The project owner told the agent to address the build items of `TODO.md` that waited for the owner, and named no option; the agent's recommendation was taken, which is the first two points of the decision. The option `GRAPH_INSTALL` and the third to fifth points are the agent's, and the owner has not yet confirmed them.
+- **Decided:** 2026-12-28. The project owner told the agent to address the build items of `TODO.md` that waited for the owner, and named no option; the agent's recommendation was taken, which is the first two points of the decision. The option `GRAPH_INSTALL` and the third to fifth points were the agent's; the owner confirmed them on 2026-12-28.
 - **Supersedes:** nothing.
 
 ## Decision

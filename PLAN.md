@@ -376,6 +376,18 @@ Progress of the second phase:
 | Review rounds | rounds 7 to 10 done, none clean; the reports are below |
 | Release step | not yet |
 
+### Three items the owner answered
+
+The agent's reports listed three items that waited for the owner. On 2026-12-28 the owner answered: "go with your recommendations for the three open items".
+
+| Item | The recommendation taken | Where it is |
+|---|---|---|
+| An edge cost of positive infinity is refused only by an assertion | `Dijkstra` and `AStar` throw `InvalidArgumentError` for it, as for NaN | [ADR 0019](docs/adr/0019-dijkstra-and-a-star-refuse-an-edge-of-infinite-cost.md) |
+| The option `GRAPH_INSTALL` and points 3 to 5 of ADR 0018 were the agent's | they stand | the Decided line of [ADR 0018](docs/adr/0018-a-project-that-adds-the-library-gets-its-target-and-nothing-else.md) |
+| The README names compilers that no check builds with | the line names the compilers CI builds with and says that older ones and MSVC are not tested | `README.md`, Requirements |
+
+While making the first change the agent found that `CostTraits<double>::infinity()` is the largest finite `double`, so the value above it, IEEE infinity, is what the new check refuses, and an edge of exactly the largest finite cost is accepted and its path not found, as the docs state. The wider question, a floating-point path cost that reaches `infinity()` by its sum, is in `TODO.md` and waits for the owner.
+
 ### Round 7
 
 A fresh reviewer read the diff `e7193ef..521e1a9`, which no reviewer had read, and all 22 public headers at the commit `521e1a9`, in a snapshot worktree, with its probes outside the repository. It ran 27,467 searches against references of its own with no difference, and found no search or structure that returns a wrong result. It found defects in comments, docs and build files, so this is not a clean round.
