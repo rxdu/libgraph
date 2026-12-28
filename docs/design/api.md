@@ -255,8 +255,8 @@ void RemoveVertices(const std::vector<State>& states);
 
 // Operations with result reporting
 std::pair<vertex_iterator, bool> AddVertexWithResult(State state);
-bool AddEdgeWithResult(State from, State to, Transition trans);
-bool AddUndirectedEdgeWithResult(State from, State to, Transition trans);
+bool AddEdgeWithResult(State from, State to, Transition trans);            // true if the edge is new
+bool AddUndirectedEdgeWithResult(State from, State to, Transition trans);  // true if neither direction was there
 bool RemoveVertexWithResult(int64_t vertex_id);
 bool RemoveVertexWithResult(State state);
 ```

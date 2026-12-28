@@ -126,3 +126,6 @@ These calls compile as before and return something else.
 | `b` after `a = std::move(b)` on two trees | `a`'s old vertices under `b`'s old root id | `a`'s old tree, root included |
 | `Graph::ValidateStructure()` on a graph whose edge lists were changed directly | reported a missing back reference only | also reports a back reference without an edge, one listed twice, parallel edges and a wrong edge source |
 | `Graph::GetEdgeWeight(a, b)` and `Tree::GetEdgeWeight(a, b)` when there is no edge from `a` to `b` | `Transition{}`, which is 0 for a number | throws `ElementNotFoundError` |
+| `Graph::AddEdgeWithResult(a, b, c)` when the edge is there | assigned the cost and returned `true` | assigns the cost and returns `false` |
+| `Graph::AddEdgeWithResult(a, b, c)` and `Graph::AddUndirectedEdgeWithResult(a, b, c)` when `a` or `b` is not in the graph | added nothing and returned `false` | adds the vertex and the edge, as `AddEdge()` does, and returns `true` |
+| `Graph::AddUndirectedEdgeWithResult(a, b, c)` when one or both directions are there | assigned the cost and returned `true` | assigns the cost, adds the direction that is missing and returns `false` |

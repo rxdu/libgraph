@@ -820,13 +820,13 @@ MUTANTS = [
     dict(id="x5", what="graph: AddEdgeWithResult reports a failure as false",
          file="impl/graph_impl.hpp",
          old="  AddEdge(std::move(from), std::move(to), std::move(trans));\n"
-             "  return true;",
+             "  return edge_is_new;",
          new="  try {\n"
              "    AddEdge(std::move(from), std::move(to), std::move(trans));\n"
              "  } catch (...) {\n"
              "    return false;\n"
              "  }\n"
-             "  return true;"),
+             "  return edge_is_new;"),
     dict(id="x6", what="tree: AddEdgeWithResult reports a failure as a "
                        "refused edge",
          file="impl/tree_impl.hpp",
@@ -939,6 +939,20 @@ MUTANTS = [
              "  throw ElementNotFoundError(",
          new="  if (true) return Transition{};\n"
              "  throw ElementNotFoundError("),
+    dict(id="w2", what="graph: AddEdgeWithResult calls an edge that was "
+                       "there new",
+         file="impl/graph_impl.hpp",
+         old="  return edge_is_new;", new="  return edge_is_new || true;"),
+    dict(id="w3", what="graph: AddUndirectedEdgeWithResult calls an edge new "
+                       "when one direction was there",
+         file="impl/graph_impl.hpp",
+         old="FindEdgeById(from_id, to_id) == nullptr &&\n",
+         new="FindEdgeById(from_id, to_id) == nullptr ||\n"),
+    dict(id="w4", what="graph: AddUndirectedEdgeWithResult does not look at "
+                       "the direction back",
+         file="impl/graph_impl.hpp",
+         old="                           FindEdgeById(to_id, from_id) == nullptr;",
+         new="                           (FindEdgeById(to_id, from_id) == nullptr || true);"),
 ]
 
 

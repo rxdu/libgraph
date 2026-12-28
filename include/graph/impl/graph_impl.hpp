@@ -470,23 +470,23 @@ Graph<State, Transition, StateIndexer>::AddVertexWithResult(State state) {
 
 template <typename State, typename Transition, typename StateIndexer>
 bool Graph<State, Transition, StateIndexer>::AddEdgeWithResult(State from, State to, Transition trans) {
-  // Unlike AddEdge(), this form adds no vertex
-  if (vertex_map_.find(GetStateIndex(from)) == vertex_map_.end() ||
-      vertex_map_.find(GetStateIndex(to)) == vertex_map_.end()) {
-    return false;
-  }
+  // As std::map::insert_or_assign: AddEdge() does the work, and the result
+  // says whether the edge was new
+  const bool edge_is_new =
+      FindEdgeById(GetStateIndex(from), GetStateIndex(to)) == nullptr;
   AddEdge(std::move(from), std::move(to), std::move(trans));
-  return true;
+  return edge_is_new;
 }
 
 template <typename State, typename Transition, typename StateIndexer>
 bool Graph<State, Transition, StateIndexer>::AddUndirectedEdgeWithResult(State from, State to, Transition trans) {
-  if (vertex_map_.find(GetStateIndex(from)) == vertex_map_.end() ||
-      vertex_map_.find(GetStateIndex(to)) == vertex_map_.end()) {
-    return false;
-  }
+  const int64_t from_id = GetStateIndex(from);
+  const int64_t to_id = GetStateIndex(to);
+  // New only if the graph held neither direction
+  const bool pair_is_new = FindEdgeById(from_id, to_id) == nullptr &&
+                           FindEdgeById(to_id, from_id) == nullptr;
   AddUndirectedEdge(std::move(from), std::move(to), std::move(trans));
-  return true;
+  return pair_is_new;
 }
 
 // Consistent Remove Operations

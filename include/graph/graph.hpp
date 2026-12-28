@@ -633,19 +633,26 @@ public:
    */
   std::pair<vertex_iterator, bool> AddVertexWithResult(State state);
   
-  /** Add edge with success/failure reporting
+  /** AddEdge() that tells whether the edge is new, as
+   *  std::map::insert_or_assign does
+   *
+   *  It adds the vertices that are missing, and an edge that is there takes
+   *  the new cost.
    *  @param from Source state
    *  @param to Destination state
    *  @param trans Edge weight/transition
-   *  @return True if edge was added, false if it already exists
+   *  @return True if the graph did not hold the edge before the call
    */
   bool AddEdgeWithResult(State from, State to, Transition trans);
   
-  /** Add undirected edge with success/failure reporting
+  /** AddUndirectedEdge() that tells whether the edge is new
+   *
+   *  It adds the vertices and the directions that are missing, and a
+   *  direction that is there takes the new cost.
    *  @param from First state
    *  @param to Second state
    *  @param trans Edge weight/transition
-   *  @return True if both edges were added, false if one or both already exist
+   *  @return True if the graph held neither direction before the call
    */
   bool AddUndirectedEdgeWithResult(State from, State to, Transition trans);
   ///@}

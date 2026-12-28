@@ -373,53 +373,59 @@ TEST_F(GraphModificationTest, StandardizedReturnTypesAddVertex) {
   ASSERT_EQ(graph.size(), 2) << "Graph should have 2 vertices";
 }
 
-TEST_F(GraphModificationTest, StandardizedReturnTypesAddEdge) {
+// As std::map::insert_or_assign: the edge is added or takes the new cost,
+// as AddEdge() does, and the result says whether it was new.
+TEST_F(GraphModificationTest, AddEdgeWithResultTellsWhetherTheEdgeIsNew) {
   Graph<TestState *> graph;
-  
-  // Add vertices first
   graph.AddVertex(nodes[0]);
-  graph.AddVertex(nodes[1]);
-  graph.AddVertex(nodes[2]);
-  
-  // Test AddEdgeWithResult - new edge
-  ASSERT_TRUE(graph.AddEdgeWithResult(nodes[0], nodes[1], 1.5)) 
-      << "Should return true for new edge";
-  ASSERT_EQ(graph.GetEdgeCount(), 1) << "Should have 1 edge";
-  ASSERT_TRUE(graph.HasEdge(nodes[0], nodes[1])) << "Edge should exist";
-  
-  // Test AddEdgeWithResult - update existing edge
-  ASSERT_TRUE(graph.AddEdgeWithResult(nodes[0], nodes[1], 2.0)) 
-      << "Should return true when updating existing edge";
-  ASSERT_EQ(graph.GetEdgeCount(), 1) << "Should still have 1 edge";
-  ASSERT_DOUBLE_EQ(graph.GetEdgeWeight(nodes[0], nodes[1]), 2.0) 
-      << "Edge weight should be updated";
-  
-  // Test AddEdgeWithResult - non-existent vertices
-  ASSERT_FALSE(graph.AddEdgeWithResult(nodes[0], nodes[5], 3.0)) 
-      << "Should return false for non-existent destination vertex";
-  ASSERT_FALSE(graph.AddEdgeWithResult(nodes[5], nodes[1], 3.0)) 
-      << "Should return false for non-existent source vertex";
-  ASSERT_EQ(graph.GetEdgeCount(), 1) << "Edge count should remain unchanged";
+
+  EXPECT_TRUE(graph.AddEdgeWithResult(nodes[0], nodes[1], 1.5))
+      << "a new edge, whose destination the call adds";
+  EXPECT_TRUE(graph.AddEdgeWithResult(nodes[5], nodes[6], 3.0))
+      << "a new edge, both of whose vertices the call adds";
+  EXPECT_EQ(graph.GetVertexCount(), 4u);
+  EXPECT_EQ(graph.GetEdgeCount(), 2u);
+  EXPECT_DOUBLE_EQ(graph.GetEdgeWeight(nodes[0], nodes[1]), 1.5);
+
+  EXPECT_FALSE(graph.AddEdgeWithResult(nodes[0], nodes[1], 2.0))
+      << "the edge was there";
+  EXPECT_EQ(graph.GetEdgeCount(), 2u);
+  EXPECT_DOUBLE_EQ(graph.GetEdgeWeight(nodes[0], nodes[1]), 2.0)
+      << "an edge that was there takes the new cost";
+
+  EXPECT_TRUE(graph.AddEdgeWithResult(nodes[1], nodes[0], 4.0))
+      << "the edge back is another edge";
+  EXPECT_NO_THROW(graph.ValidateStructure());
 }
 
-TEST_F(GraphModificationTest, StandardizedReturnTypesAddUndirectedEdge) {
+// An undirected edge is new when the graph held neither direction.
+TEST_F(GraphModificationTest, AddUndirectedEdgeWithResultTellsWhetherTheEdgeIsNew) {
   Graph<TestState *> graph;
-  
-  // Add vertices first
-  graph.AddVertex(nodes[0]);
-  graph.AddVertex(nodes[1]);
-  
-  // Test AddUndirectedEdgeWithResult - new edge
-  ASSERT_TRUE(graph.AddUndirectedEdgeWithResult(nodes[0], nodes[1], 1.5)) 
-      << "Should return true for new undirected edge";
-  ASSERT_EQ(graph.GetEdgeCount(), 2) << "Should have 2 directed edges (undirected)";
-  ASSERT_TRUE(graph.HasEdge(nodes[0], nodes[1])) << "Forward edge should exist";
-  ASSERT_TRUE(graph.HasEdge(nodes[1], nodes[0])) << "Reverse edge should exist";
-  
-  // Test AddUndirectedEdgeWithResult - non-existent vertices
-  ASSERT_FALSE(graph.AddUndirectedEdgeWithResult(nodes[0], nodes[5], 2.0)) 
-      << "Should return false for non-existent vertex";
-  ASSERT_EQ(graph.GetEdgeCount(), 2) << "Edge count should remain unchanged";
+
+  EXPECT_TRUE(graph.AddUndirectedEdgeWithResult(nodes[0], nodes[1], 1.5))
+      << "neither direction was there, nor either vertex";
+  EXPECT_EQ(graph.GetVertexCount(), 2u);
+  EXPECT_EQ(graph.GetEdgeCount(), 2u);
+  EXPECT_DOUBLE_EQ(graph.GetEdgeWeight(nodes[0], nodes[1]), 1.5);
+  EXPECT_DOUBLE_EQ(graph.GetEdgeWeight(nodes[1], nodes[0]), 1.5);
+
+  EXPECT_FALSE(graph.AddUndirectedEdgeWithResult(nodes[1], nodes[0], 2.5))
+      << "both directions were there";
+  EXPECT_EQ(graph.GetEdgeCount(), 2u);
+  EXPECT_DOUBLE_EQ(graph.GetEdgeWeight(nodes[0], nodes[1]), 2.5);
+  EXPECT_DOUBLE_EQ(graph.GetEdgeWeight(nodes[1], nodes[0]), 2.5);
+
+  graph.AddEdge(nodes[2], nodes[3], 7.0);
+  EXPECT_FALSE(graph.AddUndirectedEdgeWithResult(nodes[2], nodes[3], 8.0))
+      << "one direction was there";
+  EXPECT_FALSE(graph.AddUndirectedEdgeWithResult(nodes[3], nodes[2], 9.0))
+      << "named from the other end, both were there";
+  graph.AddEdge(nodes[5], nodes[4], 7.0);
+  EXPECT_FALSE(graph.AddUndirectedEdgeWithResult(nodes[4], nodes[5], 8.0))
+      << "the direction back was there";
+  EXPECT_DOUBLE_EQ(graph.GetEdgeWeight(nodes[4], nodes[5]), 8.0);
+  EXPECT_DOUBLE_EQ(graph.GetEdgeWeight(nodes[5], nodes[4]), 8.0);
+  EXPECT_NO_THROW(graph.ValidateStructure());
 }
 
 TEST_F(GraphModificationTest, StandardizedReturnTypesRemoveVertex) {
