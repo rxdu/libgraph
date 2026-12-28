@@ -101,7 +101,7 @@ Dijkstra and A* keep their open list in a priority queue with decrease-key; BFS 
 - **Development Programs** (`tests/devel_test/`): Programs that print their results; CTest runs them as smoke tests, except `test_unified_benchmarks`, which measures time
 - **Package Tests** (`tests/package/`): A small project that CTest configures, builds and runs against the library, once added with `add_subdirectory` and once installed and found by version; CTest also installs it, to see that the library's files go with it only on request
 - **C++11 Program** (`tests/cxx11/instantiation.cpp`): Instantiates the public templates and calls each search entry point as C++11 with warnings as errors; the unit tests compile as C++17 because GoogleTest requires it
-- **Must-Not-Compile Check** (`tests/compile_fail/check_compile_fail.py`): Compiles each case of `cases.cpp` and fails if one compiles; CTest runs it as `compile_fail`
+- **Must-Not-Compile Check** (`tests/compile_fail/check_compile_fail.py`): Compiles each case of `cases.cpp` and fails if one compiles; CTest runs it as `compile_fail` for C++11 and as `compile_fail_cxx17` for C++17, where the cases that hold until C++14 must compile
 - **Documentation Check** (`tests/docs/check_doc_snippets.py`): Compiles the docs' code blocks that include a library header, and compares a program's output with the output its page claims
 - **Mutation Check** (`tests/mutation/mutation_check.py`): Plants known bugs one at a time and reports any that no test notices
 

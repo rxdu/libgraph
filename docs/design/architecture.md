@@ -36,15 +36,17 @@ class Graph;
 
 `State` is the data a vertex holds. The graph stores a copy of it. A state can be a value, a raw pointer or a `std::shared_ptr`.
 
+A state type, a cost type, an attribute value type or a queue element type aligned more strictly than `std::max_align_t`, such as one declared `alignas(32)`, needs a compiler with aligned allocation: C++17, or GCC or Clang with `-faligned-new`. Without it a use that would store such an object does not compile. A pointer or a `std::shared_ptr` to such a type is stored as any pointer. [ADR 0024](../adr/0024-a-type-aligned-beyond-max-align-is-refused-before-cxx17.md) holds the reason.
+
 A state type or a cost type may have its own unary `operator&`, as a member or as a function that takes that type. A function template in the type's namespace that takes any type, such as `template <class T> T* operator&(T&)`, also applies to the library's own classes, and the library does not compile beside one.
 
 ### StateIndexer
 
 The indexer maps a state to an `int64_t` that identifies its vertex. Two states with the same index are the same vertex.
 
-An indexer is a class with a default constructor. The graph makes one for itself and one for each vertex, so an indexer cannot carry data of the caller's, and a pointer to a function cannot be one: such a graph does not compile. The call operator of an indexer is `const` and returns a value that converts to `int64_t`.
+An indexer is a class with a default constructor. The graph makes one for itself and one for each vertex, so an indexer cannot carry data of the caller's, and a pointer to a function cannot be one: such a graph does not compile. A `std::function` compiles and is empty when the graph makes it, so its first call throws `std::bad_function_call`. The call operator of an indexer is `const` and returns a value that converts to `int64_t`.
 
-`DefaultIndexer` (`include/graph/impl/default_indexer.hpp`) works for a state that has a member `id`, a member `id_` or a member function `GetId()`, and for a pointer or `std::shared_ptr` to such a state. A state of an integer type is its own id. Any other state needs its own indexer, and so does a class marked `final`, which `DefaultIndexer` cannot inspect:
+`DefaultIndexer` (`include/graph/impl/default_indexer.hpp`) works for a state that has a member function `GetId()`, a data member `id` or a data member `id_`, and for a pointer or `std::shared_ptr` to such a state. It takes the first of the three that the state has. A data member counts where the indexer can read it and convert it to `int64_t`: a function, a type or a private member named `id` is passed over, so a state with `id_` and an accessor `id()` is indexed by `id_`. The conversion is a `static_cast`, so an id of a floating-point type loses its fraction, and two states whose ids differ only there are one vertex. A state of an integer type is its own id. Any other state needs its own indexer:
 
 ```cpp
 #include <cstdint>

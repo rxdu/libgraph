@@ -144,8 +144,9 @@ The library then builds no samples and installs none of its files with your proj
 mkdir build && cd build
 cmake ..
 sudo make install
-
-# Use in your project
+```
+```cmake
+# In your project's CMakeLists.txt
 find_package(graph REQUIRED)
 target_link_libraries(your_app PRIVATE xmotion::graph)
 ```

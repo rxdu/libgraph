@@ -108,6 +108,15 @@ struct CellIndexer {
 Graph<Cell, double, CellIndexer> graph;
 ```
 
+### Two uses the compiler now refuses
+
+Both compiled in 3.x and failed when the program ran.
+
+| Use | 3.x | 4.0 |
+|---|---|---|
+| A graph whose `StateIndexer` is a pointer to a function | stopped at the first vertex: the pointer was null | does not compile; give a class with a call operator |
+| A state, a cost, an attribute value or a queue element aligned more strictly than `std::max_align_t`, built as C++11 or C++14 | stored misaligned, which is undefined behaviour | does not compile; build as C++17, or with `-faligned-new` on GCC or Clang |
+
 ### `SearchLimits(max_expansions, timeout_ms)`
 
 The constructor of two numbers is removed, because one of its numbers changed meaning: 0 was "no limit" and is now a limit of zero. A limit that is not set holds `SearchLimits::kNoLimit`.

@@ -71,6 +71,16 @@ int main() {
 }
 ```
 
+**Build and run it**, with the program saved as `main.cpp`:
+```bash
+# Option A: name the folder you copied graph/ into
+g++ -std=c++11 -I/path/to/your/project main.cpp -o first_graph
+# Option B: the headers are installed where the compiler looks
+g++ -std=c++11 main.cpp -o first_graph
+
+./first_graph
+```
+
 **Expected Output:**
 ```
 Shortest path from Home to Work:
