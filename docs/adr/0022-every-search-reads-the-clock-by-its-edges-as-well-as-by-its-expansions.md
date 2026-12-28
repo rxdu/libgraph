@@ -45,10 +45,10 @@ Every search read the clock once in 100 expansions, and the docs gave the bound 
 
 ## Measurement
 
-Taken on 2026-12-28 with g++ 13.3 at `-O2`, on a 14-core machine while another program used one to two of its cores. Each program was built from the commit before the change and from the change, and the two ran in turn.
+Taken on 2026-12-28 with g++ 13.3 at `-O2` on a 14-core machine. Each program was built from the commit before the change and from the change, and the two ran in turn.
 
-- **The overrun.** A graph of a start, 100 vertices with 10,000 edges each to the same 10,000 vertices, and a goal no edge leads to; a timeout of 1 ms; five searches each. Before: `BFS` 13.5 to 18.9 ms, `Dijkstra` 13.0 to 14.8 ms, `AStar` 13.0 to 14.1 ms. After: `BFS` 1.00 ms, `Dijkstra` and `AStar` 1.01 to 1.02 ms. `DFS` took 1.00 ms before and after.
-- **The cost.** `tests/benchmark/search_bench.cpp` on a grid of 300 by 300, 31 rounds, three runs of each program. The smallest time of a search with a timeout that does not pass, before and after: `Dijkstra` 28.4 to 29.2 ms and 28.0 to 28.9 ms; `AStar` 29.5 to 30.2 ms and 29.4 to 30.5 ms; `BFS` 23.6 to 24.0 ms and 21.8 to 22.8 ms. The searches without limits differ by less than the spread between runs of one program. No slowdown shows.
+- **The overrun.** A graph of a start, 100 vertices with 10,000 edges each to the same 10,000 vertices, and a goal no edge leads to; a timeout of 1 ms; five searches each; another program used one to two cores. Before: `BFS` 13.5 to 18.9 ms, `Dijkstra` 13.0 to 14.8 ms, `AStar` 13.0 to 14.1 ms. After: `BFS` 1.00 ms, `Dijkstra` and `AStar` 1.01 to 1.02 ms. `DFS` took 1.00 ms before and after.
+- **The cost.** `tests/benchmark/search_bench.cpp` on a grid of 300 by 300, 31 rounds, three runs of each program, with the machine otherwise idle. The smallest time of a search with a timeout that does not pass, before and after: `Dijkstra` 21.5 to 21.7 ms and 21.8 to 21.9 ms; `AStar` 23.8 to 24.1 ms and 24.3 to 24.4 ms; `BFS` 13.4 to 13.6 ms and 13.5 to 13.6 ms. That is 1 to 2% for `Dijkstra` and `AStar` and nothing that shows for `BFS`. The searches without limits differ by less than the spread between runs of one program.
 
 ## Verification
 

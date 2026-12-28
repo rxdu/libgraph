@@ -40,7 +40,10 @@ double EuclideanDistance(const Location& from, const Location& to) {
     return std::sqrt(dx * dx + dy * dy);
 }
 
-// Alternative heuristic (Manhattan distance - faster to compute)
+// Alternative heuristic (Manhattan distance - faster to compute). On this
+// map it is consistent for the goal this program searches for, the mall.
+// It is not for the park: Gym to Park takes 7 minutes and their Manhattan
+// distance is 9, so A* with it need not return the shortest path there.
 double ManhattanDistance(const Location& from, const Location& to) {
     return std::abs(from.x - to.x) + std::abs(from.y - to.y);
 }

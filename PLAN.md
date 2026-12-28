@@ -623,8 +623,35 @@ Progress of the third phase:
 |---|---|
 | Q27, the precondition of `ReconstructPath()` | done: the two comments and the API reference state it. No code changed |
 | Q26, a floating-point path cost that reaches `infinity()` | done: `FloatingPathCostRangeTest` failed before the change. Its time was measured, see ADR 0021 |
-| Q28, the edges counted in `BFS`, `Dijkstra` and `AStar` | done: four tests failed before the change. [ADR 0022](docs/adr/0022-every-search-reads-the-clock-by-its-edges-as-well-as-by-its-expansions.md) holds the measurement: no slowdown shows |
-| Review rounds, from 13 on | round 13 runs on `cd8e67c` |
+| Q28, the edges counted in `BFS`, `Dijkstra` and `AStar` | done: four tests failed before the change. [ADR 0022](docs/adr/0022-every-search-reads-the-clock-by-its-edges-as-well-as-by-its-expansions.md) holds the measurement: 1 to 2% for `Dijkstra` and `AStar` with a timeout, nothing without limits |
+| Review rounds, from 13 on | round 13 is not clean, see below. Round 14 follows its fixes |
+
+### Round 13
+
+A fresh reviewer read the commit `cd8e67c` in a snapshot worktree. Its brief: the library changes since `7e67356` (the steps back of `DFS`, the floating-point path cost, the count of edges), every statement about them in headers and docs, the design notes and guides no round had read whole, and the new tests. The agent ran the reviewer's probes again and checked each finding against the code.
+
+Classes: L is a defect in what the library does, D an untrue statement in a header or a published doc, T a gap or a weakness of a test, S a sample.
+
+| Id | Class | Finding | Site | Evidence | State |
+|---|---|---|---|---|---|
+| E1 | L | The range check of a path cost compared with the largest value of the type and not with `CostTraits<T>::infinity()`. With a `CostTraits` specialised for an arithmetic type, a path whose cost reached the chosen value was reported as no path. | `include/graph/impl/cost_checks.hpp`, `include/graph/search/search_strategy.hpp` | the reviewer's probe, run again: `float` with 1000 as `infinity()`, edges 600 and 600, gave no path and no exception | confirmed. `ChosenInfinityTest` failed before the fix. The check takes `infinity()`; planted bugs `w165`, `w166`, `w170` |
+| E2 | L | Where the compiler evaluates a sum in a wider format than the cost type (x87), a sum that rounds to the largest value passed the check and was stored as that value: no path, and no exception. | `cost_checks.hpp` | the probe built with `-mfpmath=387`, run again | confirmed. `x87_tests`, a new test program, failed before the fix. The sum is tested as it is stored. The first form of the test passed with the fix removed, because a strict `-std=c++17` makes GCC round at an assignment; the program is built with `-fexcess-precision=fast`. Planted bug `w171` |
+| E3 | L | The floating-point check formed the sum that overflows, which raises the overflow of the floating-point environment: a program that traps it was stopped by the signal where the docs promise `InvalidArgumentError`. | `cost_checks.hpp` | the probe with `feenableexcept(FE_OVERFLOW)`, run again: exit 136 | confirmed. `FloatingPathCostRangeTest.TheRefusedSumIsNotFormed` failed before the fix. The check first compares the smaller cost with the largest value less the larger one, which is exact where it decides. Planted bugs `w167` to `w169` |
+| E4 | D | ADR 0022 said a search without limits asks neither question of the budget. `BFS::SearchWithResult` and `DFS::SearchWithResult` made a budget, read the clock once and counted every step. | `include/graph/search/bfs.hpp`, `dfs.hpp` | the reviewer's probe that counts the readings of the clock, run again | confirmed. Both run the loop on `NoBudget` when no limit is set, as `SearchAlgorithm` does. The probe counts 0 readings after the change. No gating test sees the difference: the result of the search is the same |
+| E5 | D | "A timeout of 0 has passed without a look at the clock" was untrue of `TimedOutBetweenExpansions()`. | `include/graph/search/traversal_support.hpp` | a probe | confirmed by reading; the sentence names `Exhausted()` |
+| E6 | D | `docs/design/testing.md` did not describe the timeout tests, and its rule "no wall-clock assertion" did not fit them. | `docs/design/testing.md` | read | confirmed; the note describes them, and the rule says what it forbids: an asserted duration |
+| E7 | D | The strategy table of the architecture note left out `AcceptsEdgeCost`. | `docs/design/architecture.md` | read | confirmed; the row is added |
+| E8 | D | The file comment of `cost_checks.hpp` named a check of integer sums only. | `cost_checks.hpp` | read | confirmed; rewritten |
+| E9 | T | No test held a sum that rounds to the largest value. | `tests/unit_test/search_precondition_test.cpp` | read | confirmed; `ASumThatRoundsToTheLargestValueThrows` |
+| E10 | T | No test stopped a search among the edges of its start. The tests of a stop at an edge passed on a search that finished the edges of the vertex first. | `tests/unit_test/traversal_search_test.cpp` | read, and a probe that found the behaviour sound | confirmed; `TimeoutAtTheStartTest` counts the vertices that have a parent. Planted bugs `w172`, `w173` |
+| E11 | T | Weak points of the new tests: the count of costs a context constructs for a vertex decides where `WaitingCost` waits; `ASSERT_EQ(half + half, largest)` need not hold for a `long double` made of two doubles; the test of a deep tree needs POSIX threads. | the three test files | read | recorded in `TODO.md`; none fails on the platforms CI builds |
+| E12 | S | The tutorial's Manhattan heuristic overestimates for a goal the page does not search for. Two snippets called `Reset()` before a search, which resets its context itself. | `docs/getting-started/tutorials/02-pathfinding.md`, `docs/design/thread_safety.md`, `docs/guides/performance.md` | read; the agent computed the heuristic for each edge and both goals | confirmed; the tutorial says for which goal the heuristic is consistent, and the snippets leave the call out |
+
+The measurement of ADR 0022 was repeated on an idle machine, because the reviewer could not confirm it under load. It shows 1 to 2% for `Dijkstra` and `AStar` with a timeout, where the first measurement showed nothing; the ADR holds the new figures. The rewritten check of E1 to E3 shows no difference in `search_bench`.
+
+The reviewer found sound, with probes: the deadlines of all four searches on two graphs with many edges, a limit of zero, the readings of the clock by a counting clock, 43,644 comparisons with its own references on 300 random graphs, and the floating-point boundaries under the sanitizers. It did not build the GoogleTest suite, and did not read `docs/guides/examples.md`, `docs/index.md`, the Doxygen main page, `api.md` and `search_algorithms.md` outside the limits and cost sections, or `tree_impl.hpp`, `graph_impl.hpp` and `attributes.hpp`.
+
+Round 13 removed no test and no planted bug. It is not a clean round: E1 to E3 are defects in what the library does, and E4 to E8 untrue statements.
 
 ## Where the work stood after the first six rounds
 

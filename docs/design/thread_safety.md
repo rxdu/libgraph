@@ -71,7 +71,7 @@ SearchContext<Location> context;
 context.Reserve(graph.GetVertexCount());  // Hash buckets, so the table does not rehash
 
 for (const auto& query : search_queries) {
-    context.Reset();  // Clear state, preserve memory
+    // Each search resets the context first: it clears the state and keeps the memory
     auto path = Dijkstra::Search(graph, context, query.start, query.goal);
 }
 ```
@@ -146,7 +146,7 @@ This section used to give a search overhead, a gain from context reuse and a tab
 1. **Keep graphs immutable during searches** - Build graph first, then search
 2. **Use thread-local contexts** - Never share SearchContext between threads
 3. **Fill a context before the time-critical part** - A context allocates an entry for each vertex it meets for the first time; `Reserve()` only keeps its table from rehashing
-4. **Reuse contexts** - Call `Reset()` between searches instead of creating new contexts
+4. **Reuse contexts** - Pass one context to every search of a thread instead of creating new ones; each search resets the context it is given
 5. **Prefer concurrent searches over locking** - Read-only access scales better
 
 ## See Also

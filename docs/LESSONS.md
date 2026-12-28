@@ -151,3 +151,15 @@ Operational lessons from work on this repository. A lesson that a rule, a check 
 - **Pattern:** `QueriesOfADeepTreeDoNotOverflowTheCallStack` was to fail by a call-stack overflow. At `-O3` the recursive query it guards against fits the default stack of 8 MiB for 300,000 levels, so the test passed with the recursion planted, and the mutation check reported the planted bug as found only because another test crashed. Three more tests read a wrong result and crashed on the statement after it, so the check reported a crash and not the expectation that failed.
 - **Correction:** A test whose failure is a crash sets the resource that runs out, such as a thread with a call stack of a stated size, and is run with the defect planted at `-O0` and at the optimization of the release build. A test uses `ASSERT_` before a statement that is undefined when the assertion fails. When the mutation check reports "crashed", run the tests again without the one that crashed to see whether any reads the wrong result. `TODO.md` holds the item for the planted bugs still found only this way.
 - **Context:** C++ unit tests; `tests/mutation/mutation_check.py`.
+
+### A cost of a few percent is measured on an idle machine
+
+- **Pattern:** The cost of the edge count of ADR 0022 was measured while the mutation check used six cores. The smallest times spread by more than the cost, and the record said "no slowdown shows". The same programs on the idle machine showed 1 to 2% for `Dijkstra` and `AStar` with a timeout.
+- **Correction:** Stop the long checks the session started before a measurement that a decision depends on, and state the load in the record. Give the spread between runs of one program beside the difference. A difference inside the spread is "not measured", not "none".
+- **Context:** `tests/benchmark/search_bench.cpp` and every figure an ADR or the changelog states.
+
+### A test for a compiler mode is run with the fix removed, in the build that CTest uses
+
+- **Pattern:** The test of a sum evaluated in a wider format was first built with `-mfpmath=387` alone. It failed on the code before the fix and passed after it. The planted bug that removes the fix survived: under a strict `-std=c++17` GCC 13 rounds a sum at an assignment, so the build never reached the case the fix is for.
+- **Correction:** A test that depends on compiler flags gets its planted bug in the same change, and the mutation check runs the program. A test that fails before a fix is not yet shown to fail without the fix.
+- **Context:** `tests/x87/`, `tests/mutation/mutation_check.py`, and any test built with flags of its own.

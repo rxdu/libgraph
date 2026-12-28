@@ -71,7 +71,7 @@ SearchContext<State, Transition, Indexer> context;
 context.Reserve(graph.GetVertexCount());
 
 for (const auto& query : queries) {
-    context.Reset();  // Clears the last search, keeps the entries
+    // Each search resets the context first: it clears the last search and keeps the entries
     auto path = Dijkstra::Search(graph, context, query.start, query.goal);
 }
 ```

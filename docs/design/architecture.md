@@ -149,6 +149,7 @@ The strategy supplies the parts that differ. `SearchStrategy` (`search/search_st
 |---|---|---|
 | `GetPriority` | `GetPriorityImpl` | the priority of a vertex in the open list |
 | `InitializeVertex` | `InitializeVertexImpl` | set the costs of the start vertex |
+| `AcceptsEdgeCost` | `AcceptsEdgeCostImpl` (optional) | whether the strategy can search over the cost of an edge; the loop throws `InvalidArgumentError` for one it refuses. The default accepts every cost |
 | `RelaxVertex` | `RelaxVertexImpl` | update a successor's costs; return whether they improved |
 | `ProcessVertex` | `ProcessVertexImpl` (optional) | a hook run when a vertex is expanded |
 | `IsGoalReached` | `IsGoalReachedImpl` (optional) | the stop condition; the default compares with the goal |
