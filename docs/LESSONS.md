@@ -105,9 +105,24 @@ Operational lessons from work on this repository. A lesson that a rule, a check 
 ### A doc defect is searched for as a class, in every doc
 - **Pattern:** The fourth review found sketches that paired a graph of a custom cost type with a `SearchContext` of the default one. The correction fixed the sites the review listed, and the fifth review found the same defect in `docs/design/thread_safety.md`.
 - **Correction:** Before closing a doc finding, search every doc for the pattern behind it, with a script where the pattern allows one, and state in the round report what the search covered.
-- **Context:** `docs/` and `README.md`. The `TODO.md` item on compiling the fragments would hold this for defects a compiler sees.
+- **Context:** `docs/`, `README.md` and `sample/`: a sample is read as a doc. The eighth round replaced the hash ids of the examples and did not search `sample/`, where the ninth round found two more. The `TODO.md` item on compiling the fragments would hold this for defects a compiler sees.
 
 ### A test of an instruction in the docs does what the instruction says, to the letter
 - **Pattern:** The README told a project to set `GRAPH_INSTALL` to `ON` before `add_subdirectory`. The package test wrote the value into the cache by force, which worked, and passed. `set(GRAPH_INSTALL ON)`, which is what a reader writes, installed nothing: under the CMake policies the library's file selects, `option()` discards a plain variable. The seventh review round found it.
 - **Correction:** A test that covers a documented way of using the library uses the form the doc gives and no stronger one. Where the doc gives no exact form, the doc is completed first and the test follows it.
 - **Context:** `tests/package/`, `README.md`, and any test written to hold a sentence of the docs. The same package test once passed on a build folder left by an earlier run; each of its builds now starts in an empty folder (`package_clean*` in `tests/CMakeLists.txt`).
+
+### The description of a planted bug says what its replacement does
+- **Pattern:** Planted bug `l10` was described as "the timeout is ignored". Its replacement set every timeout to 0, which stops every limited search after its start: the opposite. No planted bug held a timeout that is really ignored. Three other descriptions named a bug other than the one planted. The ninth review round found them by reading each replacement against the code.
+- **Correction:** When adding a planted bug, read the replacement in the code it lands in and write what the changed code does. Where the described bug and the planted one differ, plant the described one.
+- **Context:** `tests/mutation/mutation_check.py`.
+
+### A test of a period asks the counts that tell it from its divisors
+- **Pattern:** The test of "the clock is read every hundredth expansion" asked the counts 2, 100, 101, 102 and 200. A period of 2, 4, 5, 10, 20, 25 or 50 answers those alike, so a clock read at every second expansion passed the suite.
+- **Correction:** A test of a period, a stride or a modulus asks every count of one full period, or at least one count that each smaller candidate would answer differently, and a planted bug changes the period itself.
+- **Context:** `SearchBudget::kClockPeriod`, and any constant a test can only see through a remainder.
+
+### Each commit of a split change is parsed or built on its own
+- **Pattern:** A change to `tests/mutation/mutation_check.py` was split into three commits by staging hunks of a zero-context diff. Two of the commits held a script whose list closed before its last entries. The last commit was right, so the checks of the working tree passed.
+- **Correction:** Split a file across commits by writing each intermediate version whole, and parse or build the file as each commit has it (`git show <commit>:<file>`) before pushing.
+- **Context:** Any file split across commits; found before the push, so no pushed commit was affected.
