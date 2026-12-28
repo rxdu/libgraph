@@ -1,8 +1,7 @@
 /*
  * graph_reference_overload_test.cpp
  *
- * Every search entry point takes the graph by pointer, by shared_ptr or by
- * reference. The reference form forwards to the pointer form; these tests
+ * Every search entry point takes the graph by pointer or by reference. The reference form forwards to the pointer form; these tests
  * call each reference form on a directed graph whose answers differ when
  * the start and the goal are exchanged or an argument is dropped.
  */

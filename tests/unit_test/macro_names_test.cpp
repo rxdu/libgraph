@@ -63,7 +63,7 @@
 #include "graph/tree.hpp"
 #include "graph/vertex.hpp"
 
-namespace macro_names_test {
+namespace {
 
 struct Node {
   int64_t id;
@@ -97,4 +97,4 @@ TEST(MacroNamesTest, TheHeadersCompileAndSearchWithMinAndMaxDefinedAsMacros) {
   EXPECT_EQ(max(context.Size(), min(1u, 2u)), context.Size());
 }
 
-}  // namespace macro_names_test
+}  // namespace

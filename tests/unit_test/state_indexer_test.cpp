@@ -1,8 +1,10 @@
 /*
- * graph_iter_test.cpp
+ * state_indexer_test.cpp
  *
  * Created on: Mar 13, 2018 12:26
- * Description:
+ * Description: DefaultIndexer for a state with id, id_ or GetId() and for an
+ * integer state, the order in which it looks for the three, and indexers
+ * of the caller's.
  *
  * Copyright (c) 2018 Ruixiang Du (rdu)
  */
@@ -253,3 +255,36 @@ TEST(DefaultIndexerTest, AStateThatOverloadsAddressOfKeepsItsOwnId) {
 }
 
 }  // namespace
+
+namespace {
+
+struct ScaledState {
+  int64_t value;
+};
+
+// A class that holds a graph and declares the graph's indexer as a nested
+// class with a member that has an initial value. Inside the class the
+// compiler cannot yet say whether such an indexer has a default constructor,
+// so a graph that asked would not compile here.
+struct PlannerWithItsOwnIndexer {
+  struct Indexer {
+    int scale = 3;
+    int64_t operator()(const ScaledState& state) const {
+      return state.value * scale;
+    }
+  };
+
+  Graph<ScaledState, double, Indexer> graph;
+};
+
+}  // namespace
+
+TEST(StateIndexerTest, AnIndexerNestedInTheClassThatHoldsTheGraph) {
+  PlannerWithItsOwnIndexer planner;
+  planner.graph.AddEdge(ScaledState{1}, ScaledState{2}, 1.0);
+
+  EXPECT_EQ(planner.graph.GetVertexCount(), 2u);
+  EXPECT_TRUE(planner.graph.HasVertex(3));
+  EXPECT_TRUE(planner.graph.HasVertex(6));
+  EXPECT_FALSE(planner.graph.HasVertex(1));
+}

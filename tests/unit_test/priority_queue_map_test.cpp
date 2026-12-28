@@ -1,7 +1,9 @@
 /*
  * priority_queue_map_test.cpp
  *
- * Test element_map_ consistency in DynamicPriorityQueue
+ * The position store of DynamicPriorityQueue stays in step with the heap:
+ * an element is found while it is in the queue and not after it has left,
+ * under pushes, updates and pops.
  */
 
 #include <iostream>

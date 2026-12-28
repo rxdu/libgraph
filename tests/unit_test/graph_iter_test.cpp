@@ -2,7 +2,8 @@
  * graph_iter_test.cpp
  *
  * Created on: Mar 14, 2018 14:05
- * Description:
+ * Description: the vertex and edge iterators of Graph, and range-based for loops
+ * over its vertices.
  *
  * Copyright (c) 2018 Ruixiang Du (rdu)
  */

@@ -1,8 +1,9 @@
 /*
- * priority_queue_test.cpp
+ * pq_with_graph_test.cpp
  *
  * Created on: Jan 18, 2021 22:05
- * Description:
+ * Description: DynamicPriorityQueue with the vertex iterators of a Graph as its
+ * elements.
  *
  * Copyright (c) 2021 Ruixiang Du (rdu)
  */

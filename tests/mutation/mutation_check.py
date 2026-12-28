@@ -141,7 +141,7 @@ MUTANTS = [
     dict(id="q5", what="queue: Pop leaves the element in the position store",
          file="impl/dynamic_priority_queue.hpp",
          old="    positions_.Release(array_[1], position_[1]);\n",
-         new=""),
+         new="", count=2),
     dict(id="h1", what="queue: the map store keeps a popped element",
          file="impl/dynamic_priority_queue.hpp",
          old="    map_.erase(GetItemIndex(element));\n",
@@ -1852,6 +1852,15 @@ MUTANTS = [
          file="impl/cost_checks.hpp",
          old="  return !cost_checks::IsNegativeOrNaN(cost) && !cost_checks::IsInfinite(cost);",
          new="  return !IsNegativeOrNaN(cost) && !IsInfinite(cost);"),
+    # --- Pop when the copy of the value it returns throws (round 20)
+    dict(id="w179", what="pq: Pop tells the store that the root has left before it copies the root",
+         file="impl/dynamic_priority_queue.hpp",
+         old="    T min = array_[1];\n    positions_.Release(array_[1], position_[1]);",
+         new="    positions_.Release(array_[1], position_[1]);\n    T min = array_[1];"),
+    dict(id="w180", what="pq: Pop of an element whose copy can throw leaves the element in the position store",
+         file="impl/dynamic_priority_queue.hpp",
+         old="    T min = array_[1];\n    positions_.Release(array_[1], position_[1]);\n",
+         new="    T min = array_[1];\n"),
 ]
 
 

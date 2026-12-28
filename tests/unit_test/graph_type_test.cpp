@@ -1,8 +1,8 @@
 /*
- * graph_iter_test.cpp
+ * graph_type_test.cpp
  *
  * Created on: Mar 13, 2018 12:26
- * Description:
+ * Description: a Graph whose state is a value, a pointer and a std::shared_ptr.
  *
  * Copyright (c) 2018 Ruixiang Du (rdu)
  */

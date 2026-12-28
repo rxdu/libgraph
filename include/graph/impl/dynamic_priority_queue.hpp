@@ -29,6 +29,7 @@
 #include <cstdint>
 #include <stdexcept>
 #include <string>
+#include <type_traits>
 #include <vector>
 #include <unordered_map>
 #include <algorithm>
@@ -234,14 +235,12 @@ class DynamicPriorityQueue {
   }
 
   /// Removes and returns the element the comparator orders first
-  /// @throws std::out_of_range if the queue is empty; the queue is unchanged
+  /// @throws std::out_of_range if the queue is empty; the queue is unchanged.
+  /// If making the returned value from the root throws, the queue is
+  /// unchanged too.
   T Pop() {
     if (Empty()) ThrowEmpty("Pop");
-    // Release before the move: the store may not know a moved-from element
-    positions_.Release(array_[1], position_[1]);
-    auto min = std::move(array_[1]);
-    RemoveRoot();
-    return min;
+    return TakeRoot(std::is_nothrow_move_constructible<T>());
   }
 
   /// Update value of an existing element in queue, do nothing if the element
@@ -328,6 +327,24 @@ class DynamicPriorityQueue {
   }
 
   /// Remove the root, which the position store has released
+  /// Pop() for an element whose move cannot throw. The store is told
+  /// before the move: it may not know a moved-from element.
+  T TakeRoot(std::true_type) {
+    positions_.Release(array_[1], position_[1]);
+    T min = std::move(array_[1]);
+    RemoveRoot();
+    return min;
+  }
+
+  /// Pop() for an element whose move or copy can throw. The value is copied
+  /// before the store is told, so a throw leaves the root in the queue.
+  T TakeRoot(std::false_type) {
+    T min = array_[1];
+    positions_.Release(array_[1], position_[1]);
+    RemoveRoot();
+    return min;
+  }
+
   void RemoveRoot() {
     if (element_num_ > 1) {
       // Move last element to root

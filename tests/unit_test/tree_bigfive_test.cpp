@@ -2,7 +2,9 @@
  * tree_bigfive_test.cpp
  *
  * Created on: Sep 04, 2018 02:15
- * Description:
+ * Description: the default, copy and move constructors and the two
+ * assignments of Tree, by the root, the vertices and the edges each tree
+ * holds afterwards.
  *
  * Copyright (c) 2018 Ruixiang Du (rdu)
  */

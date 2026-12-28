@@ -106,6 +106,27 @@ void RequireGraph(const xmotion::Graph<Handle, Cost>*) {
   ++calls_of_the_callers_functions;
 }
 
+// The two functions that make a strategy are templates called with their
+// arguments named, which a function that is no template cannot match. A
+// template of the same form beside the cost type makes such a call
+// ambiguous, so this file compiles only if the library names its namespace.
+template <typename State, typename Transition, typename StateIndexer,
+          typename Comparator>
+xmotion::DijkstraStrategy<State, Transition, StateIndexer, Comparator>
+MakeDijkstraStrategy(const Comparator& comparator) {
+  ++calls_of_the_callers_functions;
+  return xmotion::DijkstraStrategy<State, Transition, StateIndexer,
+                                   Comparator>(comparator);
+}
+template <typename State, typename Transition, typename StateIndexer,
+          typename Heuristic, typename Comparator>
+xmotion::AStarStrategy<State, Transition, StateIndexer, Heuristic, Comparator>
+MakeAStarStrategy(const Heuristic& heuristic, const Comparator& comparator) {
+  ++calls_of_the_callers_functions;
+  return xmotion::AStarStrategy<State, Transition, StateIndexer, Heuristic,
+                                Comparator>(heuristic, comparator);
+}
+
 }  // namespace caller_namespace_test
 
 namespace xmotion {

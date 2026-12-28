@@ -59,9 +59,10 @@ namespace xmotion {
  *   the call had added are taken out again before the exception leaves.
  * - AddEdge() and AddUndirectedEdge() for an edge that exists assign the new
  *   cost to it. If the assignment of a Transition throws, that edge holds
- *   what the assignment left. AddUndirectedEdge() assigns to the two
- *   directions in turn, so the first may hold the new cost when the second
- *   assignment throws. Nothing else has changed.
+ *   what the assignment left. AddUndirectedEdge() handles the two
+ *   directions in turn, so the first holds the new cost when the second
+ *   fails, in its assignment or in a copy of a State or of the Transition
+ *   before it. Nothing else has changed.
  * - AddVertexWithResult(), AddEdgeWithResult() and
  *   AddUndirectedEdgeWithResult(): as the forms above. What they return says
  *   what the call found in the graph, never that the call failed.
@@ -96,12 +97,13 @@ class Graph {
                 "struct to give it another id");
 
   // The graph and each vertex make their own indexer, so the indexer of a
-  // pointer-to-function type would be a null pointer
-  static_assert(std::is_class<StateIndexer>::value &&
-                    std::is_default_constructible<StateIndexer>::value,
-                "xmotion::Graph: the StateIndexer must be a class with a "
-                "default constructor; the graph makes the indexer itself, so "
-                "a pointer to a function cannot be one");
+  // pointer-to-function type would be a null pointer. Nothing else is
+  // asked of the type here: inside a class that holds a graph, a trait
+  // cannot yet tell whether an indexer nested in that class can be made.
+  static_assert(!std::is_pointer<StateIndexer>::value,
+                "xmotion::Graph: the StateIndexer cannot be a pointer to a "
+                "function; the graph makes the indexer itself, so the pointer "
+                "would be null. Give a class with a call operator");
 
 public:
   // Use independent Edge and Vertex classes

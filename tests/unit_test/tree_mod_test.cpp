@@ -2,7 +2,8 @@
  * tree_mod_test.cpp
  *
  * Created on: Mar 14, 2018 15:37
- * Description:
+ * Description: adding and removing the root, vertices, edges and subtrees of a
+ * Tree.
  *
  * Copyright (c) 2018 Ruixiang Du (rdu)
  */

@@ -2,7 +2,9 @@
  * graph_mod_test.cpp
  *
  * Created on: Mar 14, 2018 15:37
- * Description:
+ * Description: adding and removing the vertices and edges of a Graph, the
+ * functions that count and query them, the forms that return a result, and
+ * the functions that take several vertices or edges.
  *
  * Copyright (c) 2018 Ruixiang Du (rdu)
  */

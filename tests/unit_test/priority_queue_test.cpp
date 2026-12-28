@@ -2,7 +2,9 @@
  * priority_queue_test.cpp
  *
  * Created on: Jan 18, 2021 22:05
- * Description:
+ * Description: DynamicPriorityQueue: its order against a linear scan under
+ * random operations, priority updates in both directions, the position
+ * store, copies and moves, an empty queue, and a Pop whose copy throws.
  *
  * Copyright (c) 2021 Ruixiang Du (rdu)
  */
@@ -991,6 +993,93 @@ TEST(DynamicPriorityQueueEmptyTest, TheMessageNamesTheFunction) {
   } catch (const std::out_of_range& error) {
     EXPECT_NE(std::string(error.what()).find("Peek"), std::string::npos);
   }
+}
+
+namespace {
+
+// An element whose copy can be made to throw: the copy that brings
+// `copies_before_the_throw` to zero throws. It has no move constructor, so
+// a move of it is a copy.
+struct FragileTicket {
+  int64_t id = 0;
+  int priority = 0;
+  static int copies_before_the_throw;
+
+  FragileTicket() = default;
+  FragileTicket(int64_t ticket_id, int ticket_priority)
+      : id(ticket_id), priority(ticket_priority) {}
+  FragileTicket(const FragileTicket& other)
+      : id(other.id), priority(other.priority) {
+    if (copies_before_the_throw > 0 && --copies_before_the_throw == 0) {
+      throw std::runtime_error("the copy of a ticket failed");
+    }
+  }
+  FragileTicket& operator=(const FragileTicket& other) noexcept {
+    id = other.id;
+    priority = other.priority;
+    return *this;
+  }
+};
+
+int FragileTicket::copies_before_the_throw = 0;
+
+struct LowerFragilePriorityFirst {
+  bool operator()(const FragileTicket& a, const FragileTicket& b) const {
+    return a.priority < b.priority;
+  }
+};
+
+}  // namespace
+
+// Pop makes the value it returns from the root. If that copy throws, no
+// element has left: the root is still in the queue, and the queue still
+// gives its elements in order. A copy that throws later, while the queue
+// restores its order, is another case: the root has left, and the queue is
+// then fit only to be destroyed (docs/design/priority_queue.md).
+TEST(DynamicPriorityQueueEmptyTest, APopWhoseCopyThrowsLeavesTheQueueAsItWas) {
+  bool popped = false;
+  int throws_that_left_the_queue_whole = 0;
+  // The first copy of a Pop fails, then the second, until a Pop makes none
+  // that fails
+  for (int failing_copy = 1; failing_copy <= 8 && !popped; ++failing_copy) {
+    SCOPED_TRACE("the copy that throws is number " +
+                 std::to_string(failing_copy));
+    DynamicPriorityQueue<FragileTicket, LowerFragilePriorityFirst> queue;
+    queue.Push(FragileTicket(1, 5));
+    queue.Push(FragileTicket(2, 3));
+    queue.Push(FragileTicket(3, 8));
+    queue.Push(FragileTicket(4, 6));
+
+    FragileTicket::copies_before_the_throw = failing_copy;
+    try {
+      const FragileTicket first = queue.Pop();
+      FragileTicket::copies_before_the_throw = 0;
+      EXPECT_EQ(first.id, 2);
+      EXPECT_EQ(queue.size(), 3u);
+      EXPECT_FALSE(queue.Contains(FragileTicket(2, 3)));
+      EXPECT_EQ(queue.Peek().id, 1);
+      popped = true;
+      continue;
+    } catch (const std::runtime_error&) {
+      FragileTicket::copies_before_the_throw = 0;
+    }
+
+    // The count went down: the throw came after the root had left
+    if (queue.size() != 4u) continue;
+    ++throws_that_left_the_queue_whole;
+    ASSERT_TRUE(queue.Contains(FragileTicket(2, 3)));
+    ASSERT_EQ(queue.Peek().id, 2);
+
+    // The queue still takes an element and gives all five in order
+    queue.Push(FragileTicket(9, 1));
+    const int64_t in_order[] = {9, 2, 1, 4, 3};
+    for (const int64_t id : in_order) {
+      ASSERT_EQ(queue.Pop().id, id);
+    }
+    EXPECT_TRUE(queue.Empty());
+  }
+  EXPECT_TRUE(popped) << "every Pop threw, so the test saw no Pop succeed";
+  EXPECT_GE(throws_that_left_the_queue_whole, 1);
 }
 
 // One element in the queue is the boundary: Pop gives it and does not throw
