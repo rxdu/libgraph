@@ -151,6 +151,12 @@ The overloads that take no `SearchContext` stay. 3.x called them "legacy" and "n
 
 A project that adds the library with `add_subdirectory` no longer gets the library's samples built, and `make install` of that project no longer installs the library's headers and package files. A project that exports a target that links `xmotion::graph` writes `set(GRAPH_INSTALL ON)` before the `add_subdirectory` line. Such a project also no longer finds `STATIC_CHECK`, `COVERAGE_CHECK`, `ENABLE_ASAN`, `ENABLE_UBSAN` and `ENABLE_TSAN` in its cache: the library declares the options of its own build only when it is the project being built. The library built by itself installs as before.
 
+The library also leaves three settings of such a project alone, which 3.x changed:
+
+- **The build type.** 3.x set `CMAKE_BUILD_TYPE` to `Release` in the project's cache when the project had set none. A project that relied on that now builds without optimization and without `NDEBUG`, so the assertions of the library run: see [Debug Assertions](advanced_features.md#debug-assertions). Set the build type in the project.
+- **`BUILD_TESTING`.** 3.x defined it as `OFF` before the project's own `include(CTest)`, which then kept it. It is now what the project or CTest makes it, `ON` by default.
+- **CPack.** 3.x wrote its package settings into the project's build.
+
 ## Changed Results
 
 These calls compile as before and return something else.
@@ -193,6 +199,10 @@ These calls compile as before and return something else.
 | A search with a comparator that reverses the order of costs, such as `std::greater` | returned an empty path | throws `InvalidArgumentError`, unless the search cannot start: its start or its goal is not in the graph, or none of its goals is. It then returns its empty result, as before |
 | Dijkstra or A\* with an integer cost type, when a path cost reaches or passes the largest value of the type | undefined behaviour for a signed type, a wrong path for an unsigned one, or no path | throws `InvalidArgumentError` |
 | `SearchWithResult` or `SearchMultiGoal` of `BFS` or `DFS` with an integer cost type, when the sum of the edge costs of the path leaves the range of the type | undefined behaviour for a signed type, a wrapped `total_cost` for an unsigned one | throws `InvalidArgumentError` |
+| a `DFS` search with a timeout that passes while the search is on its way back from a branch | ran to its end, however long that took, and reported "cannot be reached" | stops within 100 steps and reports `limit_reached` |
+| a search of `SearchAlgorithm` with a strategy whose `IsGoalReachedImpl` accepts a vertex other than the goal it was given | no path, or the path to the goal it was given | the path to the vertex the strategy accepted |
+| `SearchContext::GetGCost<T>(id)` for a vertex the context holds nothing for, with a cost type that is not arithmetic | a default-made value, which reads as "reached at no cost" | `CostTraits<T>::infinity()` |
+| `std::iterator_traits<Graph::const_vertex_iterator>::value_type` | `const Vertex` | `Vertex`, as the standard's containers give |
 | `AStar::SearchMultiGoal()` | never called its heuristic | calls it once for each goal at each vertex it estimates; a heuristic that is not consistent can now give a path that is not the shortest |
 | `DynamicPriorityQueue::Pop()` or `Peek()` on an empty queue | a default-constructed element | throws `std::out_of_range` |
 | `context.IncrementContextCounter(key)` when the attribute holds a value that is not an `int64_t`, such as an `int` | replaced the value with 1 and returned 1 | throws `std::bad_cast`; the value stays. Set a counter's first value as `int64_t` |

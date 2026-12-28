@@ -373,7 +373,7 @@ Progress of the second phase:
 | `main` merged into this branch | done, `3c2fa3b` |
 | The 24 questions | done: one commit for each answer that changes the library, `1edb09e` to `13b3d2f`. Q13 and Q19 are two commits; Q1 and Q20 are one. [ADR 0017](docs/adr/0017-release-4-takes-the-recommended-answer-to-each-interface-question.md) holds the questions, the answers and what an answer holds beyond its option |
 | The items of `TODO.md` | done: `a57e03c` (embedded build, with the new option `GRAPH_INSTALL`), `a799b0c` (CMake 3.10.3 was had and run), `2cb9876` (Doxygen 1.9.8 was had and run), `3d2b976` (the renames) |
-| Review rounds | rounds 7 to 11 done, none clean; the reports are below |
+| Review rounds | rounds 7 to 12 done, which is the six of the terms; none clean. The reports are below |
 | Release step | not yet |
 
 ### Three items the owner answered
@@ -505,6 +505,29 @@ Two things the agent found while it wrote the tests for B3:
 The reviewer found round 10's two fixes and its planted bugs `w91` to `w101` to hold, the results of `BFS` and `DFS` to match its own references in 3,271,152 checks under ASan and UBSan, and no untrue statement about present code in ADRs 0001 to 0004, 0006, 0007, 0009 to 0013, 0016 and 0018 beyond what their Status lines cover. It did not run `scripts/run_unified_benchmarks.sh`, read `astar.hpp` past line 330 only by `grep`, read ADR lines cut at about 1,500 characters and `docs/LESSONS.md` by its headings, and decided about 35 functions by reading their tests without a plant.
 
 Round 11 removed no test and no planted bug. `utests` has 657 tests and `allocation_tests` 22; CTest runs 703. The planted bugs are 308, none stale. It is not a clean round: B1 is a defect of the library, a timeout that a search did not keep.
+
+### Round 12
+
+A fresh reviewer read the commit `7e67356` in a snapshot worktree. Its brief: the changes since `180689c`, `astar.hpp` from line 330, `docs/LESSONS.md`, the long ADRs, the eleven planted bugs found only by a crash or a hang, the release documents against the code, and the samples. The agent checked each finding against the code.
+
+The reviewer found no wrong result and no undefined behaviour in the library. Its probes of the release documents ran 105 checks of `CHANGELOG.md`, the migration guide and the README against the code, and none failed.
+
+| Id | Finding | Site | The reviewer's evidence | State |
+|---|---|---|---|---|
+| C1 | `QueriesOfADeepTreeDoNotOverflowTheCallStack` passes with the recursive height query planted (`t15`) in the default build: at `-O3` the recursion fits the 8 MiB stack for 300,000 levels. | `tests/unit_test/tree_model_test.cpp` | a run of `t15` without the cycle test, and a probe at two optimization levels | confirmed. The test runs its queries on a thread with a call stack of 1 MiB. With `t15` planted in a copy of the headers it then ends in a segmentation fault at `-O3` and at `-O0`; it passes unchanged, and under ASan and TSan |
+| C2 | The `TODO.md` item on the eleven planted bugs is wrong in four places: `g4` is read as a wrong result by six tests, three of the others do not crash through a read, `t10` is not fully defined, and `h8` and `w77` read the wrong result and then crash in the same test. | `TODO.md`; `tests/unit_test/priority_queue_test.cpp`, `graph_interface_test.cpp`, `tree_model_test.cpp` | a harness that reruns the tests without the one that ended the run | confirmed by reading the three tests. Each asserts before the statement that depends on the assertion; a new test reads a wrong `Contains()` inside the queue's arrays; `traversal::RequireGraph()` is tested directly. The item is rewritten for the four planted bugs that are left |
+| C3 | The migration guide omits three behaviour changes the changelog lists: the library no longer sets the build type, `BUILD_TESTING` or CPack of a project that adds it; a strategy's own stop condition gives the path to the vertex it accepted; a `DFS` search with a timeout can report the limit. | `docs/guides/migrating_to_4.md` | a consumer project configured against 3.7.0 and against the snapshot | confirmed by `grep`; the section and three rows are added, with rows for `GetGCost<T>(id)` and `value_type` |
+| C4 | A lesson names a `TODO.md` item that is gone. | `docs/LESSONS.md` | `grep` | confirmed; the sentence is removed |
+| C5 | The bound of the `DFS` timeout leaves out the steps back to the parent, which read no clock: a chain of 2,000,000 vertices ran 25.6 ms past a timeout that had passed. | `include/graph/search/dfs.hpp`; ADR 0020 | a probe | confirmed by reading and by a test that failed. `DFS` asks at each step back except the last, which ends the search. ADR 0020, not yet pushed, is renamed and states both steps |
+| C6 | The timeout does not count the reset of a reused context: 9.67 ms after a search that expanded 1,000,000 vertices. | `include/graph/search/search_context.hpp`, `docs/design/api.md` | a probe | confirmed by reading: every entry point resets before it makes its budget, which ADR 0014 decided. The comment of `SearchLimits` and the API reference now say so |
+| C7 | The two new allocation tests pass with a default capacity twice as large. | `tests/unit_test/search_allocation_test.cpp` | two plants | confirmed; both tests now hold the capacity from both sides, and the plants are planted bugs `w155` and `w156` |
+| C8 | Samples: an unused variable and a count of touched vertices printed as "searched"; an unused cost type; a claim that no comparison operator needs writing beside six of them; edge members read where the accessors are the interface to prefer; two unused functions. | `sample/` | built and run | confirmed by reading; corrected. The six samples build and exit 0 |
+| C9 | Suspected: `DfsTimeoutTest` fails on a machine that stalls 20 ms before the search first reads the clock. | `tests/unit_test/traversal_search_test.cpp` | read | confirmed by reading. The search is run again when the wait did not happen, three times at most |
+| C10 | Suspected: the message of a refused edge cost names Dijkstra and A* also when a strategy of the caller's refused it. | `include/graph/search/search_algorithm.hpp` | read | confirmed by reading; the message says that the strategy does not accept the cost, and then what Dijkstra and A* accept |
+
+The reviewer did not build the tests with a sanitizer or in Debug, did not run `tests/mutation/mutation_check.py` itself because the snapshot had no GoogleTest, and did not read `docs/design/` and the guides beyond the lines its findings cite.
+
+Round 12 removed no test and no planted bug. It is not a clean round: it found no defect in what the library returns, and it found C5, a timeout bound the code did not keep, with seven defects of tests, docs and samples.
 
 ### Checks at `521e1a9`, and the planted bug they removed
 
