@@ -2415,6 +2415,24 @@ MUTANTS = [
          file="search/search_context.hpp",
          old="      if (field == kInOpenList) in_openlist_ = false;\n",
          new=""),
+    dict(id="w264", what="context: an info copied to takes the parent before "
+                         "the costs",
+         file="search/search_context.hpp",
+         old="      g_cost_ = other.g_cost_;\n",
+         new="      parent_ = other.parent_;\n      g_cost_ = other.g_cost_;\n"),
+    dict(id="w265", what="context: an info copied to takes the open-list flag "
+                         "before the costs",
+         file="search/search_context.hpp",
+         old="      g_cost_ = other.g_cost_;\n",
+         new="      in_openlist_ = other.in_openlist_;\n"
+             "      g_cost_ = other.g_cost_;\n"),
+    dict(id="w266", what="context: an info moved to takes the attributes "
+                         "before the costs",
+         file="search/search_context.hpp",
+         old="      CopyFieldsFrom(other);\n"
+             "      attributes = std::move(other.attributes);\n",
+         new="      attributes = std::move(other.attributes);\n"
+             "      CopyFieldsFrom(other);\n"),
 ]
 
 

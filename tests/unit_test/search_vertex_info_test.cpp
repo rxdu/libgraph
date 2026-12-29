@@ -447,20 +447,35 @@ TEST(SearchVertexInfoTest, ACopyWhoseCostThrowsLeavesEachNameWithOneValue) {
     source.SetGCost(ThrowingCost(5));
     source.SetHCost(ThrowingCost(6));
     source.SetChecked(true);
+    source.SetInOpenList(true);
     source.SetParent(7);
-    ThrowingInfo target;
-    target.SetAttribute("g_cost", std::string("text"));
+    source.SetAttribute("note", 1);
 
-    ThrowingCost::assignments_left = before;
-    EXPECT_THROW(target = source, std::runtime_error);
-    ThrowingCost::assignments_left = -1;
+    for (const bool move : {false, true}) {
+      ThrowingInfo target;
+      target.SetAttribute("g_cost", std::string("text"));
 
-    EXPECT_EQ(target.GetAttributeKeys().size(), 1u) << before;
-    EXPECT_EQ(target.GetAttribute<std::string>("g_cost"), "text") << before;
-    EXPECT_FALSE(target.GetChecked()) << before;
-    EXPECT_FALSE(target.HasParent()) << before;
-    target.SetGCost(ThrowingCost(1));
-    EXPECT_EQ(target.GetAttributeKeys().size(), 1u) << before;
+      ThrowingCost::assignments_left = before;
+      if (move) {
+        EXPECT_THROW(target = std::move(source), std::runtime_error);
+      } else {
+        EXPECT_THROW(target = source, std::runtime_error);
+      }
+      ThrowingCost::assignments_left = -1;
+
+      EXPECT_EQ(source.GetAttributeKeys().size(), 6u) << before << move;
+      EXPECT_EQ(source.GetGCost().value, 5) << before << move;
+      EXPECT_EQ(target.GetAttributeKeys().size(), 1u) << before << move;
+      EXPECT_TRUE(target.HasAttribute("g_cost")) << before << move;
+      EXPECT_EQ(target.GetAttributeOr<std::string>("g_cost", ""), "text")
+          << before << move;
+      EXPECT_FALSE(target.GetChecked()) << before << move;
+      EXPECT_FALSE(target.GetInOpenList()) << before << move;
+      EXPECT_EQ(target.GetParent(), -1) << before << move;
+      EXPECT_FALSE(target.HasParent()) << before << move;
+      target.SetGCost(ThrowingCost(1));
+      EXPECT_EQ(target.GetAttributeKeys().size(), 1u) << before << move;
+    }
   }
 }
 
