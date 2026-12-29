@@ -1000,6 +1000,8 @@ The thirteen were run again after the repair: all killed. No library code was in
 
 That run was of the commit `7dc6bf8`, on 2026-12-29, with other work on the machine: coverage tests 863 of 863; ASan and UBSan, `utests` 811 and `allocation_tests` 22; TSan, `utests` 811; the docs check; and the mutation run, in 3 hours 21 minutes, with 354 of 355 planted bugs killed and `s2` the one survivor. The commit was then pushed, the first since `8b13cab`.
 
+The next full run was of the commit `406664d`, on 2026-12-29, with other work on the machine: coverage tests 884 of 884; ASan and UBSan, `utests` 818 and `allocation_tests` 22; TSan, `utests` 818; the docs check; the build by Clang 18 in a container, 872 of 872; and the mutation run, in 3 hours 50 minutes, with 372 of 373 planted bugs killed and `s2` the one survivor. The commit was then pushed. CI passed every job on it, `test-clang` among them, which had failed on `7dc6bf8` by AB12 of round 30.
+
 ### Round 28
 
 A fresh reviewer read the commit `efe077b` in a snapshot worktree. Its brief: the change for Q29, which no round had read: the check of a heuristic value, `cost_checks::FitsType()`, the removal of `debug_checks.hpp`, and every statement written for them. It found no defect for a heuristic that returns the cost type.
