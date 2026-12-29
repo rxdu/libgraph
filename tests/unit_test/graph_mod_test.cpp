@@ -918,3 +918,42 @@ TEST(StateThatCanBeMovedTest, AStateGivenAsATemporaryIsCopiedIntoItsVertexOnly) 
 }
 
 }  // namespace
+
+// A graph that tells the size of its vertex table
+struct GraphWithBuckets : Graph<Place> {
+  std::size_t Buckets() const { return vertex_map_.bucket_count(); }
+};
+
+TEST(ReservedGraphTest, ABatchKeepsTheTableThatWasReserved) {
+  GraphWithBuckets graph;
+  graph.reserve(10000);
+  const std::size_t reserved = graph.Buckets();
+  ASSERT_GE(reserved, 10000u);
+
+  graph.AddVertices({Place{0}, Place{1}, Place{2}});
+  EXPECT_EQ(graph.Buckets(), reserved);
+  graph.AddEdges({std::make_tuple(Place{2}, Place{3}, 1.0)});
+  EXPECT_EQ(graph.Buckets(), reserved);
+  EXPECT_EQ(graph.GetVertexCount(), 4u);
+}
+
+TEST(ReservedGraphTest, ManySmallBatchesDoNotRehashEachTime) {
+  GraphWithBuckets graph;
+  int rehashes = 0;
+  for (int64_t id = 0; id < 5000; ++id) {
+    const std::size_t before = graph.Buckets();
+    graph.AddVertices({Place{id}});
+    if (graph.Buckets() != before) ++rehashes;
+  }
+  // The table doubles, so about the logarithm of the count
+  EXPECT_LE(rehashes, 20);
+}
+
+TEST(ReservedGraphTest, ABatchMakesRoomForAllOfItAtOnce) {
+  GraphWithBuckets graph;
+  std::vector<Place> places;
+  for (int64_t id = 0; id < 1000; ++id) places.push_back(Place{id});
+  graph.AddVertices(places);
+  EXPECT_GE(graph.Buckets(), 1000u);
+  EXPECT_LT(graph.Buckets(), 2000u);
+}

@@ -28,7 +28,11 @@
  *   for (int i = 0; i < NUM_THREADS; ++i) {
  *       threads.emplace_back([&graph, start, goal]() {
  *           SearchContext<...> context;  // Each thread has its own context
- *           auto path = Dijkstra::Search(graph, context, start, goal);
+ *           try {
+ *               auto path = Dijkstra::Search(graph, context, start, goal);
+ *           } catch (const std::exception& e) {
+ *               // An exception that leaves a std::thread ends the program
+ *           }
  *       });
  *   }
  *   for (auto& t : threads) t.join();
@@ -202,7 +206,9 @@ struct MultiGoalResult {
  *
  * A limit is a size_t. A negative number, such as the time left to a
  * deadline that has passed, is converted to a very large one, and the
- * search has no limit in effect. Pass 0 in its place.
+ * search has no limit in effect. The difference of two unsigned numbers
+ * wraps around to one as well. Compare before the subtraction:
+ * SearchLimits::Timeout(now < deadline ? deadline - now : 0).
  */
 struct SearchLimits {
     /// The value of a limit that is not set: the largest size_t

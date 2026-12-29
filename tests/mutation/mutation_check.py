@@ -2444,6 +2444,16 @@ MUTANTS = [
              "      return CostTraits<Transition>::infinity();",
          new="      return (set_ & field) != 0 ? member "
              ": CostTraits<Transition>::infinity();"),
+    # --- The vertex table and a batch (round 51)
+    dict(id="w269", what="graph: a batch makes a reserved vertex table smaller",
+         file="impl/graph_impl.hpp",
+         old="          vertex_map_.max_load_factor()) {\n    return;\n",
+         new="          vertex_map_.max_load_factor()) {\n"),
+    dict(id="w270", what="graph: a small batch reserves just enough, so the "
+                         "next one rehashes again",
+         file="impl/graph_impl.hpp",
+         old="  vertex_map_.reserve(needed < 2 * size ? 2 * size : needed);",
+         new="  vertex_map_.reserve(needed);"),
 ]
 
 

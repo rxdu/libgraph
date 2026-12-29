@@ -844,6 +844,10 @@ protected:
   }
   VertexMapType vertex_map_;
 
+  /// Makes room in the vertex table for `added` vertices beyond those it
+  /// holds. Never makes the table smaller.
+  void ReserveForMore(std::size_t added);
+
   /// Returns the iterator to the pair whose value is "state" in the vertex map.
   /// Create a new pair if one does not exit yet and return the iterator to the
   /// newly created pair.

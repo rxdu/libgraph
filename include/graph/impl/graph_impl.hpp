@@ -472,9 +472,22 @@ Graph<State, Transition, StateIndexer>::GetVertex(int64_t vertex_id) const {
 
 // Batch Operations
 template <typename State, typename Transition, typename StateIndexer>
+void Graph<State, Transition, StateIndexer>::ReserveForMore(std::size_t added) {
+  const std::size_t size = vertex_map_.size();
+  const std::size_t needed = size + added;
+  // reserve() may make the table smaller, and undo a call of the caller's
+  if (static_cast<float>(needed) <=
+      static_cast<float>(vertex_map_.bucket_count()) *
+          vertex_map_.max_load_factor()) {
+    return;
+  }
+  // At least twice the size, so that many small batches rehash seldom
+  vertex_map_.reserve(needed < 2 * size ? 2 * size : needed);
+}
+
+template <typename State, typename Transition, typename StateIndexer>
 void Graph<State, Transition, StateIndexer>::AddVertices(const std::vector<State>& states) {
-  // Reserve space for better performance
-  vertex_map_.reserve(vertex_map_.size() + states.size());
+  ReserveForMore(states.size());
   for (const auto& state : states) {
     AddVertex(state);
   }
@@ -483,10 +496,8 @@ void Graph<State, Transition, StateIndexer>::AddVertices(const std::vector<State
 template <typename State, typename Transition, typename StateIndexer>
 void Graph<State, Transition, StateIndexer>::AddEdges(
     const std::vector<std::tuple<State, State, Transition>>& edges) {
-  // Reserve space for vertices that might be created
-  std::size_t potential_new_vertices = edges.size() * 2;
-  vertex_map_.reserve(vertex_map_.size() + potential_new_vertices);
-  
+  // Each edge may add both of its vertices
+  ReserveForMore(edges.size() * 2);
   for (const auto& edge : edges) {
     AddEdge(std::get<0>(edge), std::get<1>(edge), std::get<2>(edge));
   }
