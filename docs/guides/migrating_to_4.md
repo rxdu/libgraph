@@ -111,7 +111,7 @@ struct CellIndexer {
 Graph<Cell, double, CellIndexer> graph;
 ```
 
-### Three uses the compiler now refuses
+### Four uses the compiler now refuses
 
 Each compiled in 3.x and failed when the program ran.
 
@@ -120,6 +120,7 @@ Each compiled in 3.x and failed when the program ran.
 | A graph whose `StateIndexer` is a pointer to a function | stopped at the first vertex: the pointer was null | does not compile; give a class with a call operator |
 | A state, a cost, an indexer, an attribute value or a queue element aligned more strictly than `std::max_align_t`, built as C++11 or C++14 | stored misaligned by the compiler's own `operator new`, which is undefined behaviour | does not compile; build as C++17, or with `-faligned-new` on GCC or Clang. A program whose own `operator new` aligns for the type defines `XMOTION_GRAPH_ALLOCATION_IS_ALIGNED` |
 | A state whose only `id` or `id_` is a static member or an enumerator, with `DefaultIndexer` | every state was the same vertex | does not compile; give the state an id of its own, or an indexer |
+| A cost type of GCC's `__float128`, searched with `Dijkstra` or `AStar` | compiled in the GNU dialect in a build with `NDEBUG`, and not in a build with assertions. `std::numeric_limits` does not describe the type, so the cost of a vertex not reached was 0 and a search returned no path | does not compile; wrap the value in a class with `operator+` and `operator<`, and specialize `CostTraits` for the class |
 
 ### `SearchLimits(max_expansions, timeout_ms)`
 

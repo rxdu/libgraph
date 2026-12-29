@@ -943,8 +943,9 @@ A heuristic may return another type than the cost type.
 
 - A value of another arithmetic type, such as a `double` distance over `int` costs, is checked as it is returned, before it is converted. So -0.5 over `int` costs is refused, although it would convert to 0.
 - Such a value must also be in the range of the cost type: the search throws for `1e18` over `int` costs. The conversion of a value outside the range gives another number for an integer and has undefined behaviour for a floating-point value.
-- A value of a type that is not arithmetic, such as a class that converts to the cost type or an enumeration, is checked once it is converted. The library cannot check its range: a class that converts to `double` must not give a value outside the range of an `int` cost type.
-- For a cost type that is not arithmetic no value is checked, as none of its edge costs is.
+- A value of a type that is not arithmetic, such as a class that converts to the cost type or an enumeration, is checked once it is converted. The library does not check its range, because the conversion is not its own: a class that converts to `double` must not give a value outside the range of an `int` cost type.
+- Whether a type is arithmetic is the compiler's answer, `std::is_arithmetic`. GCC counts `__int128` as arithmetic in its GNU dialect, such as `-std=gnu++11`, and not under `-std=c++11`: there its value is checked once it is converted. A `__float128` value is checked once it is converted in both.
+- For a cost type that is not arithmetic no value is checked, as none of its edge costs is. A heuristic that returns another type than such a cost type has its value assigned to a cost, `cost = value`, as in 3.x.
 
 No header of the library uses `assert` or reads `NDEBUG`: a search does the same in a debug build and in a release build.
 

@@ -205,3 +205,15 @@ Operational lessons from work on this repository. A lesson that a rule, a check 
 - **Pattern:** Two test files were given `-Werror`, and later a test got a cost type that has a comparator and no `operator<`. Thirteen planted bugs then no longer compiled: ten left a parameter or a variable unused, one let the compiler prove an out-of-bounds read, and two dropped the comparator that the new test needs. Between full runs the agent ran only the planted bugs each change touched, so twelve commits went by before a full run reported the thirteen as "no longer apply".
 - **Correction:** After a change to the flags of a test file, to `tests/CMakeLists.txt`, or to a test that every search entry point compiles against, the full mutation run comes before the next change, not at the next push. `docs/design/testing.md` says how a planted bug is written so that it still compiles; `tests/mutation/mutation_check.py` now prints why one does not.
 - **Context:** `tests/mutation/mutation_check.py` and the test build of this project.
+
+### A member of a class template whose body fits some types only is a template itself
+
+- **Pattern:** Round 28 gave `AStarStrategy::HeuristicValue()` overloads picked by a tag argument, one for each kind of cost type and returned type. They were ordinary members, so `template class AStarStrategy<...>` compiled all of them and failed for a cost of a class type. Every test passed, because a test only calls the overload its types pick.
+- **Correction:** An overload that compiles for some template arguments only is a member template. `tests/cxx11/instantiation.cpp` instantiates the class explicitly, once for each overload.
+- **Context:** Tag dispatch inside a class template in `include/graph/`.
+
+### Why a test passes without its fix is found by a probe before it is written down
+
+- **Pattern:** In round 28 the x87 test of a heuristic value passed with the fix removed. The agent rewrote the test and built the program in the GNU dialect in one step, and then wrote in four places that the dialect is what keeps the wider value. The cause was the other change: the heuristic was a function called through a pointer, whose result is already a `double`. Round 29 found the four statements untrue.
+- **Correction:** Change one thing, run the planted bug, and state as the cause only what that run showed.
+- **Context:** Any test written for a fix, and the comments that explain its build flags.

@@ -113,15 +113,15 @@ struct SearchLimits {
 **Usage:**
 ```cpp
 // Limit by expansions
-auto limits = SearchLimits::MaxExpansions(1000);
+auto by_expansions = SearchLimits::MaxExpansions(1000);
 
 // Limit by time
-auto limits = SearchLimits::Timeout(50);  // 50ms max
+auto by_time = SearchLimits::Timeout(50);  // 50ms max
 
 // Combine limits: 1000 expansions OR 50ms
-SearchLimits limits;
-limits.max_expansions = 1000;
-limits.timeout_ms = 50;
+SearchLimits both;
+both.max_expansions = 1000;
+both.timeout_ms = 50;
 ```
 
 A search that reaches a limit before the goal returns no path and sets `limit_reached` in its `PathResult`. With `found` and `limit_reached` both false, the goal cannot be reached. The timeout is checked after the start vertex, then once every 100 expansions, and once every 100 edges the search looks at. A search can run past it by the time 100 expansions and 100 edges take, which does not grow with the number of edges of a vertex. `DFS` counts an edge only if it leads to a vertex the search has reached, and counts a step back to the parent as an edge. A timeout can stop a search among the edges of a vertex; the vertex is then counted as expanded. The timeout counts from the start of the search itself: the reset of a reused context comes first, takes time in proportion to what the search before it touched, and is not counted.
@@ -192,7 +192,8 @@ void swap(GraphType& other) noexcept;           // Efficient swapping
 // Where a function takes a vertex by id or by state, the state form of
 // RemoveVertex, FindVertex, HasVertex, GetVertex and RemoveVertexWithResult
 // is a template that takes the argument's own type and hands it to the
-// indexer: an argument that only converts to a state is not taken.
+// indexer. With DefaultIndexer an argument that only converts to a state is
+// not taken; an indexer of the caller's takes what its call operator takes.
 // AddVertex, GetNeighbors and the edge functions take the state type, so
 // they take what converts to it.
 
@@ -487,6 +488,10 @@ SearchVertexInfo& GetSearchInfo(vertex_iterator vertex_it);
 // Const access (throws ElementNotFoundError if not found)
 const SearchVertexInfo& GetSearchInfo(int64_t vertex_id) const;
 
+// A reference from the non-const GetSearchInfo() is for use until the next
+// Reset() or Clear(): a later Reset() does not clear what is written through
+// it after one.
+
 // Whether the context holds an entry for the vertex. Reset() keeps the entries,
 // so this is also true of a vertex that only an earlier search met
 bool HasSearchInfo(int64_t vertex_id) const;
@@ -713,7 +718,7 @@ auto path = Dijkstra::Search(graph, start, goal);
 
 // Thread-safe search
 SearchContext<State> context;
-auto path = Dijkstra::Search(graph, context, start, goal);
+auto path_with_context = Dijkstra::Search(graph, context, start, goal);
 
 // Multi-goal search
 std::vector<State> goals = {goal1, goal2, goal3};
@@ -985,13 +990,13 @@ struct DefaultIndexer;
 
 ```cpp
 // Member variable 'id'
-struct MyState { int64_t id; };
+struct StateWithId { int64_t id; };
 
 // Member variable 'id_'
-struct MyState { int64_t id_; };
+struct StateWithIdUnderscore { int64_t id_; };
 
 // Member function 'GetId()'
-struct MyState { int64_t GetId() const { return some_unique_value; } };
+struct StateWithGetId { int64_t GetId() const { return some_unique_value; } };
 ```
 
 ### Custom Indexer
@@ -1034,7 +1039,7 @@ struct Vertex {
 };
 ```
 
-The data members of `Vertex` and `Edge` are public. The accessor functions are the interface to prefer: `GetState()`, `GetVertexID()`, `edge_begin()` and `edge_end()` of a vertex, and `GetSource()`, `GetDestination()`, `GetCost()` and `SetCost()` of an edge. Through them a vertex or an edge that is `const` gives no way to change the graph. Through the members it does: `dst` of a `const` edge points to a vertex that can be changed. `Graph` and `Tree` cannot keep their invariants against a write through a member; `Graph::ValidateStructure()` reports the damage afterwards.
+The data members of `Vertex` and `Edge` are public. The accessor functions are the interface to prefer: `GetState()`, `GetVertexID()`, `edge_begin()` and `edge_end()` of a vertex, and `GetSource()`, `GetDestination()`, `GetCost()` and `SetCost()` of an edge. Through them a vertex or an edge that is `const` gives no way to change the graph. Through the members it does: `dst` of a `const` edge points to a vertex that can be changed. `Graph` and `Tree` cannot keep their invariants against a write through a member. `Graph::ValidateStructure()` reports the damage to a graph afterwards. It does not look at what makes a tree a tree, such as one parent for each vertex: `Tree::IsValidTree()` does.
 
 ---
 
