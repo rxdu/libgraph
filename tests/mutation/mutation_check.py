@@ -2328,6 +2328,21 @@ MUTANTS = [
              "      positions_ = std::move(other.positions_);",
          new="      Compare = other.Compare;\n      Clear();\n"
              "      positions_ = std::move(other.positions_);"),
+    dict(id="w251", what="queue: a copy assignment counts its elements before "
+                         "they are bound to the store",
+         file="impl/dynamic_priority_queue.hpp",
+         old="      Rebind(array, position, positions_, other.element_num_);\n"
+             "      element_num_ = other.element_num_;\n",
+         new="      element_num_ = other.element_num_;\n"
+             "      Rebind(array, position, positions_, other.element_num_);\n"),
+    dict(id="w252", what="queue: an indexer that is a pointer is not set",
+         file="impl/dynamic_priority_queue.hpp",
+         old="  queue_detail::Held<ItemIndexer> GetItemIndex;",
+         new="  ItemIndexer GetItemIndex;"),
+    dict(id="w253", what="queue: a comparator that is a pointer is not set",
+         file="impl/dynamic_priority_queue.hpp",
+         old="  queue_detail::Held<Comparator> Compare;",
+         new="  Comparator Compare;"),
 ]
 
 

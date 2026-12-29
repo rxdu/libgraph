@@ -40,6 +40,26 @@
 #include "graph/impl/storage_checks.hpp"
 
 namespace xmotion {
+namespace queue_detail {
+/// A pointer to a function that is null until it is set. It is called as the
+/// pointer is, through its conversion to one.
+template <typename Pointer>
+struct NullUntilSet {
+  NullUntilSet() = default;
+  NullUntilSet(Pointer function) : pointer(function) {}
+  operator Pointer() const { return pointer; }
+  Pointer pointer = nullptr;
+};
+
+/// The type of a member that holds a caller's function object. A pointer is
+/// null where the queue is made without one, as in a standard container. A
+/// class is held as it is and default-initialized: `T{}` does not compile
+/// for each class that `T` alone makes.
+template <typename Function>
+using Held = typename std::conditional<std::is_pointer<Function>::value,
+                                       NullUntilSet<Function>, Function>::type;
+}  // namespace queue_detail
+
 /// The default position store of DynamicPriorityQueue: a hash map of the
 /// queue's own, from an element's item index to its slot number.
 ///
@@ -50,20 +70,23 @@ namespace xmotion {
 /// Update() and Contains() of the queue. A store of another kind may keep
 /// the numbers anywhere, such as in the objects the elements refer to.
 ///
+/// A copy of a store has numbers of its own: a queue and its copy each
+/// change theirs. A store that keeps the numbers in the objects cannot give
+/// a copy that, and deletes its copy operations.
+///
 /// A move of a store keeps each number at its address: a moved queue goes
-/// on using the addresses it has. A store that declares a destructor or
-/// its copy operations, and no move, is copied where it is moved, and does
-/// not keep them: a queue with such a store can be copied and copy
-/// assigned, and must not be moved.
+/// on using the addresses it has. A store that keeps the numbers in itself,
+/// and declares a destructor or its copy operations and no move, is copied
+/// where it is moved, and does not keep them: a queue with such a store can
+/// be copied and copy assigned, and must not be moved.
 template <typename T, typename ItemIndexer = DefaultIndexer<T>>
 class MapPositions {
   using Map = std::unordered_map<int64_t, std::size_t>;
 
  public:
-  /// Makes the indexer itself, value-initialized: one that is a pointer to
-  /// a function is then a null pointer, as the comparator of a standard
-  /// container is. Such a queue takes no element until it is assigned a
-  /// queue that was given its indexer.
+  /// Makes the indexer itself. One that is a pointer to a function is null:
+  /// such a queue takes no element until it is assigned a queue that was
+  /// given its indexer.
   MapPositions() = default;
   MapPositions(const ItemIndexer& indexer) : GetItemIndex(indexer) {}
   MapPositions(const MapPositions&) = default;
@@ -126,7 +149,7 @@ class MapPositions {
   }
 
   // Declared before the map: a move of the store takes them in this order
-  ItemIndexer GetItemIndex{};
+  queue_detail::Held<ItemIndexer> GetItemIndex;
   Map map_;
 };
 
@@ -145,7 +168,10 @@ template <typename T, typename Comparator = std::less<T>,
           typename Positions = MapPositions<T, ItemIndexer>>
 class DynamicPriorityQueue {
  public:
-  /// Construct a queue with initial capacity
+  /// Construct a queue with initial capacity. A comparator or an indexer
+  /// that is a pointer to a function is null in such a queue, which takes
+  /// one element at most, and none without its indexer, until it is
+  /// assigned a queue that was given them.
   DynamicPriorityQueue(std::size_t initial_capacity = 100) {
     RequireAlignedStorage();
     array_.resize(initial_capacity);
@@ -208,8 +234,8 @@ class DynamicPriorityQueue {
     Rebind(array_, position_, positions_, element_num_);
   }
 
-  /// Copies what needs memory first, so a copy that runs out of memory
-  /// leaves this queue as it was. The comparator is then assigned, not made
+  /// Copies the elements and the store first, so a copy that runs out of
+  /// memory there leaves this queue as it was. The comparator is then assigned, not made
   /// anew and moved in: a copy assignment asks the comparator type for its
   /// copy assignment only. If that assignment throws, this queue holds what
   /// it held. The store of the copy is taken over last, and the elements
@@ -372,7 +398,7 @@ class DynamicPriorityQueue {
   std::vector<std::size_t*> position_;
   // Declared before the store: a move constructor moves the two in this
   // order, and a store that was moved cannot be given back
-  Comparator Compare;
+  queue_detail::Held<Comparator> Compare;
   /// Keeps the slot number of each element
   Positions positions_;
 

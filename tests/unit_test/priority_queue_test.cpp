@@ -979,15 +979,19 @@ struct ThrowsWhenTold {
   static bool copy_comparator;
   static bool assign_indexer;
   static bool copy_indexer;
+  // The calls of the indexer that work before one throws; -1 for no limit
+  static int indexer_calls_left;
   static void Reset() {
     assign_comparator = copy_comparator = false;
     assign_indexer = copy_indexer = false;
+    indexer_calls_left = -1;
   }
 };
 bool ThrowsWhenTold::assign_comparator = false;
 bool ThrowsWhenTold::copy_comparator = false;
 bool ThrowsWhenTold::assign_indexer = false;
 bool ThrowsWhenTold::copy_indexer = false;
+int ThrowsWhenTold::indexer_calls_left = -1;
 
 struct ComparatorThatThrows {
   ComparatorThatThrows() {}
@@ -1012,7 +1016,12 @@ struct IndexerThatThrows {
     if (ThrowsWhenTold::assign_indexer) throw std::bad_alloc();
     return *this;
   }
-  int64_t operator()(const KeyedElement& element) const { return element.id; }
+  int64_t operator()(const KeyedElement& element) const {
+    int& left = ThrowsWhenTold::indexer_calls_left;
+    if (left == 0) throw std::bad_alloc();
+    if (left > 0) --left;
+    return element.id;
+  }
 };
 
 using ThrowingQueue = DynamicPriorityQueue<KeyedElement, ComparatorThatThrows,
@@ -1076,6 +1085,31 @@ TEST_F(DynamicPriorityQueueThrowTest, ACopyAssignmentWhoseIndexerAssignmentThrow
   // A target that is not empty holds elements without their slot numbers
   ASSERT_TRUE(target.Empty());
   ExpectEmptyAndUsable(target);
+  EXPECT_EQ(PoppedIds(source), of_source);
+}
+
+// A copy assignment calls the indexer once for each element before the
+// target changes, and once more when the store is in place. A throw among
+// the first calls leaves the target as it was, one among the second leaves
+// it empty.
+TEST_F(DynamicPriorityQueueThrowTest, ACopyAssignmentWhoseIndexerCallThrowsLeavesTheQueueAsItWasOrEmpty) {
+  for (int calls = 0; calls < 3; ++calls) {
+    SCOPED_TRACE(calls);
+    ThrowingQueue queue(target);
+    ThrowsWhenTold::indexer_calls_left = calls;
+    EXPECT_THROW(queue = source, std::bad_alloc);
+    ThrowsWhenTold::Reset();
+    EXPECT_EQ(PoppedIds(queue), of_target);
+  }
+  for (int calls = 3; calls < 6; ++calls) {
+    SCOPED_TRACE(calls);
+    ThrowingQueue queue(target);
+    ThrowsWhenTold::indexer_calls_left = calls;
+    EXPECT_THROW(queue = source, std::bad_alloc);
+    ThrowsWhenTold::Reset();
+    ASSERT_TRUE(queue.Empty());
+    ExpectEmptyAndUsable(queue);
+  }
   EXPECT_EQ(PoppedIds(source), of_source);
 }
 
@@ -1280,6 +1314,121 @@ TEST(DynamicPriorityQueueOrderTest, AnIndexerMayBeAPointerToAFunction) {
   EXPECT_EQ(WrongPopsAfterNewKeys(assigned, 6), 0);
   EXPECT_EQ(WrongPopsAfterNewKeys(made_without, 6), 0);
   EXPECT_EQ(WrongPopsAfterNewKeys(moved, 6), 0);
+}
+
+namespace {
+
+// An indexer and a comparator that `T()` can make and `T{}` cannot, since
+// they are aggregates: the base has a protected default constructor, as a
+// mixin has it, and the member an explicit one.
+template <typename Derived>
+struct MixinBase {
+ protected:
+  MixinBase() {}
+};
+struct ExplicitlyMade {
+  explicit ExplicitlyMade() {}
+};
+struct IndexerWithABase : MixinBase<IndexerWithABase> {
+  int64_t operator()(const KeyedElement& element) const { return element.id; }
+};
+struct IndexerWithAMember {
+  ExplicitlyMade member;
+  int64_t operator()(const KeyedElement& element) const { return element.id; }
+};
+struct ComparatorWithABase : MixinBase<ComparatorWithABase> {
+  bool operator()(const KeyedElement& x, const KeyedElement& y) const {
+    return x.key < y.key;
+  }
+};
+
+struct IndexerMadeFromANumber {
+  explicit IndexerMadeFromANumber(int64_t n) : offset(n) {}
+  int64_t operator()(const KeyedElement& element) const {
+    return element.id + offset;
+  }
+  int64_t offset;
+};
+
+bool LowerKeyOfTwo(const KeyedElement& x, const KeyedElement& y) {
+  return x.key < y.key;
+}
+
+// Makes a queue in memory that holds `fill` in each byte, and gives the
+// bytes the memory holds then
+template <typename Queue>
+std::vector<unsigned char> BytesOfANewQueue(unsigned char fill) {
+  alignas(Queue) unsigned char memory[sizeof(Queue)];
+  // volatile, so that the compiler keeps the writes
+  volatile unsigned char* bytes = memory;
+  for (std::size_t i = 0; i < sizeof(Queue); ++i) bytes[i] = fill;
+  Queue* queue = new (memory) Queue(0);
+  std::vector<unsigned char> held(sizeof(Queue));
+  for (std::size_t i = 0; i < sizeof(Queue); ++i) held[i] = bytes[i];
+  queue->~Queue();
+  return held;
+}
+
+}  // namespace
+
+// The queue asks of an indexer and a comparator that they can be made
+// without an argument, and not that an empty brace makes them.
+TEST(DynamicPriorityQueueOrderTest, AnIndexerAndAComparatorNeedNotBeMadeFromAnEmptyBrace) {
+  DynamicPriorityQueue<KeyedElement, ComparatorWithABase, IndexerWithABase> base;
+  PushDescending(base, 6);
+  EXPECT_EQ(WrongPopsAfterNewKeys(base, 6), 0);
+  DynamicPriorityQueue<KeyedElement, LowerKeyFirst, IndexerWithAMember> member;
+  PushDescending(member, 6);
+  EXPECT_EQ(WrongPopsAfterNewKeys(member, 6), 0);
+}
+
+// An indexer that cannot be made without an argument is given to the
+// queue. Its store then says that it cannot be made without one.
+static_assert(!std::is_default_constructible<
+                  MapPositions<KeyedElement, IndexerMadeFromANumber>>::value,
+              "a store cannot make an indexer that needs an argument");
+
+TEST(DynamicPriorityQueueOrderTest, AnIndexerThatNeedsAnArgumentIsGivenToTheQueue) {
+  DynamicPriorityQueue<KeyedElement, LowerKeyFirst, IndexerMadeFromANumber>
+      queue(4, LowerKeyFirst(), IndexerMadeFromANumber(100));
+  PushDescending(queue, 6);
+  EXPECT_EQ(WrongPopsAfterNewKeys(queue, 6), 0);
+}
+
+// A comparator that is a pointer to a function is given to the queue. A
+// queue made without one can be copied, and assigned one that has it.
+TEST(DynamicPriorityQueueOrderTest, AComparatorMayBeAPointerToAFunction) {
+  using FunctionComparator = bool (*)(const KeyedElement&, const KeyedElement&);
+  using Queue = DynamicPriorityQueue<KeyedElement, FunctionComparator,
+                                     KeyedElementIndexer>;
+  Queue queue(4, &LowerKeyOfTwo);
+  PushDescending(queue, 6);
+  Queue made_without;
+  Queue copy_of_one_made_without(made_without);
+  EXPECT_TRUE(copy_of_one_made_without.Empty());
+  made_without = queue;
+  Queue moved(std::move(queue));
+  EXPECT_EQ(WrongPopsAfterNewKeys(made_without, 6), 0);
+  EXPECT_EQ(WrongPopsAfterNewKeys(moved, 6), 0);
+}
+
+// The pointers of a queue made without them are null. A pointer that was
+// not set leaves a word of the memory as it was before the queue was made.
+TEST(DynamicPriorityQueueOrderTest, ANewQueueLeavesNoPointerUnset) {
+  using Queue = DynamicPriorityQueue<
+      KeyedElement, bool (*)(const KeyedElement&, const KeyedElement&),
+      int64_t (*)(const KeyedElement&)>;
+  const std::vector<unsigned char> a = BytesOfANewQueue<Queue>(0xAA);
+  const std::vector<unsigned char> b = BytesOfANewQueue<Queue>(0x55);
+  int words_not_set = 0;
+  for (std::size_t word = 0; word < a.size(); word += sizeof(void*)) {
+    std::size_t kept = 0;
+    for (std::size_t i = word; i < word + sizeof(void*); ++i) {
+      if (a[i] == 0xAA && b[i] == 0x55) ++kept;
+    }
+    if (kept == sizeof(void*)) ++words_not_set;
+  }
+  EXPECT_EQ(words_not_set, 0);
 }
 
 TEST(DynamicPriorityQueueCopyTest, AMovedQueueKeepsItsOrderAndTheSourceIsEmpty) {
