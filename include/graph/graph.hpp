@@ -89,8 +89,11 @@ std::size_t TimesListed(const std::vector<const Vertex*>& sorted,
  *   stay.
  * - Copy construction and copy assignment: the graph assigned to is as it
  *   was. Copy assignment builds the copy first and then swaps.
- * - Move construction, move assignment, swap(), ClearAll(),
- *   RemoveVertex(id) and the removal of an edge do not throw.
+ * - Move construction, move assignment, swap(), ClearAll() and
+ *   RemoveVertex(id) do not throw.
+ * - RemoveEdge(), RemoveUndirectedEdge() and the forms of RemoveVertex() and
+ *   RemoveVertexWithResult() for a State: only a copy of a State or the
+ *   indexer can throw, and both run before the graph changes.
  * - FindVertex(), GetVertex() and HasVertex() report a vertex that is not in
  *   the graph as vertex_end(), nullptr and false. GetVertexSafe() throws
  *   ElementNotFoundError.

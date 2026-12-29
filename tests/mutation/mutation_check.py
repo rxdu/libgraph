@@ -113,6 +113,18 @@ DELETED_MOVE_EDGE = ("a test adds edges whose cost type has a deleted move "
 DELETED_MOVE = ("a test searches with a cost type whose move constructor is "
                 "deleted")
 
+# Members that replace an indexer by a default one. An indexer that has no
+# default constructor is kept, so that the tests that use one compile.
+DROP_INDEXER = (
+    "  template <typename I>\n"
+    "  using HasDefault = std::integral_constant<\n"
+    "      bool, std::is_class<I>::value &&\n"
+    "                std::is_default_constructible<I>::value>;\n"
+    "  template <typename I>\n"
+    "  static I Drop(const I&, std::true_type) { return I(); }\n"
+    "  template <typename I>\n"
+    "  static I Drop(const I& indexer, std::false_type) { return indexer; }\n")
+
 # file: relative to include/graph. survives: why no test is expected to fail.
 # refused: why the tests are expected not to compile with the planted bug.
 # refused_error: a regular expression that the compiler's output must then
@@ -1719,13 +1731,20 @@ MUTANTS = [
          new='        (void)info;\n'),
     dict(id="w146", what='queue: the constructor with an indexer drops the indexer',
          file="impl/dynamic_priority_queue.hpp",
-         old="      : Compare(compare), positions_(indexer) {",
-         new='      : Compare(compare) {\n'
-             '    (void)indexer;'),
+         old="  DynamicPriorityQueue(std::size_t initial_capacity, const Comparator& compare,\n"
+             "                       const ItemIndexer& indexer)\n"
+             "      : Compare(compare), positions_(indexer) {",
+         new=DROP_INDEXER +
+             "  DynamicPriorityQueue(std::size_t initial_capacity, const Comparator& compare,\n"
+             "                       const ItemIndexer& indexer)\n"
+             "      : Compare(compare),\n"
+             "        positions_(Drop(indexer, HasDefault<ItemIndexer>())) {"),
     dict(id="w147", what='queue: the position store made with an indexer drops the indexer',
          file="impl/dynamic_priority_queue.hpp",
          old="  MapPositions(const ItemIndexer& indexer) : GetItemIndex(indexer) {}",
-         new="  MapPositions(const ItemIndexer& indexer) { (void)indexer; }"),
+         new=DROP_INDEXER +
+             "  MapPositions(const ItemIndexer& indexer)\n"
+             "      : GetItemIndex(Drop(indexer, HasDefault<ItemIndexer>())) {}"),
     dict(id="w148", what='context: the default constructor reserves nothing',
          file="search/search_context.hpp",
          old='  SearchContext() {\n'
@@ -2372,6 +2391,13 @@ MUTANTS = [
          file="graph.hpp",
          old="          throw DataCorruptionError(\"Parallel edges\",",
          new="          throw DataCorruptionError(\"Wrong edge source\","),
+    dict(id="w259", what="graph: RemoveUndirectedEdge removes one edge before "
+                         "it copies a state again",
+         file="impl/graph_impl.hpp",
+         old="  const std::size_t backward = RemoveEdgeById(dst_id, src_id) ? 1 : 0;",
+         new="  const State again(dstate);\n"
+             "  const std::size_t backward =\n"
+             "      RemoveEdgeById(GetStateIndex(again), src_id) ? 1 : 0;"),
 ]
 
 

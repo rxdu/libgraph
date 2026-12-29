@@ -83,7 +83,7 @@ namespace xmotion {
  * every path must be smaller: Dijkstra and A* do not find a path whose cost
  * is infinity() itself.
  * 
- * Example specialization, which has to be in namespace xmotion:
+ * Example specialization, inside namespace xmotion:
  * namespace xmotion {
  * template<>
  * struct CostTraits<MyCustomCost> {

@@ -1,6 +1,6 @@
 # Migrating from 3.x to 4.0
 
-Release 4.0.0 removes the interfaces that 3.x deprecated or labelled as legacy. This page lists each one with its replacement. A program that uses none of them, and none of the names under "Names the Headers No Longer Leak", compiles against 4.0.0 unchanged, provided it includes the headers of the names it uses itself; that section lists the headers a library header no longer passes on.
+Release 4.0.0 removes the interfaces that 3.x deprecated or labelled as legacy. This page lists each one with its replacement. A program that uses none of them, none of the names under "Names the Headers No Longer Leak", and no name of its own that is under "Names the Headers Add", compiles against 4.0.0 unchanged, provided it includes the headers of the names it uses itself; that section lists the headers a library header no longer passes on.
 
 ## Removed and Replaced
 
@@ -165,6 +165,10 @@ These were helpers of `include/graph/impl/default_indexer.hpp`, never an interfa
 | `std::numeric_limits`, through `graph/vertex.hpp` alone | include `<limits>`. `graph/graph.hpp` still includes it |
 | `std::list`, through `graph/impl/dynamic_priority_queue.hpp` alone | include `<list>` |
 | `assert`, through `graph/search/dijkstra.hpp` or `graph/search/astar.hpp`: no header of the library includes `<cassert>` now | include `<cassert>` |
+
+## Names the Headers Add
+
+4.0.0 adds five namespaces to `xmotion`, for the library's own use: `cost_checks`, `graph_detail`, `indexer_detail`, `queue_detail` and `storage_checks`. A program that writes `using namespace xmotion;` and has a namespace, a type or a function of one of these names at global scope gets an error that the name is ambiguous. Write `::` in front of the program's own name, or replace the directive with a `using` declaration for each name of the library.
 
 ## Kept and Relabelled
 

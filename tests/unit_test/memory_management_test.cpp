@@ -301,6 +301,63 @@ TEST_F(MemoryManagementTest, ExceptionDuringVertexAdditionDoesNotLeak) {
 
 // ===== LARGE GRAPH MEMORY TESTS =====
 
+namespace {
+// A state whose copy throws once a number of copies has been made
+struct CountedCopyState {
+  explicit CountedCopyState(int64_t state_id) : id(state_id) {}
+  CountedCopyState(const CountedCopyState& other) : id(other.id) {
+    if (copies_left == 0) throw std::runtime_error("copy");
+    if (copies_left > 0) --copies_left;
+  }
+  CountedCopyState& operator=(const CountedCopyState&) = default;
+  int64_t id;
+  static int copies_left;  // -1: no copy throws
+};
+int CountedCopyState::copies_left = -1;
+
+// Makes each copy of a removal throw in turn. Every failure must leave the
+// graph as it was. Returns the number of failures.
+template <typename Remove>
+int FailEachCopy(Remove remove) {
+  for (int copies = 0; copies < 100; ++copies) {
+    Graph<CountedCopyState> graph;
+    const CountedCopyState a(1), b(2);
+    graph.AddUndirectedEdge(a, b, 1.0);
+    CountedCopyState::copies_left = copies;
+    try {
+      remove(graph, a, b);
+      CountedCopyState::copies_left = -1;
+      return copies;
+    } catch (const std::runtime_error&) {
+      CountedCopyState::copies_left = -1;
+    }
+    EXPECT_EQ(graph.GetVertexCount(), 2u) << copies;
+    EXPECT_TRUE(graph.HasEdge(a, b)) << copies;
+    EXPECT_TRUE(graph.HasEdge(b, a)) << copies;
+    EXPECT_NO_THROW(graph.ValidateStructure()) << copies;
+  }
+  ADD_FAILURE() << "the removal never succeeded";
+  return 0;
+}
+}  // namespace
+
+TEST_F(MemoryManagementTest, ARemovalWhoseCopyOfAStateThrowsChangesNothing) {
+  using CountedGraph = Graph<CountedCopyState>;
+  using S = CountedCopyState;
+  EXPECT_GT(FailEachCopy([](CountedGraph& g, const S& a, const S& b) {
+              g.RemoveEdge(a, b);
+            }), 0);
+  EXPECT_GT(FailEachCopy([](CountedGraph& g, const S& a, const S& b) {
+              g.RemoveUndirectedEdge(a, b);
+            }), 0);
+  EXPECT_GT(FailEachCopy([](CountedGraph& g, const S& a, const S&) {
+              g.RemoveVertex(a);
+            }), 0);
+  EXPECT_GT(FailEachCopy([](CountedGraph& g, const S& a, const S&) {
+              g.RemoveVertexWithResult(a);
+            }), 0);
+}
+
 TEST_F(MemoryManagementTest, LargeGraphMemoryManagement) {
   const int VERTEX_COUNT = 1000;
   const int EDGE_COUNT = 5000;
