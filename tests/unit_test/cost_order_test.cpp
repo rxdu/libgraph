@@ -7,12 +7,16 @@
  * and leaves 0 unchanged, with every order in which costs can tie, keeps the
  * pairs that meet the conditions, and searches a small graph with every
  * choice of edge costs. The expected cost comes from trying every path.
+ *
+ * That holds for Dijkstra. On a finite set of values, the condition for A*
+ * and the one that adding never gives a smaller cost make every path tie, so
+ * a test of A* there could not fail. A* is tested with pairs of integers,
+ * which have no largest value, under orders with ties and without.
  */
 
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
-#include <utility>
 #include <vector>
 
 #include "gtest/gtest.h"
@@ -85,16 +89,6 @@ bool MeetsTheConditions(bool ties) {
   return true;
 }
 
-// The condition of the guide on the values a heuristic returns
-bool HeuristicValuesKeepAnOrder() {
-  for (int a = 0; a < kValues; ++a)
-    for (int b = 0; b < kValues; ++b)
-      for (int h = 0; h < kValues; ++h)
-        if (g_rank[a] < g_rank[b] && g_rank[g_sum[a][h]] >= g_rank[g_sum[b][h]])
-          return false;
-  return true;
-}
-
 int BestRank(const int (&cost)[kEdges]) {
   const auto rank = [&](int a, int b) { return g_rank[g_sum[a][b]]; };
   return std::min({rank(cost[0], cost[3]), rank(cost[1], cost[4]),
@@ -107,7 +101,7 @@ struct Outcome {
 };
 
 template <typename SearchEveryWay>
-Outcome TryEveryPair(bool ties, bool heuristic, SearchEveryWay misses) {
+Outcome TryEveryPair(bool ties, SearchEveryWay misses) {
   Outcome outcome;
   for (int i = 0; i <= kValues; ++i) {
     g_sum[i][kInfinity] = g_sum[kInfinity][i] = kInfinity;
@@ -124,7 +118,6 @@ Outcome TryEveryPair(bool ties, bool heuristic, SearchEveryWay misses) {
       g_rank[1] = ranks / 3 % 3;
       g_rank[2] = ranks / 9;
       if (!MeetsTheConditions(ties)) continue;
-      if (heuristic && !HeuristicValuesKeepAnOrder()) continue;
       ++outcome.pairs;
       if (misses()) ++outcome.pairs_with_a_miss;
     }
@@ -166,31 +159,6 @@ class CostOrderTest : public testing::Test {
     });
   }
 
-  // With every consistent heuristic that is 0 at the goal
-  bool AStarMisses() {
-    return AnyChoiceOfCosts([this](const int(&cost)[kEdges]) {
-      for (int choice = 0; choice < 27; ++choice) {
-        const int h[4] = {choice % 3, choice / 3 % 3, choice / 9, 0};
-        bool consistent = true;
-        for (int e = 0; e < kEdges; ++e) {
-          consistent = consistent && g_rank[h[kFrom[e]]] <=
-                                         g_rank[g_sum[cost[e]][h[kTo[e]]]];
-        }
-        if (!consistent) continue;
-        const auto result = AStar::SearchWithResult(
-            graph_, context_, Place{0}, Place{3},
-            [&h](const Place& from, const Place&) {
-              return SmallCost(h[from.id]);
-            });
-        if (!result.found ||
-            g_rank[result.total_cost.value] != BestRank(cost)) {
-          return true;
-        }
-      }
-      return false;
-    });
-  }
-
   Graph<Place, SmallCost> graph_;
   SearchContext<Place, SmallCost> context_;
 };
@@ -199,15 +167,8 @@ class CostOrderTest : public testing::Test {
 
 TEST_F(CostOrderTest, TheConditionsAreEnoughForDijkstra) {
   const Outcome outcome =
-      TryEveryPair(true, false, [this] { return DijkstraMisses(); });
+      TryEveryPair(true, [this] { return DijkstraMisses(); });
   EXPECT_GT(outcome.pairs, 10);
-  EXPECT_EQ(outcome.pairs_with_a_miss, 0);
-}
-
-TEST_F(CostOrderTest, TheConditionsAreEnoughForAStar) {
-  const Outcome outcome =
-      TryEveryPair(true, true, [this] { return AStarMisses(); });
-  EXPECT_GT(outcome.pairs, 5);
   EXPECT_EQ(outcome.pairs_with_a_miss, 0);
 }
 
@@ -215,6 +176,96 @@ TEST_F(CostOrderTest, TheConditionsAreEnoughForAStar) {
 // cost types that meet it and for which Dijkstra misses the best path.
 TEST_F(CostOrderTest, AConditionThatPassesOverTiesIsNotEnough) {
   const Outcome outcome =
-      TryEveryPair(false, false, [this] { return DijkstraMisses(); });
+      TryEveryPair(false, [this] { return DijkstraMisses(); });
   EXPECT_GT(outcome.pairs_with_a_miss, 0);
+}
+
+namespace {
+
+// Two sums, compared in the way Order says
+template <int Order>
+struct PairCost {
+  int first;
+  int second;
+  explicit PairCost(int f = 0, int s = 0) : first(f), second(s) {}
+  PairCost operator+(const PairCost& other) const {
+    return PairCost(first + other.first, second + other.second);
+  }
+  bool operator<(const PairCost& other) const {
+    if (Order == 0) return first < other.first;  // costs that tie
+    if (Order == 1) return first + second < other.first + other.second;
+    return first != other.first ? first < other.first : second < other.second;
+  }
+};
+
+}  // namespace
+
+namespace xmotion {
+template <int Order>
+struct CostTraits<PairCost<Order>> {
+  static PairCost<Order> infinity() { return PairCost<Order>(1000, 1000); }
+};
+}  // namespace xmotion
+
+namespace {
+
+// Every choice of four costs for the five edges, with every consistent
+// heuristic made of the same four values that is zero at the goal
+template <int Order>
+void AStarFindsTheBestPath() {
+  using Cost = PairCost<Order>;
+  const Cost values[4] = {Cost(0, 0), Cost(0, 1), Cost(1, 0), Cost(1, 1)};
+  Graph<Place, Cost> graph;
+  for (int64_t id = 0; id < 4; ++id) graph.AddVertex(Place{id});
+  for (int e = 0; e < kEdges; ++e) {
+    graph.AddEdge(Place{kFrom[e]}, Place{kTo[e]}, Cost());
+  }
+  SearchContext<Place, Cost> context;
+  int misses = 0;
+  int searches_with_a_worse_path = 0;
+  int searches_with_an_estimate = 0;
+  for (int choice = 0; choice < 1024; ++choice) {
+    Cost cost[kEdges];
+    for (int e = 0, rest = choice; e < kEdges; ++e, rest /= 4) {
+      cost[e] = values[rest % 4];
+      graph.GetVertex(kFrom[e])
+          ->FindEdge(static_cast<int64_t>(kTo[e]))
+          ->SetCost(cost[e]);
+    }
+    const auto paths = {cost[0] + cost[3], cost[1] + cost[4],
+                        cost[0] + cost[2] + cost[4]};
+    const Cost best = std::min(paths);
+    const bool one_is_worse = best < std::max(paths);
+    for (int estimates = 0; estimates < 64; ++estimates) {
+      const Cost h[4] = {values[estimates % 4], values[estimates / 4 % 4],
+                         values[estimates / 16], Cost()};
+      bool consistent = true;
+      for (int e = 0; e < kEdges; ++e) {
+        consistent = consistent && !(cost[e] + h[kTo[e]] < h[kFrom[e]]);
+      }
+      if (!consistent) continue;
+      const auto result = AStar::SearchWithResult(
+          graph, context, Place{0}, Place{3},
+          [&h](const Place& from, const Place&) { return h[from.id]; });
+      ASSERT_TRUE(result.found);
+      if (best < result.total_cost) ++misses;
+      if (one_is_worse) ++searches_with_a_worse_path;
+      if (one_is_worse && Cost() < h[0]) ++searches_with_an_estimate;
+    }
+  }
+  EXPECT_EQ(misses, 0);
+  // There was a wrong path to find, also with an estimate that is not zero
+  EXPECT_GT(searches_with_a_worse_path, 1000);
+  EXPECT_GT(searches_with_an_estimate, 1000);
+}
+
+}  // namespace
+
+TEST(CostOrderAStarTest, FindsTheBestPathWhereCostsTie) {
+  AStarFindsTheBestPath<0>();
+  AStarFindsTheBestPath<1>();
+}
+
+TEST(CostOrderAStarTest, FindsTheBestPathInALexicographicOrder) {
+  AStarFindsTheBestPath<2>();
 }
