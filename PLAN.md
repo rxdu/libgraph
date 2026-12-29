@@ -1526,6 +1526,10 @@ Round 46 rewrote three tests under their names and removed none, and no planted 
 
 The full check of `2996060` ended on 2026-12-30 at 04:35: coverage tests 917 of 917; ASan and UBSan, `utests` 850 and `allocation_tests` 22; TSan, `utests` 850; Clang 18, 905 of 905; the docs check; and the mutation run, 411 of 412 planted bugs found, with `s2` the known survivor. The commit was pushed to `release/4.0.0` after it, as a fast-forward from `fd7e765`.
 
+CI failed on it, in the two jobs on Ubuntu 22.04 (run 52608498689). GCC 11 did not compile `tests/unit_test/graph_mod_test.cpp`: a test held a `SearchContext` of an incomplete cost type in a class. That is a defect of the test, which came with the fix of AE1, and not of the library. With GCC 11.4 in a container, `Graph` and `Tree` allow such a class in 3.7.0 and now, and `SearchContext` allows it in neither, because the `std::unordered_map` of that standard library needs the complete type. No doc promises it.
+
+The test asks it of `SearchContext` from GCC 13's standard library on. The whole suite then passes with GCC 11.4, 924 tests: one test needs a type of C++23 that this compiler lacks. The full check before a push builds and runs the suite with GCC 11 as well from here on. The check of `33c2d77` was stopped, since that commit has the same test.
+
 ### The history rewrite of 2026-12-29
 
 The owner asked on 2026-12-29 that the attribution lines of four commits of December 2025 be cleared, and confirmed the rewrite of pushed history that this needs. The agent rewrote every commit after v3.0.1 and force-pushed `main`, `release/4.0.0`, `release/3.7.0`, `fix/multi-goal-index-and-timeout` and the tags v3.1.0 to v3.7.0.

@@ -259,3 +259,9 @@ Operational lessons from work on this repository. A lesson that a rule, a check 
 - **Pattern:** The guide listed what a search needs of a comparator. Review round 43 found a cost type that met the list and got a path that was not the cheapest. The fix added one condition, checked against that one cost type. Round 44 enumerated every addition and order on three values, and found two that met the longer list and still failed: the condition passed over costs that tie. The guide's own example type broke it too, by rounding.
 - **Correction:** Where a doc says what is enough for a result, a test enumerates the small cases that meet the text as it is written, and compares each with an exhaustive answer. `tests/unit_test/cost_order_test.cpp` does this for the conditions on a cost type. The page's own examples are put through the same conditions. The first test of this kind for A* could not fail: on a finite set of costs the conditions make every path tie. Such a test counts the cases in which a wrong answer was possible, and is run against a planted fault before it is committed.
 - **Context:** Conditions on costs, comparators and heuristics; any "a search needs" or "is enough" in the docs and headers.
+
+### The oldest compiler that CI uses runs before a push
+
+- **Pattern:** A test held a `SearchContext` of an incomplete cost type in a class. GCC 13 and Clang 18 compile it. GCC 11 does not, since its `std::unordered_map` needs the complete type. Every check before the push used the two newer compilers, and CI's Ubuntu 22.04 jobs failed.
+- **Correction:** Build and run the whole suite in a container of the oldest system that CI builds on, with that system's own compiler, before each push: `ubuntu:22.04` with `g++` and `cmake`.
+- **Context:** `.github/workflows/ci.yml` and any test of what a compiler accepts.
