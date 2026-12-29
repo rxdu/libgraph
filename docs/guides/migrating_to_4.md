@@ -66,7 +66,7 @@ The removed overloads gave an empty path or `false` for a null pointer. With `gr
 | `info.parent_id = 7;` | `info.SetParent(7);` |
 | `int64_t p = info.parent_id;` | `int64_t p = info.GetParent();` |
 | `info.g_cost = 2.5;` | `info.SetGCost(2.5);` The argument is converted to the cost type of the context, as the assignment converted |
-| `info.SetGCost<double>(2.5);`, `context.SetGCost<double>(id, 2.5);`, and the same for `SetHCost` and `SetFCost` | `info.SetGCost(2.5);` The setters are no templates: they take the cost type of the context |
+| `info.SetGCost<double>(2.5);`, `info.SetHCost<double>(2.5);`, `info.SetFCost<double>(2.5);` and `context.SetGCost<double>(id, 2.5);` | `info.SetGCost(2.5);` The setters are no templates: they take the cost type of the context |
 | `info.SetGCost(other);` with a value of a type that does not convert to the cost type, which 3.x stored as an attribute of that type | a cost of another type is written by name: `info.SetAttribute("g_cost", other);` |
 | `double g = info.g_cost;` | `double g = info.GetGCost();` It returns the cost type of the context |
 
@@ -203,7 +203,7 @@ These calls compile as before and return something else.
 | `Graph::GetEdgeWeight(a, b)` and `Tree::GetEdgeWeight(a, b)` when there is no edge from `a` to `b` | `Transition{}`, which is 0 for a number | throws `ElementNotFoundError`; `HasEdge(a, b)` is the test |
 | `Graph::AddEdgeWithResult(a, b, c)` when the edge is there | assigned the cost and returned `true` | assigns the cost and returns `false` |
 | `Graph::AddEdgeWithResult(a, b, c)` and `Graph::AddUndirectedEdgeWithResult(a, b, c)` when `a` or `b` is not in the graph | added nothing and returned `false` | adds the vertex and the edge, as `AddEdge()` does, and returns `true` |
-| `Graph::AddUndirectedEdgeWithResult(a, b, c)` when one or both directions are there | assigned the cost and returned `true` | assigns the cost, adds the direction that is missing and returns `false` |
+| `Graph::AddUndirectedEdgeWithResult(a, b, c)` when one or both directions are there | assigned the cost, added the direction that was missing and returned `true` | leaves the same graph and returns `false` |
 | `Dijkstra` and `AStar` when the search expands a vertex with an edge of negative or NaN cost | a path that need not be the shortest, or no path | throws `InvalidArgumentError` naming the edge |
 | `Dijkstra` and `AStar` when the search expands a vertex with an edge of infinite cost | a build with `NDEBUG` passed over the edge; a build with assertions stopped the program | throws `InvalidArgumentError` naming the edge. To block a passage, remove the edge |
 | `AStar` when the heuristic returns a value that is negative, NaN or infinite | a build with `NDEBUG` searched with the value, and could return a path that is not the shortest; a build with assertions stopped the program when it relaxed an edge to such a vertex | throws `InvalidArgumentError` naming the vertex and the goal, in every build. Give a vertex that cannot reach the goal a large finite value |
@@ -212,8 +212,9 @@ These calls compile as before and return something else.
 | a search on a graph with a vertex of id -1, through that vertex, to it or from it | no path | the path |
 | `info.SetParent(-1)` on a context filled by hand | the vertex has no parent | the vertex has the parent -1; write `info.ClearParent()`, or set no parent at all |
 | `info.HasAttribute("parent_id")` for the start vertex after a search | `true`, and the attribute read -1 | `false` |
-| `context.ReconstructPath(graph, id)` when the context holds nothing for `id` | throws `ElementNotFoundError` | an empty path |
+| `context.ReconstructPath(graph, id)` when the context holds nothing for `id` | throws `ElementNotFoundError` | an empty path. If `id` is the start, which `SetStartVertexId(id)` can name on a context filled by hand, the path of that one vertex |
 | `context.ReconstructPath(graph, id)` on a context filled by hand, with no start set, for the one vertex without a parent | the path of that one vertex | an empty path; call `SetStartVertexId(id)` to name the start |
+| `context.ReconstructPath(graph, id)` on a context filled by hand, when the parent links end at a vertex the context holds nothing for | throws `DataCorruptionError` for a parent cycle, if the context holds fewer entries than the path has vertices | the path, which begins at that vertex |
 | `info.GetGCost()` on a context whose cost type is not `double` | `CostTraits<double>::infinity()`, whatever the cost was | the cost, in the cost type of the context |
 | `info.SetGCost(0)` on a context of `double` costs | stored an attribute of type `int`; the cost read as not set | sets a cost of 0.0 |
 | `SearchLimits::MaxExpansions(0)`, `SearchLimits::Timeout(0)`, or a field of `SearchLimits` assigned 0 | no limit | the search expands its start and stops: the path if the start is the goal, "cannot be reached" if the start has no edge to another vertex, else `limit_reached` |
@@ -234,4 +235,4 @@ These calls compile as before and return something else.
 | `DynamicPriorityQueue::Pop()` or `Peek()` on an empty queue | a default-constructed element | throws `std::out_of_range` |
 | `context.IncrementContextCounter(key)` when the attribute holds a value that is not an `int64_t`, such as an `int` | replaced the value with 1 and returned 1 | throws `std::bad_cast`; the value stays. Set a counter's first value as `int64_t` |
 | `context.IncrementContextCounter(key)` when the counter holds the largest `int64_t` | undefined behaviour | throws `std::overflow_error`; the value stays |
-| `Tree::AddRoot(state)` on a tree that has vertices and no root | `vertex_end()` | the root: the vertex the state names if it has no parent, or a new vertex |
+| `Tree::AddRoot(state)` on a tree that has vertices and no root | `vertex_end()` | the root: the vertex the state names if it has no parent, or a new vertex if it names none. `vertex_end()` if the state names a vertex that has a parent |

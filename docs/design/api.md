@@ -342,7 +342,7 @@ Tree& operator=(const Tree& other);
 Tree& operator=(Tree&& other) noexcept;   // The two trees exchange their contents
 void swap(Tree& other) noexcept;
 
-vertex_iterator AddRoot(State state);     // vertex_end() if the tree has a root
+vertex_iterator AddRoot(State state);     // vertex_end() if the tree has a root, or the state names a vertex that has a parent
 vertex_iterator GetRootVertex() noexcept; // vertex_end() if the tree has none
 const_vertex_iterator GetRootVertex() const noexcept;
 ```
