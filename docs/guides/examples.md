@@ -943,7 +943,7 @@ public:
         // Initialize all users as susceptible except seed
         for (const auto& vertex : social_graph_.vertices()) {
             SocialUser user = vertex.state;
-            user_states[user.user_id] = (user == seed_user) ? UserState::INFECTED : UserState::SUSCEPTIBLE;
+            user_states[user.user_id] = (user.user_id == seed_user.user_id) ? UserState::INFECTED : UserState::SUSCEPTIBLE;
         }
         
         double infection_rate = GetInfectionRate(info_type);
