@@ -70,6 +70,9 @@ using Held = typename std::conditional<std::is_pointer<Function>::value,
 /// Update() and Contains() of the queue. A store of another kind may keep
 /// the numbers anywhere, such as in the objects the elements refer to.
 ///
+/// The queue makes its store with the store's default constructor, or from
+/// the item indexer where it is given one.
+///
 /// A copy of a store has numbers of its own: a queue and its copy each
 /// change theirs. A store that keeps the numbers in the objects cannot give
 /// a copy that, and deletes its copy operations.
@@ -154,6 +157,7 @@ class MapPositions {
 };
 
 /// A priority queue implementation that supports element priority update.
+/// An element has a default constructor and can be copied.
 ///
 /// Pop() and Peek() give the element that Comparator orders before every
 /// other. With a less-than comparator, the default, that is the smallest

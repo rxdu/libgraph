@@ -116,6 +116,7 @@ auto result = Dijkstra::SearchMultiGoal(graph, context, robot_position, goals);
 
 ### Requirements
 - A **C++11** compiler. CI builds and tests the library with GCC 11 and 13 and with Clang 18, on Ubuntu 22.04 and 24.04. Older compilers and MSVC are not tested
+- **Exceptions and run-time type information**, which the compilers have on by default. With `-fno-exceptions` or `-fno-rtti` no search compiles
 - **CMake 3.10.2+** to build the samples and to install the library; **CMake 3.16+** to build the tests, which GoogleTest requires
 - **Optional**: Doxygen for API documentation
 

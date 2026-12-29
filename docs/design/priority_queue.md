@@ -39,6 +39,8 @@ The queue uses a number from the store only after checking it against `position_
 | `ReleaseAll(positions, count)` | every element leaves the queue | `Clear()`, the destructor, a move |
 | `Find(element)` | returns where the number is kept, or null if the element is not in the queue | `Update()`, `Contains()` |
 
+The queue makes its store with the default constructor of the store, or, where the queue is given an indexer, from that indexer. A store needs the constructor that the program uses.
+
 A copy of a store has numbers of its own, because a queue and its copy each change theirs. A store that keeps the numbers in the objects the elements refer to cannot give a copy that, and deletes its copy operations.
 
 A move of a store keeps each number at its address, because a moved queue goes on using the addresses it has. A store that keeps the numbers in itself, and declares a destructor or its copy operations and no move, is copied where it is moved, and the copy holds the numbers at other addresses. A queue with such a store can be copied and copy assigned, and must not be moved.

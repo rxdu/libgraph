@@ -148,9 +148,9 @@ The comparator says which of two costs is the smaller. A search relies on four t
 3. Adding an edge cost to a path cost never gives a smaller cost.
 4. Addition keeps the order: if `a` is not larger than `b`, then `a + c` is not larger than `b + c`. This holds for equal costs too: where neither of `a` and `b` is smaller, neither of `a + c` and `b + c` is.
 
-`AStar` relies on one more for the values its heuristic returns: if `a` is smaller than `b`, then `a + h` is smaller than `b + h`. [Heuristic Requirements](../design/search_algorithms.md#heuristic-requirements) says what else the heuristic must satisfy.
+`AStar` relies on two more. For the values its heuristic returns, if `a` is smaller than `b`, then `a + h` is smaller than `b + h`. And the addition of costs is that of numbers in this: `a + b` equals `b + a`, and `(a + b) + c` equals `a + (b + c)`, but for rounding. [Heuristic Requirements](../design/search_algorithms.md#heuristic-requirements) says what else the heuristic must satisfy.
 
-The search does not check conditions 3 and 4 for a cost type of the caller's, nor the one for `AStar`. Where one does not hold, the search can return a path that is not the cheapest, without an error. Three kinds of cost break condition 4:
+The search does not check conditions 3 and 4 for a cost type of the caller's, nor the two for `AStar`. Where one does not hold, the search can return a path that is not the cheapest, without an error. Three kinds of cost break condition 4:
 
 - **A member that keeps the smaller or the larger of two values, compared before another member.** With the widest clearance first and the time second, the search keeps the way to a vertex that has more clearance. A narrow edge further on makes the clearances equal, and the time it gave up would have decided. Compare such a member last, as `TravelCost` above does with its comfort level.
 - **A comparator that rounds**, such as one that compares whole minutes. Two costs in the same minute read as equal, and the same edge can take one of them into the next minute and not the other. Round the cost of each edge instead.

@@ -32,7 +32,7 @@ class Graph;
 
 `Tree` and `SearchContext` take the same three parameters. The search classes `Dijkstra`, `AStar`, `BFS` and `DFS` are not templates: their functions deduce the three from the graph.
 
-A state, a cost and an indexer meet the C++ standard's *CopyConstructible* and *CopyAssignable* requirements, as do the comparator and the element of a `DynamicPriorityQueue`. The sections below say what else each must provide. A type outside these requirements is not promised to compile; [ADR 0027](../adr/0027-what-a-type-given-to-the-library-must-provide-for-a-copy.md) records why.
+A state, a cost and an indexer meet the C++ standard's *CopyConstructible* and *CopyAssignable* requirements, as do the comparator and the element of a `DynamicPriorityQueue`. The element also has a default constructor. The sections below say what else a state, a cost and an indexer must provide. A type outside these requirements is not promised to compile; [ADR 0027](../adr/0027-what-a-type-given-to-the-library-must-provide-for-a-copy.md) records why.
 
 ### State
 
