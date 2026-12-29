@@ -163,31 +163,39 @@ private:
             return HeuristicValue(vertex, goal_vertex);
         }
         if (goals_ == nullptr) return Transition{};
-        Transition smallest{};
-        bool first = true;
-        for (const vertex_iterator& goal : *goals_) {
-            if (goal == no_vertex_) continue;
-            const Transition estimate = HeuristicValue(vertex, goal);
-            if (first || this->cost_comparator_(estimate, smallest)) {
-                smallest = estimate;
-                first = false;
-            }
-        }
-        return Returned(smallest,
-                        typename std::is_move_constructible<Transition>::type());
+        return Filled(
+            [this, &vertex](Transition& smallest) {
+                bool first = true;
+                for (const vertex_iterator& goal : *goals_) {
+                    if (goal == no_vertex_) continue;
+                    const Transition estimate = HeuristicValue(vertex, goal);
+                    if (first || this->cost_comparator_(estimate, smallest)) {
+                        smallest = estimate;
+                        first = false;
+                    }
+                }
+            },
+            typename std::is_move_constructible<Transition>::type());
     }
 
-    /// A cost a function holds in a variable, as the value it returns.
-    /// `return variable;` picks the move constructor, and a cost type may
-    /// be one that can be copied and has a deleted move constructor: such a
-    /// cost is copied, as 3.x copied it.
-    template <typename Cost>
-    static Cost Returned(Cost& cost, std::true_type /*can be moved*/) {
-        return std::move(cost);
-    }
-    template <typename Cost>
-    static Cost Returned(const Cost& cost, std::false_type /*can be moved*/) {
+    /// A cost made as `Transition{}` and then given its value by `fill`,
+    /// as the value a function returns. `return variable;` asks for the
+    /// move constructor, also where the compiler then makes the cost in
+    /// place. A cost type may be one that can be copied and has a deleted
+    /// move constructor: such a cost is copied, as 3.x copied it. The two
+    /// are templates so that only the one for the cost type is compiled.
+    template <typename Fill>
+    static Transition Filled(Fill fill, std::true_type /*can be moved*/) {
+        Transition cost{};
+        fill(cost);
         return cost;
+    }
+    template <typename Fill>
+    static Transition Filled(Fill fill, std::false_type /*can be moved*/) {
+        Transition cost{};
+        fill(cost);
+        const Transition& copied = cost;
+        return copied;
     }
 
     /// How the value a heuristic returns becomes a cost. Each is the type
@@ -284,10 +292,11 @@ private:
     template <typename Value>
     Transition HeuristicValue(vertex_iterator vertex, vertex_iterator goal,
                               Assigned) const {
-        Transition cost{};
-        cost = heuristic_(vertex->state, goal->state);
-        return Returned(cost,
-                        typename std::is_move_constructible<Transition>::type());
+        return Filled(
+            [this, &vertex, &goal](Transition& cost) {
+                cost = heuristic_(vertex->state, goal->state);
+            },
+            typename std::is_move_constructible<Transition>::type());
     }
 
     [[noreturn]] static void ThrowEstimateNotAccepted(int64_t vertex_id,

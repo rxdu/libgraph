@@ -592,6 +592,32 @@ TYPED_TEST(FloatingPathCostRangeTest, ASumThatRoundsToTheLargestValueThrows) {
   EXPECT_EQ(astar.total_cost, below);
 }
 
+// A sum past the largest finite value is refused. The second and the third
+// graph hold the sum that lies half a gap past the largest value: it rounds
+// to the IEEE infinity, and the largest value less its first cost rounds to
+// its second cost, so a test of one cost against that difference lets it
+// by. tests/fenv/overflow_flag_test.cpp searches the same graphs for the
+// overflow flag.
+TYPED_TEST(FloatingPathCostRangeTest, ASumPastTheLargestValueThrows) {
+  using Cost = TypeParam;
+  const Cost largest = std::numeric_limits<Cost>::max();
+  const Cost below = std::nextafter(largest, Cost{0});
+  const Cost gap = largest - below;
+  const Cost three_quarters = largest / 2 + largest / 4;
+  SearchContext<Node, Cost> context;
+
+  for (const auto& graph :
+       {Chain<Cost>({three_quarters, three_quarters}),
+        Chain<Cost>({static_cast<Cost>(gap + gap / 2), below}),
+        Chain<Cost>({below, static_cast<Cost>(gap + gap / 2)})}) {
+    EXPECT_THROW(Dijkstra::Search(graph, context, Node{0}, Node{2}),
+                 InvalidArgumentError);
+    EXPECT_THROW(
+        AStar::Search(graph, context, Node{0}, Node{2}, NoEstimate<Cost>),
+        InvalidArgumentError);
+  }
+}
+
 // A* adds a heuristic value to a path cost to order its open list. That sum
 // is an estimate and not the cost of a path, so it stops at the largest
 // finite value. tests/fenv/overflow_flag_test.cpp holds the test that the

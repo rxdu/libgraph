@@ -11,7 +11,9 @@
  *   Three functions take numbers only: SumReaches(), AsStored(), which
  *   gives a value as an object of its type holds it, and FitsType(), which
  *   tells whether a value of one type is in the range of another. These
- *   checks run in every build.
+ *   checks run with and without NDEBUG. A compiler that is told no value
+ *   is NaN or infinite, as with -ffinite-math-only, removes the tests of
+ *   those two.
  *
  * Copyright (c) 2026 Ruixiang Du (rdu)
  */

@@ -324,8 +324,8 @@ int64_t Case() {
 
 //! CASE 24: a cost type of the compiler's own that is not float, double,
 //! long double or an integer type, without a specialization of CostTraits.
-//! std::numeric_limits does not describe __float128 in every dialect, so no
-//! default stands for a vertex not reached
+//! In the GNU dialect the compiler takes __float128 as an arithmetic type,
+//! and 3.x compiled this there: CTest runs the cases in that dialect too
 //! EXPECT: must be specialized for a cost type that is not
 #if CASE == 24
 #if defined(__SIZEOF_FLOAT128__)

@@ -2055,25 +2055,6 @@ MUTANTS = [
              "                                       std::numeric_limits<T>::is_specialized> {};",
          refused=DESCRIBED_CLASS_VALUE,
          refused_error=r"no matching function for call to .AsStored"),
-    dict(id="w216", what="A*: the estimate towards several goals is moved "
-                         "out of the search, not copied",
-         file="search/astar.hpp",
-         old="        return Returned(smallest,\n"
-             "                        typename std::is_move_constructible<Transition>::type());",
-         new="        return smallest;",
-         refused=DELETED_MOVE, refused_error=r"use of deleted function"),
-    dict(id="w219", what="A*: a cost assigned a heuristic value of another "
-                         "type is moved out, not copied",
-         file="search/astar.hpp",
-         old="        return Returned(cost,\n"
-             "                        typename std::is_move_constructible<Transition>::type());",
-         new="        return cost;",
-         refused=DELETED_MOVE, refused_error=r"use of deleted function"),
-    dict(id="w220", what="A*: a cost that can be moved is copied where a "
-                         "function returns it",
-         file="search/astar.hpp",
-         old="        return std::move(cost);",
-         new="        return static_cast<const Cost&>(cost);"),
     dict(id="w217", what="A*: a heuristic value of a type derived from a "
                          "class cost is returned as it is, not assigned",
          file="search/astar.hpp",
@@ -2089,6 +2070,40 @@ MUTANTS = [
              "            heuristic_(vertex->state, goal->state));",
          refused=EXTENDED_FLOAT_VALUE,
          refused_error=r"no matching function for call to .AsStored"),
+    dict(id="w216", what="A*: the smallest estimate towards several goals is "
+                         "returned as a cost that can be moved, whatever "
+                         "the cost type",
+         file="search/astar.hpp",
+         old="                }\n            },\n"
+             "            typename std::is_move_constructible<Transition>::type());",
+         new="                }\n            },\n"
+             "            std::true_type());",
+         refused=DELETED_MOVE, refused_error=r"use of deleted function"),
+    dict(id="w219", what="A*: a cost assigned a heuristic value of another "
+                         "type is returned as a cost that can be moved, "
+                         "whatever the cost type",
+         file="search/astar.hpp",
+         old="                cost = heuristic_(vertex->state, goal->state);\n            },\n"
+             "            typename std::is_move_constructible<Transition>::type());",
+         new="                cost = heuristic_(vertex->state, goal->state);\n            },\n"
+             "            std::true_type());",
+         refused=DELETED_MOVE, refused_error=r"use of deleted function"),
+    dict(id="w220", what="A*: the smallest estimate towards several goals is "
+                         "copied where a function returns it, also for a "
+                         "cost that can be moved",
+         file="search/astar.hpp",
+         old="                }\n            },\n"
+             "            typename std::is_move_constructible<Transition>::type());",
+         new="                }\n            },\n"
+             "            std::false_type());"),
+    dict(id="w221", what="A*: a cost assigned a heuristic value of another "
+                         "type is copied where a function returns it, also "
+                         "for a cost that can be moved",
+         file="search/astar.hpp",
+         old="                cost = heuristic_(vertex->state, goal->state);\n            },\n"
+             "            typename std::is_move_constructible<Transition>::type());",
+         new="                cost = heuristic_(vertex->state, goal->state);\n            },\n"
+             "            std::false_type());"),
 ]
 
 

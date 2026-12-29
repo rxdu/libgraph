@@ -146,6 +146,14 @@ if(PYTHON3_EXECUTABLE)
         COMMAND ${PYTHON3_EXECUTABLE}
             ${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/check_compile_fail.py
             --compiler ${CMAKE_CXX_COMPILER} --std c++17)
+    # The same in the GNU dialect, where GCC and Clang take more types as
+    # arithmetic: a cost type of __float128 is refused there too
+    if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+        add_test(NAME compile_fail_gnu
+            COMMAND ${PYTHON3_EXECUTABLE}
+                ${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/check_compile_fail.py
+                --compiler ${CMAKE_CXX_COMPILER} --std gnu++11)
+    endif()
 else()
     message(WARNING "python3 not found: the doc_snippets and compile_fail tests are not registered")
 endif()

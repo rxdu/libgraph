@@ -794,6 +794,10 @@ struct CountedWhenCopied {
   }
   CountedWhenCopied(CountedWhenCopied&& other) noexcept : value(other.value) {}
   CountedWhenCopied& operator=(const CountedWhenCopied&) = default;
+  CountedWhenCopied& operator=(int v) {
+    value = v;
+    return *this;
+  }
   CountedWhenCopied operator+(const CountedWhenCopied& other) const {
     return CountedWhenCopied(value + other.value);
   }
@@ -853,7 +857,7 @@ TEST(BadHeuristicValueTest, AValueOfAClassTypeIsNotCopiedOnItsWay) {
 // variable. A cost that can be moved leaves the variable without a copy: a
 // search towards a list of one goal makes as many copies as a search
 // towards that goal.
-TEST(BadHeuristicValueTest, TheSmallestEstimateIsMovedOutWhereItCanBe) {
+TEST(BadHeuristicValueTest, ACostHeldInAVariableLeavesItWithoutACopy) {
   Graph<Cell, CountedWhenCopied> graph;
   graph.AddEdge(Cell{0}, Cell{1}, CountedWhenCopied(1));
   graph.AddEdge(Cell{1}, Cell{2}, CountedWhenCopied(1));
@@ -876,6 +880,18 @@ TEST(BadHeuristicValueTest, TheSmallestEstimateIsMovedOutWhereItCanBe) {
   ASSERT_TRUE(to_a_list.found);
   EXPECT_EQ(to_a_list.total_cost.value, to_one.total_cost.value);
   EXPECT_EQ(copies_to_a_list, copies_to_one_goal);
+
+  // A heuristic of another type: the cost is assigned its value in a
+  // variable, and leaves that variable without a copy as well
+  CountedWhenCopied::copies = 0;
+  const auto assigned = AStar::SearchWithResult(
+      graph, context, Cell{0}, Cell{2},
+      [](const Cell& from, const Cell& goal) {
+        return from.id == goal.id ? 0 : 1;
+      });
+  EXPECT_TRUE(assigned.found);
+  EXPECT_EQ(assigned.total_cost.value, to_one.total_cost.value);
+  EXPECT_EQ(CountedWhenCopied::copies, copies_to_one_goal);
 }
 
 }  // namespace
