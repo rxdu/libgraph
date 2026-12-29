@@ -133,7 +133,11 @@ The constructor of two numbers is removed, because one of its numbers changed me
 | `SearchLimits(1000, 50)` | `SearchLimits limits; limits.max_expansions = 1000; limits.timeout_ms = 50;` |
 | `limits.timeout_ms = 0;` to lift the limit | `limits.timeout_ms = SearchLimits::kNoLimit;` |
 
-A caller that passes the time it has left, such as `SearchLimits::Timeout(deadline - now)`, got a search without a limit when the time reached 0. It now gets a search that expands its start and stops.
+A caller that passes the time it has left got a search without a limit when that time reached 0. It now gets a search that expands its start and stops. A deadline that has passed is not covered, in 3.x or now: a limit is a `size_t`, so a negative number becomes a very large one, and the search runs without a limit in effect. Pass 0 in its place:
+
+```cpp
+auto limits = SearchLimits::Timeout(left_ms > 0 ? left_ms : 0);
+```
 
 ### Names that nothing in the library used
 

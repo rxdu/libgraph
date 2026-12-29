@@ -144,6 +144,8 @@ A search that reaches a limit before the goal returns no path and sets `limit_re
 
 A limit of 0 means that no expansion, or no time, is left. A search expands its start vertex whatever its limits, so with a limit of 0 it stops after that one expansion: it finds a goal that is its start. For any other goal it reports the limit, unless the start has no edge to another vertex: the search then has nothing left to expand, and its result says that the goal cannot be reached.
 
+A limit is a `size_t`, so a negative number given as a limit becomes a very large one, and the search has no limit in effect. A caller that passes the time or the expansions it has left passes 0 where that is negative.
+
 ### CostTraits
 
 Template specialization system for custom cost types. The default serves the arithmetic cost types: `float`, `double`, `long double` and the integer types. Every other cost type needs a specialization, see [Custom Cost Types](../guides/advanced_features.md#custom-cost-types).

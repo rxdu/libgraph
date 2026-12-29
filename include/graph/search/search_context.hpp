@@ -199,6 +199,10 @@ struct MultiGoalResult {
  * with a limit of zero stops after that one expansion. A timeout can stop
  * a search among the edges of a vertex, the start included; the vertex is
  * then counted as expanded.
+ *
+ * A limit is a size_t. A negative number, such as the time left to a
+ * deadline that has passed, is converted to a very large one, and the
+ * search has no limit in effect. Pass 0 in its place.
  */
 struct SearchLimits {
     /// The value of a limit that is not set: the largest size_t

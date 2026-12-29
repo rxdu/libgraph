@@ -884,6 +884,10 @@ auto result = Dijkstra::SearchWithLimits(graph, context, start, goal, limits);
 
 // Limit by time (milliseconds)
 auto time_limits = SearchLimits::Timeout(50);  // 50ms max
+
+// Limit by the time left until a deadline. A negative number would be
+// converted to a very large limit, so a deadline that has passed gives 0
+auto deadline_limits = SearchLimits::Timeout(left_ms > 0 ? left_ms : 0);
 auto timed_result = AStar::SearchWithLimits(graph, context, start, goal, heuristic, time_limits);
 
 // A search that reaches a limit before the goal returns no path
