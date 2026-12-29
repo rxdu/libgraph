@@ -17,6 +17,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <type_traits>
 #include <vector>
 
 #include "gtest/gtest.h"
@@ -321,4 +322,38 @@ TEST(CostThatAddsWithoutConstTest, EverySearchAddsIt) {
                 .total_cost.value, 5.0);
   EXPECT_TRUE(
       DFS::SearchWithResult(graph, context, Place{0}, Place{2}).found);
+}
+
+// A comparator that takes its costs by a deduced reference, as the lambda
+// [](auto& a, auto& b) does. It takes any object that has a name.
+struct LessByDeducedReference {
+  template <typename A, typename B>
+  bool operator()(A& a, B& b) const {
+    return a < b;
+  }
+};
+
+TEST(ComparatorByDeducedReferenceTest, EverySearchTakesIt) {
+  Graph<Place, double> graph;
+  graph.AddEdge(Place{0}, Place{1}, 1.0);
+  graph.AddEdge(Place{1}, Place{2}, 1.0);
+  graph.AddEdge(Place{0}, Place{2}, 5.0);
+  SearchContext<Place, double> context;
+  const auto no_estimate = [](const Place&, const Place&) { return 0.0; };
+  const LessByDeducedReference less{};
+
+  const auto astar = AStar::Search(graph, context, Place{0}, Place{2},
+                                   no_estimate, less);
+  EXPECT_EQ(astar.size(), 3u);
+
+  using Indexer = DefaultIndexer<Place>;
+  const auto strategy = MakeDijkstraStrategy<Place, double, Indexer>(less);
+  const auto& searched = graph;
+  const auto dijkstra =
+      SearchAlgorithm<typename std::decay<decltype(strategy)>::type, Place,
+                      double, Indexer>::Search(&searched, context,
+                                               searched.FindVertex(0),
+                                               searched.FindVertex(2),
+                                               strategy);
+  EXPECT_EQ(dijkstra.size(), 3u);
 }

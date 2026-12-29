@@ -222,7 +222,11 @@ protected:
     /// it has the order reversed and the search would report "no path".
     /// @throws InvalidArgumentError for such a comparator
     void RequireInfinityComesLast() const {
-        if (cost_comparator_(CostTraits<Transition>::infinity(), Transition{})) {
+        // Both have names, as the costs of every other comparison have: a
+        // comparator may take its costs by a deduced reference
+        const Transition& infinity = CostTraits<Transition>::infinity();
+        const Transition no_cost{};
+        if (cost_comparator_(infinity, no_cost)) {
             throw InvalidArgumentError(
                 "the comparator of costs orders CostTraits<Cost>::infinity() "
                 "before the cost of an empty path, so no vertex could be "
