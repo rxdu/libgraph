@@ -283,7 +283,12 @@ public:
     }
     
     ~PathfindingService() {
-        shutdown_ = true;
+        {
+            // Under the mutex: a worker between its test of shutdown_ and
+            // its wait would otherwise miss the notification and never wake
+            std::lock_guard<std::mutex> lock(queue_mutex_);
+            shutdown_ = true;
+        }
         cv_.notify_all();
         for (auto& worker : workers_) {
             if (worker.joinable()) worker.join();
@@ -519,6 +524,26 @@ int main() {
 ```cpp
 class GraphValidator {
 public:
+    struct ValidationResult {
+        std::vector<std::string> errors;
+        std::vector<std::string> warnings;  
+        std::vector<std::string> info;
+        
+        bool IsValid() const { return errors.empty(); }
+        
+        void PrintReport() const {
+            for (const auto& error : errors) {
+                std::cout << "ERROR: " << error << std::endl;
+            }
+            for (const auto& warning : warnings) {
+                std::cout << "WARNING: " << warning << std::endl;
+            }
+            for (const auto& info_msg : info) {
+                std::cout << "INFO: " << info_msg << std::endl;
+            }
+        }
+    };
+
     template<typename State, typename Transition>
     static ValidationResult ValidateGraph(const Graph<State, Transition>& graph) {
         ValidationResult result;
@@ -548,26 +573,6 @@ public:
         
         return result;
     }
-    
-    struct ValidationResult {
-        std::vector<std::string> errors;
-        std::vector<std::string> warnings;  
-        std::vector<std::string> info;
-        
-        bool IsValid() const { return errors.empty(); }
-        
-        void PrintReport() const {
-            for (const auto& error : errors) {
-                std::cout << "ERROR: " << error << std::endl;
-            }
-            for (const auto& warning : warnings) {
-                std::cout << "WARNING: " << warning << std::endl;
-            }
-            for (const auto& info_msg : info) {
-                std::cout << "INFO: " << info_msg << std::endl;
-            }
-        }
-    };
 };
 ```
 
@@ -693,34 +698,36 @@ public:
 ```cpp
 template<typename State>
 class AdaptiveAStar {
-private:
-    mutable std::unordered_map<int64_t, double> heuristic_cache_;
-    
 public:
     std::vector<State> Search(const Graph<State>& graph,
                             const State& start,
                             const State& goal) const {
-        
+        // An estimate is the distance to this search's goal, so the cache
+        // lives for one search. Kept in the object, it would hand the next
+        // search the estimates of another goal, and that search could
+        // return a path that is not the shortest.
+        std::unordered_map<int64_t, double> heuristic_cache;
+
         // A* calls the heuristic with a state and the goal
-        auto adaptive_heuristic = [this](const State& current,
-                                         const State& target) -> double {
+        auto adaptive_heuristic = [&heuristic_cache](const State& current,
+                                                     const State& target) -> double {
             int64_t current_id = DefaultIndexer<State>{}(current);
-            
-            auto it = heuristic_cache_.find(current_id);
-            if (it != heuristic_cache_.end()) {
+
+            auto it = heuristic_cache.find(current_id);
+            if (it != heuristic_cache.end()) {
                 return it->second;
             }
-            
+
             // Compute base heuristic
             double h = EuclideanDistance(current, target);
-            
+
             // Adapt based on search experience
             // (This is simplified - real implementation would use learning)
-            heuristic_cache_[current_id] = h;
-            
+            heuristic_cache[current_id] = h;
+
             return h;
         };
-        
+
         SearchContext<State> context;
         return AStar::Search(graph, context, start, goal, adaptive_heuristic);
     }
@@ -865,8 +872,8 @@ auto limits = SearchLimits::MaxExpansions(1000);
 auto result = Dijkstra::SearchWithLimits(graph, context, start, goal, limits);
 
 // Limit by time (milliseconds)
-auto limits = SearchLimits::Timeout(50);  // 50ms max
-auto result = AStar::SearchWithLimits(graph, context, start, goal, heuristic, limits);
+auto time_limits = SearchLimits::Timeout(50);  // 50ms max
+auto timed_result = AStar::SearchWithLimits(graph, context, start, goal, heuristic, time_limits);
 
 // A search that reaches a limit before the goal returns no path
 if (result.limit_reached) {

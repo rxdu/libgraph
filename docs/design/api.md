@@ -340,7 +340,7 @@ vertex_iterator GetRootVertex() noexcept; // vertex_end() if the tree has none
 const_vertex_iterator GetRootVertex() const noexcept;
 ```
 
-The first `AddEdge()` on an empty tree makes its source the root, so `AddRoot()` is needed only for a tree of one vertex, or to name a root after `RemoveVertex()` removed it.
+The first `AddEdge()` on an empty tree makes its source the root, so `AddRoot()` is needed only for a tree of one vertex, or to name a root after `RemoveVertex()` removed it. An edge into the root moves the root to the top of the branch the edge comes from, which is the edge's source when the edge adds it. No other edge changes the root: a tree whose root was removed has none until `AddRoot()` names one.
 
 ### Edges
 
@@ -466,7 +466,7 @@ void Reserve(size_t n);                 // Reserve hash buckets for n vertices; 
 size_t Capacity() const noexcept;       // Number of hash buckets
 void Clear();                           // Remove all search data
 void Reset();                           // Reset values, preserve memory (efficient for reuse)
-size_t Size() const;                    // Number of entries: the vertices met since the last Clear(); Reset() keeps them
+size_t Size() const;                    // Number of entries: one for each vertex a search met or the caller asked for; Reset() keeps them
 bool Empty() const;                     // Whether Size() is 0
 ```
 
