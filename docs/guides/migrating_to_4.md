@@ -218,6 +218,7 @@ These calls compile as before and return something else.
 | `context.ReconstructPath(graph, id)` on a context filled by hand, with no start set, for the one vertex without a parent | the path of that one vertex | an empty path; call `SetStartVertexId(id)` to name the start |
 | `context.ReconstructPath(graph, id)` on a context filled by hand, when the parent links end at a vertex the context holds nothing for | throws `DataCorruptionError` for a parent cycle, if the context holds fewer entries than the path has vertices | the path, which begins at that vertex |
 | `info.GetGCost()` on a context whose cost type is not `double` | `CostTraits<double>::infinity()`, whatever the cost was | the cost, in the cost type of the context |
+| `info.GetGCost<>()` and `context.GetGCost<>(id)`, with empty angle brackets | the cost as a `double` | does not compile; write `GetGCost()` or name the type |
 | `info.SetGCost(0)` on a context of `double` costs | stored an attribute of type `int`; the cost read as not set | sets a cost of 0.0 |
 | `SearchLimits::MaxExpansions(0)`, `SearchLimits::Timeout(0)`, or a field of `SearchLimits` assigned 0 | no limit | the search expands its start and stops: the path if the start is the goal, "cannot be reached" if the start has no edge to another vertex, else `limit_reached` |
 | `limits.max_expansions` and `limits.timeout_ms` of a limit that is not set | 0 | `SearchLimits::kNoLimit` |

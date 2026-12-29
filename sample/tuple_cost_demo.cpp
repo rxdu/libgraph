@@ -150,7 +150,7 @@ void DemoTupleCost() {
     network.AddEdge(router_c, router_d, TupleCost(3, 15, 20));
     network.AddEdge(router_d, server, TupleCost(3, 10, 25));
     
-    // Alternative standard path with better latency
+    // Enhanced path: A -> B -> D -> Server, shorter than Standard and slower
     network.AddEdge(router_b, router_d, TupleCost(2, 25, 8));
     
     std::cout << "Network paths:\n";

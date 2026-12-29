@@ -658,7 +658,7 @@ public:
         
         // Check if significant traffic changes have occurred
         bool should_reroute = false;
-        for (size_t i = current_waypoint_index; i < current_path.size() - 1; ++i) {
+        for (size_t i = current_waypoint_index; i + 1 < current_path.size(); ++i) {
             auto current_cost = GetCurrentTravelCost(current_path[i], current_path[i + 1]);
             auto predicted_cost = GetPredictedCost(current_path[i], current_path[i + 1]);
             
