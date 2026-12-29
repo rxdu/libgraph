@@ -54,6 +54,7 @@ add_executable(utests
     unit_test/search_variants_test.cpp
     unit_test/traversal_search_test.cpp
     unit_test/search_optimality_test.cpp
+    unit_test/cost_order_test.cpp
     unit_test/graph_search_test.cpp
     unit_test/graph_search_inc_test.cpp
     unit_test/bfs_comprehensive_test.cpp

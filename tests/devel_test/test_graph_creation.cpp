@@ -5,8 +5,8 @@
  *      Author: rdu
  *
  *  Description: builds a graph of value states and a graph of pointer states,
- *  and prints their edges before and after one edge cost is changed. It runs
- *  no search.
+ *  and prints their edges before and after one edge is removed. It runs no
+ *  search.
  *
  */
 
