@@ -793,20 +793,26 @@ protected:
   }
   VertexMapType vertex_map_;
 
-  /// A cost a function took by value, as the argument of the function it
-  /// hands the cost to: moved, or copied where the cost type can be copied
-  /// and has a deleted move constructor.
-  using CostHandedOn = typename std::conditional<
-      std::is_move_constructible<Transition>::value, Transition&&,
-      const Transition&>::type;
-  static CostHandedOn HandOn(Transition& cost) noexcept {
-    return static_cast<CostHandedOn>(cost);
-  }
-
   /// Returns the iterator to the pair whose value is "state" in the vertex map.
   /// Create a new pair if one does not exit yet and return the iterator to the
   /// newly created pair.
   vertex_iterator ObtainVertexFromVertexMap(State state);
+
+  /// The same for a state whose id the caller has. The state is moved from
+  /// if the graph adds a vertex for it, and not read otherwise.
+  vertex_iterator ObtainVertexById(State& state, int64_t state_id);
+
+  /// AddEdge() for a function that holds the states and the cost as objects
+  /// of its own, and has the ids of the states. A state is moved from if the
+  /// edge adds its vertex. The cost is copied, from the variable it is:
+  /// the cost type is not asked whether it can be moved, so it may be
+  /// incomplete where a class names its graph.
+  void InsertEdge(State& sstate, int64_t src_id, State& dstate,
+                  int64_t dst_id, Transition& trans);
+
+  /// AddUndirectedEdge() for the same kind of caller
+  void InsertUndirectedEdge(State& sstate, int64_t src_id, State& dstate,
+                            int64_t dst_id, Transition& trans);
 
   /// The edge from one vertex id to another, or nullptr if there is none
   Edge* FindEdgeById(int64_t src_id, int64_t dst_id) noexcept;

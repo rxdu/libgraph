@@ -155,7 +155,20 @@ if(PYTHON3_EXECUTABLE)
                 --compiler ${CMAKE_CXX_COMPILER} --std gnu++11)
     endif()
 else()
-    message(WARNING "python3 not found: the doc_snippets and compile_fail tests are not registered")
+    # A check that cannot run fails, so that a passing run of CTest always
+    # includes it
+    message(WARNING "python3 not found: the doc_snippets and compile_fail tests will fail")
+    set(CHECKS_WITHOUT_PYTHON doc_snippets compile_fail compile_fail_cxx17)
+    if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+        list(APPEND CHECKS_WITHOUT_PYTHON compile_fail_gnu)
+    endif()
+    foreach(check ${CHECKS_WITHOUT_PYTHON})
+        add_test(NAME ${check}
+            COMMAND ${CMAKE_COMMAND} -E echo
+                "python3 was not found when the tests were configured: ${check} did not run")
+        set_tests_properties(${check} PROPERTIES
+            FAIL_REGULAR_EXPRESSION "did not run")
+    endforeach()
 endif()
 
 # The library as C++11. This program does not link GoogleTest, which makes

@@ -29,9 +29,10 @@ Tree<State, Transition, StateIndexer>::AddRoot(State state) {
   // finds none after the root vertex was removed.
   if (RootVertexPtr() != nullptr) return GraphType::vertex_end();
 
-  auto root = GraphType::FindVertex(GraphType::GetStateIndex(state));
+  const int64_t state_id = GraphType::GetStateIndex(state);
+  auto root = GraphType::FindVertex(state_id);
   if (root == GraphType::vertex_end()) {
-    root = GraphType::ObtainVertexFromVertexMap(state);
+    root = GraphType::ObtainVertexById(state, state_id);
   } else if (!root->vertices_from.empty()) {
     // A vertex of a detached branch that has a parent: a root has none
     return GraphType::vertex_end();
@@ -142,6 +143,13 @@ void Tree<State, Transition, StateIndexer>::RemoveSubtree(int64_t state_id) {
 template <typename State, typename Transition, typename StateIndexer>
 void Tree<State, Transition, StateIndexer>::AddEdge(State sstate, State dstate,
                                                     Transition trans) {
+  InsertEdge(sstate, dstate, trans);
+}
+
+template <typename State, typename Transition, typename StateIndexer>
+void Tree<State, Transition, StateIndexer>::InsertEdge(State& sstate,
+                                                       State& dstate,
+                                                       Transition& trans) {
   // The root may have been removed since it was set. Forget it before this
   // call adds vertices, so that a new vertex with its id is not taken for it.
   if (RootVertexPtr() == nullptr) has_root_ = false;
@@ -197,8 +205,7 @@ void Tree<State, Transition, StateIndexer>::AddEdge(State sstate, State dstate,
 
   // Graph adds the edge and both vertices, or nothing. The root changes
   // only once the edge is in.
-  GraphType::AddEdge(std::move(sstate), std::move(dstate),
-                     GraphType::HandOn(trans));
+  GraphType::InsertEdge(sstate, src_id, dstate, dst_id, trans);
 
   // The first edge makes its source the root. An edge into the root moves
   // the root to the top of the source's branch, which is the source itself
@@ -225,7 +232,7 @@ bool Tree<State, Transition, StateIndexer>::AddEdgeWithResult(
     return false;
   }
   try {
-    AddEdge(from, to, trans);
+    InsertEdge(from, to, trans);
     return true;
   } catch (const StructureViolationError&) {
     // The edge would break the tree. Any other failure, a lack of memory

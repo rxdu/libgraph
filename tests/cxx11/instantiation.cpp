@@ -39,6 +39,22 @@ struct ClassCost {
 };
 struct Meters { double value; operator double() const { return value; } };
 
+// Costs that a function cannot return by value as C++11: one that can be
+// copied and not moved, and one whose copy constructor is explicit. A
+// context is instantiated for each, since every member that returns a cost
+// is a template.
+struct CopiedNotMoved {
+  CopiedNotMoved() {}
+  CopiedNotMoved(const CopiedNotMoved&) {}
+  CopiedNotMoved(CopiedNotMoved&&) = delete;
+  CopiedNotMoved& operator=(const CopiedNotMoved&) { return *this; }
+};
+struct CopiedByName {
+  CopiedByName() {}
+  explicit CopiedByName(const CopiedByName&) {}
+  CopiedByName& operator=(const CopiedByName&) { return *this; }
+};
+
 namespace xmotion {
 template class Graph<S, double>;
 template class Graph<S, int>;
@@ -52,6 +68,8 @@ template class Tree<int, float>;
 template class SearchContext<S, double>;
 template class SearchContext<S, int>;
 template class SearchContext<int, short>;
+template class SearchContext<S, CopiedNotMoved>;
+template class SearchContext<S, CopiedByName>;
 template class DynamicPriorityQueue<QE, QCmp>;
 template class MapPositions<QE>;
 template class SearchAlgorithm<DijkstraStrategy<S, double, DefaultIndexer<S>>, S, double, DefaultIndexer<S>>;

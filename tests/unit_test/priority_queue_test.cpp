@@ -851,6 +851,50 @@ TEST(DynamicPriorityQueueCopyTest, CopyAssignmentReplacesTheContents) {
   EXPECT_EQ(WrongPops(target, target_model, -1), 0);
 }
 
+// A comparator that can be assigned from another, and neither copied from a
+// const one nor move assigned
+struct AssignedComparator {
+  static int assignments;
+  static int copies;
+  AssignedComparator() = default;
+  AssignedComparator(AssignedComparator&) { ++copies; }
+  AssignedComparator& operator=(const AssignedComparator&) {
+    ++assignments;
+    return *this;
+  }
+  AssignedComparator& operator=(AssignedComparator&&) = delete;
+  bool operator()(const KeyedElement& x, const KeyedElement& y) const {
+    return x.key < y.key;
+  }
+};
+int AssignedComparator::assignments = 0;
+int AssignedComparator::copies = 0;
+
+// A copy assignment assigns the comparator once. It makes no comparator, so
+// it asks the comparator type for its copy assignment only.
+TEST(DynamicPriorityQueueCopyTest, CopyAssignmentAssignsTheComparator) {
+  using Queue = DynamicPriorityQueue<KeyedElement, AssignedComparator,
+                                     KeyedElementIndexer>;
+  Queue source;
+  source.Push(KeyedElement{1, 3.0});
+  source.Push(KeyedElement{2, 1.0});
+  source.Push(KeyedElement{3, 2.0});
+  Queue target;
+  target.Push(KeyedElement{9, 0.5});
+
+  AssignedComparator::assignments = 0;
+  AssignedComparator::copies = 0;
+  target = source;
+  EXPECT_EQ(AssignedComparator::assignments, 1);
+  EXPECT_EQ(AssignedComparator::copies, 0);
+
+  source.Clear();
+  ASSERT_EQ(target.size(), 3u);
+  EXPECT_EQ(target.Pop().id, 2);
+  EXPECT_EQ(target.Pop().id, 3);
+  EXPECT_EQ(target.Pop().id, 1);
+}
+
 TEST(DynamicPriorityQueueCopyTest, AMovedQueueKeepsItsOrderAndTheSourceIsEmpty) {
   const DirectedComparator ascending(false);
   std::mt19937 rng(11u);

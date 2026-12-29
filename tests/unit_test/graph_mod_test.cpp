@@ -19,6 +19,7 @@
 
 #include "graph/graph.hpp"
 #include "graph/tree.hpp"
+#include "graph/search/search_context.hpp"
 
 using namespace xmotion;
 
@@ -635,8 +636,7 @@ TEST(GetNeighborsArgumentTest, AnIntegerStateIsItsId) {
   EXPECT_EQ(narrow.GetNeighbors(kSecondPlace).size(), 0u);
 }
 
-// A cost that can be copied and has a deleted move constructor. A function
-// that takes a cost by value and hands it on copies such a cost.
+// A cost that can be copied and has a deleted move constructor
 struct CopiedNotMoved {
   long value;
   CopiedNotMoved() : value(0) {}
@@ -644,15 +644,31 @@ struct CopiedNotMoved {
   CopiedNotMoved(const CopiedNotMoved&) = default;
   CopiedNotMoved(CopiedNotMoved&&) = delete;
   CopiedNotMoved& operator=(const CopiedNotMoved&) = default;
-  bool operator==(const CopiedNotMoved& other) const {
-    return value == other.value;
-  }
 };
 
-TEST(CostWithADeletedMoveConstructorTest, AnEdgeIsAddedByEveryFunction) {
-  const CopiedNotMoved one(1);
-  const CopiedNotMoved two(2);
-  Graph<Place, CopiedNotMoved> graph;
+// A cost whose copy constructor takes a reference that is not const
+struct CopiedFromAVariable {
+  long value;
+  CopiedFromAVariable() : value(0) {}
+  explicit CopiedFromAVariable(long v) : value(v) {}
+  CopiedFromAVariable(CopiedFromAVariable& other) : value(other.value) {}
+  CopiedFromAVariable& operator=(const CopiedFromAVariable&) = default;
+};
+
+// A function that takes a cost by value hands it on as the variable it is,
+// neither moved nor const, so each kind of cost above is copied. Every
+// function of a graph and of a tree that adds an edge is called.
+template <typename Cost>
+class CostThatIsCopiedOnlyTest : public ::testing::Test {};
+using CostsThatAreCopiedOnly =
+    ::testing::Types<CopiedNotMoved, CopiedFromAVariable>;
+TYPED_TEST_SUITE(CostThatIsCopiedOnlyTest, CostsThatAreCopiedOnly);
+
+TYPED_TEST(CostThatIsCopiedOnlyTest, AnEdgeIsAddedByEveryFunction) {
+  using Cost = TypeParam;
+  Cost one(1);
+  Cost two(2);
+  Graph<Place, Cost> graph;
   graph.AddEdge(Place{1}, Place{2}, one);
   graph.AddUndirectedEdge(Place{2}, Place{3}, one);
   EXPECT_TRUE(graph.AddEdgeWithResult(Place{3}, Place{4}, one));
@@ -660,48 +676,112 @@ TEST(CostWithADeletedMoveConstructorTest, AnEdgeIsAddedByEveryFunction) {
   EXPECT_TRUE(graph.AddUndirectedEdgeWithResult(Place{4}, Place{5}, one));
   EXPECT_FALSE(graph.AddUndirectedEdgeWithResult(Place{4}, Place{5}, two));
   EXPECT_EQ(graph.GetEdgeCount(), 6u);
-  EXPECT_EQ(graph.GetEdgeWeight(Place{3}, Place{4}).value, 2);
-  EXPECT_EQ(graph.GetEdgeWeight(Place{5}, Place{4}).value, 2);
+  EXPECT_EQ(graph.FindVertex(Place{3})->FindEdge(Place{4})->cost.value, 2);
+  EXPECT_EQ(graph.FindVertex(Place{5})->FindEdge(Place{4})->cost.value, 2);
 
-  Tree<Place, CopiedNotMoved> tree;
+  Tree<Place, Cost> tree;
   tree.AddRoot(Place{1});
   tree.AddEdge(Place{1}, Place{2}, one);
-  tree.AddEdge(Place{2}, Place{3}, two);
+  tree.AddUndirectedEdge(Place{2}, Place{3}, one);
+  // Both vertices are in the tree: the edge between them takes the new cost
+  EXPECT_TRUE(tree.AddEdgeWithResult(Place{2}, Place{3}, two));
+  EXPECT_TRUE(tree.AddUndirectedEdgeWithResult(Place{1}, Place{2}, two));
+  EXPECT_FALSE(tree.AddEdgeWithResult(Place{3}, Place{1}, one));
+  EXPECT_FALSE(tree.AddUndirectedEdgeWithResult(Place{3}, Place{1}, one));
   EXPECT_EQ(tree.GetEdgeCount(), 2u);
-  EXPECT_EQ(tree.GetEdgeWeight(Place{2}, Place{3}).value, 2);
+  EXPECT_EQ(tree.FindVertex(Place{1})->FindEdge(Place{2})->cost.value, 2);
+  EXPECT_EQ(tree.FindVertex(Place{2})->FindEdge(Place{3})->cost.value, 2);
 }
 
-// A cost that can be moved is moved on, not copied: the functions that add
-// an edge and say whether it was new make as many copies as AddEdge()
-struct CountedCost {
+// AddEdges() reads its edges from tuples that are const, which the cost
+// copied from a variable cannot be copied from
+TEST(CostWithADeletedMoveConstructorTest, EdgesAreAddedFromAList) {
+  using EdgeList = std::vector<std::tuple<Place, Place, CopiedNotMoved>>;
+  const CopiedNotMoved one(1);
+  EdgeList edges;
+  edges.reserve(2);
+  edges.emplace_back(Place{1}, Place{2}, one);
+  edges.emplace_back(Place{2}, Place{3}, one);
+
+  Graph<Place, CopiedNotMoved> graph;
+  graph.AddEdges(edges);
+  EXPECT_EQ(graph.GetEdgeCount(), 2u);
+
+  Tree<Place, CopiedNotMoved> tree;
+  tree.AddEdges(edges);
+  EXPECT_EQ(tree.GetEdgeCount(), 2u);
+}
+
+// A class may hold a graph, a tree and a context before the cost type is
+// complete: none of the three reads the cost type where the class is named.
+struct Road;
+struct RoadMap {
+  Graph<Place, Road> graph;
+  Tree<Place, Road> tree;
+  SearchContext<Place, Road> context;
+  int64_t Roads() const;
+};
+struct Road {
+  double length;
+  // A cost may name a type of its own graph
+  Graph<Place, Road>::const_vertex_iterator surveyed_from;
+};
+int64_t RoadMap::Roads() const {
+  return static_cast<int64_t>(graph.GetEdgeCount() + tree.GetEdgeCount());
+}
+
+TEST(CostThatIsIncompleteTest, AClassHoldsAGraphOfIt) {
+  RoadMap map;
+  map.graph.AddEdge(Place{1}, Place{2}, Road{1.5, {}});
+  EXPECT_TRUE(map.graph.AddEdgeWithResult(Place{2}, Place{3}, Road{2.5, {}}));
+  EXPECT_TRUE(
+      map.graph.AddUndirectedEdgeWithResult(Place{3}, Place{4}, Road{1.0, {}}));
+  map.tree.AddEdge(Place{1}, Place{2}, Road{1.5, {}});
+  EXPECT_EQ(map.Roads(), 5);
+  EXPECT_EQ(map.graph.GetEdgeWeight(Place{2}, Place{3}).length, 2.5);
+  EXPECT_EQ(map.context.Size(), 0u);
+}
+
+// A cost and a state that count the copies made of them, and can be moved
+// without one
+template <typename Tag>
+struct Counted {
   static int copies;
-  long value;
-  CountedCost() : value(0) {}
-  explicit CountedCost(long v) : value(v) {}
-  CountedCost(const CountedCost& other) : value(other.value) { ++copies; }
-  CountedCost(CountedCost&& other) noexcept : value(other.value) {}
-  CountedCost& operator=(const CountedCost& other) {
-    value = other.value;
+  int64_t id;
+  Counted() : id(0) {}
+  explicit Counted(int64_t v) : id(v) {}
+  Counted(const Counted& other) : id(other.id) { ++copies; }
+  Counted(Counted&& other) noexcept : id(other.id) {}
+  Counted& operator=(const Counted& other) {
+    id = other.id;
     ++copies;
     return *this;
   }
-  CountedCost& operator=(CountedCost&& other) noexcept {
-    value = other.value;
+  Counted& operator=(Counted&& other) noexcept {
+    id = other.id;
     return *this;
   }
-  bool operator==(const CountedCost& other) const {
-    return value == other.value;
-  }
 };
-int CountedCost::copies = 0;
+template <typename Tag>
+int Counted<Tag>::copies = 0;
+using CountedCost = Counted<struct CostTag>;
+using CountedState = Counted<struct StateTag>;
 
+// An indexer that reads a state where it is, so it copies none
+struct IdOfCountedState {
+  int64_t operator()(const CountedState& state) const { return state.id; }
+};
+
+// A function that says whether the edge was new hands its cost on to the
+// code that adds the edge, and makes no copy of its own
 TEST(CostThatCanBeMovedTest, AFunctionThatHandsACostOnMakesNoCopyOfItsOwn) {
   Graph<Place, CountedCost> plain;
   CountedCost::copies = 0;
   plain.AddEdge(Place{1}, Place{2}, CountedCost(1));
   const int copies_of_add_edge = CountedCost::copies;
+  CountedCost::copies = 0;
   plain.AddUndirectedEdge(Place{2}, Place{3}, CountedCost(1));
-  const int copies_of_both_ways = CountedCost::copies - copies_of_add_edge;
+  const int copies_of_both_ways = CountedCost::copies;
 
   Graph<Place, CountedCost> graph;
   CountedCost::copies = 0;
@@ -717,6 +797,63 @@ TEST(CostThatCanBeMovedTest, AFunctionThatHandsACostOnMakesNoCopyOfItsOwn) {
   CountedCost::copies = 0;
   tree.AddEdge(Place{1}, Place{2}, CountedCost(1));
   EXPECT_EQ(CountedCost::copies, copies_of_add_edge);
+}
+
+// A state given as a temporary is copied once, into the vertex the call
+// adds, and not at all where the vertex is there. The library copies a
+// state besides only for an indexer that takes it by value, and this one
+// does not.
+TEST(StateThatCanBeMovedTest, AStateGivenAsATemporaryIsCopiedIntoItsVertexOnly) {
+  using CountedGraph = Graph<CountedState, double, IdOfCountedState>;
+  using CountedTree = Tree<CountedState, double, IdOfCountedState>;
+  CountedGraph graph;
+  const auto copies_of = [](const std::function<void()>& call) {
+    CountedState::copies = 0;
+    call();
+    return CountedState::copies;
+  };
+
+  EXPECT_EQ(copies_of([&] { graph.AddVertex(CountedState(1)); }), 1);
+  EXPECT_EQ(copies_of([&] { graph.AddVertex(CountedState(1)); }), 0);
+  EXPECT_EQ(
+      copies_of([&] { graph.AddEdge(CountedState(1), CountedState(2), 1.0); }),
+      1);
+  EXPECT_EQ(
+      copies_of([&] { graph.AddEdge(CountedState(3), CountedState(3), 1.0); }),
+      1);
+  EXPECT_EQ(
+      copies_of([&] { graph.AddEdge(CountedState(1), CountedState(2), 2.0); }),
+      0);
+  EXPECT_EQ(copies_of([&] {
+              graph.AddUndirectedEdge(CountedState(4), CountedState(5), 1.0);
+            }),
+            2);
+  EXPECT_EQ(copies_of([&] {
+              graph.AddUndirectedEdge(CountedState(1), CountedState(2), 2.0);
+            }),
+            0);
+  EXPECT_EQ(copies_of([&] {
+              graph.AddEdgeWithResult(CountedState(6), CountedState(7), 1.0);
+            }),
+            2);
+  EXPECT_EQ(copies_of([&] {
+              graph.AddUndirectedEdgeWithResult(CountedState(8),
+                                                CountedState(9), 1.0);
+            }),
+            2);
+  EXPECT_EQ(graph.GetVertexCount(), 9u);
+  EXPECT_EQ(graph.GetEdgeCount(), 8u);
+
+  CountedTree tree;
+  EXPECT_EQ(copies_of([&] { tree.AddRoot(CountedState(1)); }), 1);
+  EXPECT_EQ(
+      copies_of([&] { tree.AddEdge(CountedState(1), CountedState(2), 1.0); }),
+      1);
+  EXPECT_EQ(copies_of([&] {
+              tree.AddUndirectedEdge(CountedState(2), CountedState(3), 1.0);
+            }),
+            1);
+  EXPECT_EQ(tree.GetVertexCount(), 3u);
 }
 
 }  // namespace

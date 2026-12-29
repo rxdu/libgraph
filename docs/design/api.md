@@ -588,19 +588,16 @@ struct SearchVertexInfo {
     void SetInOpenList(bool in_list);
 
     // Cost values, in the cost type of the context. A setter converts its
-    // argument; a cost never set reads as CostTraits<Transition>::infinity()
-    Transition GetGCost() const;
+    // argument; a cost never set reads as CostTraits<Transition>::infinity().
+    // With another type named, GetGCost<T>(), a getter reads the attribute
+    // of that type stored under "g_cost", "h_cost" or "f_cost", or
+    // CostTraits<T>::infinity()
+    template<typename T = Transition> T GetGCost() const;
     void SetGCost(const Transition& cost);
-    Transition GetHCost() const;
+    template<typename T = Transition> T GetHCost() const;
     void SetHCost(const Transition& cost);
-    Transition GetFCost() const;
+    template<typename T = Transition> T GetFCost() const;
     void SetFCost(const Transition& cost);
-
-    // With another type named: the attribute of that type stored under
-    // "g_cost", "h_cost" or "f_cost", or CostTraits<T>::infinity()
-    template<typename T> T GetGCost() const;
-    template<typename T> T GetHCost() const;
-    template<typename T> T GetFCost() const;
 
     // Parent tracking
     int64_t GetParent() const;       // -1 for a vertex without a parent

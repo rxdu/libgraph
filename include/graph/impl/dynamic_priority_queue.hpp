@@ -162,15 +162,25 @@ class DynamicPriorityQueue {
         position_(other.position_.size()),
         positions_(other.positions_),
         Compare(other.Compare) {
-    RebindPositions();
+    Rebind(array_, position_, positions_, element_num_);
   }
 
-  /// Copies first and then takes the copy over, so a copy that runs out of
-  /// memory leaves this queue as it was.
+  /// Copies what needs memory first and then takes the copies over, so a
+  /// copy that runs out of memory leaves this queue as it was. The
+  /// comparator is assigned, not made anew and moved in: a copy assignment
+  /// asks the comparator type for its copy assignment only.
   DynamicPriorityQueue& operator=(const DynamicPriorityQueue& other) {
     if (this != &other) {
-      DynamicPriorityQueue copy(other);
-      *this = std::move(copy);
+      std::vector<T> array(other.array_);
+      std::vector<std::size_t*> position(other.position_.size());
+      Positions positions(other.positions_);
+      Rebind(array, position, positions, other.element_num_);
+      Compare = other.Compare;
+      positions_.ReleaseAll(position_, element_num_);
+      element_num_ = other.element_num_;
+      array_ = std::move(array);
+      position_ = std::move(position);
+      positions_ = std::move(positions);
     }
     return *this;
   }
@@ -323,11 +333,14 @@ class DynamicPriorityQueue {
     return slot != 0 && slot <= element_num_ && position_[slot] == position;
   }
 
-  /// Point each occupied slot at its entry in this queue's position store
-  void RebindPositions() {
-    for (std::size_t i = 1; i <= element_num_; ++i) {
-      position_[i] = positions_.Obtain(array_[i]);
-      *position_[i] = i;
+  /// Point each occupied slot of a queue at its entry in the queue's
+  /// position store
+  static void Rebind(const std::vector<T>& array,
+                     std::vector<std::size_t*>& position, Positions& positions,
+                     std::size_t element_num) {
+    for (std::size_t i = 1; i <= element_num; ++i) {
+      position[i] = positions.Obtain(array[i]);
+      *position[i] = i;
     }
   }
 

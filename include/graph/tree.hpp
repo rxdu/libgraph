@@ -240,7 +240,7 @@ class Tree : private Graph<State, Transition, StateIndexer> {
 
   /// Same with AddEdge()
   void AddUndirectedEdge(State sstate, State dstate, Transition trans) {
-    AddEdge(sstate, dstate, trans);
+    InsertEdge(sstate, dstate, trans);
   }
 
   /// Removes the edge from sstate to dstate, as RemoveEdge() does: an
@@ -307,6 +307,11 @@ class Tree : private Graph<State, Transition, StateIndexer> {
   // set these two members, and each keeps them in step with the vertices.
   bool has_root_{false};
   int64_t root_id_{0};
+
+  /// AddEdge() for a function that holds the states and the cost as objects
+  /// of its own. A state is moved from if the edge adds its vertex, and the
+  /// cost is copied.
+  void InsertEdge(State& sstate, State& dstate, Transition& trans);
 
   /// The height of the tree, or -1 if a walk over the edges from the root
   /// meets a vertex twice

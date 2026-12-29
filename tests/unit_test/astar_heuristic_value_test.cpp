@@ -909,8 +909,26 @@ TEST(BadHeuristicValueTest, ACostHeldInAVariableLeavesItWithoutACopy) {
   ExpectNoCopyOutOfAVariable<CountedWhenCopied<true>>();
 }
 
+// What the library's own return of a variable looks like, to learn whether
+// this build makes a returned variable where the caller wants it. A compiler
+// may do so and need not.
+CountedWhenCopied<false> ReturnedFromAVariable() {
+  CountedWhenCopied<false> cost;
+  cost = 1;
+  return cost;
+}
+
 TEST(BadHeuristicValueTest, ACostHeldInAVariableLeavesItWithoutAMove) {
-  ExpectNoCopyOutOfAVariable<CountedWhenCopied<false>>();
+  using Cost = CountedWhenCopied<false>;
+  Cost::copies = 0;
+  const Cost made = ReturnedFromAVariable();
+  if (Cost::copies != 0) {
+    // Without that, each return of a variable is a move, which this cost
+    // counts, and the library cannot avoid it
+    GTEST_SKIP() << "this build copies a returned variable (value "
+                 << made.value << ")";
+  }
+  ExpectNoCopyOutOfAVariable<Cost>();
 }
 
 }  // namespace

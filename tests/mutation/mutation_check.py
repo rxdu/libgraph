@@ -148,7 +148,8 @@ MUTANTS = [
              "        *position = element_num_;\n"),
     dict(id="q7", what="queue: a copy keeps the source's position map",
          file="impl/dynamic_priority_queue.hpp",
-         old="        Compare(other.Compare) {\n    RebindPositions();\n",
+         old="        Compare(other.Compare) {\n"
+             "    Rebind(array_, position_, positions_, element_num_);\n",
          new="        Compare(other.Compare) {\n    position_ = other.position_;\n"),
     dict(id="q2", what="queue: Update never percolates down",
          file="impl/dynamic_priority_queue.hpp",
@@ -667,8 +668,8 @@ MUTANTS = [
          new="      (void)dst_vertex;\n"),
     dict(id="g3", what="graph: AddUndirectedEdge adds one direction",
          file="impl/graph_impl.hpp",
-         old="    AddEdge(dstate, sstate, trans);\n  } catch",
-         new="    AddEdge(sstate, dstate, trans);\n  } catch"),
+         old="    InsertEdge(dstate, dst_id, sstate, src_id, trans);\n  } catch",
+         new="    InsertEdge(sstate, src_id, dstate, dst_id, trans);\n  } catch"),
     dict(id="g4", what="graph: RemoveVertex stays in successors' incoming lists",
          file="impl/graph_impl.hpp",
          old="      target_vertex->vertices_from.remove(vtx_ptr);\n",
@@ -766,14 +767,23 @@ MUTANTS = [
     dict(id="q14", what="queue: copy assignment changes the target before "
                         "the copy is complete",
          file="impl/dynamic_priority_queue.hpp",
-         old="      DynamicPriorityQueue copy(other);\n"
-             "      *this = std::move(copy);",
-         new="      element_num_ = other.element_num_;\n"
+         old="      std::vector<T> array(other.array_);\n"
+             "      std::vector<std::size_t*> position(other.position_.size());\n"
+             "      Positions positions(other.positions_);\n"
+             "      Rebind(array, position, positions, other.element_num_);\n"
+             "      Compare = other.Compare;\n"
+             "      positions_.ReleaseAll(position_, element_num_);\n"
+             "      element_num_ = other.element_num_;\n"
+             "      array_ = std::move(array);\n"
+             "      position_ = std::move(position);\n"
+             "      positions_ = std::move(positions);",
+         new="      positions_.ReleaseAll(position_, element_num_);\n"
+             "      element_num_ = other.element_num_;\n"
              "      array_ = other.array_;\n"
              "      position_.assign(other.position_.size(), nullptr);\n"
              "      positions_ = other.positions_;\n"
              "      Compare = other.Compare;\n"
-             "      RebindPositions();"),
+             "      Rebind(array_, position_, positions_, element_num_);"),
     dict(id="a9", what="A*: the f cost of a successor is the plain sum, "
                        "which does not stop at the largest value of an "
                        "integer cost type",
@@ -848,10 +858,10 @@ MUTANTS = [
          new="      if (dst_is_new)"),
     dict(id="x5", what="graph: AddEdgeWithResult reports a failure as false",
          file="impl/graph_impl.hpp",
-         old="  AddEdge(std::move(from), std::move(to), HandOn(trans));\n"
+         old="  InsertEdge(from, from_id, to, to_id, trans);\n"
              "  return edge_is_new;",
          new="  try {\n"
-             "    AddEdge(std::move(from), std::move(to), HandOn(trans));\n"
+             "    InsertEdge(from, from_id, to, to_id, trans);\n"
              "  } catch (...) {\n"
              "    return false;\n"
              "  }\n"
@@ -1083,18 +1093,19 @@ MUTANTS = [
          file="search/search_context.hpp",
          old="    if (!IsStartVertex(goal_id) && !HasParent(goal_id)) {",
          new="    if (!IsStartVertex(goal_id) && !GetSearchInfo(goal_id).HasParent()) {"),
-    dict(id="w30", what="vertex info: GetHCost() without a type reads the g cost",
+    dict(id="w30", what="vertex info: GetHCost() reads the g cost",
          file="search/search_context.hpp",
-         old="    Transition GetHCost() const { return GetCost(kHCost, h_cost_); }",
-         new="    Transition GetHCost() const { return GetCost(kGCost, g_cost_); }"),
+         old="      return GetCost<T>(kHCost, h_cost_, std::is_same<T, Transition>());",
+         new="      return GetCost<T>(kGCost, g_cost_, std::is_same<T, Transition>());"),
     dict(id="w31", what="vertex info: SetFCost stores the cost and does not mark it set",
          file="search/search_context.hpp",
          old="    void SetFCost(const Transition& cost) { SetCost(kFCost, f_cost_, cost); }",
          new="    void SetFCost(const Transition& cost) { f_cost_ = cost; }"),
-    dict(id="w32", what="search context: GetGCost(id) without a type reads as a cost of zero",
+    dict(id="w32", what="search context: GetGCost(id) reads as a cost of zero "
+                        "for a vertex the context holds",
          file="search/search_context.hpp",
-         old="    return GetGCost<Transition>(vertex_id);",
-         new="    return HasSearchInfo(vertex_id) ? Transition{} : GetGCost<Transition>(vertex_id);"),
+         old="      return GetSearchInfo(vertex_id).template GetGCost<T>();",
+         new="      return T{};"),
     dict(id="w33", what="limits: a limit of zero means no limit",
          file="search/search_context.hpp",
          old="        return max_expansions != kNoLimit || timeout_ms != kNoLimit;",
@@ -1265,16 +1276,16 @@ MUTANTS = [
          new='    if (Empty()) ThrowEmpty("Pop");'),
     dict(id="w76", what="tree: AddRoot refuses every tree that is not empty",
          file="impl/tree_impl.hpp",
-         old="  if (RootVertexPtr() != nullptr) return GraphType::vertex_end();\n\n  auto root = GraphType::FindVertex(",
-         new="  if (!GraphType::vertex_map_.empty()) return GraphType::vertex_end();\n\n  auto root = GraphType::FindVertex("),
+         old="  if (RootVertexPtr() != nullptr) return GraphType::vertex_end();\n\n  const int64_t state_id =",
+         new="  if (!GraphType::vertex_map_.empty()) return GraphType::vertex_end();\n\n  const int64_t state_id ="),
     dict(id="w77", what="tree: AddRoot makes a vertex that has a parent the root",
          file="impl/tree_impl.hpp",
          old="  } else if (!root->vertices_from.empty()) {\n    // A vertex of a detached branch that has a parent: a root has none\n    return GraphType::vertex_end();\n  }",
          new="  }"),
     dict(id="w78", what="tree: AddRoot replaces the root of a tree that has one",
          file="impl/tree_impl.hpp",
-         old="  if (RootVertexPtr() != nullptr) return GraphType::vertex_end();\n\n  auto root = GraphType::FindVertex(",
-         new="  auto root = GraphType::FindVertex("),
+         old="  if (RootVertexPtr() != nullptr) return GraphType::vertex_end();\n\n  const int64_t state_id =",
+         new="  const int64_t state_id ="),
     dict(id="w79", what="tree: AddRoot refuses the top of a detached branch",
          file="impl/tree_impl.hpp",
          old="  } else if (!root->vertices_from.empty()) {",
@@ -2106,39 +2117,89 @@ MUTANTS = [
              "            typename std::is_move_constructible<Transition>::type());",
          new="                cost = heuristic_(vertex->state, goal->state);\n            },\n"
              "            std::false_type());"),
-    dict(id="w222", what="graph: a cost handed on is moved whatever the "
-                         "cost type",
-         file="graph.hpp",
-         old="      std::is_move_constructible<Transition>::value, Transition&&,\n"
-             "      const Transition&>::type;",
-         new="      true, Transition&&,\n"
-             "      const Transition&>::type;",
+    dict(id="w222", what="graph: the cost is moved into the edge that is "
+                         "added",
+         file="impl/graph_impl.hpp",
+         old="    src->edges_to.emplace_back(src, dst, trans);",
+         new="    src->edges_to.emplace_back(src, dst, std::move(trans));",
          refused=DELETED_MOVE_EDGE, refused_error=r"use of deleted function"),
-    dict(id="w223", what="graph: a cost handed on is copied, also where it "
-                         "can be moved",
-         file="graph.hpp",
-         old="      std::is_move_constructible<Transition>::value, Transition&&,\n"
-             "      const Transition&>::type;",
-         new="      false, Transition&&,\n"
-             "      const Transition&>::type;"),
-    dict(id="w224", what="graph: AddEdgeWithResult copies the cost it hands on",
-         file="impl/graph_impl.hpp",
-         old="  AddEdge(std::move(from), std::move(to), HandOn(trans));",
-         new="  AddEdge(std::move(from), std::move(to), trans);"),
-    dict(id="w225", what="graph: AddUndirectedEdgeWithResult copies the cost "
+    dict(id="w223", what="tree: AddUndirectedEdgeWithResult moves the cost "
                          "it hands on",
+         file="tree.hpp",
+         old="    return AddEdgeWithResult(from, to, trans);",
+         new="    return AddEdgeWithResult(from, to, std::move(trans));",
+         refused=DELETED_MOVE_EDGE, refused_error=r"use of deleted function"),
+    dict(id="w224", what="graph: AddEdgeWithResult hands copies of its "
+                         "states and its cost to AddEdge",
          file="impl/graph_impl.hpp",
-         old="  AddUndirectedEdge(std::move(from), std::move(to), HandOn(trans));",
-         new="  AddUndirectedEdge(std::move(from), std::move(to), trans);"),
-    dict(id="w226", what="tree: AddEdge copies the cost it hands on",
+         old="  InsertEdge(from, from_id, to, to_id, trans);\n"
+             "  return edge_is_new;",
+         new="  AddEdge(from, to, trans);\n"
+             "  return edge_is_new;"),
+    dict(id="w225", what="graph: AddUndirectedEdgeWithResult hands copies of "
+                         "its states and its cost to AddUndirectedEdge",
+         file="impl/graph_impl.hpp",
+         old="  InsertUndirectedEdge(from, from_id, to, to_id, trans);",
+         new="  AddUndirectedEdge(from, to, trans);"),
+    dict(id="w226", what="tree: AddEdge hands copies of its states and its "
+                         "cost to the graph",
          file="impl/tree_impl.hpp",
-         old="                     GraphType::HandOn(trans));",
-         new="                     trans);"),
+         old="  GraphType::InsertEdge(sstate, src_id, dstate, dst_id, trans);",
+         new="  GraphType::AddEdge(sstate, dstate, trans);"),
     dict(id="w227", what="A*: a cost held in a variable is moved out of "
                          "it, which gives up making it in place",
          file="search/astar.hpp",
          old="        Transition cost{};\n        fill(cost);\n        return cost;",
          new="        Transition cost{};\n        fill(cost);\n        return std::move(cost);"),
+    dict(id="w228", what="graph: AddVertex copies its state for a second "
+                         "look at the id",
+         file="impl/graph_impl.hpp",
+         old="Graph<State, Transition, StateIndexer>::AddVertex(State state) {\n"
+             "  const int64_t state_id = GetStateIndex(state);\n"
+             "  return ObtainVertexById(state, state_id);",
+         new="Graph<State, Transition, StateIndexer>::AddVertex(State state) {\n"
+             "  return ObtainVertexFromVertexMap(state);"),
+    dict(id="w229", what="graph: an edge copies the state of the source it "
+                         "adds",
+         file="impl/graph_impl.hpp",
+         old="    Vertex* src = &(*ObtainVertexById(sstate, src_id));",
+         new="    Vertex* src = &(*ObtainVertexFromVertexMap(sstate));"),
+    dict(id="w230", what="graph: an edge copies the state of the destination "
+                         "it adds",
+         file="impl/graph_impl.hpp",
+         old="    Vertex* dst = &(*ObtainVertexById(dstate, dst_id));",
+         new="    Vertex* dst = &(*ObtainVertexFromVertexMap(dstate));"),
+    dict(id="w231", what="tree: AddRoot copies its state for a second look "
+                         "at the id",
+         file="impl/tree_impl.hpp",
+         old="    root = GraphType::ObtainVertexById(state, state_id);",
+         new="    root = GraphType::ObtainVertexFromVertexMap(state);"),
+    dict(id="w232", what="tree: AddUndirectedEdge hands copies of its states "
+                         "and its cost to AddEdge",
+         file="tree.hpp",
+         old="  void AddUndirectedEdge(State sstate, State dstate, Transition trans) {\n"
+             "    InsertEdge(sstate, dstate, trans);",
+         new="  void AddUndirectedEdge(State sstate, State dstate, Transition trans) {\n"
+             "    AddEdge(sstate, dstate, trans);"),
+    dict(id="w233", what="queue: a copy assignment makes a comparator and "
+                         "assigns that",
+         file="impl/dynamic_priority_queue.hpp",
+         old="      Compare = other.Compare;\n"
+             "      positions_.ReleaseAll(position_, element_num_);",
+         new="      Compare = Comparator(other.Compare);\n"
+             "      positions_.ReleaseAll(position_, element_num_);",
+         refused="a test assigns a queue whose comparator cannot be copied "
+                 "from a const one",
+         refused_error=r"discards qualifiers|no matching function"),
+    dict(id="w234", what="graph: the second edge of an undirected pair is "
+                         "added through AddEdge, with copies of the states",
+         file="impl/graph_impl.hpp",
+         old="  InsertEdge(sstate, src_id, dstate, dst_id, trans);\n"
+             "  try {\n"
+             "    InsertEdge(dstate, dst_id, sstate, src_id, trans);",
+         new="  InsertEdge(sstate, src_id, dstate, dst_id, trans);\n"
+             "  try {\n"
+             "    AddEdge(dstate, sstate, trans);"),
 ]
 
 

@@ -111,7 +111,8 @@ Graph<State, Transition, StateIndexer>::~Graph() {
 template <typename State, typename Transition, typename StateIndexer>
 typename Graph<State, Transition, StateIndexer>::vertex_iterator
 Graph<State, Transition, StateIndexer>::AddVertex(State state) {
-  return ObtainVertexFromVertexMap(state);
+  const int64_t state_id = GetStateIndex(state);
+  return ObtainVertexById(state, state_id);
 }
 
 template <typename State, typename Transition, typename StateIndexer>
@@ -150,6 +151,13 @@ void Graph<State, Transition, StateIndexer>::AddEdge(State sstate, State dstate,
                                                      Transition trans) {
   const int64_t src_id = GetStateIndex(sstate);
   const int64_t dst_id = GetStateIndex(dstate);
+  InsertEdge(sstate, src_id, dstate, dst_id, trans);
+}
+
+template <typename State, typename Transition, typename StateIndexer>
+void Graph<State, Transition, StateIndexer>::InsertEdge(
+    State& sstate, int64_t src_id, State& dstate, int64_t dst_id,
+    Transition& trans) {
   const bool src_is_new = vertex_map_.find(src_id) == vertex_map_.end();
   const bool dst_is_new =
       src_id != dst_id && vertex_map_.find(dst_id) == vertex_map_.end();
@@ -164,8 +172,8 @@ void Graph<State, Transition, StateIndexer>::AddEdge(State sstate, State dstate,
   // this call added are taken out again before the exception leaves.
   try {
     // A Vertex* stays valid when the map rehashes; an iterator does not
-    Vertex* src = &(*ObtainVertexFromVertexMap(std::move(sstate)));
-    Vertex* dst = &(*ObtainVertexFromVertexMap(std::move(dstate)));
+    Vertex* src = &(*ObtainVertexById(sstate, src_id));
+    Vertex* dst = &(*ObtainVertexById(dstate, dst_id));
     static_assert(storage_checks::IsAlignedWhenAllocated<Transition>::value,
                   "xmotion::Graph: a Transition aligned more strictly than "
                   "std::max_align_t needs aligned allocation, which C++17 "
@@ -227,6 +235,13 @@ void Graph<State, Transition, StateIndexer>::AddUndirectedEdge(
     State sstate, State dstate, Transition trans) {
   const int64_t src_id = GetStateIndex(sstate);
   const int64_t dst_id = GetStateIndex(dstate);
+  InsertUndirectedEdge(sstate, src_id, dstate, dst_id, trans);
+}
+
+template <typename State, typename Transition, typename StateIndexer>
+void Graph<State, Transition, StateIndexer>::InsertUndirectedEdge(
+    State& sstate, int64_t src_id, State& dstate, int64_t dst_id,
+    Transition& trans) {
   const bool had_forward = FindEdgeById(src_id, dst_id) != nullptr;
   const bool had_backward = FindEdgeById(dst_id, src_id) != nullptr;
 
@@ -234,10 +249,14 @@ void Graph<State, Transition, StateIndexer>::AddUndirectedEdge(
   // new cost. If the second step fails, the first is an added edge, which
   // can be taken out again; a cost that was overwritten could not be put
   // back.
+  //
+  // The first of the two edges adds the vertices that are missing and
+  // moves their states into them. The second finds both vertices and reads
+  // no state.
   if (had_forward && !had_backward) {
-    AddEdge(dstate, sstate, trans);
+    InsertEdge(dstate, dst_id, sstate, src_id, trans);
     try {
-      AddEdge(sstate, dstate, trans);
+      InsertEdge(sstate, src_id, dstate, dst_id, trans);
     } catch (...) {
       RemoveEdgeById(dst_id, src_id);
       throw;
@@ -248,9 +267,9 @@ void Graph<State, Transition, StateIndexer>::AddUndirectedEdge(
   const bool src_is_new = vertex_map_.find(src_id) == vertex_map_.end();
   const bool dst_is_new =
       src_id != dst_id && vertex_map_.find(dst_id) == vertex_map_.end();
-  AddEdge(sstate, dstate, trans);
+  InsertEdge(sstate, src_id, dstate, dst_id, trans);
   try {
-    AddEdge(dstate, sstate, trans);
+    InsertEdge(dstate, dst_id, sstate, src_id, trans);
   } catch (...) {
     if (!had_forward) {
       RemoveEdgeById(src_id, dst_id);
@@ -308,7 +327,14 @@ void Graph<State, Transition, StateIndexer>::ClearAll() noexcept {
 template <typename State, typename Transition, typename StateIndexer>
 typename Graph<State, Transition, StateIndexer>::vertex_iterator
 Graph<State, Transition, StateIndexer>::ObtainVertexFromVertexMap(State state) {
-  int64_t state_id = GetStateIndex(state);
+  const int64_t state_id = GetStateIndex(state);
+  return ObtainVertexById(state, state_id);
+}
+
+template <typename State, typename Transition, typename StateIndexer>
+typename Graph<State, Transition, StateIndexer>::vertex_iterator
+Graph<State, Transition, StateIndexer>::ObtainVertexById(State& state,
+                                                         int64_t state_id) {
   auto it = vertex_map_.find(state_id);
 
   if (it == vertex_map_.end()) {
@@ -498,9 +524,10 @@ template <typename State, typename Transition, typename StateIndexer>
 bool Graph<State, Transition, StateIndexer>::AddEdgeWithResult(State from, State to, Transition trans) {
   // As std::map::insert_or_assign: AddEdge() does the work, and the result
   // says whether the edge was new
-  const bool edge_is_new =
-      FindEdgeById(GetStateIndex(from), GetStateIndex(to)) == nullptr;
-  AddEdge(std::move(from), std::move(to), HandOn(trans));
+  const int64_t from_id = GetStateIndex(from);
+  const int64_t to_id = GetStateIndex(to);
+  const bool edge_is_new = FindEdgeById(from_id, to_id) == nullptr;
+  InsertEdge(from, from_id, to, to_id, trans);
   return edge_is_new;
 }
 
@@ -511,7 +538,7 @@ bool Graph<State, Transition, StateIndexer>::AddUndirectedEdgeWithResult(State f
   // New only if the graph held neither direction
   const bool pair_is_new = FindEdgeById(from_id, to_id) == nullptr &&
                            FindEdgeById(to_id, from_id) == nullptr;
-  AddUndirectedEdge(std::move(from), std::move(to), HandOn(trans));
+  InsertUndirectedEdge(from, from_id, to, to_id, trans);
   return pair_is_new;
 }
 
