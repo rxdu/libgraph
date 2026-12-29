@@ -59,6 +59,22 @@ if (result) {
 }
 ```
 
+`MakeDijkstraStrategy()` and `MakeAStarStrategy()` make the strategy that `SearchAlgorithm` runs:
+
+```cpp
+template <typename State, typename Transition, typename StateIndexer,
+          typename TransitionComparator = std::less<Transition>>
+DijkstraStrategy<...> MakeDijkstraStrategy(
+    const TransitionComparator& comp = TransitionComparator{});
+
+template <typename State, typename Transition, typename StateIndexer,
+          typename HeuristicFunc,
+          typename TransitionComparator = std::less<Transition>>
+AStarStrategy<...> MakeAStarStrategy(
+    const HeuristicFunc& heuristic,
+    const TransitionComparator& comp = TransitionComparator{});
+```
+
 ### MultiGoalResult
 
 Extended result for multi-goal search, identifying which goal was reached.
@@ -360,7 +376,7 @@ void RemoveSubtree(int64_t state_id);     // The vertex and everything below it
 void RemoveSubtree(State state);          // A template, as Graph::RemoveVertex(State) is
 ```
 
-`AddEdge()` adds the vertices of its states that the tree does not hold. It throws `StructureViolationError`, and leaves the tree unchanged, for an edge that would give `dstate` a second parent or close a cycle. An edge that exists takes the new cost. `AddEdgeWithResult()` adds an edge between two vertices the tree holds, and returns `false` where either is missing or `AddEdge()` would throw.
+`AddEdge()` adds the vertices of its states that the tree does not hold. It throws `StructureViolationError`, and leaves the tree unchanged, for an edge that would give `dstate` a second parent or close a cycle. An edge that exists takes the new cost. `AddEdgeWithResult()` adds an edge between two vertices the tree holds, and returns `false` where either is missing or the edge would break the tree. Any other exception, such as `std::bad_alloc`, leaves the call.
 
 `AddUndirectedEdge()`, `AddUndirectedEdgeWithResult()` and `RemoveUndirectedEdge()` do what the directed forms do: an edge of a tree has one direction.
 
@@ -484,9 +500,12 @@ bool Empty() const;                     // Whether Size() is 0
 // Get search info for a vertex (creates if doesn't exist)
 SearchVertexInfo& GetSearchInfo(int64_t vertex_id);
 SearchVertexInfo& GetSearchInfo(vertex_iterator vertex_it);
+SearchVertexInfo& GetSearchInfo(const_vertex_iterator vertex_it);
 
 // Const access (throws ElementNotFoundError if not found)
 const SearchVertexInfo& GetSearchInfo(int64_t vertex_id) const;
+const SearchVertexInfo& GetSearchInfo(vertex_iterator vertex_it) const;
+const SearchVertexInfo& GetSearchInfo(const_vertex_iterator vertex_it) const;
 
 // A reference from the non-const GetSearchInfo() is for use until the next
 // Reset() or Clear(): a later Reset() does not clear what is written through
@@ -495,6 +514,16 @@ const SearchVertexInfo& GetSearchInfo(int64_t vertex_id) const;
 // Whether the context holds an entry for the vertex. Reset() keeps the entries,
 // so this is also true of a vertex that only an earlier search met
 bool HasSearchInfo(int64_t vertex_id) const;
+
+// The g cost and the parent of a vertex. The setters make its entry if there
+// is none; GetGCost() throws ElementNotFoundError if there is none
+void SetGCost(int64_t vertex_id, const Transition& cost);
+Transition GetGCost(int64_t vertex_id) const;
+template<typename T>
+T GetGCost(int64_t vertex_id) const;
+void SetParent(int64_t vertex_id, int64_t parent_id);
+int64_t GetParent(int64_t vertex_id) const;    // -1 if it has none
+bool HasParent(int64_t vertex_id) const;
 ```
 
 ### Diagnostics
@@ -1036,6 +1065,21 @@ struct Vertex {
     int64_t GetVertexID() const noexcept;
     State& GetState() noexcept;
     const State& GetState() const noexcept;
+
+    // Whether there is an edge to the vertex of a state or an id
+    template <typename T>
+    bool CheckNeighbour(T state_or_vertex_id) const;
+
+    // The edge to a vertex, or edge_end(). The forms for a state are
+    // templates for a state type that is not an integer
+    edge_iterator FindEdge(int64_t dst_id);
+    const_edge_iterator FindEdge(int64_t dst_id) const;
+    edge_iterator FindEdge(State state);
+    const_edge_iterator FindEdge(State state) const;
+
+    // The vertices this one has an edge to
+    std::vector<Vertex*> GetNeighbours();
+    std::vector<const Vertex*> GetNeighbours() const;
 };
 ```
 
@@ -1079,7 +1123,7 @@ class StructureViolationError : public GraphException;   // A change a Tree refu
 class DataCorruptionError : public GraphException;       // A broken invariant of a graph or a context
 ```
 
-`include/graph/exceptions.hpp` names the functions that throw each class. An operation that cannot get memory lets `std::bad_alloc` through.
+`include/graph/exceptions.hpp` names the functions that throw each class. Three classes say more than their message: `ElementNotFoundError` has `GetElementId()` and `GetElementType()`, `StructureViolationError` has `GetConstraint()`, and `DataCorruptionError` has `GetCorruptionType()`. An operation that cannot get memory lets `std::bad_alloc` through.
 
 **Usage:**
 ```cpp
