@@ -68,6 +68,13 @@ namespace xmotion {
  * Default implementation for arithmetic types uses std::numeric_limits::max().
  * For custom cost types, specialize this template explicitly. A program may
  * specialize it for an arithmetic type as well, to choose another value.
+ *
+ * An arithmetic cost type, here and in the comments and docs of the library,
+ * is float, double, long double or an integer type:
+ * cost_checks::IsCheckedNumber. For such a type Dijkstra and A* check the
+ * costs they meet. Any other type is a custom cost type: a class, and also
+ * a type of the compiler's own beyond those, such as `__float128` of GCC,
+ * whatever std::is_arithmetic says of it.
  * Declare a specialization before the first use of a graph or a search with
  * that cost type, in every file of the program that uses the type: the
  * program is ill-formed otherwise, and no compiler has to say so.
@@ -87,9 +94,10 @@ namespace xmotion {
 template<typename T>
 struct CostTraits {
     static T infinity() {
-        // For arithmetic types, use numeric_limits
-        static_assert(std::is_arithmetic<T>::value, 
-            "CostTraits<T>::infinity() must be specialized for non-arithmetic cost types. "
+        // For the types the library takes as numbers, use numeric_limits
+        static_assert(cost_checks::IsCheckedNumber<T>::value,
+            "CostTraits<T>::infinity() must be specialized for a cost type that is not "
+            "float, double, long double or an integer type. "
             "Specialize CostTraits<YourType> and give it a static infinity().");
         return (std::numeric_limits<T>::max)();
     }

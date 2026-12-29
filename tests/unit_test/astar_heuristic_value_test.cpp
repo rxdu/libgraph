@@ -565,9 +565,77 @@ struct Milli {
   }
 };
 
+// A fixed-point number of the program's own, which std::numeric_limits
+// describes. It is not a type the library takes as a number: its value is
+// checked once it is a cost.
+struct Fixed {
+  long raw;  // in 256ths
+  operator double() const { return static_cast<double>(raw) / 256.0; }
+};
+
+// A cost and a type derived from it. The cost is assigned a value of the
+// derived type by an operator of its own.
+struct Marked;
+struct Mark {
+  long value = 0;
+  bool assigned_a_marked = false;
+  Mark() = default;
+  Mark& operator=(const Marked& other);
+  Mark operator+(const Mark& other) const {
+    Mark sum;
+    sum.value = value + other.value;
+    return sum;
+  }
+  bool operator<(const Mark& other) const { return value < other.value; }
+};
+struct Marked : Mark {
+  int extra = 0;
+};
+inline Mark& Mark::operator=(const Marked& other) {
+  value = other.value;
+  assigned_a_marked = true;
+  return *this;
+}
+
+// A cost that can be copied and has a deleted move constructor. From C++17
+// a function can return one it makes in its return statement.
+struct CopiedOnly {
+  long value;
+  CopiedOnly() : value(0) {}
+  explicit CopiedOnly(long v) : value(v) {}
+  CopiedOnly(const CopiedOnly&) = default;
+  CopiedOnly(CopiedOnly&&) = delete;
+  CopiedOnly& operator=(const CopiedOnly&) = default;
+  CopiedOnly& operator=(long v) {
+    value = v;
+    return *this;
+  }
+  CopiedOnly operator+(const CopiedOnly& other) const {
+    return CopiedOnly(value + other.value);
+  }
+  bool operator<(const CopiedOnly& other) const { return value < other.value; }
+};
+
 }  // namespace
 
+namespace std {
+template <>
+struct numeric_limits<Fixed> : numeric_limits<long> {};
+}  // namespace std
+
 namespace xmotion {
+template <>
+struct CostTraits<Mark> {
+  static Mark infinity() {
+    Mark far;
+    far.value = 1000000000L;
+    return far;
+  }
+};
+template <>
+struct CostTraits<CopiedOnly> {
+  static CopiedOnly infinity() { return CopiedOnly(1000000000L); }
+};
 template <>
 struct CostTraits<Score> {
   static Score infinity() { return Score(1e300); }
@@ -634,6 +702,69 @@ TEST(BadHeuristicValueTest, ACostOfAClassTypeIsAssignedAValueOfAnotherType) {
   EXPECT_EQ(context.GetSearchInfo(0).GetHCost().thousandths, 1000);
 }
 
+TEST(BadHeuristicValueTest, AValueOfATypeDerivedFromTheCostIsAssigned) {
+  Graph<Cell, Mark> graph;
+  Mark one;
+  one.value = 1;
+  graph.AddEdge(Cell{0}, Cell{1}, one);
+  graph.AddEdge(Cell{1}, Cell{2}, one);
+  SearchContext<Cell, Mark> context;
+  const auto path = AStar::Search(graph, context, Cell{0}, Cell{2},
+                                  [](const Cell& from, const Cell&) {
+                                    Marked estimate;
+                                    estimate.value = from.id == 2 ? 0 : 1;
+                                    return estimate;
+                                  });
+  EXPECT_EQ(Ids(path), (std::vector<int64_t>{0, 1, 2}));
+  EXPECT_TRUE(context.GetSearchInfo(1).GetHCost().assigned_a_marked);
+  EXPECT_EQ(context.GetSearchInfo(1).GetHCost().value, 1);
+}
+
+TEST(BadHeuristicValueTest, AClassThatNumericLimitsDescribesIsCheckedAsACost) {
+  EXPECT_TRUE(std::numeric_limits<Fixed>::is_specialized);
+  EXPECT_FALSE(cost_checks::IsCheckedNumber<Fixed>::value);
+  const Graph<Cell, double> graph = Line<double>();
+  SearchContext<Cell, double> context;
+  EXPECT_EQ(Ids(AStar::Search(graph, context, Cell{0}, Cell{3},
+                              [](const Cell& from, const Cell&) {
+                                return Fixed{from.id == 2 ? 128 : 0};
+                              })),
+            (std::vector<int64_t>{0, 1, 2, 3}));
+  EXPECT_EQ(context.GetSearchInfo(2).GetHCost(), 0.5);
+  EXPECT_THROW(AStar::Search(graph, context, Cell{0}, Cell{3},
+                             [](const Cell& from, const Cell&) {
+                               return Fixed{from.id == 2 ? -256 : 0};
+                             }),
+               InvalidArgumentError);
+}
+
+// The estimate towards several goals is the smallest of several, kept in a
+// variable. It is returned by a copy.
+TEST(BadHeuristicValueTest, ACostWithADeletedMoveConstructorIsEstimated) {
+  Graph<Cell, CopiedOnly> graph;
+  graph.AddEdge(Cell{0}, Cell{1}, CopiedOnly(1));
+  graph.AddEdge(Cell{1}, Cell{2}, CopiedOnly(1));
+  graph.AddEdge(Cell{1}, Cell{3}, CopiedOnly(5));
+  SearchContext<Cell, CopiedOnly> context;
+  const auto heuristic = [](const Cell& from, const Cell& goal) {
+    return CopiedOnly(from.id == goal.id ? 0 : 1);
+  };
+  EXPECT_EQ(Ids(AStar::Search(graph, context, Cell{0}, Cell{2}, heuristic)),
+            (std::vector<int64_t>{0, 1, 2}));
+  const auto result = AStar::SearchMultiGoal(
+      graph, context, Cell{0}, std::vector<Cell>{Cell{3}, Cell{2}}, heuristic);
+  EXPECT_TRUE(result.found);
+  EXPECT_EQ(Ids(result.path), (std::vector<int64_t>{0, 1, 2}));
+
+  // a value of another type, which the cost is assigned
+  const auto in_longs = [](const Cell& from, const Cell& goal) {
+    return from.id == goal.id ? 0L : 1L;
+  };
+  EXPECT_EQ(Ids(AStar::Search(graph, context, Cell{0}, Cell{2}, in_longs)),
+            (std::vector<int64_t>{0, 1, 2}));
+  EXPECT_EQ(context.GetSearchInfo(1).GetHCost().value, 1);
+}
+
 // A cost of a class type that counts its copies: the check of a heuristic
 // value adds none to a search.
 struct Counted {
@@ -653,12 +784,35 @@ struct Counted {
 };
 int Counted::copies = 0;
 
+// A cost that counts the copies made of it, and can be moved without one
+struct CountedWhenCopied {
+  static int copies;
+  int value;
+  explicit CountedWhenCopied(int v = 0) : value(v) {}
+  CountedWhenCopied(const CountedWhenCopied& other) : value(other.value) {
+    ++copies;
+  }
+  CountedWhenCopied(CountedWhenCopied&& other) noexcept : value(other.value) {}
+  CountedWhenCopied& operator=(const CountedWhenCopied&) = default;
+  CountedWhenCopied operator+(const CountedWhenCopied& other) const {
+    return CountedWhenCopied(value + other.value);
+  }
+  bool operator<(const CountedWhenCopied& other) const {
+    return value < other.value;
+  }
+};
+int CountedWhenCopied::copies = 0;
+
 }  // namespace
 
 namespace xmotion {
 template <>
 struct CostTraits<Counted> {
   static Counted infinity() { return Counted(1000000); }
+};
+template <>
+struct CostTraits<CountedWhenCopied> {
+  static CountedWhenCopied infinity() { return CountedWhenCopied(1000000); }
 };
 }  // namespace xmotion
 
@@ -693,6 +847,35 @@ TEST(BadHeuristicValueTest, AValueOfAClassTypeIsNotCopiedOnItsWay) {
     other.SetFCost(f_cost);
   }
   EXPECT_EQ(copies_of_the_library, Counted::copies);
+}
+
+// The estimate towards several goals is the smallest of several, held in a
+// variable. A cost that can be moved leaves the variable without a copy: a
+// search towards a list of one goal makes as many copies as a search
+// towards that goal.
+TEST(BadHeuristicValueTest, TheSmallestEstimateIsMovedOutWhereItCanBe) {
+  Graph<Cell, CountedWhenCopied> graph;
+  graph.AddEdge(Cell{0}, Cell{1}, CountedWhenCopied(1));
+  graph.AddEdge(Cell{1}, Cell{2}, CountedWhenCopied(1));
+  graph.AddEdge(Cell{0}, Cell{2}, CountedWhenCopied(5));
+  const auto heuristic = [](const Cell& from, const Cell& goal) {
+    return CountedWhenCopied(from.id == goal.id ? 0 : 1);
+  };
+  SearchContext<Cell, CountedWhenCopied> context;
+
+  CountedWhenCopied::copies = 0;
+  const auto to_one = AStar::SearchWithResult(graph, context, Cell{0}, Cell{2},
+                                              heuristic);
+  const int copies_to_one_goal = CountedWhenCopied::copies;
+  CountedWhenCopied::copies = 0;
+  const auto to_a_list = AStar::SearchMultiGoal(
+      graph, context, Cell{0}, std::vector<Cell>{Cell{2}}, heuristic);
+  const int copies_to_a_list = CountedWhenCopied::copies;
+
+  ASSERT_TRUE(to_one.found);
+  ASSERT_TRUE(to_a_list.found);
+  EXPECT_EQ(to_a_list.total_cost.value, to_one.total_cost.value);
+  EXPECT_EQ(copies_to_a_list, copies_to_one_goal);
 }
 
 }  // namespace

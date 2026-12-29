@@ -162,8 +162,8 @@ private:
         if (!context.IsMultiGoalSearch()) {
             return HeuristicValue(vertex, goal_vertex);
         }
+        if (goals_ == nullptr) return Transition{};
         Transition smallest{};
-        if (goals_ == nullptr) return smallest;
         bool first = true;
         for (const vertex_iterator& goal : *goals_) {
             if (goal == no_vertex_) continue;
@@ -173,7 +173,21 @@ private:
                 first = false;
             }
         }
-        return smallest;
+        return Returned(smallest,
+                        typename std::is_move_constructible<Transition>::type());
+    }
+
+    /// A cost a function holds in a variable, as the value it returns.
+    /// `return variable;` picks the move constructor, and a cost type may
+    /// be one that can be copied and has a deleted move constructor: such a
+    /// cost is copied, as 3.x copied it.
+    template <typename Cost>
+    static Cost Returned(Cost& cost, std::true_type /*can be moved*/) {
+        return std::move(cost);
+    }
+    template <typename Cost>
+    static Cost Returned(const Cost& cost, std::false_type /*can be moved*/) {
+        return cost;
     }
 
     /// How the value a heuristic returns becomes a cost. Each is the type
@@ -187,7 +201,7 @@ private:
     template <typename Value>
     struct ValueKind
         : std::conditional<
-              std::is_arithmetic<Transition>::value,
+              cost_checks::IsCheckedNumber<Transition>::value,
               typename std::conditional<
                   cost_checks::IsCheckedNumber<Value>::value,
                   CheckedAsReturned, CheckedAsCost>::type,
@@ -239,14 +253,15 @@ private:
 
     /// A value of another type for an arithmetic cost type: a class that
     /// converts to the cost type, an enumeration, or a type of the
-    /// compiler's that cost_checks::IsCheckedNumber does not take. It is
-    /// checked once it is a cost, and its range is not checked: the
-    /// conversion is the caller's or the compiler's.
+    /// compiler's own that cost_checks::IsCheckedNumber does not take. It is
+    /// assigned to a cost, as 3.x did, and checked once it is one. Its range
+    /// is not checked: the conversion is the caller's or the compiler's.
     template <typename Value>
     Transition HeuristicValue(vertex_iterator vertex, vertex_iterator goal,
                               CheckedAsCost) const {
-        const Transition cost = cost_checks::AsStored<Transition>(
-            heuristic_(vertex->state, goal->state));
+        Transition assigned{};
+        assigned = heuristic_(vertex->state, goal->state);
+        const Transition cost = cost_checks::AsStored(assigned);
         if (!cost_checks::IsUsableEdgeCost(cost)) {
             ThrowEstimateNotAccepted(vertex->vertex_id, goal->vertex_id);
         }
@@ -271,7 +286,8 @@ private:
                               Assigned) const {
         Transition cost{};
         cost = heuristic_(vertex->state, goal->state);
-        return cost;
+        return Returned(cost,
+                        typename std::is_move_constructible<Transition>::type());
     }
 
     [[noreturn]] static void ThrowEstimateNotAccepted(int64_t vertex_id,
@@ -333,9 +349,11 @@ MakeAStarStrategy(const HeuristicFunc& heuristic, const TransitionComparator& co
  * A heuristic may return another type than the cost type. A value of an
  * arithmetic type is checked as it is returned, and a search throws as well
  * for one outside the range of the cost type. A value of another type, such
- * as a class that converts to the cost type, is checked once it is
- * converted. For a cost type that is not arithmetic no value is checked, as
- * none of its edge costs is. See docs/adr/0023.
+ * as a class that converts to the cost type, is assigned to a cost and
+ * checked there. For a cost type that is not arithmetic no value is
+ * checked, as none of its edge costs is; a value of another type than the
+ * cost type is assigned to a cost. CostTraits says which types count as
+ * arithmetic. See docs/adr/0023.
  *
  * No edge cost may be negative, NaN or infinite. A search throws InvalidArgumentError
  * for such a cost on an edge out of a vertex it expands. It stops at its

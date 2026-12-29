@@ -9,7 +9,6 @@
  * Copyright (c) 2026 Ruixiang Du (rdu)
  */
 
-#include <cfenv>
 #include <cmath>
 #include <cstdint>
 #include <functional>
@@ -593,40 +592,10 @@ TYPED_TEST(FloatingPathCostRangeTest, ASumThatRoundsToTheLargestValueThrows) {
   EXPECT_EQ(astar.total_cost, below);
 }
 
-// The search refuses a sum without forming one that overflows, so it raises
-// no overflow in the floating-point environment: a program that traps the
-// overflow gets the exception of the library and not the trap. The second
-// graph holds the sum that lies half a gap past the largest value. It rounds
-// to the IEEE infinity, and the largest value less its first cost rounds to
-// its second cost, so a test of one cost against that difference lets it by.
-TYPED_TEST(FloatingPathCostRangeTest, TheRefusedSumIsNotFormed) {
-  using Cost = TypeParam;
-  const Cost largest = std::numeric_limits<Cost>::max();
-  const Cost below = std::nextafter(largest, Cost{0});
-  const Cost gap = largest - below;
-  const Cost three_quarters = largest / 2 + largest / 4;
-  volatile Cost half_a_gap_past = static_cast<Cost>(gap + gap / 2) + below;
-  ASSERT_TRUE(std::isinf(half_a_gap_past));
-  SearchContext<Node, Cost> context;
-
-  for (const auto& graph :
-       {Chain<Cost>({three_quarters, three_quarters}),
-        Chain<Cost>({static_cast<Cost>(gap + gap / 2), below}),
-        Chain<Cost>({below, static_cast<Cost>(gap + gap / 2)})}) {
-    ASSERT_EQ(std::feclearexcept(FE_OVERFLOW), 0);
-    EXPECT_THROW(Dijkstra::Search(graph, context, Node{0}, Node{2}),
-                 InvalidArgumentError);
-    EXPECT_EQ(std::fetestexcept(FE_OVERFLOW), 0);
-    EXPECT_THROW(
-        AStar::Search(graph, context, Node{0}, Node{2}, NoEstimate<Cost>),
-        InvalidArgumentError);
-    EXPECT_EQ(std::fetestexcept(FE_OVERFLOW), 0);
-  }
-}
-
 // A* adds a heuristic value to a path cost to order its open list. That sum
 // is an estimate and not the cost of a path, so it stops at the largest
-// finite value, and the search forms no sum past it. A consistent heuristic
+// finite value. tests/fenv/overflow_flag_test.cpp holds the test that the
+// search forms no sum past it. A consistent heuristic
 // may give a vertex that cannot reach the goal a value as large as it likes:
 // vertex 3 is such a vertex in both graphs. In the second the two values add
 // up to half a gap past the largest value, the sum that a test of one value
@@ -653,10 +622,8 @@ TYPED_TEST(FloatingPathCostRangeTest,
     };
     SearchContext<Node, Cost> context;
 
-    ASSERT_EQ(std::feclearexcept(FE_OVERFLOW), 0);
     const auto result = AStar::SearchWithResult(graph, context, Node{0},
                                                 Node{2}, heuristic);
-    EXPECT_EQ(std::fetestexcept(FE_OVERFLOW), 0);
     EXPECT_TRUE(result.found);
     EXPECT_EQ(result.total_cost, c.to_dead_end);
     ASSERT_TRUE(context.HasSearchInfo(3));

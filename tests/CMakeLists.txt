@@ -191,20 +191,39 @@ add_test(NAME cxx11_aligned_by_the_program
 # optimized in every build type.
 #
 # The program is also built in the GNU dialect. The tests of the wider
-# format do not need it. It makes the 128-bit integer types and __float128
-# arithmetic, and the tests of the library with those types are in this
-# program because it has the dialect.
+# format do not need it. In that dialect GCC counts the 128-bit integer
+# types as integers, and the tests of the library with them and with
+# __float128 are in this program because it has the dialect.
 if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND
    CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|i[3-6]86)$")
     add_executable(x87_tests
         x87/path_cost_range_test.cpp
-        x87/heuristic_value_test.cpp)
+        x87/heuristic_value_test.cpp
+        x87/extended_float_value_test.cpp)
+    # GCC warns of the narrowing this file is about, with no option to turn
+    # that one warning off
+    set_source_files_properties(x87/extended_float_value_test.cpp
+        PROPERTIES COMPILE_FLAGS -w)
     target_link_libraries(x87_tests PRIVATE gtest gtest_main graph)
     set_target_properties(x87_tests PROPERTIES CXX_EXTENSIONS ON)
     target_compile_options(x87_tests PRIVATE
         -mfpmath=387 -fexcess-precision=fast -O2)
     gtest_discover_tests(x87_tests)
 endif()
+
+# The tests that read the overflow flag of the floating-point environment.
+# A compiler keeps that environment only where it is told to: without the
+# option Clang adds two costs before the test that guards the sum, from -O1
+# on. GCC keeps it unless it is told otherwise, and gets its option spelled
+# out. Another compiler builds the program with its own defaults.
+add_executable(fenv_tests fenv/overflow_flag_test.cpp)
+target_link_libraries(fenv_tests PRIVATE gtest gtest_main graph)
+if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+    target_compile_options(fenv_tests PRIVATE -ffp-exception-behavior=maytrap)
+elseif(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+    target_compile_options(fenv_tests PRIVATE -ftrapping-math)
+endif()
+gtest_discover_tests(fenv_tests)
 
 # The library as another project uses it: as a subdirectory, and as an
 # installed package asked for by version. Each test configures, builds and runs

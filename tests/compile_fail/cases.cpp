@@ -322,3 +322,19 @@ int64_t Case() {
 }
 #endif
 
+//! CASE 24: a cost type of the compiler's own that is not float, double,
+//! long double or an integer type, without a specialization of CostTraits.
+//! std::numeric_limits does not describe __float128 in every dialect, so no
+//! default stands for a vertex not reached
+//! EXPECT: must be specialized for a cost type that is not
+#if CASE == 24
+#if defined(__SIZEOF_FLOAT128__)
+__extension__ typedef __float128 Quad;
+#else
+struct Quad {};  // no such type here: a class is refused the same way
+#endif
+Quad Case() {
+  return xmotion::CostTraits<Quad>::infinity();  // MUST FAIL
+}
+#endif
+

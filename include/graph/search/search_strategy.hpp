@@ -177,7 +177,8 @@ protected:
                                        const Transition& edge_cost,
                                        int64_t successor_id) {
         if (ReachesInfinity(path_cost, edge_cost,
-                            typename std::is_arithmetic<Transition>::type())) {
+                            typename cost_checks::IsCheckedNumber<
+                                Transition>::type())) {
             throw InvalidArgumentError(
                 "the cost of a path to vertex " + std::to_string(successor_id) +
                 " does not fit the cost type: the sum of its edge costs "

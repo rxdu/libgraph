@@ -1,16 +1,17 @@
 /*
  * cost_checks.hpp
  *
- * Description: What the library can tell about a cost of an arithmetic
- *   type: whether it is negative, NaN or infinite, whether a sum of two
- *   costs reaches the value that stands for a vertex not reached, and
- *   whether a sum of two integer costs fits the type. For a cost type that
- *   is not arithmetic each check answers that nothing is wrong and does not
- *   copy the cost, and SaturatingSum() adds as the type adds. Three
- *   functions take arithmetic types only: SumReaches(), AsStored(), which
+ * Description: What the library can tell about a cost that is a number:
+ *   whether it is negative, NaN or infinite, whether a sum of two costs
+ *   reaches the value that stands for a vertex not reached, and whether a
+ *   sum of two integer costs fits the type. IsCheckedNumber says which
+ *   types count as numbers; the docs call them the arithmetic cost types.
+ *   For any other cost type each check answers that nothing is wrong and
+ *   does not copy the cost, and SaturatingSum() adds as the type adds.
+ *   Three functions take numbers only: SumReaches(), AsStored(), which
  *   gives a value as an object of its type holds it, and FitsType(), which
- *   tells whether a value of one arithmetic type is in the range of
- *   another. These checks run in every build.
+ *   tells whether a value of one type is in the range of another. These
+ *   checks run in every build.
  *
  * Copyright (c) 2026 Ruixiang Du (rdu)
  */
@@ -26,15 +27,46 @@
 namespace xmotion {
 namespace cost_checks {
 
+/// The floating-point types these checks take: the three of the standard.
+/// A compiler has more, such as `__float128` and `_Float128` of GCC. Whether
+/// std::is_floating_point, std::numeric_limits and std::isinf() know one of
+/// those depends on the compiler, its version and the dialect, so the
+/// library takes none of them as a number.
+template <typename T>
+struct IsCheckedFloat
+    : std::integral_constant<
+          bool,
+          std::is_same<typename std::remove_cv<T>::type, float>::value ||
+              std::is_same<typename std::remove_cv<T>::type, double>::value ||
+              std::is_same<typename std::remove_cv<T>::type,
+                           long double>::value> {};
+
+/// The integer types these checks take: those of the compiler that
+/// std::numeric_limits describes. GCC counts `__int128` among them in its
+/// GNU dialect and not under a strict -std.
+template <typename T>
+struct IsCheckedInteger
+    : std::integral_constant<bool,
+                             std::is_integral<T>::value &&
+                                 std::numeric_limits<T>::is_specialized> {};
+
+/// The types these checks take as numbers. A cost of any other type, a
+/// class or a type of the compiler's own, is not checked, and the program
+/// specializes CostTraits for it.
+template <typename T>
+struct IsCheckedNumber
+    : std::integral_constant<bool, IsCheckedFloat<T>::value ||
+                                       IsCheckedInteger<T>::value> {};
+
 template <typename T>
 struct IsSignedInteger
-    : std::integral_constant<bool, std::is_integral<T>::value &&
+    : std::integral_constant<bool, IsCheckedInteger<T>::value &&
                                        std::is_signed<T>::value> {};
 
 /// True for a cost below zero and for NaN. Dijkstra and A* return a
 /// shortest path only if no edge has such a cost.
 template <typename T>
-inline typename std::enable_if<std::is_floating_point<T>::value, bool>::type
+inline typename std::enable_if<IsCheckedFloat<T>::value, bool>::type
 IsNegativeOrNaN(T cost) noexcept {
   return !(cost >= T(0));  // a comparison with NaN is false
 }
@@ -46,7 +78,7 @@ IsNegativeOrNaN(T cost) noexcept {
 }
 
 template <typename T>
-inline typename std::enable_if<!std::is_floating_point<T>::value &&
+inline typename std::enable_if<!IsCheckedFloat<T>::value &&
                                    !IsSignedInteger<T>::value,
                                bool>::type
 IsNegativeOrNaN(const T& /*cost*/) noexcept {
@@ -54,32 +86,25 @@ IsNegativeOrNaN(const T& /*cost*/) noexcept {
 }
 
 template <typename T>
-inline typename std::enable_if<std::is_floating_point<T>::value, bool>::type
+inline typename std::enable_if<IsCheckedFloat<T>::value, bool>::type
 IsNaN(T cost) noexcept {
   return std::isnan(cost);
 }
 
 template <typename T>
-inline typename std::enable_if<!std::is_floating_point<T>::value, bool>::type
+inline typename std::enable_if<!IsCheckedFloat<T>::value, bool>::type
 IsNaN(const T& /*cost*/) noexcept {
   return false;
 }
 
 template <typename T>
-inline typename std::enable_if<std::is_floating_point<T>::value, bool>::type
+inline typename std::enable_if<IsCheckedFloat<T>::value, bool>::type
 IsInfinite(T cost) noexcept {
-  // GCC's __float128 is a floating-point type in the GNU dialect, and
-  // neither std::isinf() nor std::numeric_limits knows it
-  static_assert(std::numeric_limits<T>::is_specialized,
-                "Dijkstra and A* take no floating-point cost type that "
-                "std::numeric_limits does not describe, such as __float128. "
-                "Wrap the value in a class and specialize CostTraits for "
-                "the class.");
   return std::isinf(cost);
 }
 
 template <typename T>
-inline typename std::enable_if<!std::is_floating_point<T>::value, bool>::type
+inline typename std::enable_if<!IsCheckedFloat<T>::value, bool>::type
 IsInfinite(const T& /*cost*/) noexcept {
   return false;
 }
@@ -89,7 +114,7 @@ IsInfinite(const T& /*cost*/) noexcept {
 /// they return need not be a shortest one. Infinity is the value a vertex
 /// holds that a search has not reached, so an edge of that cost could never
 /// be taken, and the search would report "no path" over an edge that is
-/// there. A cost type that is not arithmetic is not checked.
+/// there. A cost type that IsCheckedNumber does not take is not checked.
 template <typename T>
 inline bool IsUsableEdgeCost(const T& cost) noexcept {
   // Named with the namespace: a call without it would also look in the
@@ -99,7 +124,7 @@ inline bool IsUsableEdgeCost(const T& cost) noexcept {
 
 template <typename T>
 struct IsUnsignedInteger
-    : std::integral_constant<bool, std::is_integral<T>::value &&
+    : std::integral_constant<bool, IsCheckedInteger<T>::value &&
                                        std::is_unsigned<T>::value> {};
 
 /// For an integer type: true if `path_cost + edge_cost` would reach or pass
@@ -107,7 +132,7 @@ struct IsUnsignedInteger
 /// path may cost as much. `path_cost` must not be negative and must not be
 /// larger than `limit`. No sum is formed, so nothing overflows here.
 template <typename T>
-inline typename std::enable_if<std::is_integral<T>::value, bool>::type
+inline typename std::enable_if<IsCheckedInteger<T>::value, bool>::type
 SumReaches(T path_cost, T edge_cost, T limit) noexcept {
   return edge_cost >= limit - path_cost;
 }
@@ -151,9 +176,11 @@ inline bool SumPassesLargest(T a, T b) noexcept {
 /// IEEE infinity. Neither cost may be NaN, negative or infinite.
 ///
 /// A sum past the largest finite value is not formed, so the test raises no
-/// overflow in the floating-point environment.
+/// overflow in the floating-point environment, where the compiler keeps
+/// that environment: one that does not may add before it tests, as Clang
+/// does without -ffp-exception-behavior=maytrap.
 template <typename T>
-inline typename std::enable_if<std::is_floating_point<T>::value, bool>::type
+inline typename std::enable_if<IsCheckedFloat<T>::value, bool>::type
 SumReaches(T path_cost, T edge_cost, T limit) noexcept {
   if (SumPassesLargest(path_cost, edge_cost)) {
     return true;
@@ -177,20 +204,10 @@ SumOutOfRange(T a, T b) noexcept {
 }
 
 template <typename T>
-inline typename std::enable_if<!std::is_integral<T>::value, bool>::type
+inline typename std::enable_if<!IsCheckedInteger<T>::value, bool>::type
 SumOutOfRange(const T& /*a*/, const T& /*b*/) noexcept {
   return false;
 }
-
-/// True for an arithmetic type that these checks can take as a number: one
-/// that std::numeric_limits describes. In its GNU dialect GCC counts
-/// `__float128` as a floating-point type and gives it neither
-/// std::numeric_limits nor std::isinf().
-template <typename T>
-struct IsCheckedNumber
-    : std::integral_constant<bool,
-                             std::is_arithmetic<T>::value &&
-                                 std::numeric_limits<T>::is_specialized> {};
 
 /// `value` as an object of its type holds it. A compiler may keep a
 /// floating-point value in a wider format than its type until it stores it,
@@ -199,7 +216,7 @@ struct IsCheckedNumber
 /// goes through memory first. For an integer type, and where
 /// FLT_EVAL_METHOD is 0, `value` itself.
 template <typename T>
-inline typename std::enable_if<std::is_floating_point<T>::value, T>::type
+inline typename std::enable_if<IsCheckedFloat<T>::value, T>::type
 AsStored(T value) noexcept {
 #if defined(FLT_EVAL_METHOD) && FLT_EVAL_METHOD == 0
   return value;
@@ -210,16 +227,17 @@ AsStored(T value) noexcept {
 }
 
 template <typename T>
-inline typename std::enable_if<std::is_integral<T>::value, T>::type
+inline typename std::enable_if<IsCheckedInteger<T>::value, T>::type
 AsStored(T value) noexcept {
   return value;
 }
 
-/// True if `value` is in the range of the arithmetic type To, so that its
+/// True if `value` is in the range of To, a type IsCheckedNumber takes, so
+/// that its
 /// conversion to To is defined: a conversion from or to a floating-point
 /// type has undefined behaviour for a value outside the range of its
 /// target, and a conversion between integer types gives another value.
-/// `value` is of an arithmetic type too, and must not be negative, NaN or
+/// `value` is of such a type too, and must not be negative, NaN or
 /// infinite. A fraction does not count: a floating-point value fits an
 /// integer type if its whole part does.
 ///
@@ -227,7 +245,7 @@ AsStored(T value) noexcept {
 // The same type: every value fits
 template <typename To, typename From>
 inline typename std::enable_if<std::is_same<To, From>::value &&
-                                   std::is_arithmetic<To>::value,
+                                   IsCheckedNumber<To>::value,
                                bool>::type
 FitsType(From /*value*/) noexcept {
   return true;
@@ -253,8 +271,8 @@ inline bool IntegerFitsFloating(From value,
 }
 
 template <typename To, typename From>
-inline typename std::enable_if<std::is_floating_point<To>::value &&
-                                   std::is_integral<From>::value,
+inline typename std::enable_if<IsCheckedFloat<To>::value &&
+                                   IsCheckedInteger<From>::value,
                                bool>::type
 FitsType(From value) noexcept {
   return cost_checks::IntegerFitsFloating<To>(
@@ -266,8 +284,8 @@ FitsType(From value) noexcept {
 // A floating-point value in another floating-point type
 template <typename To, typename From>
 inline typename std::enable_if<!std::is_same<To, From>::value &&
-                                   std::is_floating_point<To>::value &&
-                                   std::is_floating_point<From>::value,
+                                   IsCheckedFloat<To>::value &&
+                                   IsCheckedFloat<From>::value,
                                bool>::type
 FitsType(From value) noexcept {
   if (std::numeric_limits<From>::max_exponent <=
@@ -298,8 +316,8 @@ inline bool FloatingFitsInteger(From value,
 }
 
 template <typename To, typename From>
-inline typename std::enable_if<std::is_integral<To>::value &&
-                                   std::is_floating_point<From>::value,
+inline typename std::enable_if<IsCheckedInteger<To>::value &&
+                                   IsCheckedFloat<From>::value,
                                bool>::type
 FitsType(From value) noexcept {
   return cost_checks::FloatingFitsInteger<To>(
@@ -312,8 +330,8 @@ FitsType(From value) noexcept {
 // values of the unsigned form of the type their sum has.
 template <typename To, typename From>
 inline typename std::enable_if<!std::is_same<To, From>::value &&
-                                   std::is_integral<To>::value &&
-                                   std::is_integral<From>::value,
+                                   IsCheckedInteger<To>::value &&
+                                   IsCheckedInteger<From>::value,
                                bool>::type
 FitsType(From value) noexcept {
   using Wide = typename std::make_unsigned<decltype(From() + To())>::type;
@@ -321,13 +339,13 @@ FitsType(From value) noexcept {
          static_cast<Wide>((std::numeric_limits<To>::max)());
 }
 
-/// `path_cost + estimate`, and for an arithmetic type the largest finite
+/// `path_cost + estimate`, and for a number the largest finite
 /// value of the type if the sum would pass it. `path_cost` must not be
 /// negative. A* orders its open list by this sum: a consistent heuristic may
 /// give a large value for a vertex that cannot reach the goal, so a large
 /// sum is not an error. No sum is formed that overflows.
 template <typename T>
-inline typename std::enable_if<std::is_integral<T>::value, T>::type
+inline typename std::enable_if<IsCheckedInteger<T>::value, T>::type
 SaturatingSum(T path_cost, T estimate) noexcept {
   if (estimate > T(0) &&
       path_cost > (std::numeric_limits<T>::max)() - estimate) {
@@ -337,7 +355,7 @@ SaturatingSum(T path_cost, T estimate) noexcept {
 }
 
 template <typename T>
-inline typename std::enable_if<std::is_floating_point<T>::value, T>::type
+inline typename std::enable_if<IsCheckedFloat<T>::value, T>::type
 SaturatingSum(T path_cost, T estimate) noexcept {
   if (SumPassesLargest(path_cost, estimate)) {
     return (std::numeric_limits<T>::max)();
@@ -345,9 +363,9 @@ SaturatingSum(T path_cost, T estimate) noexcept {
   return path_cost + estimate;
 }
 
-/// A cost type that is not arithmetic is added as it is.
+/// A cost of any other type is added as the type adds.
 template <typename T>
-inline typename std::enable_if<!std::is_arithmetic<T>::value, T>::type
+inline typename std::enable_if<!IsCheckedNumber<T>::value, T>::type
 SaturatingSum(const T& path_cost, const T& estimate) {
   return path_cost + estimate;
 }

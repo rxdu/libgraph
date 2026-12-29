@@ -8,9 +8,10 @@
  *   this program -mfpmath=387 -fexcess-precision=fast, with which GCC keeps
  *   the wider value across a call that it inlines.
  *
- *   The build also gives it the GNU dialect, which the tests above do not
- *   need. That dialect makes the 128-bit integer types and `__float128`
- *   arithmetic, so the tests of the library with them are here.
+ *   The build also gives it the GNU dialect, which those tests do not
+ *   need. In that dialect GCC counts the 128-bit integer types as integers,
+ *   so the tests of the library with them are here, and those with
+ *   `__float128` beside them.
  *
  * Copyright (c) 2026 Ruixiang Du (rdu)
  */
@@ -30,9 +31,19 @@
 #include "graph/graph.hpp"
 #include "graph/impl/cost_checks.hpp"
 #include "graph/search/astar.hpp"
+#include "graph/search/dijkstra.hpp"
 
 #if defined(FLT_EVAL_METHOD) && FLT_EVAL_METHOD == 0
 #error "Build this program so that a value is kept in a wider format than its type, for example with -mfpmath=387."
+#endif
+
+#if defined(__SIZEOF_FLOAT128__)
+namespace xmotion {
+template <>
+struct CostTraits<__float128> {
+  static __float128 infinity() { return static_cast<__float128>(1e300L); }
+};
+}  // namespace xmotion
 #endif
 
 using namespace xmotion;
@@ -188,9 +199,9 @@ TEST(FitsTypeWideIntegerTest, AFloatInAnUnsignedTypeOf128BitsRaisesNoFlag) {
 #if defined(__SIZEOF_FLOAT128__)
 __extension__ typedef __float128 Float128;
 
-// In the GNU dialect `__float128` is a floating-point type that
-// std::numeric_limits and std::isinf() do not know. A heuristic may return
-// it: its value is checked once it is a cost.
+// `__float128` is not a type the library takes as a number, in either
+// dialect: std::numeric_limits and std::isinf() do not know it. A heuristic
+// may return it: its value is assigned to a cost and checked there.
 TEST(HeuristicValueOfFloat128Test, ItIsCheckedOnceItIsACost) {
   EXPECT_FALSE(cost_checks::IsCheckedNumber<Float128>::value);
   EXPECT_TRUE(cost_checks::IsCheckedNumber<long double>::value);
@@ -217,6 +228,24 @@ TEST(HeuristicValueOfFloat128Test, ItIsCheckedOnceItIsACost) {
                                    from.id == 1 ? -1.0 : 0.0);
                              }),
                InvalidArgumentError);
+}
+
+// As a cost type it is the program's own, as a class is: the program
+// specializes CostTraits, and no cost is checked.
+TEST(Float128CostTest, ItIsSearchedWithACostTraitsOfTheProgram) {
+  Graph<Node, Float128> graph;
+  graph.AddEdge(Node{0}, Node{1}, 1);
+  graph.AddEdge(Node{1}, Node{2}, 1);
+  graph.AddEdge(Node{0}, Node{2}, 5);
+  SearchContext<Node, Float128> context;
+  EXPECT_EQ(Dijkstra::Search(graph, context, Node{0}, Node{2}).size(), 3u);
+  EXPECT_TRUE(context.GetSearchInfo(2).GetGCost() == 2);
+  EXPECT_EQ(AStar::Search(graph, context, Node{0}, Node{2},
+                          [](const Node&, const Node&) { return 0.0; })
+                .size(),
+            3u);
+  EXPECT_NO_THROW(graph.ValidateEdgeWeight(static_cast<Float128>(-1.0)));
+  EXPECT_NO_THROW(graph.ValidateAllEdgeWeights());
 }
 #endif
 

@@ -4,8 +4,9 @@
 A test suite can pass on correct code and still be unable to notice a wrong
 answer. This script measures that. For each entry in MUTANTS it changes one
 expression in a copy of the headers, rebuilds the test programs and runs them:
-utests; allocation_tests, which counts and fails allocations; and x87_tests,
-which only GCC for x86 builds.
+utests; allocation_tests, which counts and fails allocations; fenv_tests,
+which reads the floating-point environment; and x87_tests, which only GCC for
+x86 builds.
 
     killed    at least one test failed, crashed or hung: the suite sees the bug
     SURVIVED  every test passed: nothing checks the behaviour that changed
@@ -39,7 +40,7 @@ import tempfile
 import time
 
 # The programs a planted bug must make fail, in the order they are run
-TEST_PROGRAMS = ["utests", "allocation_tests"]
+TEST_PROGRAMS = ["utests", "allocation_tests", "fenv_tests"]
 # Built only by GCC for x86, see tests/CMakeLists.txt. Run where it is built.
 X87_PROGRAM = "x87_tests"
 
@@ -101,6 +102,14 @@ COMPARATOR_ONLY_COST = ("a test searches with a cost type that has a "
 NO_LESS_THAN = r"no match for .operator<."
 FLOAT128_VALUE = ("a test in the GNU dialect searches with a heuristic that "
                   "returns __float128, which std::isinf() does not take")
+EXTENDED_FLOAT_VALUE = ("a test searches with a heuristic that returns "
+                        "_Float128, which GCC does not narrow for a "
+                        "function argument")
+DESCRIBED_CLASS_VALUE = ("a test searches with a heuristic that returns a "
+                         "class std::numeric_limits describes, which the "
+                         "checks of a number do not take")
+DELETED_MOVE = ("a test searches with a cost type whose move constructor is "
+                "deleted")
 
 # file: relative to include/graph. survives: why no test is expected to fail.
 # refused: why the tests are expected not to compile with the planted bug.
@@ -1198,8 +1207,8 @@ MUTANTS = [
          new="                  : false;"),
     dict(id="w62", what="path sum: a sum above the range of an unsigned type is returned",
          file="impl/cost_checks.hpp",
-         old="  return a > (std::numeric_limits<T>::max)() - b;\n}\n\ntemplate <typename T>\ninline typename std::enable_if<!std::is_integral<T>::value, bool>::type\nSumOutOfRange",
-         new="  return a > (std::numeric_limits<T>::max)() - b && false;\n}\n\ntemplate <typename T>\ninline typename std::enable_if<!std::is_integral<T>::value, bool>::type\nSumOutOfRange"),
+         old="  return a > (std::numeric_limits<T>::max)() - b;\n}\n\ntemplate <typename T>\ninline typename std::enable_if<!IsCheckedInteger<T>::value, bool>::type\nSumOutOfRange",
+         new="  return a > (std::numeric_limits<T>::max)() - b && false;\n}\n\ntemplate <typename T>\ninline typename std::enable_if<!IsCheckedInteger<T>::value, bool>::type\nSumOutOfRange"),
     dict(id="w63", what="path sum: a sum that equals the largest value is refused",
          file="impl/cost_checks.hpp",
          old="  return b > T(0) ? a > (std::numeric_limits<T>::max)() - b\n",
@@ -2012,9 +2021,8 @@ MUTANTS = [
     dict(id="w210", what="A*: a heuristic value of a class type is tested "
                          "before it is stored as a cost",
          file="search/astar.hpp",
-         old="        const Transition cost = cost_checks::AsStored<Transition>(\n"
-             "            heuristic_(vertex->state, goal->state));",
-         new="        const Transition cost = heuristic_(vertex->state, goal->state);"),
+         old="        const Transition cost = cost_checks::AsStored(assigned);",
+         new="        const Transition cost = assigned;"),
     dict(id="w211", what="A*: a cost of a class type is made from a value "
                          "of another type that converts to it, not assigned",
          file="search/astar.hpp",
@@ -2025,13 +2033,11 @@ MUTANTS = [
          file="impl/cost_checks.hpp",
          old="                 bool, (std::numeric_limits<To>::digits >=\n",
          new="                 bool, (std::numeric_limits<To>::digits >\n"),
-    dict(id="w213", what="cost checks: a floating-point type that "
-                         "std::numeric_limits does not describe is checked "
-                         "as a number",
+    dict(id="w213", what="cost checks: every floating-point type of the "
+                         "compiler is checked as a number",
          file="impl/cost_checks.hpp",
-         old="                             std::is_arithmetic<T>::value &&\n"
-             "                                 std::numeric_limits<T>::is_specialized> {};",
-         new="                             std::is_arithmetic<T>::value> {};",
+         old="          std::is_same<typename std::remove_cv<T>::type, float>::value ||",
+         new="          std::is_floating_point<T>::value ||",
          refused=FLOAT128_VALUE, refused_error=r"isinf"),
     dict(id="w214", what="cost checks: no float fits an unsigned type of "
                          "128 bits",
@@ -2040,6 +2046,49 @@ MUTANTS = [
              "                                std::true_type /*all fit*/) noexcept {\n  return true;",
          new="inline bool FloatingFitsInteger(From /*value*/,\n"
              "                                std::true_type /*all fit*/) noexcept {\n  return false;"),
+    dict(id="w215", what="cost checks: a class that std::numeric_limits "
+                         "describes is checked as a number",
+         file="impl/cost_checks.hpp",
+         old="    : std::integral_constant<bool, IsCheckedFloat<T>::value ||\n"
+             "                                       IsCheckedInteger<T>::value> {};",
+         new="    : std::integral_constant<bool, IsCheckedFloat<T>::value ||\n"
+             "                                       std::numeric_limits<T>::is_specialized> {};",
+         refused=DESCRIBED_CLASS_VALUE,
+         refused_error=r"no matching function for call to .AsStored"),
+    dict(id="w216", what="A*: the estimate towards several goals is moved "
+                         "out of the search, not copied",
+         file="search/astar.hpp",
+         old="        return Returned(smallest,\n"
+             "                        typename std::is_move_constructible<Transition>::type());",
+         new="        return smallest;",
+         refused=DELETED_MOVE, refused_error=r"use of deleted function"),
+    dict(id="w219", what="A*: a cost assigned a heuristic value of another "
+                         "type is moved out, not copied",
+         file="search/astar.hpp",
+         old="        return Returned(cost,\n"
+             "                        typename std::is_move_constructible<Transition>::type());",
+         new="        return cost;",
+         refused=DELETED_MOVE, refused_error=r"use of deleted function"),
+    dict(id="w220", what="A*: a cost that can be moved is copied where a "
+                         "function returns it",
+         file="search/astar.hpp",
+         old="        return std::move(cost);",
+         new="        return static_cast<const Cost&>(cost);"),
+    dict(id="w217", what="A*: a heuristic value of a type derived from a "
+                         "class cost is returned as it is, not assigned",
+         file="search/astar.hpp",
+         old="              typename std::conditional<std::is_same<Value, Transition>::value,",
+         new="              typename std::conditional<std::is_base_of<Transition, Value>::value,"),
+    dict(id="w218", what="A*: a heuristic value that is not a number is "
+                         "passed to a function as a cost, not assigned to "
+                         "one",
+         file="search/astar.hpp",
+         old="        Transition assigned{};\n"
+             "        assigned = heuristic_(vertex->state, goal->state);",
+         new="        const Transition assigned = cost_checks::AsStored<Transition>(\n"
+             "            heuristic_(vertex->state, goal->state));",
+         refused=EXTENDED_FLOAT_VALUE,
+         refused_error=r"no matching function for call to .AsStored"),
 ]
 
 
