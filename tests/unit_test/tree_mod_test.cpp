@@ -8,6 +8,8 @@
  * Copyright (c) 2018 Ruixiang Du (rdu)
  */
 
+#include <cstddef>
+#include <functional>
 #include <vector>
 
 #include "gtest/gtest.h"
@@ -365,6 +367,57 @@ TEST_F(TreeModificationTest, VertexAccessEdge) {
                          tree.FindVertex(0)->CheckNeighbour(2) &&
                          tree.FindVertex(0)->CheckNeighbour(3);
   ASSERT_TRUE(check_neighbour) << "Vertex 0 and 1,2,3 should be neighbours";
+}
+
+// A tree has these functions of Graph only through the using-declarations
+// of tree.hpp: each call below stops compiling if its declaration goes.
+TEST(TreeFromGraphTest, TheReadingAndRemovingFunctionsOfGraphAreCalledOnATree) {
+  Tree<TestState, double> tree;
+  tree.reserve(8);
+  tree.AddRoot(TestState(0));
+  tree.AddEdge(TestState(0), TestState(1), 1.0);
+  tree.AddEdge(TestState(0), TestState(2), 2.0);
+  tree.AddEdge(TestState(1), TestState(3), 3.0);
+  const Tree<TestState, double>& read = tree;
+
+  EXPECT_EQ(tree.size(), 4u);
+
+  std::size_t counted = 0;
+  for (auto it = read.vertex_cbegin(); it != read.vertex_cend(); ++it) {
+    ++counted;
+  }
+  EXPECT_EQ(counted, 4u);
+
+  std::size_t ranged = 0;
+  for (const auto& vertex : read.vertices()) {
+    EXPECT_TRUE(read.HasVertex(vertex.vertex_id));
+    ++ranged;
+  }
+  EXPECT_EQ(ranged, 4u);
+
+  EXPECT_EQ(read.GetVertexSafe(1).vertex_id, 1);
+  EXPECT_THROW(read.GetVertexSafe(99), ElementNotFoundError);
+
+  // vertex 1: an edge from the root and an edge to vertex 3
+  EXPECT_EQ(read.GetOutDegree(0), 2u);
+  EXPECT_EQ(read.GetOutDegree(1), 1u);
+  EXPECT_EQ(read.GetVertexDegree(1), 2u);
+
+  // by id, by state, and by what converts to a state
+  EXPECT_EQ(read.GetNeighbors(0).size(), 2u);
+  EXPECT_EQ(read.GetNeighbors(TestState(1)).size(), 1u);
+  const TestState first(1);
+  EXPECT_EQ(read.GetNeighbors(std::cref(first)).size(), 1u);
+  EXPECT_TRUE(read.GetNeighbors(3).empty());
+
+  EXPECT_NO_THROW(read.ValidateEdgeWeight(1.0));
+  EXPECT_THROW(read.ValidateEdgeWeight(-1.0), InvalidArgumentError);
+
+  tree.RemoveVertices({TestState(2), TestState(3)});
+  EXPECT_EQ(tree.size(), 2u);
+  EXPECT_FALSE(tree.HasVertex(2));
+  EXPECT_FALSE(tree.HasVertex(3));
+  EXPECT_TRUE(tree.HasEdge(TestState(0), TestState(1)));
 }
 
 }  // namespace

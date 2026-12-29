@@ -37,7 +37,8 @@ namespace xmotion {
  * subtree, a caller removes the edge above it with RemoveEdge() and adds
  * another with AddEdge(); between the two calls the subtree is detached.
  * RemoveVertex() detaches what was below the vertex in the same way, and on
- * the root it leaves the tree without a root, until AddRoot() names one.
+ * the root it leaves the tree without a root, until AddRoot() names one or
+ * the tree is empty and AddEdge() adds its first edge.
  * IsConnected() and IsValidTree() report whether every vertex is reachable
  * from the root.
  *

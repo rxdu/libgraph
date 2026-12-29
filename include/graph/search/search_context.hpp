@@ -878,9 +878,10 @@ public:
    * @brief Check if the context holds an entry for a vertex
    * @param vertex_id The ID of the vertex
    * @return True if the context holds an entry for the vertex. A search
-   *         makes one for each vertex it meets, and so does the caller's own
-   *         GetSearchInfo() on a context that is not const, or
-   *         SetVertexAttribute(). Reset() and the start of a search keep the
+   *         makes one for each vertex it meets, and so does each function of
+   *         the context that writes for a vertex id: SetVertexAttribute(),
+   *         SetGCost(), SetParent(), and GetSearchInfo() on a context that
+   *         is not const. Reset() and the start of a search keep the
    *         entries, so this is also true of a vertex that only an earlier
    *         search met. Clear() and an assignment to the context remove
    *         them.
