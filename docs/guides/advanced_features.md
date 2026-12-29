@@ -933,14 +933,18 @@ graph.AddEdge(a, b, NAN);            // NaN cost
 
 ### Heuristic Values a Search Refuses
 
-`AStar` cannot check that a heuristic is consistent. It checks each value the heuristic returns. In every build, it throws `InvalidArgumentError` for a heuristic value that is negative, NaN or infinite. The error names the vertex and the goal. With a NaN or a large negative estimate the open list loses its order, and the path returned need not be a shortest one.
+`AStar` cannot check that a heuristic is consistent. For an arithmetic cost type it checks each value the heuristic returns. In every build, it throws `InvalidArgumentError` for a heuristic value that is negative, NaN or infinite. The error names the vertex and the goal. With a NaN or a large negative estimate the open list loses its order, and the path returned need not be a shortest one.
 
 - The search asks for the value of its start, and for the value of a vertex each time it finds a shorter path to it. It never asks for the value of a vertex it does not reach.
 - `AStar::SearchMultiGoal` checks the value towards each goal before it takes the smallest.
 - Give a vertex that cannot reach the goal a large finite value of the cost type, not infinity.
-- A heuristic may return another arithmetic type than the cost type, such as a `double` distance over `int` costs. The search checks the value in the type it comes in.
-- The search also throws for a value of another arithmetic type that is outside the range of the cost type, such as `1e18` over `int` costs. The conversion of such a value gives another number for an integer and has undefined behaviour for a floating-point value.
-- A heuristic value of a type that is not arithmetic is not checked.
+
+A heuristic may return another type than the cost type.
+
+- A value of another arithmetic type, such as a `double` distance over `int` costs, is checked as it is returned, before it is converted. So -0.5 over `int` costs is refused, although it would convert to 0.
+- Such a value must also be in the range of the cost type: the search throws for `1e18` over `int` costs. The conversion of a value outside the range gives another number for an integer and has undefined behaviour for a floating-point value.
+- A value of a type that is not arithmetic, such as a class that converts to the cost type or an enumeration, is checked once it is converted. The library cannot check its range: a class that converts to `double` must not give a value outside the range of an `int` cost type.
+- For a cost type that is not arithmetic no value is checked, as none of its edge costs is.
 
 No header of the library uses `assert` or reads `NDEBUG`: a search does the same in a debug build and in a release build.
 
