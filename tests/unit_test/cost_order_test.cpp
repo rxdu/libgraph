@@ -17,6 +17,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <type_traits>
 #include <vector>
 
@@ -415,11 +416,12 @@ struct CostTraits<Fee> {
   static LargestFee infinity() { return LargestFee(); }
 };
 
-// A number with a limit of the program's own, given as another number. No
-// other test has a cost of this type.
+// A number with a limit of the program's own, given as another number.
+// wchar_t is never another name for a type of another test's costs, and no
+// other test may have a cost of it.
 template <>
-struct CostTraits<unsigned long long> {
-  static double infinity() { return 1e18; }
+struct CostTraits<wchar_t> {
+  static float infinity() { return 1e9f; }
 };
 }  // namespace xmotion
 
@@ -434,22 +436,26 @@ TEST(InfinityOfAnotherTypeTest, AnObjectThatConvertsIsReadWhileItLives) {
                 .size(), 3u);
 }
 
-// A double does not hold every integer past 2^53, so a cost that went
-// through the type of infinity() would come back as another
+// A float does not hold every integer past 2^24, so a cost that went through
+// the type of infinity() would come back as another
 TEST(InfinityOfAnotherTypeTest, ACostOfANumberKeepsItsValue) {
-  const unsigned long long large = (1ULL << 53) + 1;
-  Graph<Place, unsigned long long> graph;
-  graph.AddEdge(Place{0}, Place{1}, large);
-  graph.AddEdge(Place{1}, Place{2}, 2ULL);
-  SearchContext<Place, unsigned long long> context;
+  if (std::numeric_limits<wchar_t>::digits < 31) {
+    GTEST_SKIP() << "wchar_t does not hold the costs of this test";
+  }
+  const auto cost = [](long value) { return static_cast<wchar_t>(value); };
+  const long large = (1L << 24) + 1;
+  Graph<Place, wchar_t> graph;
+  graph.AddEdge(Place{0}, Place{1}, cost(large));
+  graph.AddEdge(Place{1}, Place{2}, cost(2));
+  SearchContext<Place, wchar_t> context;
   const auto result =
       Dijkstra::SearchWithResult(graph, context, Place{0}, Place{2});
   EXPECT_TRUE(result.found);
-  EXPECT_EQ(context.GetGCost(1), large);
-  EXPECT_EQ(context.GetGCost(2), large + 2);
+  EXPECT_EQ(static_cast<long>(context.GetGCost(1)), large);
+  EXPECT_EQ(static_cast<long>(context.GetGCost(2)), large + 2);
 
   // The limit still holds
-  graph.AddEdge(Place{2}, Place{3}, 1000000000000000000ULL);
+  graph.AddEdge(Place{2}, Place{3}, cost(1000000000));
   EXPECT_THROW(Dijkstra::Search(graph, context, Place{0}, Place{3}),
                InvalidArgumentError);
 }
