@@ -88,7 +88,7 @@ struct LexicographicCost {
         return *this;
     }
     
-    // For A* heuristic compatibility
+    // The difference of two costs. No search needs it.
     LexicographicCost operator-(const LexicographicCost& other) const {
         return LexicographicCost(
             primary - other.primary,
@@ -167,7 +167,7 @@ void DemoLexicographicCost() {
     transit_network.AddEdge(station_b, station_c, LexicographicCost(1, 15, 2.50));  // Transfer here
     transit_network.AddEdge(station_c, station_e, LexicographicCost(0, 12, 2.00));
     
-    // Route through D (1 transfer, shortest time, medium price)
+    // Route through D (1 transfer, shortest time, lowest price)
     transit_network.AddEdge(station_a, station_d, LexicographicCost(0, 8, 3.00));
     transit_network.AddEdge(station_d, station_e, LexicographicCost(1, 8, 3.00));  // Transfer here
     

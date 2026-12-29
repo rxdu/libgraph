@@ -957,7 +957,8 @@ public:
         // Count total users who were infected
         size_t infected_count = 0;
         for (const auto& entry : user_states) {
-            if (entry.second == UserState::RECOVERED) {
+            if (entry.second == UserState::INFECTED ||
+                entry.second == UserState::RECOVERED) {
                 infected_count++;
             }
         }

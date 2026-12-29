@@ -87,7 +87,7 @@ void worker_thread(const Graph<Location>* graph) {
 
 **Graph modifications** require external synchronization (by design for performance).
 
-### Production Features (v3.1.0)
+### Production Features
 
 **Rich search results** with cost and diagnostics:
 ```cpp

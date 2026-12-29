@@ -71,7 +71,7 @@ struct TravelCost {
         return *this;
     }
     
-    // For A* heuristic compatibility (optional)
+    // The difference of two costs. No search needs it.
     TravelCost operator-(const TravelCost& other) const {
         return TravelCost(
             std::max(0.0, time_hours - other.time_hours),
