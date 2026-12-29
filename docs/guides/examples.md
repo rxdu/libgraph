@@ -2,7 +2,7 @@
 
 This document sketches how libgraph applies in various domains and industries.
 
-The examples are sketches, not programs. They use application types and helper functions that this page does not define, such as `TerrainType` and `CalculateMovementCost`, so they do not compile as shown. The library calls in them are real. A cost type of the caller's that `Dijkstra` or `AStar` searches also needs a `CostTraits` specialization, which every such sketch but the first leaves out, and its default value must be the cost of a path with no edge: a member that `operator+` combines with `std::min` or `std::max` needs the value that leaves the other operand unchanged. [Advanced Features](advanced_features.md#multi-criteria-cost-types) shows both. For complete programs, see the [Quick Start](../getting-started/quick_start.md) and the `sample/` folder.
+The examples are sketches, not programs. They use application types and helper functions that this page does not define, such as `TerrainType` and `CalculateMovementCost`, so they do not compile as shown. The library calls in them are real. A cost type of the caller's that `Dijkstra` or `AStar` searches also needs a `CostTraits` specialization, which every such sketch but the first leaves out, and its default value must be the cost of a path with no edge: a member that `operator+` combines with `std::min` or `std::max` needs the value that leaves the other operand unchanged. [Advanced Features](advanced_features.md#multi-criteria-cost-types) shows both. A sketch that compares a floating-point member before another one finds a path that is the best in the first member up to rounding ([Custom Comparators](advanced_features.md#custom-comparators)). For complete programs, see the [Quick Start](../getting-started/quick_start.md) and the `sample/` folder.
 
 An id is different for every state: the graph keeps one vertex for each id, so two states that share one are one vertex to it, without an error. A hash of a string or of several fields is not an id, because two values can share a hash. A state without a number of its own gets one from a table when it is made ([Advanced Features](advanced_features.md#custom-state-indexing)).
 
@@ -89,7 +89,8 @@ public:
         
         // The straight line at the base speed over the easiest terrain. No
         // edge of CalculateMovementCost() is cheaper for its length, so the
-        // heuristic is consistent and the path is a cheapest one.
+        // heuristic is consistent and the path is a cheapest one, up to
+        // rounding.
         auto heuristic = [](const GamePosition& from, const GamePosition& to) -> MovementCost {
             float distance = std::sqrt(
                 std::pow(from.x - to.x, 2) + 

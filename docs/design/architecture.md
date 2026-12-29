@@ -46,7 +46,7 @@ A state type or a cost type may have its own unary `operator&`, as a member or a
 
 The indexer maps a state to an `int64_t` that identifies its vertex. Two states with the same index are the same vertex.
 
-An indexer is a class with a default constructor. The graph makes one for itself and one for each vertex, so an indexer cannot carry data of the caller's, and a pointer to a function cannot be one: such a graph does not compile. A `std::function` compiles and is empty when the graph makes it, so its first call throws `std::bad_function_call`. The call operator of an indexer is `const` and returns a value that converts to `int64_t`.
+An indexer is a class with a default constructor. The graph makes one for itself and one for each vertex, so an indexer cannot carry data of the caller's, and a pointer to a function cannot be one: such a graph does not compile. A `std::function` compiles and is empty when the graph makes it, so its first call throws `std::bad_function_call`. The call operator of an indexer is `const` and returns an integer that `int64_t` can hold.
 
 `DefaultIndexer` (`include/graph/impl/default_indexer.hpp`) works for a state that has a member function `GetId()`, a data member `id` or a data member `id_`, and for a pointer or `std::shared_ptr` to such a state. It takes the first of the three that the state has. `id` and `id_` count where each is a data member of every object, which the indexer can read and convert to `int64_t`. A function, a type, a static member or an enumerator of that name is passed over, so a state with `id_` and an accessor `id()` is indexed by `id_`. A member the indexer may not access is passed over too; a state gives access to a private or protected `id` or `id_` with `friend struct xmotion::DefaultIndexer<State>;`, naming the graph's state type. `GetId()` counts where it is public, can be called on a temporary state, and returns a value that compares with a `bool`; the friend declaration does not reach it. The conversion is a `static_cast`, so an id of a floating-point type loses its fraction, and two states whose ids differ only there are one vertex. A state of an integer type is its own id; the indexer of any other state does not take an integer. Any other state needs its own indexer:
 
@@ -278,7 +278,7 @@ xmotion::Path<Waypoint> SafestRoute(
 }
 ```
 
-Addition must keep the order: if `a < b`, then `b + c < a + c` must not hold. Dijkstra and A* also need every edge cost to be at least the zero cost `Transition{}`.
+Dijkstra and A* need every edge cost to be at least the zero cost `Transition{}`, and an addition that keeps the order. [Custom Comparators](../guides/advanced_features.md#custom-comparators) states each condition, and which cost types break one.
 
 ### Custom heuristic
 

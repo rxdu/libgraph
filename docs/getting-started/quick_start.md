@@ -304,6 +304,8 @@ int main() {
 }
 ```
 
+[Custom Comparators](../guides/advanced_features.md#custom-comparators) says what the order and the addition of a cost type must satisfy for the path to be the cheapest, and what rounding does to one that compares a floating-point member first.
+
 ---
 
 ## Thread-Safe Concurrent Searches

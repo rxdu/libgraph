@@ -143,6 +143,8 @@ struct xmotion::CostTraits<RouteCost> {
 Graph<Location, RouteCost> graph;
 ~~~
 
+"Custom Comparators" in `docs/guides/advanced_features.md` says what the order and the addition of such a type must satisfy.
+
 ## State Indexing
 
 States need unique IDs. The library auto-detects common patterns:

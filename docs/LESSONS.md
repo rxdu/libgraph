@@ -253,3 +253,9 @@ Operational lessons from work on this repository. A lesson that a rule, a check 
 - **Pattern:** Review round 39 found functions missing from `docs/design/api.md`. The fix listed them, and said that `SearchContext::GetGCost()` throws for a vertex without an entry, because the function listed above it does. It returns infinity. The next review round found the sentence.
 - **Correction:** Each sentence a doc fix adds on a return value, an exception or a cost is read against the body of the function it names, or run in a probe, before the commit. The behaviour of a neighbour with a like name is no evidence.
 - **Context:** `docs/design/api.md`, the header comments, `CHANGELOG.md` and the migration guide.
+
+### A list of conditions that a doc calls enough is tried on every small case
+
+- **Pattern:** The guide listed what a search needs of a comparator. Review round 43 found a cost type that met the list and got a path that was not the cheapest. The fix added one condition, checked against that one cost type. Round 44 enumerated every addition and order on three values, and found two that met the longer list and still failed: the condition passed over costs that tie. The guide's own example type broke it too, by rounding.
+- **Correction:** Where a doc says what is enough for a result, a test enumerates the small cases that meet the text as it is written, and compares each with an exhaustive answer. `tests/unit_test/cost_order_test.cpp` does this for the conditions on a cost type. The page's own examples are put through the same conditions.
+- **Context:** Conditions on costs, comparators and heuristics; any "a search needs" or "is enough" in the docs and headers.

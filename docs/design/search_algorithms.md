@@ -109,7 +109,7 @@ SearchContext<Location, TravelCost> context;
 auto optimal_travel = Dijkstra::Search(travel_map, context, start, goal);
 ```
 
-A cost type of the caller's also needs a `CostTraits` specialization, which gives the cost of a vertex that no path has reached. [Advanced Features](../guides/advanced_features.md#multi-criteria-cost-types) shows one for a type like this.
+A cost type of the caller's also needs a `CostTraits` specialization, which gives the cost of a vertex that no path has reached. [Advanced Features](../guides/advanced_features.md#multi-criteria-cost-types) shows one for a type like this, and [Custom Comparators](../guides/advanced_features.md#custom-comparators) says what the order and the addition must satisfy, and what rounding does to a floating-point member that is compared first.
 
 ### Performance Characteristics
 
@@ -237,6 +237,8 @@ A* returns a shortest path when the heuristic `h` is consistent:
 - `h(goal) == 0`
 
 A consistent heuristic is also admissible: it never overestimates the remaining cost. Admissible alone is not enough. A* expands each vertex once, so it cannot use a cheaper route that reaches a vertex after that vertex was expanded. [ADR 0002](../adr/0002-astar-requires-a-consistent-heuristic.md) has an example and the reason for this design.
+
+A cost type or a comparator of the caller's has to meet a further condition, which [Custom Comparators](../guides/advanced_features.md#custom-comparators) states.
 
 Straight-line distance is consistent when every edge costs at least the straight-line distance between its two vertices. The library does not check that the heuristic is consistent. For an arithmetic cost type it checks each value the heuristic returns: `AStar` throws `InvalidArgumentError` for one that is negative, NaN or infinite, see [Heuristic Values a Search Refuses](../guides/advanced_features.md#heuristic-values-a-search-refuses).
 

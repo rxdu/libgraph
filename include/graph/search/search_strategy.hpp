@@ -59,10 +59,10 @@ protected:
     /// strict weak ordering under which the cost of every path is smaller
     /// than CostTraits<Transition>::infinity(), under which adding an edge
     /// cost never gives a smaller cost, and under which addition keeps the
-    /// order: if a is smaller than b, b + c is not smaller than a + c.
+    /// order: if a is not larger than b, a + c is not larger than b + c.
     /// Without the last two a search can return a path that is not the
     /// cheapest. docs/guides/advanced_features.md, "Custom Comparators",
-    /// has an example.
+    /// has examples, and what A* needs beside them.
     ///
     /// A path whose cost is infinity() itself reads as "not reached", so
     /// the search does not find it; for an arithmetic cost type Dijkstra
