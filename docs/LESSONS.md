@@ -217,3 +217,15 @@ Operational lessons from work on this repository. A lesson that a rule, a check 
 - **Pattern:** In round 28 the x87 test of a heuristic value passed with the fix removed. The agent rewrote the test and built the program in the GNU dialect in one step, and then wrote in four places that the dialect is what keeps the wider value. The cause was the other change: the heuristic was a function called through a pointer, whose result is already a `double`. Round 29 found the four statements untrue.
 - **Correction:** Change one thing, run the planted bug, and state as the cause only what that run showed.
 - **Context:** Any test written for a fix, and the comments that explain its build flags.
+
+### A check names the types it takes, where the compiler's traits answer by dialect
+
+- **Pattern:** The cost checks chose their code by `std::is_arithmetic`, `std::is_floating_point` and `std::is_integral`, and then called `std::isinf()` and `std::numeric_limits`. For `__float128` and `_Float128` of GCC the traits and those functions disagree, and the traits change with `-std=gnu++` against `-std=c++`. Rounds 28, 29 and 30 each found one more such type, and each fix was a patch for that type.
+- **Correction:** A check lists the types it is written for, as `cost_checks::IsCheckedNumber` does ([ADR 0026](adr/0026-the-arithmetic-cost-types-are-the-standard-floating-types-and-the-integer-types.md)). When a second review round finds the same kind of defect in a fix, replace the rule the fixes patch.
+- **Context:** Type classification in `include/graph/impl/`, and any fix a later round reopens.
+
+### A commit is built by every compiler CI uses before it waits for a long local check
+
+- **Pattern:** The branch was pushed only after a full local run, which takes hours, so 38 commits went unpushed and CI's Clang job built none of them. Two of them added tests that read the overflow flag of the floating-point environment. Clang raises that flag where GCC does not, and the job failed on the first push.
+- **Correction:** The Clang build runs locally before a push, in a container with the compiler of CI's runner; `PLAN.md` lists it with the other checks. A statement about what a compiler does with floating-point flags or traps names the compiler and the option it holds under.
+- **Context:** Any change to `include/graph/` or `tests/`; statements about the floating-point environment in headers and docs.

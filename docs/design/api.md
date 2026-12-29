@@ -130,7 +130,7 @@ A limit of 0 means that no expansion, or no time, is left. A search expands its 
 
 ### CostTraits
 
-Template specialization system for custom cost types.
+Template specialization system for custom cost types. The default serves the arithmetic cost types: `float`, `double`, `long double` and the integer types. Every other cost type needs a specialization, see [Custom Cost Types](../guides/advanced_features.md#custom-cost-types).
 
 ```cpp
 template<typename T>

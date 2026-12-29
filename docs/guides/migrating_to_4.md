@@ -120,7 +120,7 @@ Each compiled in 3.x and failed when the program ran.
 | A graph whose `StateIndexer` is a pointer to a function | stopped at the first vertex: the pointer was null | does not compile; give a class with a call operator |
 | A state, a cost, an indexer, an attribute value or a queue element aligned more strictly than `std::max_align_t`, built as C++11 or C++14 | stored misaligned by the compiler's own `operator new`, which is undefined behaviour | does not compile; build as C++17, or with `-faligned-new` on GCC or Clang. A program whose own `operator new` aligns for the type defines `XMOTION_GRAPH_ALLOCATION_IS_ALIGNED` |
 | A state whose only `id` or `id_` is a static member or an enumerator, with `DefaultIndexer` | every state was the same vertex | does not compile; give the state an id of its own, or an indexer |
-| A cost type of GCC's `__float128`, searched with `Dijkstra` or `AStar` | compiled in the GNU dialect in a build with `NDEBUG`, and not in a build with assertions. `std::numeric_limits` does not describe the type, so the cost of a vertex not reached was 0 and a search returned no path | does not compile; wrap the value in a class with `operator+` and `operator<`, and specialize `CostTraits` for the class |
+| A cost type of GCC's `__float128` without a specialization of `CostTraits`, in the GNU dialect | compiled in a build with `NDEBUG`, and not in a build with assertions. `std::numeric_limits` does not describe the type, so the cost of a vertex not reached was 0 and a search returned no path | does not compile, as under a strict `-std`; specialize `CostTraits` for it, as for a class |
 
 ### `SearchLimits(max_expansions, timeout_ms)`
 
@@ -195,7 +195,8 @@ These calls compile as before and return something else.
 | `Graph::RemoveUndirectedEdge(a, b)` when the graph holds one of the two directions | removed it and returned `false` | removes it and returns 1 |
 | `Graph::RemoveUndirectedEdge(a, b)` when the graph holds both directions | `true` | 2: the return type is `std::size_t`, the number of directed edges removed |
 | `AStar::SearchMultiGoal()` and `Dijkstra::SearchMultiGoal()` when the start is one of the goals | left the start marked as in the open list and not checked | leaves it checked, as any expanded vertex |
-| `AStar::Search` on a graph whose cost type is narrower than `int` | a path, not always a shortest one | a shortest path |
+| `AStar` on a graph whose cost type gives another type when two costs are added, such as `short`, `uint8_t`, `char16_t`, `char32_t` or `wchar_t` | a path, not always a shortest one | a shortest path |
+| `Graph::ValidateEdgeWeight()` for a `__float128` weight that is NaN or infinite, in GCC's GNU dialect | threw `InvalidArgumentError`: the weight was tested as a `double` | does not throw, as under a strict `-std`: the type is not an arithmetic cost type ([ADR 0026](../adr/0026-the-arithmetic-cost-types-are-the-standard-floating-types-and-the-integer-types.md)) |
 | the context after a search that returned at once: a start or goal not in the graph, no goal | what the search before it left | reset, as after any search |
 | `context.HasStartVertex()`, `GetNodesExpanded()` and the context attributes after `context.Clear()` | those of the last search | none, as in a new context |
 | `Tree::IsValidTree()` when the edge lists hold a cycle that the root does not reach | `true` | `false` |

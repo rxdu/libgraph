@@ -147,7 +147,7 @@ The comparator says which of two costs is the smaller. A search relies on three 
 - Every cost a path can have is smaller than `CostTraits<Cost>::infinity()`. A vertex the search has not reached holds that value. For an arithmetic cost type `infinity()` is the largest value of the type, unless the program specialises `CostTraits` for that type.
 - Adding an edge cost to a path cost never gives a smaller cost.
 
-For an arithmetic cost type `Dijkstra` and `AStar` check the second of these as they search. A search throws `InvalidArgumentError` when it relaxes an edge that would bring a path cost to `infinity()` or past it. The search checks an edge when it relaxes it, so it throws for such a sum on a path the answer does not use, and it does not see an edge beyond its goal. For a floating-point type the largest value is the largest finite one, so a sum that is the IEEE infinity is past it. The search forms no sum past the largest finite value, so it raises no overflow in the floating-point environment. It tests a sum as a value of the cost type, also where the compiler evaluates sums in a wider format. For a cost type of your own nothing is checked: a path whose cost is exactly `infinity()` is not found.
+For an arithmetic cost type `Dijkstra` and `AStar` check the second of these as they search. A search throws `InvalidArgumentError` when it relaxes an edge that would bring a path cost to `infinity()` or past it. The search checks an edge when it relaxes it, so it throws for such a sum on a path the answer does not use, and it does not see an edge beyond its goal. For a floating-point type the largest value is the largest finite one, so a sum that is the IEEE infinity is past it. The search forms no sum past the largest finite value, so it raises no overflow in the floating-point environment. That holds where the compiler keeps the environment. GCC keeps it by default, `-ftrapping-math`. Clang keeps it with `-ffp-exception-behavior=maytrap` or `strict`: without the option it adds the two costs before it tests them, from `-O1` on, and the flag is raised. It tests a sum as a value of the cost type, also where the compiler evaluates sums in a wider format. For a cost type of your own nothing is checked: a path whose cost is exactly `infinity()` is not found.
 
 `AStar` also adds a heuristic value to a path cost, to order the vertices it has reached. For an arithmetic cost type that sum stops at the largest finite value of the type, and no sum past it is formed: a consistent heuristic may give a large value for a vertex that cannot reach the goal.
 
@@ -921,7 +921,7 @@ graph.ValidateAllEdgeWeights();              // throws InvalidArgumentError
 
 `Graph::ValidateAllEdgeWeights()` checks every edge once, and throws `InvalidArgumentError` for a cost that is negative, NaN or infinite. Run it after building or changing a graph whose costs come from data. `Graph::ValidateEdgeWeight(cost)` checks one cost the same way, before it is added.
 
-A cost type that is not arithmetic is not checked by the search or by the two functions.
+An arithmetic cost type is `float`, `double`, `long double` or an integer type. Any other cost type is not checked by the search or by the two functions, and needs a specialization of `CostTraits`: a class, and also a type of the compiler's own such as `__float128`.
 
 Adding an edge checks nothing: the calls below return. A search that expands `a` throws for each of them in every build.
 
@@ -943,8 +943,8 @@ A heuristic may return another type than the cost type.
 
 - A value of another arithmetic type, such as a `double` distance over `int` costs, is checked as it is returned, before it is converted. So -0.5 over `int` costs is refused, although it would convert to 0.
 - Such a value must also be in the range of the cost type: the search throws for `1e18` over `int` costs. The conversion of a value outside the range gives another number for an integer and has undefined behaviour for a floating-point value.
-- A value of a type that is not arithmetic, such as a class that converts to the cost type or an enumeration, is checked once it is converted. The library does not check its range, because the conversion is not its own: a class that converts to `double` must not give a value outside the range of an `int` cost type.
-- Whether a type is arithmetic is the compiler's answer, `std::is_arithmetic`. GCC counts `__int128` as arithmetic in its GNU dialect, such as `-std=gnu++11`, and not under `-std=c++11`: there its value is checked once it is converted. A `__float128` value is checked once it is converted in both.
+- A value of any other type, such as a class that converts to the cost type, an enumeration or `__float128`, is assigned to a cost and checked there. The library does not check its range, because the conversion is not its own: a class that converts to `double` must not give a value outside the range of an `int` cost type.
+- GCC counts `__int128` as an integer type in its GNU dialect, such as `-std=gnu++11`, and not under `-std=c++11`. The library follows the compiler: under a strict `-std` an `__int128` value is checked once it is a cost.
 - For a cost type that is not arithmetic no value is checked, as none of its edge costs is. A heuristic that returns another type than such a cost type has its value assigned to a cost, `cost = value`, as in 3.x.
 
 No header of the library uses `assert` or reads `NDEBUG`: a search does the same in a debug build and in a release build.

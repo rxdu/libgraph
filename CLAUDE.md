@@ -95,6 +95,7 @@ Dijkstra and A* keep their open list in a priority queue with decrease-key; BFS 
   - Priority queue operations
   - Tree operations
 - **Allocation Tests** (`tests/unit_test/search_allocation_test.cpp`): Count the allocations of a search on a reused context, and make one allocation fail to see what a function leaves behind; built as `allocation_tests`, which CTest and the mutation check run
+- **Floating-Point Environment Tests** (`tests/fenv/`): A search raises no overflow flag for a sum it refuses; built as `fenv_tests` with the option that makes the compiler keep the flags, which CTest and the mutation check run
 - **x87 Tests** (`tests/x87/`): The range check of a path cost and the check of a heuristic value where a floating-point value is kept in a wider format than its type; built as `x87_tests` by GCC for x86 only, which CTest and the mutation check run
 - **Timing Tests** (`tests/benchmark/`): Wall-clock and scaling measurements, built as `timing_tests` and run by hand; CTest does not run them. `search_bench` reports the time and allocations of one search
 - **Test Support** (`tests/support/`): Graph generators and reference algorithms that share no code with the library, used to check search results
