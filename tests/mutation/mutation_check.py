@@ -108,6 +108,8 @@ EXTENDED_FLOAT_VALUE = ("a test searches with a heuristic that returns "
 DESCRIBED_CLASS_VALUE = ("a test searches with a heuristic that returns a "
                          "class std::numeric_limits describes, which the "
                          "checks of a number do not take")
+DELETED_MOVE_EDGE = ("a test adds edges whose cost type has a deleted move "
+                     "constructor")
 DELETED_MOVE = ("a test searches with a cost type whose move constructor is "
                 "deleted")
 
@@ -846,10 +848,10 @@ MUTANTS = [
          new="      if (dst_is_new)"),
     dict(id="x5", what="graph: AddEdgeWithResult reports a failure as false",
          file="impl/graph_impl.hpp",
-         old="  AddEdge(std::move(from), std::move(to), std::move(trans));\n"
+         old="  AddEdge(std::move(from), std::move(to), HandOn(trans));\n"
              "  return edge_is_new;",
          new="  try {\n"
-             "    AddEdge(std::move(from), std::move(to), std::move(trans));\n"
+             "    AddEdge(std::move(from), std::move(to), HandOn(trans));\n"
              "  } catch (...) {\n"
              "    return false;\n"
              "  }\n"
@@ -2104,6 +2106,39 @@ MUTANTS = [
              "            typename std::is_move_constructible<Transition>::type());",
          new="                cost = heuristic_(vertex->state, goal->state);\n            },\n"
              "            std::false_type());"),
+    dict(id="w222", what="graph: a cost handed on is moved whatever the "
+                         "cost type",
+         file="graph.hpp",
+         old="      std::is_move_constructible<Transition>::value, Transition&&,\n"
+             "      const Transition&>::type;",
+         new="      true, Transition&&,\n"
+             "      const Transition&>::type;",
+         refused=DELETED_MOVE_EDGE, refused_error=r"use of deleted function"),
+    dict(id="w223", what="graph: a cost handed on is copied, also where it "
+                         "can be moved",
+         file="graph.hpp",
+         old="      std::is_move_constructible<Transition>::value, Transition&&,\n"
+             "      const Transition&>::type;",
+         new="      false, Transition&&,\n"
+             "      const Transition&>::type;"),
+    dict(id="w224", what="graph: AddEdgeWithResult copies the cost it hands on",
+         file="impl/graph_impl.hpp",
+         old="  AddEdge(std::move(from), std::move(to), HandOn(trans));",
+         new="  AddEdge(std::move(from), std::move(to), trans);"),
+    dict(id="w225", what="graph: AddUndirectedEdgeWithResult copies the cost "
+                         "it hands on",
+         file="impl/graph_impl.hpp",
+         old="  AddUndirectedEdge(std::move(from), std::move(to), HandOn(trans));",
+         new="  AddUndirectedEdge(std::move(from), std::move(to), trans);"),
+    dict(id="w226", what="tree: AddEdge copies the cost it hands on",
+         file="impl/tree_impl.hpp",
+         old="                     GraphType::HandOn(trans));",
+         new="                     trans);"),
+    dict(id="w227", what="A*: a cost held in a variable is moved out of "
+                         "it, which gives up making it in place",
+         file="search/astar.hpp",
+         old="        Transition cost{};\n        fill(cost);\n        return cost;",
+         new="        Transition cost{};\n        fill(cost);\n        return std::move(cost);"),
 ]
 
 

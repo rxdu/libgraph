@@ -42,6 +42,11 @@ void operator delete(void* block) noexcept {
   if (block != nullptr) std::free(static_cast<void**>(block)[-1]);
 }
 
+// The form a compiler calls from C++14 on, where it knows the size
+void operator delete(void* block, std::size_t /*size*/) noexcept {
+  operator delete(block);
+}
+
 namespace {
 
 struct alignas(64) Pose {

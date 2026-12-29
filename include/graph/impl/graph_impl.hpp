@@ -500,7 +500,7 @@ bool Graph<State, Transition, StateIndexer>::AddEdgeWithResult(State from, State
   // says whether the edge was new
   const bool edge_is_new =
       FindEdgeById(GetStateIndex(from), GetStateIndex(to)) == nullptr;
-  AddEdge(std::move(from), std::move(to), std::move(trans));
+  AddEdge(std::move(from), std::move(to), HandOn(trans));
   return edge_is_new;
 }
 
@@ -511,7 +511,7 @@ bool Graph<State, Transition, StateIndexer>::AddUndirectedEdgeWithResult(State f
   // New only if the graph held neither direction
   const bool pair_is_new = FindEdgeById(from_id, to_id) == nullptr &&
                            FindEdgeById(to_id, from_id) == nullptr;
-  AddUndirectedEdge(std::move(from), std::move(to), std::move(trans));
+  AddUndirectedEdge(std::move(from), std::move(to), HandOn(trans));
   return pair_is_new;
 }
 

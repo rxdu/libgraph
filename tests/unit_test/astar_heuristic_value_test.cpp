@@ -785,6 +785,9 @@ struct Counted {
 int Counted::copies = 0;
 
 // A cost that counts the copies made of it, and can be moved without one
+// where `Movable` is true. Where it is false the cost has a copy
+// constructor only, which a move then calls.
+template <bool Movable>
 struct CountedWhenCopied {
   static int copies;
   int value;
@@ -792,7 +795,10 @@ struct CountedWhenCopied {
   CountedWhenCopied(const CountedWhenCopied& other) : value(other.value) {
     ++copies;
   }
-  CountedWhenCopied(CountedWhenCopied&& other) noexcept : value(other.value) {}
+  template <bool CanMove = Movable,
+            typename = typename std::enable_if<CanMove>::type>
+  CountedWhenCopied(CountedWhenCopied&& other) noexcept
+      : value(other.value) {}
   CountedWhenCopied& operator=(const CountedWhenCopied&) = default;
   CountedWhenCopied& operator=(int v) {
     value = v;
@@ -805,7 +811,8 @@ struct CountedWhenCopied {
     return value < other.value;
   }
 };
-int CountedWhenCopied::copies = 0;
+template <bool Movable>
+int CountedWhenCopied<Movable>::copies = 0;
 
 }  // namespace
 
@@ -814,9 +821,11 @@ template <>
 struct CostTraits<Counted> {
   static Counted infinity() { return Counted(1000000); }
 };
-template <>
-struct CostTraits<CountedWhenCopied> {
-  static CountedWhenCopied infinity() { return CountedWhenCopied(1000000); }
+template <bool Movable>
+struct CostTraits<CountedWhenCopied<Movable>> {
+  static CountedWhenCopied<Movable> infinity() {
+    return CountedWhenCopied<Movable>(1000000);
+  }
 };
 }  // namespace xmotion
 
@@ -854,36 +863,38 @@ TEST(BadHeuristicValueTest, AValueOfAClassTypeIsNotCopiedOnItsWay) {
 }
 
 // The estimate towards several goals is the smallest of several, held in a
-// variable. A cost that can be moved leaves the variable without a copy: a
-// search towards a list of one goal makes as many copies as a search
-// towards that goal.
-TEST(BadHeuristicValueTest, ACostHeldInAVariableLeavesItWithoutACopy) {
-  Graph<Cell, CountedWhenCopied> graph;
-  graph.AddEdge(Cell{0}, Cell{1}, CountedWhenCopied(1));
-  graph.AddEdge(Cell{1}, Cell{2}, CountedWhenCopied(1));
-  graph.AddEdge(Cell{0}, Cell{2}, CountedWhenCopied(5));
+// variable, and so is a cost that is assigned a heuristic value of another
+// type. The cost is made where the caller wants it, so it leaves the
+// variable without a copy and without a move: a search towards a list of
+// one goal, and one with a heuristic of another type, make as many copies as
+// a search towards that goal. The cost with a copy constructor only would
+// count a move as a copy.
+template <typename Cost>
+void ExpectNoCopyOutOfAVariable() {
+  Graph<Cell, Cost> graph;
+  graph.AddEdge(Cell{0}, Cell{1}, Cost(1));
+  graph.AddEdge(Cell{1}, Cell{2}, Cost(1));
+  graph.AddEdge(Cell{0}, Cell{2}, Cost(5));
   const auto heuristic = [](const Cell& from, const Cell& goal) {
-    return CountedWhenCopied(from.id == goal.id ? 0 : 1);
+    return Cost(from.id == goal.id ? 0 : 1);
   };
-  SearchContext<Cell, CountedWhenCopied> context;
+  SearchContext<Cell, Cost> context;
 
-  CountedWhenCopied::copies = 0;
+  Cost::copies = 0;
   const auto to_one = AStar::SearchWithResult(graph, context, Cell{0}, Cell{2},
                                               heuristic);
-  const int copies_to_one_goal = CountedWhenCopied::copies;
-  CountedWhenCopied::copies = 0;
+  const int copies_to_one_goal = Cost::copies;
+  Cost::copies = 0;
   const auto to_a_list = AStar::SearchMultiGoal(
       graph, context, Cell{0}, std::vector<Cell>{Cell{2}}, heuristic);
-  const int copies_to_a_list = CountedWhenCopied::copies;
+  const int copies_to_a_list = Cost::copies;
 
   ASSERT_TRUE(to_one.found);
   ASSERT_TRUE(to_a_list.found);
   EXPECT_EQ(to_a_list.total_cost.value, to_one.total_cost.value);
   EXPECT_EQ(copies_to_a_list, copies_to_one_goal);
 
-  // A heuristic of another type: the cost is assigned its value in a
-  // variable, and leaves that variable without a copy as well
-  CountedWhenCopied::copies = 0;
+  Cost::copies = 0;
   const auto assigned = AStar::SearchWithResult(
       graph, context, Cell{0}, Cell{2},
       [](const Cell& from, const Cell& goal) {
@@ -891,7 +902,15 @@ TEST(BadHeuristicValueTest, ACostHeldInAVariableLeavesItWithoutACopy) {
       });
   EXPECT_TRUE(assigned.found);
   EXPECT_EQ(assigned.total_cost.value, to_one.total_cost.value);
-  EXPECT_EQ(CountedWhenCopied::copies, copies_to_one_goal);
+  EXPECT_EQ(Cost::copies, copies_to_one_goal);
+}
+
+TEST(BadHeuristicValueTest, ACostHeldInAVariableLeavesItWithoutACopy) {
+  ExpectNoCopyOutOfAVariable<CountedWhenCopied<true>>();
+}
+
+TEST(BadHeuristicValueTest, ACostHeldInAVariableLeavesItWithoutAMove) {
+  ExpectNoCopyOutOfAVariable<CountedWhenCopied<false>>();
 }
 
 }  // namespace

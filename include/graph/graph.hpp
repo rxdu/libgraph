@@ -793,6 +793,16 @@ protected:
   }
   VertexMapType vertex_map_;
 
+  /// A cost a function took by value, as the argument of the function it
+  /// hands the cost to: moved, or copied where the cost type can be copied
+  /// and has a deleted move constructor.
+  using CostHandedOn = typename std::conditional<
+      std::is_move_constructible<Transition>::value, Transition&&,
+      const Transition&>::type;
+  static CostHandedOn HandOn(Transition& cost) noexcept {
+    return static_cast<CostHandedOn>(cost);
+  }
+
   /// Returns the iterator to the pair whose value is "state" in the vertex map.
   /// Create a new pair if one does not exit yet and return the iterator to the
   /// newly created pair.

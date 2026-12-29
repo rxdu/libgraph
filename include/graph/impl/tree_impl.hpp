@@ -197,7 +197,8 @@ void Tree<State, Transition, StateIndexer>::AddEdge(State sstate, State dstate,
 
   // Graph adds the edge and both vertices, or nothing. The root changes
   // only once the edge is in.
-  GraphType::AddEdge(std::move(sstate), std::move(dstate), std::move(trans));
+  GraphType::AddEdge(std::move(sstate), std::move(dstate),
+                     GraphType::HandOn(trans));
 
   // The first edge makes its source the root. An edge into the root moves
   // the root to the top of the source's branch, which is the source itself

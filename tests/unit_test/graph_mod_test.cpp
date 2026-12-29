@@ -18,6 +18,7 @@
 #include "gtest/gtest.h"
 
 #include "graph/graph.hpp"
+#include "graph/tree.hpp"
 
 using namespace xmotion;
 
@@ -632,6 +633,90 @@ TEST(GetNeighborsArgumentTest, AnIntegerStateIsItsId) {
   narrow.AddEdge(1, 2, 1.0);
   EXPECT_EQ(narrow.GetNeighbors(1).size(), 1u);
   EXPECT_EQ(narrow.GetNeighbors(kSecondPlace).size(), 0u);
+}
+
+// A cost that can be copied and has a deleted move constructor. A function
+// that takes a cost by value and hands it on copies such a cost.
+struct CopiedNotMoved {
+  long value;
+  CopiedNotMoved() : value(0) {}
+  explicit CopiedNotMoved(long v) : value(v) {}
+  CopiedNotMoved(const CopiedNotMoved&) = default;
+  CopiedNotMoved(CopiedNotMoved&&) = delete;
+  CopiedNotMoved& operator=(const CopiedNotMoved&) = default;
+  bool operator==(const CopiedNotMoved& other) const {
+    return value == other.value;
+  }
+};
+
+TEST(CostWithADeletedMoveConstructorTest, AnEdgeIsAddedByEveryFunction) {
+  const CopiedNotMoved one(1);
+  const CopiedNotMoved two(2);
+  Graph<Place, CopiedNotMoved> graph;
+  graph.AddEdge(Place{1}, Place{2}, one);
+  graph.AddUndirectedEdge(Place{2}, Place{3}, one);
+  EXPECT_TRUE(graph.AddEdgeWithResult(Place{3}, Place{4}, one));
+  EXPECT_FALSE(graph.AddEdgeWithResult(Place{3}, Place{4}, two));
+  EXPECT_TRUE(graph.AddUndirectedEdgeWithResult(Place{4}, Place{5}, one));
+  EXPECT_FALSE(graph.AddUndirectedEdgeWithResult(Place{4}, Place{5}, two));
+  EXPECT_EQ(graph.GetEdgeCount(), 6u);
+  EXPECT_EQ(graph.GetEdgeWeight(Place{3}, Place{4}).value, 2);
+  EXPECT_EQ(graph.GetEdgeWeight(Place{5}, Place{4}).value, 2);
+
+  Tree<Place, CopiedNotMoved> tree;
+  tree.AddRoot(Place{1});
+  tree.AddEdge(Place{1}, Place{2}, one);
+  tree.AddEdge(Place{2}, Place{3}, two);
+  EXPECT_EQ(tree.GetEdgeCount(), 2u);
+  EXPECT_EQ(tree.GetEdgeWeight(Place{2}, Place{3}).value, 2);
+}
+
+// A cost that can be moved is moved on, not copied: the functions that add
+// an edge and say whether it was new make as many copies as AddEdge()
+struct CountedCost {
+  static int copies;
+  long value;
+  CountedCost() : value(0) {}
+  explicit CountedCost(long v) : value(v) {}
+  CountedCost(const CountedCost& other) : value(other.value) { ++copies; }
+  CountedCost(CountedCost&& other) noexcept : value(other.value) {}
+  CountedCost& operator=(const CountedCost& other) {
+    value = other.value;
+    ++copies;
+    return *this;
+  }
+  CountedCost& operator=(CountedCost&& other) noexcept {
+    value = other.value;
+    return *this;
+  }
+  bool operator==(const CountedCost& other) const {
+    return value == other.value;
+  }
+};
+int CountedCost::copies = 0;
+
+TEST(CostThatCanBeMovedTest, AFunctionThatHandsACostOnMakesNoCopyOfItsOwn) {
+  Graph<Place, CountedCost> plain;
+  CountedCost::copies = 0;
+  plain.AddEdge(Place{1}, Place{2}, CountedCost(1));
+  const int copies_of_add_edge = CountedCost::copies;
+  plain.AddUndirectedEdge(Place{2}, Place{3}, CountedCost(1));
+  const int copies_of_both_ways = CountedCost::copies - copies_of_add_edge;
+
+  Graph<Place, CountedCost> graph;
+  CountedCost::copies = 0;
+  EXPECT_TRUE(graph.AddEdgeWithResult(Place{1}, Place{2}, CountedCost(1)));
+  EXPECT_EQ(CountedCost::copies, copies_of_add_edge);
+  CountedCost::copies = 0;
+  EXPECT_TRUE(
+      graph.AddUndirectedEdgeWithResult(Place{2}, Place{3}, CountedCost(1)));
+  EXPECT_EQ(CountedCost::copies, copies_of_both_ways);
+
+  Tree<Place, CountedCost> tree;
+  tree.AddRoot(Place{1});
+  CountedCost::copies = 0;
+  tree.AddEdge(Place{1}, Place{2}, CountedCost(1));
+  EXPECT_EQ(CountedCost::copies, copies_of_add_edge);
 }
 
 }  // namespace
