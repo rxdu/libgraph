@@ -46,6 +46,8 @@ public:
  *   path
  * - Dijkstra and AStar, for an arithmetic cost type, when a path cost would
  *   reach or pass CostTraits<Cost>::infinity()
+ * - AStar, for an arithmetic cost type, for a heuristic value that is
+ *   negative, NaN or infinite, or that the cost type cannot hold
  * - SearchContext::ReconstructPath() with a path cost, and the results of
  *   BFS and DFS, for an integer cost type, when the sum of the edge costs
  *   of the path leaves the range of the type

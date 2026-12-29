@@ -7,9 +7,10 @@
  *   whether a sum of two integer costs fits the type. For a cost type that
  *   is not arithmetic each check answers that nothing is wrong and does not
  *   copy the cost, and SaturatingSum() adds as the type adds. SumReaches()
- *   alone takes an arithmetic type only. FitsType() tells whether a value of
- *   one arithmetic type is in the range of another. These checks run in
- *   every build.
+ *   alone takes an arithmetic type only. AsStored() gives a value as an
+ *   object of its type holds it, and FitsType() tells whether a value of
+ *   one arithmetic type is in the range of another; both take arithmetic
+ *   types only. These checks run in every build.
  *
  * Copyright (c) 2026 Ruixiang Du (rdu)
  */
@@ -174,33 +175,75 @@ SumOutOfRange(const T& /*a*/, const T& /*b*/) noexcept {
   return false;
 }
 
-/// True if `value` is in the range of the type To, so that its conversion
-/// to To is defined: a conversion from a floating-point type has undefined
-/// behaviour for a value outside the range of its target, and a conversion
-/// between integer types gives another value. `value` must not be negative,
-/// NaN or infinite. A fraction does not count: a floating-point value fits
-/// an integer type if its whole part does. True whenever To or the type of
-/// `value` is not arithmetic, and such a value is not copied.
+/// `value` as an object of its type holds it. A compiler may keep a
+/// floating-point value in a wider format than its type until it stores it,
+/// as SumAsStored() says of a sum. A test of the wider value says nothing
+/// certain about the value a conversion or a store then sees, so the value
+/// goes through memory first. For an integer type, and where
+/// FLT_EVAL_METHOD is 0, `value` itself.
+template <typename T>
+inline typename std::enable_if<std::is_floating_point<T>::value, T>::type
+AsStored(T value) noexcept {
+#if defined(FLT_EVAL_METHOD) && FLT_EVAL_METHOD == 0
+  return value;
+#else
+  volatile T stored = value;
+  return stored;
+#endif
+}
+
+template <typename T>
+inline typename std::enable_if<std::is_integral<T>::value, T>::type
+AsStored(T value) noexcept {
+  return value;
+}
+
+/// True if `value` is in the range of the arithmetic type To, so that its
+/// conversion to To is defined: a conversion from or to a floating-point
+/// type has undefined behaviour for a value outside the range of its
+/// target, and a conversion between integer types gives another value.
+/// `value` is of an arithmetic type too, and must not be negative, NaN or
+/// infinite. A fraction does not count: a floating-point value fits an
+/// integer type if its whole part does.
 ///
 /// Called as FitsType<To>(value).
 // The same type: every value fits
 template <typename To, typename From>
-inline typename std::enable_if<std::is_same<To, From>::value ||
-                                   !std::is_arithmetic<To>::value ||
-                                   !std::is_arithmetic<From>::value,
+inline typename std::enable_if<std::is_same<To, From>::value &&
+                                   std::is_arithmetic<To>::value,
                                bool>::type
-FitsType(const From& /*value*/) noexcept {
+FitsType(From /*value*/) noexcept {
   return true;
 }
 
-// An integer in a floating-point type: the smallest of them, float, holds
-// more than the largest value of any integer type of 64 bits or fewer
+// An integer in a floating-point type whose largest value is no smaller
+// than two to the number of value bits of the integer type: every integer
+// type of 64 bits or fewer in every floating-point type
+template <typename To, typename From>
+inline bool IntegerFitsFloating(From /*value*/,
+                                std::true_type /*all fit*/) noexcept {
+  return true;
+}
+
+// An integer type that reaches past the largest value of To, as an unsigned
+// type of 128 bits does past that of float. That largest value is a whole
+// number in the range of From, so the comparison is exact.
+template <typename To, typename From>
+inline bool IntegerFitsFloating(From value,
+                                std::false_type /*all fit*/) noexcept {
+  const From largest = static_cast<From>((std::numeric_limits<To>::max)());
+  return value <= largest;
+}
+
 template <typename To, typename From>
 inline typename std::enable_if<std::is_floating_point<To>::value &&
                                    std::is_integral<From>::value,
                                bool>::type
-FitsType(From /*value*/) noexcept {
-  return true;
+FitsType(From value) noexcept {
+  return cost_checks::IntegerFitsFloating<To>(
+      value, std::integral_constant<
+                 bool, (std::numeric_limits<From>::digits <
+                        std::numeric_limits<To>::max_exponent)>());
 }
 
 // A floating-point value in another floating-point type
@@ -219,7 +262,8 @@ FitsType(From value) noexcept {
 }
 
 // A floating-point value in an integer type: below two to the number of
-// value bits of To, which is a value of every floating-point type
+// value bits of To. Where that power is past the range of From, it is the
+// infinity of From, and every finite value is below it.
 template <typename To, typename From>
 inline typename std::enable_if<std::is_integral<To>::value &&
                                    std::is_floating_point<From>::value,

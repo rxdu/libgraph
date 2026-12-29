@@ -15,7 +15,6 @@
 // Every standard header a header of the library includes, and gtest, come
 // before the macros: the standard library does not guard against them
 #include <algorithm>
-#include <cassert>
 #include <cfloat>
 #include <chrono>
 #include <cmath>
@@ -27,12 +26,10 @@
 #include <list>
 #include <memory>
 #include <queue>
-#include <stack>
 #include <stdexcept>
 #include <string>
 #include <tuple>
 #include <type_traits>
-#include <typeindex>
 #include <typeinfo>
 #include <unordered_map>
 #include <unordered_set>

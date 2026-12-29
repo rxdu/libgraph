@@ -189,10 +189,18 @@ add_test(NAME cxx11_aligned_by_the_program
 # sum then keeps the wider format across an assignment too. Without
 # optimization GCC stores every value, which rounds it, so the program is
 # optimized in every build type.
+#
+# The program is built in the GNU dialect, where GCC also keeps the wider
+# format of a value that an inlined function returns: the check of a
+# heuristic value needs that. The dialect makes the 128-bit integer types
+# arithmetic, so the range check for them is tested here too.
 if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND
    CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|i[3-6]86)$")
-    add_executable(x87_tests x87/path_cost_range_test.cpp)
+    add_executable(x87_tests
+        x87/path_cost_range_test.cpp
+        x87/heuristic_value_test.cpp)
     target_link_libraries(x87_tests PRIVATE gtest gtest_main graph)
+    set_target_properties(x87_tests PROPERTIES CXX_EXTENSIONS ON)
     target_compile_options(x87_tests PRIVATE
         -mfpmath=387 -fexcess-precision=fast -O2)
     gtest_discover_tests(x87_tests)

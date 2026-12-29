@@ -47,10 +47,10 @@ namespace xmotion {
  * For an arithmetic type it stops at the largest finite value, and no sum
  * past that value is formed.
  *
- * A heuristic value of an arithmetic type must not be negative, NaN or
- * infinite, and the cost type must be able to hold it: the strategy throws
- * InvalidArgumentError for another, in every build. Estimate() says which
- * values it asks for.
+ * For an arithmetic cost type a heuristic value must not be negative, NaN
+ * or infinite, and the cost type must be able to hold it: the strategy
+ * throws InvalidArgumentError for another, in every build. Estimate() says
+ * which values it asks for, and HeuristicValue() how each is checked.
  */
 template<typename State, typename Transition, typename StateIndexer, typename HeuristicFunc,
          typename TransitionComparator = std::less<Transition>>
@@ -176,45 +176,85 @@ private:
         return smallest;
     }
 
-    /// What the heuristic returns from `vertex` to `goal`, as a cost. The
-    /// rule for its value is that of an edge cost,
-    /// cost_checks::IsUsableEdgeCost(): with a NaN or a large negative
-    /// estimate the open list loses its order, and the path returned need
-    /// not be a shortest one. A vertex that cannot reach the goal gets a
-    /// large finite value, not infinity.
+    /// What the heuristic returns from `vertex` to `goal`, as a cost.
     ///
-    /// A heuristic may return another arithmetic type than the cost type,
-    /// such as a straight-line distance over integer costs. The value is
-    /// checked in the type it comes in, and must be in the range of the
-    /// cost type: outside it the conversion gives another value or has no
-    /// defined result. A value of a type that is not arithmetic is not
-    /// checked.
-    /// @throws InvalidArgumentError for a value of an arithmetic type that
-    ///         is negative, NaN or infinite, or that the cost type cannot
-    ///         hold
+    /// For an arithmetic cost type the rule for the value is that of an
+    /// edge cost, cost_checks::IsUsableEdgeCost(): with a NaN or a large
+    /// negative estimate the open list loses its order, and the path
+    /// returned need not be a shortest one. A vertex that cannot reach the
+    /// goal gets a large finite value, not infinity. For a cost type that
+    /// is not arithmetic nothing is checked, as for its edge costs.
+    /// @throws InvalidArgumentError for an arithmetic cost type, if the
+    ///         value is negative, NaN or infinite, or is of another
+    ///         arithmetic type and outside the range of the cost type
     Transition HeuristicValue(vertex_iterator vertex,
                               vertex_iterator goal) const {
         return HeuristicValue(
-            vertex, goal,
+            vertex, goal, typename std::is_arithmetic<Transition>::type(),
             typename std::is_arithmetic<typename std::decay<decltype(
                 heuristic_(vertex->state, goal->state))>::type>::type());
     }
 
+    /// A value of an arithmetic type for an arithmetic cost type. A
+    /// heuristic may return another type than the cost type, such as a
+    /// straight-line distance over integer costs. The value is checked as
+    /// it is returned, before the conversion, and must be in the range of
+    /// the cost type: outside it the conversion gives another value or has
+    /// no defined result. It is tested as stored, see
+    /// cost_checks::AsStored().
     Transition HeuristicValue(vertex_iterator vertex, vertex_iterator goal,
-                              std::true_type /*arithmetic*/) const {
-        const auto value = heuristic_(vertex->state, goal->state);
+                              std::true_type /*the cost is arithmetic*/,
+                              std::true_type /*the value is*/) const {
         // Named with the namespace, as in cost_checks.hpp
+        const auto value =
+            cost_checks::AsStored(heuristic_(vertex->state, goal->state));
         if (!cost_checks::IsUsableEdgeCost(value) ||
             !cost_checks::FitsType<Transition>(value)) {
             ThrowEstimateNotAccepted(vertex->vertex_id, goal->vertex_id);
         }
-        return value;
+        return static_cast<Transition>(value);
+    }
+
+    /// A value of another type for an arithmetic cost type: a class that
+    /// converts to the cost type, or an enumeration. It is checked once it
+    /// is a cost. The library cannot see whether the conversion left the
+    /// range of the cost type on its way.
+    Transition HeuristicValue(vertex_iterator vertex, vertex_iterator goal,
+                              std::true_type /*the cost is arithmetic*/,
+                              std::false_type /*the value is*/) const {
+        const Transition cost = cost_checks::AsStored<Transition>(
+            heuristic_(vertex->state, goal->state));
+        if (!cost_checks::IsUsableEdgeCost(cost)) {
+            ThrowEstimateNotAccepted(vertex->vertex_id, goal->vertex_id);
+        }
+        return cost;
+    }
+
+    /// A cost type that is not arithmetic: nothing is checked
+    template <typename ValueIsArithmetic>
+    Transition HeuristicValue(vertex_iterator vertex, vertex_iterator goal,
+                              std::false_type /*the cost is arithmetic*/,
+                              ValueIsArithmetic) const {
+        return UncheckedValue(
+            vertex, goal,
+            typename std::is_convertible<
+                decltype(heuristic_(vertex->state, goal->state)),
+                Transition>::type());
     }
 
     /// Returned as it comes, without a copy the search did not make before
-    Transition HeuristicValue(vertex_iterator vertex, vertex_iterator goal,
-                              std::false_type /*arithmetic*/) const {
+    Transition UncheckedValue(vertex_iterator vertex, vertex_iterator goal,
+                              std::true_type /*converts*/) const {
         return heuristic_(vertex->state, goal->state);
+    }
+
+    /// A cost type that can be assigned the value and cannot be made from
+    /// it, which 3.x accepted
+    Transition UncheckedValue(vertex_iterator vertex, vertex_iterator goal,
+                              std::false_type /*converts*/) const {
+        Transition cost{};
+        cost = heuristic_(vertex->state, goal->state);
+        return cost;
     }
 
     [[noreturn]] static void ThrowEstimateNotAccepted(int64_t vertex_id,
@@ -265,17 +305,20 @@ MakeAStarStrategy(const HeuristicFunc& heuristic, const TransitionComparator& co
  * h(a) <= cost(a, b) + h(b) for every edge from a to b, and h(goal) == 0.
  * Consistency is not checked. See docs/adr/0002.
  *
- * No heuristic value may be negative, NaN or infinite. A search throws
- * InvalidArgumentError for such a value, in every build. It checks each
- * value it asks for: that of the start, and that of a vertex each time it
- * finds a shorter way to it. With one goal the estimate of a vertex is its
- * heuristic value. In SearchMultiGoal it is the smallest heuristic value
- * over the goals, and the value towards each goal is checked. A vertex that
- * cannot reach the goal gets a large finite value. A heuristic may return
- * another arithmetic type than the cost type: its value is checked in the
- * type it comes in, and a search throws as well for a value outside the
- * range of the cost type. A value of a type that is not arithmetic is not
- * checked. See docs/adr/0023.
+ * For an arithmetic cost type no heuristic value may be negative, NaN or
+ * infinite. A search throws InvalidArgumentError for such a value, in every
+ * build. It checks each value it asks for: that of the start, and that of a
+ * vertex each time it finds a shorter way to it. With one goal the estimate
+ * of a vertex is its heuristic value. In SearchMultiGoal it is the smallest
+ * heuristic value over the goals, and the value towards each goal is
+ * checked. A vertex that cannot reach the goal gets a large finite value.
+ *
+ * A heuristic may return another type than the cost type. A value of an
+ * arithmetic type is checked as it is returned, and a search throws as well
+ * for one outside the range of the cost type. A value of another type, such
+ * as a class that converts to the cost type, is checked once it is
+ * converted. For a cost type that is not arithmetic no value is checked, as
+ * none of its edge costs is. See docs/adr/0023.
  *
  * No edge cost may be negative, NaN or infinite. A search throws InvalidArgumentError
  * for such a cost on an edge out of a vertex it expands. It stops at its

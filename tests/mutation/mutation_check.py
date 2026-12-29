@@ -98,11 +98,15 @@ REFERENCE_LIMITS = ("return SearchWithLimits(&graph, context, start, goal, "
 
 COMPARATOR_ONLY_COST = ("a test searches with a cost type that has a "
                         "comparator and no operator<")
+NO_LESS_THAN = r"no match for .operator<."
 
 # file: relative to include/graph. survives: why no test is expected to fail.
-# refused: why the tests are expected not to compile with the planted bug;
-# such a bug counts as noticed, and as stale if it compiles after all and
-# every test passes.
+# refused: why the tests are expected not to compile with the planted bug.
+# refused_error: a regular expression that the compiler's output must then
+# match, so that another error, such as a mistyped replacement, is not taken
+# for the refusal. Such a bug counts as noticed when the build fails with
+# that error. It no longer applies when the build fails without it, and it
+# survives when it compiles after all and every test passes.
 MUTANTS = [
     # --- DynamicPriorityQueue
     dict(id="q1", what="queue: percolate-up stops one level early",
@@ -578,14 +582,14 @@ MUTANTS = [
              "std::move(heuristic), comp);",
          new="(void)comp; return Search(&graph, context, start, goal, "
              "std::move(heuristic));",
-         refused=COMPARATOR_ONLY_COST),
+         refused=COMPARATOR_ONLY_COST, refused_error=NO_LESS_THAN),
     dict(id="e4", what="reference form: A* multi-goal drops the comparator",
          file="search/astar.hpp",
          old="return SearchMultiGoal(&graph, context, start, goals, "
              "std::move(heuristic), comp);",
          new="(void)comp; return SearchMultiGoal(&graph, context, start, "
              "goals, std::move(heuristic));",
-         refused=COMPARATOR_ONLY_COST),
+         refused=COMPARATOR_ONLY_COST, refused_error=NO_LESS_THAN),
     dict(id="e5", what="reference form: BFS::IsReachable asks the reverse "
                        "question",
          file="search/bfs.hpp",
@@ -1910,7 +1914,8 @@ MUTANTS = [
                          "heuristic value towards each goal",
          file="search/astar.hpp",
          old="            const Transition estimate = HeuristicValue(vertex, goal);",
-         new="            const Transition estimate = heuristic_(vertex->state, goal->state);"),
+         new="            Transition estimate{};\n"
+             "            estimate = heuristic_(vertex->state, goal->state);"),
     dict(id="w194", what="A*: a vertex gets its path cost before its "
                          "estimate is checked",
          file="search/astar.hpp",
@@ -1930,9 +1935,9 @@ MUTANTS = [
     dict(id="w196", what="A*: a heuristic value of a class type is copied "
                          "on its way",
          file="search/astar.hpp",
-         old="                              std::false_type /*arithmetic*/) const {\n"
+         old="                              std::true_type /*converts*/) const {\n"
              "        return heuristic_(vertex->state, goal->state);",
-         new="                              std::false_type /*arithmetic*/) const {\n"
+         new="                              std::true_type /*converts*/) const {\n"
              "        const Transition value = heuristic_(vertex->state, goal->state);\n"
              "        return Transition(value);"),
     dict(id="w197", what="cost checks: two to the number of value bits fits "
@@ -1957,17 +1962,48 @@ MUTANTS = [
          new="  if (std::numeric_limits<From>::max_exponent >="),
     dict(id="w201", what="cost checks: no integer fits a floating-point type",
          file="impl/cost_checks.hpp",
-         old="FitsType(From /*value*/) noexcept {\n  return true;",
-         new="FitsType(From /*value*/) noexcept {\n  return false;"),
+         old="                                std::true_type /*all fit*/) noexcept {\n  return true;",
+         new="                                std::true_type /*all fit*/) noexcept {\n  return false;"),
     dict(id="w202", what="cost checks: no value fits its own type",
          file="impl/cost_checks.hpp",
-         old="FitsType(const From& /*value*/) noexcept {\n  return true;",
-         new="FitsType(const From& /*value*/) noexcept {\n  return false;"),
+         old="FitsType(From /*value*/) noexcept {\n  return true;",
+         new="FitsType(From /*value*/) noexcept {\n  return false;"),
     dict(id="w203", what="context: a path that begins at a vertex without "
                          "an entry is reported as a parent cycle",
          file="search/search_context.hpp",
          old="if (vertex_path.size() > search_data_.size()) {",
          new="if (vertex_path.size() >= search_data_.size()) {"),
+    dict(id="w204", what="A*: a heuristic value returned by reference is "
+                         "not checked for its range",
+         file="search/astar.hpp",
+         old="            typename std::is_arithmetic<typename std::decay<decltype(\n"
+             "                heuristic_(vertex->state, goal->state))>::type>::type());",
+         new="            typename std::is_arithmetic<decltype(\n"
+             "                heuristic_(vertex->state, goal->state))>::type());"),
+    dict(id="w205", what="A*: a heuristic value of a class type is not "
+                         "checked once it is a cost",
+         file="search/astar.hpp",
+         old="        if (!cost_checks::IsUsableEdgeCost(cost)) {",
+         new="        if (((void)cost, false)) {"),
+    dict(id="w206", what="cost checks: AsStored() gives the value in the "
+                         "wider format the compiler keeps it in",
+         file="impl/cost_checks.hpp",
+         old="  volatile T stored = value;\n  return stored;",
+         new="  return value;"),
+    dict(id="w207", what="A*: a heuristic value is tested before it is "
+                         "stored",
+         file="search/astar.hpp",
+         old="            cost_checks::AsStored(heuristic_(vertex->state, goal->state));",
+         new="            heuristic_(vertex->state, goal->state);"),
+    dict(id="w208", what="cost checks: every integer of 128 bits fits a float",
+         file="impl/cost_checks.hpp",
+         old="                 bool, (std::numeric_limits<From>::digits <\n",
+         new="                 bool, (std::numeric_limits<From>::digits <=\n"),
+    dict(id="w209", what="cost checks: the largest float does not fit a "
+                         "float, as an integer of 128 bits",
+         file="impl/cost_checks.hpp",
+         old="  return value <= largest;",
+         new="  return value < largest;"),
 ]
 
 
@@ -2153,7 +2189,8 @@ def main():
                 f.write(original.replace(m["old"], m["new"]))
             try:
                 ok, log = build(work, args.jobs)
-                if not ok and m.get("refused"):
+                if (not ok and m.get("refused")
+                        and re.search(m["refused_error"], log)):
                     print("%s\n      killed: the tests do not compile, as "
                           "expected: %s" % (label, m["refused"]), flush=True)
                     killed += 1

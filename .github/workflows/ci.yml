@@ -24,7 +24,7 @@ jobs:
     - name: Run tests
       run: cd build && ctest --output-on-failure
 
-  # The coverage build, which is not optimized and keeps the assertions
+  # The coverage build, which is not optimized
   test:
     strategy:
       matrix:

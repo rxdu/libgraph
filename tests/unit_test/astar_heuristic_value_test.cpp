@@ -13,6 +13,7 @@
 #include <climits>
 #include <cmath>
 #include <cstdint>
+#include <functional>
 #include <limits>
 #include <string>
 #include <vector>
@@ -334,6 +335,95 @@ TEST(BadHeuristicValueTest, AValueTheCostTypeCannotHoldIsRefused) {
             shortest);
 }
 
+// A heuristic may return a reference to a value it keeps.
+struct KeptValues {
+  double bad;
+  double zero;
+  const double& operator()(const Cell& from, const Cell&) const {
+    return from.id == 2 ? bad : zero;
+  }
+};
+
+struct KeptWide {
+  long long wide;
+  long long zero;
+  const long long& operator()(const Cell& from, const Cell&) const {
+    return from.id == 7 ? wide : zero;
+  }
+};
+
+TEST(BadHeuristicValueTest, AValueReturnedByReferenceIsChecked) {
+  const Graph<Cell, double> doubles = Line<double>();
+  EXPECT_THROW(AStar::Search(doubles, Cell{0}, Cell{3}, KeptValues{kNaN, 0.0}),
+               InvalidArgumentError);
+  EXPECT_THROW(AStar::Search(doubles, Cell{0}, Cell{3}, KeptValues{-1.0, 0.0}),
+               InvalidArgumentError);
+
+  // and its range, where the type is not the cost type
+  Graph<Cell, int> ints = Line<int>();
+  ints.AddEdge(Cell{1}, Cell{7}, 1);
+  EXPECT_EQ(Ids(AStar::Search(ints, Cell{0}, Cell{3}, KeptWide{INT_MAX, 0})),
+            (std::vector<int64_t>{0, 1, 2, 3}));
+  EXPECT_THROW(
+      AStar::Search(ints, Cell{0}, Cell{3}, KeptWide{1LL + INT_MAX, 0}),
+      InvalidArgumentError);
+  // a value that the conversion to int would turn into 5
+  EXPECT_THROW(
+      AStar::Search(ints, Cell{0}, Cell{3}, KeptWide{(1LL << 32) + 5, 0}),
+      InvalidArgumentError);
+}
+
+// A value of a type that is not arithmetic, for an arithmetic cost type: it
+// is checked once it is a cost.
+struct Meters {
+  double value;
+  operator double() const { return value; }
+};
+
+enum Penalty { kNone = 0, kBelowZero = -1000000 };
+
+TEST(BadHeuristicValueTest, AValueOfAClassOrAnEnumerationIsCheckedOnceItIsACost) {
+  const Graph<Cell, double> doubles = Line<double>();
+  for (double bad : {kNaN, -1.0, -1e300, kInfinity, -kInfinity}) {
+    EXPECT_THROW(
+        AStar::Search(doubles, Cell{0}, Cell{3},
+                      [bad](const Cell& from, const Cell&) {
+                        return Meters{from.id == 2 ? bad : 0.0};
+                      }),
+        InvalidArgumentError)
+        << bad;
+  }
+  EXPECT_EQ(Ids(AStar::Search(doubles, Cell{0}, Cell{3},
+                              [](const Cell&, const Cell&) {
+                                return Meters{0.0};
+                              })),
+            (std::vector<int64_t>{0, 1, 2, 3}));
+
+  // a std::reference_wrapper converts to the value it refers to
+  static const double kept_nan = kNaN;
+  static const double kept_zero = 0.0;
+  EXPECT_THROW(AStar::Search(doubles, Cell{0}, Cell{3},
+                             [](const Cell& from, const Cell&) {
+                               return std::cref(from.id == 2 ? kept_nan
+                                                             : kept_zero);
+                             }),
+               InvalidArgumentError);
+
+  const Graph<Cell, int> ints = Line<int>();
+  EXPECT_THROW(AStar::Search(ints, Cell{0}, Cell{3},
+                             [](const Cell& from, const Cell&) {
+                               return from.id == 2 ? kBelowZero : kNone;
+                             }),
+               InvalidArgumentError);
+  SearchContext<Cell, int> context;
+  EXPECT_THROW(AStar::SearchMultiGoal(
+                   ints, context, Cell{0}, std::vector<Cell>{Cell{4}, Cell{3}},
+                   [](const Cell& from, const Cell& goal) {
+                     return from.id == 1 && goal.id == 3 ? kBelowZero : kNone;
+                   }),
+               InvalidArgumentError);
+}
+
 // FitsType() at the edge of each kind of conversion
 TEST(FitsTypeTest, TheLastValueThatFitsAndTheFirstThatDoesNot) {
   using cost_checks::FitsType;
@@ -418,10 +508,89 @@ TEST(BadHeuristicValueTest, ACostTypeThatIsNotArithmeticIsNotChecked) {
       graph, Cell{0}, Cell{2},
       [](const Cell& from, const Cell&) { return Rank(from.id == 1 ? -3 : 0); });
   EXPECT_EQ(Ids(path), (std::vector<int64_t>{0, 1, 2}));
+}
 
-  EXPECT_TRUE(cost_checks::FitsType<Rank>(Rank(-3)));
-  EXPECT_TRUE(cost_checks::FitsType<Rank>(7));
-  EXPECT_TRUE(cost_checks::FitsType<int>(Rank(7)));
+// A cost of a class type made from a number. The library does not know what
+// a number means to it, so a heuristic that returns the number is not
+// checked either.
+struct Score {
+  double value;
+  Score(double v = 0.0) : value(v) {}  // NOLINT: converts on purpose
+  Score operator+(const Score& other) const {
+    return Score(value + other.value);
+  }
+  bool operator<(const Score& other) const { return value < other.value; }
+};
+
+// A cost that can be assigned a number and cannot be made from one. Release
+// 3.x assigned the value of the heuristic, so such a type compiled.
+struct AssignedOnly {
+  double value;
+  AssignedOnly() : value(0.0) {}
+  AssignedOnly& operator=(double v) {
+    value = v;
+    return *this;
+  }
+  AssignedOnly operator+(const AssignedOnly& other) const {
+    AssignedOnly sum;
+    sum.value = value + other.value;
+    return sum;
+  }
+  bool operator<(const AssignedOnly& other) const {
+    return value < other.value;
+  }
+};
+
+AssignedOnly Assigned(double value) {
+  AssignedOnly cost;
+  cost = value;
+  return cost;
+}
+
+}  // namespace
+
+namespace xmotion {
+template <>
+struct CostTraits<Score> {
+  static Score infinity() { return Score(1e300); }
+};
+template <>
+struct CostTraits<AssignedOnly> {
+  static AssignedOnly infinity() { return Assigned(1e300); }
+};
+}  // namespace xmotion
+
+namespace {
+
+TEST(BadHeuristicValueTest, ANumberForACostOfAClassTypeIsNotChecked) {
+  Graph<Cell, Score> graph;
+  graph.AddEdge(Cell{0}, Cell{1}, Score(1.0));
+  graph.AddEdge(Cell{1}, Cell{2}, Score(1.0));
+  for (double value : {-1.0, kNaN, kInfinity, 1e300}) {
+    std::vector<Cell> path;
+    EXPECT_NO_THROW(path = AStar::Search(
+                        graph, Cell{0}, Cell{2},
+                        [value](const Cell& from, const Cell&) {
+                          return from.id == 1 ? value : 0.0;
+                        }))
+        << value;
+    EXPECT_EQ(Ids(path), (std::vector<int64_t>{0, 1, 2})) << value;
+  }
+}
+
+TEST(BadHeuristicValueTest, ACostThatIsAssignedTheValueAndNotMadeFromIt) {
+  Graph<Cell, AssignedOnly> graph;
+  graph.AddEdge(Cell{0}, Cell{1}, Assigned(1.0));
+  graph.AddEdge(Cell{1}, Cell{2}, Assigned(1.0));
+  graph.AddEdge(Cell{0}, Cell{2}, Assigned(5.0));
+  SearchContext<Cell, AssignedOnly> context;
+  const auto path =
+      AStar::Search(graph, context, Cell{0}, Cell{2},
+                    [](const Cell& from, const Cell&) {
+                      return from.id == 1 ? 1.0 : 0.0;
+                    });
+  EXPECT_EQ(Ids(path), (std::vector<int64_t>{0, 1, 2}));
+  EXPECT_EQ(context.GetSearchInfo(1).GetHCost().value, 1.0);
 }
 
 // A cost of a class type that counts its copies: the check of a heuristic
