@@ -70,7 +70,7 @@ On some hosts a ThreadSanitizer binary stops with a segmentation fault before an
 
 ## Documentation check
 
-`tests/docs/check_doc_snippets.py` compiles each C++ code block in `README.md` and under `docs/` that includes a library header. CTest runs it as `doc_snippets`, so `make -C build test` and the CI test jobs run it.
+`tests/docs/check_doc_snippets.py` compiles each C++ code block in `README.md` and under `docs/` that includes a library header. CTest runs it as `doc_snippets`, so `make -C build test` and the CI test jobs run it. Where CMake finds no `python3`, `doc_snippets` and the `compile_fail` tests fail and say so: a check that cannot run does not pass.
 
 ```bash
 python3 tests/docs/check_doc_snippets.py            # compile every complete block, compare claimed outputs

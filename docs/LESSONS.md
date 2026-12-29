@@ -229,3 +229,9 @@ Operational lessons from work on this repository. A lesson that a rule, a check 
 - **Pattern:** The branch was pushed only after a full local run, which takes hours, so 38 commits went unpushed and CI's Clang job built none of them. Two of them added tests that read the overflow flag of the floating-point environment. Clang raises that flag where GCC does not, and the job failed on the first push.
 - **Correction:** The Clang build runs locally before a push, in a container with the compiler of CI's runner; `PLAN.md` lists it with the other checks. A statement about what a compiler does with floating-point flags or traps names the compiler and the option it holds under.
 - **Context:** Any change to `include/graph/` or `tests/`; statements about the floating-point environment in headers and docs.
+
+### A function asks a type what it can do; a class does not
+
+- **Pattern:** To copy a cost with a deleted move constructor, `Graph` gained a member alias that asked `std::is_move_constructible<Transition>`. A class-scope use needs the complete type where the class is named, so a class that held a `Graph` of a cost defined below it stopped compiling. [ADR 0024](adr/0024-a-type-aligned-beyond-max-align-is-refused-before-cxx17.md) had rejected a class-scope check for this reason four rounds earlier. The fix also chose between a move and a const copy, which left out a third kind of type.
+- **Correction:** Pass the caller's own object on by reference and let the last function copy it, so no trait is asked. Where a trait is needed, ask it inside a function template. `CostThatIsIncompleteTest` and `CostThatIsCopiedOnlyTest` in `tests/unit_test/graph_mod_test.cpp` hold both.
+- **Context:** Any member of `Graph`, `Tree`, `SearchContext` or a strategy that depends on a property of `State` or `Transition`.
