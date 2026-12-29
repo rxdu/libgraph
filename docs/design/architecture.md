@@ -77,9 +77,9 @@ using CellGraph = Graph<Cell, double, CellIndexer>;
 
 | Search | Requirements on `Transition` |
 |---|---|
-| `Dijkstra`, `AStar` | `operator+`, an ordering, and `CostTraits<Transition>::infinity()` |
-| `BFS`, `DFS`: `Search`, `TraverseAll`, `IsReachable` | a default constructor and a copy assignment, which `SearchContext` needs; they read no edge cost |
-| `BFS`, `DFS`: `SearchWithResult`, `SearchWithLimits`, `SearchMultiGoal` | `operator+`: they sum the costs of the path's edges |
+| `Dijkstra`, `AStar` | a default constructor, whose value is the cost of a path with no edge, `operator+`, an ordering, and `CostTraits<Transition>::infinity()` |
+| `BFS`, `DFS`: `Search`, `TraverseAll`, `IsReachable` | a default constructor, which `SearchContext` needs; they read no edge cost |
+| `BFS`, `DFS`: `SearchWithResult`, `SearchWithLimits`, `SearchMultiGoal` | a default constructor and `operator+`: they sum the costs of the path's edges |
 
 The ordering is `operator<` by default. A caller can pass another comparator to the strategy; see [Custom search strategy](#custom-search-strategy).
 

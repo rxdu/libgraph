@@ -31,6 +31,7 @@ struct TravelCost {
 };
 Graph<Location, TravelCost> multi_criteria_graph;
 ```
+To search by such a cost, `Dijkstra` and `AStar` also need its `operator+` and a `CostTraits` specialization: see [Custom Cost Types](docs/guides/advanced_features.md#custom-cost-types).
 
 ### Performance Optimization
 ```cpp
