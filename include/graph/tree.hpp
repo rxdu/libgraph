@@ -48,7 +48,10 @@ namespace xmotion {
  * Graph that read, those that remove, and reserve(); they are listed
  * under "From Graph" below. Graph's functions that add a vertex alone are not offered,
  * since such a vertex would have no parent and no path from the root:
- * AddRoot() adds a root and AddEdge() every other vertex.
+ * AddRoot() adds a root and AddEdge() every other vertex. AddEdge() also
+ * sets the root in two cases: the first edge of an empty tree makes its
+ * source the root, and an edge into the root moves the root to the top of
+ * the branch the edge comes from.
  *
  * AsGraph() gives the tree as a graph that cannot be changed, which is what
  * a search takes: `Dijkstra::Search(tree.AsGraph(), context, start, goal)`.
@@ -213,6 +216,9 @@ class Tree : private Graph<State, Transition, StateIndexer> {
 
   /// This function is used to add an edge between the vertices associated with
   /// the given two states. Update the transition if edge already exists.
+  /// The first edge of an empty tree makes sstate the root. An edge into the
+  /// root moves the root to the top of sstate's branch, which is sstate
+  /// when the edge adds it. No other edge changes the root.
   /// @throws StructureViolationError if the edge would give dstate a second
   ///         parent or close a cycle. The tree is then unchanged.
   void AddEdge(State sstate, State dstate, Transition trans);

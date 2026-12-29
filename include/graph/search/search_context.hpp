@@ -130,7 +130,8 @@ struct PathResult {
     /// True if a path was found. Explicit: use it in a condition.
     explicit operator bool() const noexcept { return found; }
 
-    /// Check if path is empty (no path found or trivial path)
+    /// Check if the path holds no state: no path was found. The path from a
+    /// start to itself holds one state and is not empty.
     bool empty() const noexcept { return path.empty(); }
 
     /// Get path length (number of waypoints)
@@ -876,10 +877,13 @@ public:
   /**
    * @brief Check if the context holds an entry for a vertex
    * @param vertex_id The ID of the vertex
-   * @return True if a search on this context has met the vertex since the
-   *         last Clear(). Reset() and the start of a search keep the
+   * @return True if the context holds an entry for the vertex. A search
+   *         makes one for each vertex it meets, and so does the caller's own
+   *         GetSearchInfo() on a context that is not const, or
+   *         SetVertexAttribute(). Reset() and the start of a search keep the
    *         entries, so this is also true of a vertex that only an earlier
-   *         search met.
+   *         search met. Clear() and an assignment to the context remove
+   *         them.
    */
   bool HasSearchInfo(VertexId vertex_id) const {
     return search_data_.find(vertex_id) != search_data_.end();
@@ -967,9 +971,8 @@ public:
 
   /**
    * @brief Get the number of entries the context holds
-   * @return The number of vertices the searches on this context have met
-   *         since the last Clear(). Reset() and the start of a search keep
-   *         the entries.
+   * @return The number of vertices HasSearchInfo() is true of. Reset() and
+   *         the start of a search keep the entries.
    */
   size_t Size() const {
     return search_data_.size();

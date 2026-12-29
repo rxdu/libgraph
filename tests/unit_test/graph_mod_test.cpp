@@ -9,7 +9,8 @@
  * Copyright (c) 2018 Ruixiang Du (rdu)
  */
 
-#include <stdio.h>
+#include <cstdint>
+#include <functional>
 #include <vector>
 #include <set>
 #include <tuple>
@@ -575,6 +576,62 @@ TEST_F(GraphModificationTest, VertexAccessEdge) {
                          graph.FindVertex(0)->CheckNeighbour(3);
   ASSERT_TRUE(check_neighbour) << "Vertex 0 and 1,2,3 should be neighbours";
   ASSERT_FALSE(graph.FindVertex(0)->CheckNeighbour(4));
+}
+
+// A state for the argument forms of GetNeighbors
+struct Place {
+  int64_t id;
+};
+
+// Converts to a Place
+struct PlaceHandle {
+  int64_t number;
+  operator Place() const { return Place{number}; }
+};
+
+// A state made from a key
+struct NamedPlace {
+  int64_t id;
+  NamedPlace(int64_t place_id) : id(place_id) {}
+  NamedPlace(const char* key) : id(key[0] - '0') {}
+};
+
+enum PlaceId { kSecondPlace = 2 };
+
+// GetNeighbors takes a state or an id, and with them what converts to
+// either: the state is a parameter of the graph's state type, as it was
+// through 3.x, and not a type deduced from the argument.
+TEST(GetNeighborsArgumentTest, WhatConvertsToAStateOrToAnIdIsTaken) {
+  Graph<Place> graph;
+  graph.AddEdge(Place{1}, Place{2}, 1.0);
+  graph.AddEdge(Place{2}, Place{3}, 1.0);
+  graph.AddEdge(Place{2}, Place{4}, 1.0);
+  const Place second{2};
+
+  EXPECT_EQ(graph.GetNeighbors(second).size(), 2u);
+  EXPECT_EQ(graph.GetNeighbors(2).size(), 2u);
+  EXPECT_EQ(graph.GetNeighbors({2}).size(), 2u);
+  EXPECT_EQ(graph.GetNeighbors(std::cref(second)).size(), 2u);
+  EXPECT_EQ(graph.GetNeighbors(PlaceHandle{2}).size(), 2u);
+  EXPECT_EQ(graph.GetNeighbors(kSecondPlace).size(), 2u);
+
+  Graph<NamedPlace> named;
+  named.AddEdge(NamedPlace(1), NamedPlace(2), 1.0);
+  named.AddEdge(NamedPlace(2), NamedPlace(3), 1.0);
+  EXPECT_EQ(named.GetNeighbors("2").size(), 1u);
+}
+
+// For a state that is an integer the two forms are one: the integer is the id
+TEST(GetNeighborsArgumentTest, AnIntegerStateIsItsId) {
+  Graph<int64_t> wide;
+  wide.AddEdge(int64_t{1}, int64_t{2}, 1.0);
+  EXPECT_EQ(wide.GetNeighbors(1).size(), 1u);
+  EXPECT_EQ(wide.GetNeighbors(int64_t{1}).size(), 1u);
+
+  Graph<int> narrow;
+  narrow.AddEdge(1, 2, 1.0);
+  EXPECT_EQ(narrow.GetNeighbors(1).size(), 1u);
+  EXPECT_EQ(narrow.GetNeighbors(kSecondPlace).size(), 0u);
 }
 
 }  // namespace

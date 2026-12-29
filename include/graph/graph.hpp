@@ -418,12 +418,18 @@ public:
   /** @name Neighbor Access */
   ///@{
   /** Get all neighbor states of a vertex (vertices connected by outgoing edges)
-   *  @param state The state of the vertex
+   *  @param state The state of the vertex, or what converts to one
    *  @return Vector of neighbor states, empty if vertex doesn't exist
+   *
+   *  The parameter is the graph's state type and is not deduced from the
+   *  argument, so an argument that converts to a state is taken. The
+   *  function is a template only so that it is absent for a state of an
+   *  integer type, which is its own id and is taken by the function below.
    */
   template <class T = State, typename std::enable_if<
                                  !std::is_integral<T>::value>::type * = nullptr>
-  std::vector<State> GetNeighbors(T state) const {
+  std::vector<State> GetNeighbors(
+      typename std::enable_if<true, T>::type state) const {
     return GetNeighbors(GetStateIndex(state));
   }
   

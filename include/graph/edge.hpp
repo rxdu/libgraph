@@ -10,7 +10,6 @@
 #ifndef XMOTION_GRAPH_EDGE_HPP
 #define XMOTION_GRAPH_EDGE_HPP
 
-#include <unordered_map>
 #include <utility>
 
 namespace xmotion {

@@ -10,6 +10,7 @@
 
 // standard library
 #include <iostream>
+#include <memory>
 #include <vector>
 
 // user
@@ -55,7 +56,8 @@ void SharedPtrTypeGraphDemo() {
   auto all_edges = graph_sharedptr.GetAllEdges();
   for (auto &e : all_edges) std::cout << "Edge: src - " << e->GetSource()->vertex_id << " , dst - " << e->GetDestination()->vertex_id << " , cost - " << e->GetCost() << std::endl;
 
-  // no need to deallocate memory, all data structures are copied to graph
+  // no need to deallocate memory: the graph holds copies of the pointers,
+  // which share the states with this function
 }
 
 void ValueTypeGraphDemo() {

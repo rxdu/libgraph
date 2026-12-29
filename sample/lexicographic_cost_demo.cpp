@@ -15,7 +15,6 @@
 #include <string>
 #include "graph/graph.hpp"
 #include "graph/search/dijkstra.hpp"
-#include "graph/search/astar.hpp"
 
 namespace xmotion {
 
@@ -207,7 +206,7 @@ int main() {
     std::cout << "\n=== Key Insights ===\n";
     std::cout << "1. Lexicographic costs enable multi-criteria optimization\n";
     std::cout << "2. Priority order matters: primary criterion dominates decisions\n";
-    std::cout << "3. Works seamlessly with Dijkstra/A* due to proper operator overloading\n";
+    std::cout << "3. Dijkstra works with the cost through its operators and its CostTraits\n";
     std::cout << "4. tuple_cost_demo shows the same ordering built on std::tuple\n";
     std::cout << "5. Useful for real-world problems with multiple competing objectives\n";
     
