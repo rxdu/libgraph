@@ -7,8 +7,9 @@
  *   whether a sum of two integer costs fits the type. For a cost type that
  *   is not arithmetic each check answers that nothing is wrong and does not
  *   copy the cost, and SaturatingSum() adds as the type adds. SumReaches()
- *   alone takes an arithmetic type only. These checks run in every build;
- *   debug_checks.hpp holds the assertions of a debug build.
+ *   alone takes an arithmetic type only. FitsType() tells whether a value of
+ *   one arithmetic type is in the range of another. These checks run in
+ *   every build.
  *
  * Copyright (c) 2026 Ruixiang Du (rdu)
  */
@@ -170,6 +171,73 @@ template <typename T>
 inline typename std::enable_if<!std::is_integral<T>::value, bool>::type
 SumOutOfRange(const T& /*a*/, const T& /*b*/) noexcept {
   return false;
+}
+
+/// True if `value` is in the range of the type To, so that its conversion
+/// to To is defined: a conversion from a floating-point type has undefined
+/// behaviour for a value outside the range of its target, and a conversion
+/// between integer types gives another value. `value` must not be negative,
+/// NaN or infinite. A fraction does not count: a floating-point value fits
+/// an integer type if its whole part does. True whenever To or the type of
+/// `value` is not arithmetic, and such a value is not copied.
+///
+/// Called as FitsType<To>(value).
+// The same type: every value fits
+template <typename To, typename From>
+inline typename std::enable_if<std::is_same<To, From>::value ||
+                                   !std::is_arithmetic<To>::value ||
+                                   !std::is_arithmetic<From>::value,
+                               bool>::type
+FitsType(const From& /*value*/) noexcept {
+  return true;
+}
+
+// An integer in a floating-point type: the smallest of them, float, holds
+// more than the largest value of any integer type of 64 bits or fewer
+template <typename To, typename From>
+inline typename std::enable_if<std::is_floating_point<To>::value &&
+                                   std::is_integral<From>::value,
+                               bool>::type
+FitsType(From /*value*/) noexcept {
+  return true;
+}
+
+// A floating-point value in another floating-point type
+template <typename To, typename From>
+inline typename std::enable_if<!std::is_same<To, From>::value &&
+                                   std::is_floating_point<To>::value &&
+                                   std::is_floating_point<From>::value,
+                               bool>::type
+FitsType(From value) noexcept {
+  if (std::numeric_limits<From>::max_exponent <=
+      std::numeric_limits<To>::max_exponent) {
+    return true;  // To is no narrower
+  }
+  // the largest value of To is a value of From, so the comparison is exact
+  return value <= static_cast<From>((std::numeric_limits<To>::max)());
+}
+
+// A floating-point value in an integer type: below two to the number of
+// value bits of To, which is a value of every floating-point type
+template <typename To, typename From>
+inline typename std::enable_if<std::is_integral<To>::value &&
+                                   std::is_floating_point<From>::value,
+                               bool>::type
+FitsType(From value) noexcept {
+  return value < std::ldexp(From(1), std::numeric_limits<To>::digits);
+}
+
+// An integer in another integer type. Neither is negative, so both are
+// values of the unsigned form of the type their sum has.
+template <typename To, typename From>
+inline typename std::enable_if<!std::is_same<To, From>::value &&
+                                   std::is_integral<To>::value &&
+                                   std::is_integral<From>::value,
+                               bool>::type
+FitsType(From value) noexcept {
+  using Wide = typename std::make_unsigned<decltype(From() + To())>::type;
+  return static_cast<Wide>(value) <=
+         static_cast<Wide>((std::numeric_limits<To>::max)());
 }
 
 /// `path_cost + estimate`, and for an arithmetic type the largest finite

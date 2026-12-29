@@ -49,7 +49,6 @@
 #include "graph/exceptions.hpp"
 #include "graph/graph.hpp"
 #include "graph/impl/cost_checks.hpp"
-#include "graph/impl/debug_checks.hpp"
 #include "graph/impl/default_indexer.hpp"
 #include "graph/impl/dynamic_priority_queue.hpp"
 #include "graph/impl/storage_checks.hpp"

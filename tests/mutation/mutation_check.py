@@ -763,17 +763,6 @@ MUTANTS = [
          old="            successor_info.SetFCost(f_cost);",
          new="            successor_info.SetFCost(new_g_cost + h_cost);\n"
              "            (void)f_cost;"),
-    dict(id="v1", what="debug checks: the check of an edge cost of a class "
-                       "type takes the cost by value, a copy for each edge "
-                       "relaxed",
-         file="impl/debug_checks.hpp",
-         old="AssertValidEdgeCost(const CostType& /*cost*/,",
-         new="AssertValidEdgeCost(CostType /*cost*/,"),
-    dict(id="v2", what="debug checks: the overflow check of a cost of a class "
-                       "type takes the cost by value",
-         file="impl/debug_checks.hpp",
-         old="AssertCostNotOverflowed(const CostType& /*cost*/,",
-         new="AssertCostNotOverflowed(CostType /*cost*/,"),
     dict(id="k4", what="context: Clear() drops the entries and keeps the "
                        "start, the counter and the attributes of the "
                        "last search",
@@ -1907,6 +1896,73 @@ MUTANTS = [
          file="impl/default_indexer.hpp",
          old="  template <typename T>\n  auto operator()(std::shared_ptr<T> state) const",
          new="  template <typename T = State>\n  auto operator()(std::shared_ptr<T> state) const"),
+    dict(id="w191", what="A*: a heuristic value that is negative, NaN or "
+                         "infinite is not refused",
+         file="search/astar.hpp",
+         old="        if (!cost_checks::IsUsableEdgeCost(value) ||",
+         new="        if (false ||"),
+    dict(id="w192", what="A*: a heuristic value the cost type cannot hold "
+                         "is not refused",
+         file="search/astar.hpp",
+         old="            !cost_checks::FitsType<Transition>(value)) {",
+         new="            false) {"),
+    dict(id="w193", what="A*: a multi-goal search does not check the "
+                         "heuristic value towards each goal",
+         file="search/astar.hpp",
+         old="            const Transition estimate = HeuristicValue(vertex, goal);",
+         new="            const Transition estimate = heuristic_(vertex->state, goal->state);"),
+    dict(id="w194", what="A*: a vertex gets its path cost before its "
+                         "estimate is checked",
+         file="search/astar.hpp",
+         old="            const Transition h_cost =\n"
+             "                Estimate(successor_vertex, goal_vertex, context);\n\n"
+             "            successor_info.SetGCost(new_g_cost);",
+         new="            successor_info.SetGCost(new_g_cost);\n"
+             "            const Transition h_cost =\n"
+             "                Estimate(successor_vertex, goal_vertex, context);"),
+    dict(id="w195", what="A*: the start gets its path cost before its "
+                         "estimate is checked",
+         file="search/astar.hpp",
+         old="        const Transition h_cost = Estimate(vertex, goal_vertex, context);\n\n"
+             "        info.SetGCost(Transition{});",
+         new="        info.SetGCost(Transition{});\n"
+             "        const Transition h_cost = Estimate(vertex, goal_vertex, context);"),
+    dict(id="w196", what="A*: a heuristic value of a class type is copied "
+                         "on its way",
+         file="search/astar.hpp",
+         old="                              std::false_type /*arithmetic*/) const {\n"
+             "        return heuristic_(vertex->state, goal->state);",
+         new="                              std::false_type /*arithmetic*/) const {\n"
+             "        const Transition value = heuristic_(vertex->state, goal->state);\n"
+             "        return Transition(value);"),
+    dict(id="w197", what="cost checks: two to the number of value bits fits "
+                         "an integer type",
+         file="impl/cost_checks.hpp",
+         old="  return value < std::ldexp(From(1), std::numeric_limits<To>::digits);",
+         new="  return value <= std::ldexp(From(1), std::numeric_limits<To>::digits);"),
+    dict(id="w198", what="cost checks: the largest value of a floating-point "
+                         "type does not fit it",
+         file="impl/cost_checks.hpp",
+         old="  return value <= static_cast<From>((std::numeric_limits<To>::max)());",
+         new="  return value < static_cast<From>((std::numeric_limits<To>::max)());"),
+    dict(id="w199", what="cost checks: the largest value of an integer type "
+                         "does not fit it",
+         file="impl/cost_checks.hpp",
+         old="  return static_cast<Wide>(value) <=",
+         new="  return static_cast<Wide>(value) <"),
+    dict(id="w200", what="cost checks: every floating-point value fits a "
+                         "narrower floating-point type",
+         file="impl/cost_checks.hpp",
+         old="  if (std::numeric_limits<From>::max_exponent <=",
+         new="  if (std::numeric_limits<From>::max_exponent >="),
+    dict(id="w201", what="cost checks: no integer fits a floating-point type",
+         file="impl/cost_checks.hpp",
+         old="FitsType(From /*value*/) noexcept {\n  return true;",
+         new="FitsType(From /*value*/) noexcept {\n  return false;"),
+    dict(id="w202", what="cost checks: no value fits its own type",
+         file="impl/cost_checks.hpp",
+         old="FitsType(const From& /*value*/) noexcept {\n  return true;",
+         new="FitsType(const From& /*value*/) noexcept {\n  return false;"),
 ]
 
 

@@ -111,18 +111,7 @@ Cost SaturatingSum(const Cost&, const Cost&) {
   ++calls_of_the_callers_functions;
   return Cost(-1.0);
 }
-void AssertValidEdgeCost(const Cost&, const char* = nullptr) {
-  ++calls_of_the_callers_functions;
-}
-void AssertValidHeuristic(const Cost&, const char* = nullptr) {
-  ++calls_of_the_callers_functions;
-}
-void AssertValidGCost(const Cost&, const char* = nullptr) {
-  ++calls_of_the_callers_functions;
-}
-void AssertCostNotOverflowed(const Cost&, const char* = nullptr) {
-  ++calls_of_the_callers_functions;
-}
+bool FitsType(const Cost&) { return ++calls_of_the_callers_functions < 0; }
 void RequireGraph(const xmotion::Graph<Handle, Cost>*) {
   ++calls_of_the_callers_functions;
 }

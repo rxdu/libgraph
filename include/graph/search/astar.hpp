@@ -20,14 +20,16 @@
 #ifndef XMOTION_GRAPH_SEARCH_ASTAR_HPP
 #define XMOTION_GRAPH_SEARCH_ASTAR_HPP
 
+#include <cstdint>
 #include <functional>
+#include <string>
 #include <type_traits>
 #include <utility>
 #include <vector>
 #include "graph/search/search_algorithm.hpp"
 #include "graph/search/search_strategy.hpp"
+#include "graph/exceptions.hpp"
 #include "graph/impl/cost_checks.hpp"
-#include "graph/impl/debug_checks.hpp"
 
 namespace xmotion {
 
@@ -44,6 +46,11 @@ namespace xmotion {
  * InvalidArgumentError for a sum that would reach it. f(n) is an estimate.
  * For an arithmetic type it stops at the largest finite value, and no sum
  * past that value is formed.
+ *
+ * A heuristic value of an arithmetic type must not be negative, NaN or
+ * infinite, and the cost type must be able to hold it: the strategy throws
+ * InvalidArgumentError for another, in every build. Estimate() says which
+ * values it asks for.
  */
 template<typename State, typename Transition, typename StateIndexer, typename HeuristicFunc,
          typename TransitionComparator = std::less<Transition>>
@@ -86,9 +93,10 @@ public:
         // Once for each search: this function initialises its start
         this->RequireInfinityComesLast();
 
-        info.SetGCost(Transition{});
-
+        // Before anything is written: the estimate may throw
         const Transition h_cost = Estimate(vertex, goal_vertex, context);
+
+        info.SetGCost(Transition{});
 
         // For a cost type narrower than int the sum is an int. It is
         // brought back to Transition here, where the conversion shows.
@@ -105,24 +113,19 @@ public:
                         const Transition& edge_cost,
                         typename Base::SearchContextType& context) const {
 
-        // Debug assertions for cost validity
-        debug::AssertValidEdgeCost(edge_cost, "A* RelaxVertex: edge cost");
-
         Transition current_g_cost = current_info.template GetGCost<Transition>();
         Transition new_g_cost = Base::ExtendedPathCost(
             current_g_cost, edge_cost, successor_vertex->vertex_id);
 
-        debug::AssertValidGCost(new_g_cost, "A* RelaxVertex: new g-cost");
-        debug::AssertCostNotOverflowed(new_g_cost, "A* RelaxVertex: g-cost overflow check");
-
         Transition successor_g_cost = successor_info.template GetGCost<Transition>();
 
         if (this->cost_comparator_(new_g_cost, successor_g_cost)) {
-            successor_info.SetGCost(new_g_cost);
-
+            // Before anything is written: the estimate may throw, and the
+            // successor then keeps the costs it had
             const Transition h_cost =
                 Estimate(successor_vertex, goal_vertex, context);
-            debug::AssertValidHeuristic(h_cost, "A* RelaxVertex: heuristic value");
+
+            successor_info.SetGCost(new_g_cost);
 
             // An estimate, so a sum too large for an arithmetic cost type
             // stops at the largest finite value of the type
@@ -148,23 +151,81 @@ private:
     /// heuristic value over the goals: the smallest of several consistent
     /// heuristics is consistent. `goal_vertex` names no vertex in such a
     /// search. A strategy made without goals estimates Transition{} there.
+    ///
+    /// A search asks for the estimate of its start, and of a vertex each
+    /// time it finds a shorter way to it. Every heuristic value asked for
+    /// is checked, towards each goal in turn before the smallest is taken.
+    /// @throws InvalidArgumentError for a heuristic value the search cannot
+    ///         use, see HeuristicValue()
     Transition Estimate(vertex_iterator vertex, vertex_iterator goal_vertex,
                         const typename Base::SearchContextType& context) const {
         if (!context.IsMultiGoalSearch()) {
-            return heuristic_(vertex->state, goal_vertex->state);
+            return HeuristicValue(vertex, goal_vertex);
         }
         Transition smallest{};
         if (goals_ == nullptr) return smallest;
         bool first = true;
         for (const vertex_iterator& goal : *goals_) {
             if (goal == no_vertex_) continue;
-            const Transition estimate = heuristic_(vertex->state, goal->state);
+            const Transition estimate = HeuristicValue(vertex, goal);
             if (first || this->cost_comparator_(estimate, smallest)) {
                 smallest = estimate;
                 first = false;
             }
         }
         return smallest;
+    }
+
+    /// What the heuristic returns from `vertex` to `goal`, as a cost. The
+    /// rule for its value is that of an edge cost,
+    /// cost_checks::IsUsableEdgeCost(): with a NaN or a large negative
+    /// estimate the open list loses its order, and the path returned need
+    /// not be a shortest one. A vertex that cannot reach the goal gets a
+    /// large finite value, not infinity.
+    ///
+    /// A heuristic may return another arithmetic type than the cost type,
+    /// such as a straight-line distance over integer costs. The value is
+    /// checked in the type it comes in, and must be in the range of the
+    /// cost type: outside it the conversion gives another value or has no
+    /// defined result. A value of a type that is not arithmetic is not
+    /// checked.
+    /// @throws InvalidArgumentError for a value of an arithmetic type that
+    ///         is negative, NaN or infinite, or that the cost type cannot
+    ///         hold
+    Transition HeuristicValue(vertex_iterator vertex,
+                              vertex_iterator goal) const {
+        return HeuristicValue(
+            vertex, goal,
+            typename std::is_arithmetic<typename std::decay<decltype(
+                heuristic_(vertex->state, goal->state))>::type>::type());
+    }
+
+    Transition HeuristicValue(vertex_iterator vertex, vertex_iterator goal,
+                              std::true_type /*arithmetic*/) const {
+        const auto value = heuristic_(vertex->state, goal->state);
+        // Named with the namespace, as in cost_checks.hpp
+        if (!cost_checks::IsUsableEdgeCost(value) ||
+            !cost_checks::FitsType<Transition>(value)) {
+            ThrowEstimateNotAccepted(vertex->vertex_id, goal->vertex_id);
+        }
+        return value;
+    }
+
+    /// Returned as it comes, without a copy the search did not make before
+    Transition HeuristicValue(vertex_iterator vertex, vertex_iterator goal,
+                              std::false_type /*arithmetic*/) const {
+        return heuristic_(vertex->state, goal->state);
+    }
+
+    [[noreturn]] static void ThrowEstimateNotAccepted(int64_t vertex_id,
+                                                      int64_t goal_id) {
+        throw InvalidArgumentError(
+            "the search cannot use the value of the heuristic from vertex " +
+            std::to_string(vertex_id) + " to the goal vertex " +
+            std::to_string(goal_id) +
+            ": A* accepts no estimate that is negative, NaN or infinite, or "
+            "that the cost type cannot hold. Give a vertex that cannot reach "
+            "the goal a large finite value of the cost type");
     }
 
 public:
@@ -202,13 +263,19 @@ MakeAStarStrategy(const HeuristicFunc& heuristic, const TransitionComparator& co
  *
  * The returned path is a shortest path when the heuristic h is consistent:
  * h(a) <= cost(a, b) + h(b) for every edge from a to b, and h(goal) == 0.
- * Consistency is not checked. See docs/adr/0002. For an arithmetic cost
- * type, a build without NDEBUG asserts that the estimate of the vertex an
- * edge leads to is finite and not negative; a build with NDEBUG does not
- * look at the value. With one goal the estimate is the heuristic value. In
- * SearchMultiGoal it is the smallest heuristic value over the goals, so the
- * assertion does not see every value: a NaN is never the smallest unless
- * it is the value towards the first goal.
+ * Consistency is not checked. See docs/adr/0002.
+ *
+ * No heuristic value may be negative, NaN or infinite. A search throws
+ * InvalidArgumentError for such a value, in every build. It checks each
+ * value it asks for: that of the start, and that of a vertex each time it
+ * finds a shorter way to it. With one goal the estimate of a vertex is its
+ * heuristic value. In SearchMultiGoal it is the smallest heuristic value
+ * over the goals, and the value towards each goal is checked. A vertex that
+ * cannot reach the goal gets a large finite value. A heuristic may return
+ * another arithmetic type than the cost type: its value is checked in the
+ * type it comes in, and a search throws as well for a value outside the
+ * range of the cost type. A value of a type that is not arithmetic is not
+ * checked. See docs/adr/0023.
  *
  * No edge cost may be negative, NaN or infinite. A search throws InvalidArgumentError
  * for such a cost on an edge out of a vertex it expands. It stops at its

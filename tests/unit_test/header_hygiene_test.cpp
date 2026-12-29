@@ -19,7 +19,6 @@ using void_t = typename program_make_void<Ts...>::type;
 #include "graph/edge.hpp"
 #include "graph/exceptions.hpp"
 #include "graph/graph.hpp"
-#include "graph/impl/debug_checks.hpp"
 #include "graph/impl/default_indexer.hpp"
 #include "graph/impl/dynamic_priority_queue.hpp"
 #include "graph/search/astar.hpp"

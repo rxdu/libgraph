@@ -26,7 +26,6 @@
 #include "graph/search/search_algorithm.hpp"
 #include "graph/search/search_strategy.hpp"
 #include "graph/impl/cost_checks.hpp"
-#include "graph/impl/debug_checks.hpp"
 
 namespace xmotion {
 
@@ -77,15 +76,9 @@ public:
                         const Transition& edge_cost,
                         typename Base::SearchContextType& /*context*/) const {
 
-        // Debug assertions for cost validity
-        debug::AssertValidEdgeCost(edge_cost, "Dijkstra RelaxVertex: edge cost");
-
         Transition current_g_cost = current_info.template GetGCost<Transition>();
         Transition new_cost = Base::ExtendedPathCost(
             current_g_cost, edge_cost, successor_vertex->vertex_id);
-
-        debug::AssertValidGCost(new_cost, "Dijkstra RelaxVertex: new g-cost");
-        debug::AssertCostNotOverflowed(new_cost, "Dijkstra RelaxVertex: g-cost overflow check");
 
         Transition successor_g_cost = successor_info.template GetGCost<Transition>();
 

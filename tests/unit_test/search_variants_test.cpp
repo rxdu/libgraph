@@ -25,7 +25,6 @@
 #include <vector>
 
 #include "graph/graph.hpp"
-#include "graph/impl/debug_checks.hpp"
 #include "graph/search/astar.hpp"
 #include "graph/search/bfs.hpp"
 #include "graph/search/dfs.hpp"
@@ -441,32 +440,6 @@ TEST(SearchStrategyTest, AnEdgeCostTheStrategyRefusesThrowsAndNamesTheEdge) {
                   std::string::npos)
             << what;
     }
-}
-
-// A cost of a class type that counts its copies.
-struct CountedCost {
-    static int copies;
-    double value;
-    explicit CountedCost(double v = 0.0) : value(v) {}
-    CountedCost(const CountedCost& other) : value(other.value) { ++copies; }
-    CountedCost& operator=(const CountedCost&) = default;
-};
-int CountedCost::copies = 0;
-
-// The checks of debug_checks.hpp check nothing for a cost of a class type.
-// They do not copy it either: a search calls three of them for each edge it
-// relaxes, in every build.
-TEST(DebugChecksTest, ACostOfAClassTypeIsNotCopied) {
-    const CountedCost cost(1.0);
-    CountedCost::copies = 0;
-    debug::AssertValidEdgeCost(cost);
-    EXPECT_EQ(CountedCost::copies, 0) << "AssertValidEdgeCost";
-    debug::AssertValidHeuristic(cost);
-    EXPECT_EQ(CountedCost::copies, 0) << "AssertValidHeuristic";
-    debug::AssertValidGCost(cost);
-    EXPECT_EQ(CountedCost::copies, 0) << "AssertValidGCost";
-    debug::AssertCostNotOverflowed(cost);
-    EXPECT_EQ(CountedCost::copies, 0) << "AssertCostNotOverflowed";
 }
 
 // The level of an arc is its cost modulo 3, so the path with the lowest level
