@@ -81,6 +81,8 @@ using CellGraph = Graph<Cell, double, CellIndexer>;
 
 The ordering is `operator<` by default. A caller can pass another comparator to the strategy; see [Custom search strategy](#custom-search-strategy).
 
+A cost type that can be copied and has a deleted move constructor works from C++17 on: the library copies such a cost where it moves another.
+
 `CostTraits` (`include/graph/search/search_context.hpp`) gives the cost that stands for "not reached yet". Its primary template covers arithmetic types with `std::numeric_limits<T>::max()`. Any other cost type needs a specialization; see [Custom cost type](#custom-cost-type).
 
 ## Core Components

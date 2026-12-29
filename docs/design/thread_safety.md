@@ -54,7 +54,7 @@ const Graph<Location> map = BuildGraph();  // Immutable after construction
 
 std::vector<std::thread> workers;
 for (int i = 0; i < num_threads; ++i) {
-    workers.emplace_back([&map, i]() {
+    workers.emplace_back([&map, &starts, &goals, i]() {
         SearchContext<Location> context;  // Thread-local
         auto path = Dijkstra::Search(map, context, starts[i], goals[i]);
         ProcessPath(path);
