@@ -11,6 +11,7 @@
 #include <future>
 #include <mutex>
 #include <thread>
+#include <type_traits>
 #include <vector>
 
 #include "gtest/gtest.h"
@@ -298,40 +299,45 @@ TEST_F(ConcurrentStressTest, DifferentStartGoalPairs) {
 }
 
 TEST_F(ConcurrentStressTest, SharedStrategyObject) {
-  // Verify that strategy objects can be safely shared (they're stateless)
+  // One strategy object for the searches of every thread. Under the thread
+  // sanitizer a search that wrote to it would be reported.
   const int num_threads = 50;
-  std::atomic<int> success_count{0};
+  using Indexer = DefaultIndexer<TestState>;
+  const auto dijkstra = MakeDijkstraStrategy<TestState, double, Indexer>();
+  const auto astar =
+      MakeAStarStrategy<TestState, double, Indexer>(SimpleHeuristic);
+  const auto& graph = graph_;
+  const auto start = graph.FindVertex(0);
+  const auto goal = graph.FindVertex(499);
 
-  // Get reference for validation
   TestSearchContext ref_context;
-  auto ref_path =
-      AStar::Search(&graph_, ref_context, TestState{0}, TestState{499}, SimpleHeuristic);
-  ASSERT_FALSE(ref_path.empty());
-  auto ref_ids = PathToIds(ref_path);
+  const auto ref_ids = PathToIds(Dijkstra::Search(
+      &graph_, ref_context, TestState{0}, TestState{499}));
+  ASSERT_FALSE(ref_ids.empty());
 
-  // All threads use the same heuristic function (which is safe)
   std::vector<std::future<bool>> futures;
   futures.reserve(num_threads);
-
   for (int i = 0; i < num_threads; ++i) {
-    futures.push_back(std::async(std::launch::async, [this, &ref_ids]() {
+    futures.push_back(std::async(std::launch::async, [&]() {
       TestSearchContext context;
-      // All use SimpleHeuristic - should be safe as it's stateless
-      auto path =
-          AStar::Search(&graph_, context, TestState{0}, TestState{499}, SimpleHeuristic);
-
-      if (path.empty()) return false;
-      return PathToIds(path) == ref_ids;
+      const auto by_dijkstra =
+          SearchAlgorithm<typename std::decay<decltype(dijkstra)>::type,
+                          TestState, double, Indexer>::Search(
+              &graph, context, start, goal, dijkstra);
+      const auto by_astar =
+          SearchAlgorithm<typename std::decay<decltype(astar)>::type,
+                          TestState, double, Indexer>::Search(
+              &graph, context, start, goal, astar);
+      return PathToIds(by_dijkstra) == ref_ids && !by_astar.empty() &&
+             PathToIds(by_astar).back() == 499;
     }));
   }
 
+  int successes = 0;
   for (auto& future : futures) {
-    if (future.get()) {
-      success_count++;
-    }
+    if (future.get()) ++successes;
   }
-
-  EXPECT_EQ(success_count.load(), num_threads);
+  EXPECT_EQ(successes, num_threads);
 }
 
 TEST_F(ConcurrentStressTest, RapidSuccessiveSearches) {

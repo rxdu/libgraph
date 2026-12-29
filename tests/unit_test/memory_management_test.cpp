@@ -35,6 +35,9 @@ public:
     move_count = 0;
   }
 
+  // Objects that exist now
+  static int LiveCount() { return construction_count - destruction_count; }
+
   MemoryTrackingState(int64_t id) : id_(id) {
     construction_count++;
   }
@@ -129,13 +132,13 @@ TEST_F(MemoryManagementTest, ClearAllCleansUpMemory) {
     graph.AddEdge(MemoryTrackingState(i), MemoryTrackingState(i + 1), 1.0);
   }
   
-  int initial_count = MemoryTrackingState::construction_count;
+  EXPECT_EQ(MemoryTrackingState::LiveCount(), 5);
   
   // Clear all vertices
   graph.ClearAll();
   
-  // Verify some objects were destroyed
-  EXPECT_GT(MemoryTrackingState::destruction_count, 0);
+  // The graph holds no state any more
+  EXPECT_EQ(MemoryTrackingState::LiveCount(), 0);
   
   // Add new vertices to ensure graph is still functional
   graph.AddVertex(MemoryTrackingState(100));
@@ -155,13 +158,13 @@ TEST_F(MemoryManagementTest, RemoveVertexCleansUpMemory) {
   graph.AddEdge(MemoryTrackingState(1), MemoryTrackingState(2), 1.0);
   graph.AddEdge(MemoryTrackingState(2), MemoryTrackingState(3), 1.0);
   
-  int count_before_remove = MemoryTrackingState::destruction_count;
+  EXPECT_EQ(MemoryTrackingState::LiveCount(), 5);
   
   // Remove a vertex
   graph.RemoveVertex(MemoryTrackingState(1));
   
-  // Should have destroyed the vertex object
-  EXPECT_GT(MemoryTrackingState::destruction_count, count_before_remove);
+  // The state of the vertex is gone, and no other
+  EXPECT_EQ(MemoryTrackingState::LiveCount(), 4);
   
   // Verify vertex is removed
   EXPECT_EQ(graph.FindVertex(MemoryTrackingState(1)), graph.vertex_end());
@@ -249,54 +252,57 @@ TEST_F(MemoryManagementTest, MoveConstructorTransfersOwnership) {
 
 // ===== EXCEPTION SAFETY TESTS =====
 
-// Test state that throws during construction
+// Test state whose copy can throw, and that counts the objects that exist
 class ThrowingState {
 public:
-  static int throw_after_count;
-  static int construction_count;
+  static int copies_left;  // -1: no copy throws
+  static int live_count;
   
-  ThrowingState(int64_t id) : id_(id) {
-    construction_count++;
-    // Throw if we've reached the specified count or if specific ID is configured to throw
-    if ((throw_after_count > 0 && construction_count >= throw_after_count) ||
-        (throw_after_count == -1 && id == 3)) {  // Special case: always throw for ID 3 when enabled
-      throw std::runtime_error("Construction exception");
-    }
+  explicit ThrowingState(int64_t id) : id_(id) { ++live_count; }
+  ThrowingState(const ThrowingState& other) : id_(other.id_) {
+    if (copies_left == 0) throw std::runtime_error("Copy exception");
+    if (copies_left > 0) --copies_left;
+    ++live_count;
   }
+  ThrowingState& operator=(const ThrowingState&) = default;
+  ~ThrowingState() { --live_count; }
   
   int64_t id_;
-  
-  static void Reset() {
-    throw_after_count = 0;
-    construction_count = 0;
-  }
 };
 
-int ThrowingState::throw_after_count = 0;
-int ThrowingState::construction_count = 0;
+int ThrowingState::copies_left = -1;
+int ThrowingState::live_count = 0;
 
 TEST_F(MemoryManagementTest, ExceptionDuringVertexAdditionDoesNotLeak) {
   Graph<ThrowingState> graph;
-  ThrowingState::Reset();
-  
-  // Add some vertices successfully
   graph.AddVertex(ThrowingState(1));
   graph.AddVertex(ThrowingState(2));
+  ASSERT_EQ(ThrowingState::live_count, 2);
   
-  // Configure to throw for ID 3
-  ThrowingState::throw_after_count = -1;
+  // Each copy that AddVertex() makes throws in turn
+  const ThrowingState added(3);
+  int failures = 0;
+  for (bool done = false; !done; ) {
+    ThrowingState::copies_left = failures;
+    try {
+      graph.AddVertex(added);
+      done = true;
+    } catch (const std::runtime_error&) {
+      ++failures;
+    }
+    ThrowingState::copies_left = -1;
+    if (!done) {
+      EXPECT_EQ(ThrowingState::live_count, 3) << failures;
+      EXPECT_EQ(graph.GetVertexCount(), 2u) << failures;
+      EXPECT_FALSE(graph.HasVertex(3)) << failures;
+    }
+    ASSERT_LT(failures, 100);
+  }
   
-  // Attempt to add a vertex that will throw during construction
-  // This should throw
-  EXPECT_THROW(graph.AddVertex(ThrowingState(3)), std::runtime_error);
-  
-  // Reset throwing behavior for validation
-  ThrowingState::throw_after_count = 0;
-  
-  // Graph should still be valid with original vertices
-  EXPECT_EQ(graph.GetVertexCount(), 2u);
-  EXPECT_NE(graph.FindVertex(ThrowingState(1)), graph.vertex_end());
-  EXPECT_NE(graph.FindVertex(ThrowingState(2)), graph.vertex_end());
+  // The first copy makes the argument; the others are in the library
+  EXPECT_GT(failures, 1);
+  EXPECT_EQ(graph.GetVertexCount(), 3u);
+  EXPECT_EQ(ThrowingState::live_count, 4);
 }
 
 // ===== LARGE GRAPH MEMORY TESTS =====
