@@ -399,6 +399,23 @@ TEST(SearchVertexInfoTest, AFieldIsWrittenAfterTheMapWasResetByTheCaller) {
   EXPECT_EQ(info.GetAttributeKeys().size(), 1u);
 }
 
+// A copy knows, as the original does, that the map holds the name of a
+// field. If it did not, a cost set on the copy would leave the value in the
+// map, and removing the name would remove one of the two.
+TEST(SearchVertexInfoTest, ACopyKnowsWhichFieldNamesItsMapHolds) {
+  Info original;
+  original.SetAttribute("g_cost", std::string("text"));
+  Info assigned;
+  assigned = original;
+  Info copied(original);
+  for (auto* info : {&assigned, &copied}) {
+    info->SetGCost(2.5);
+    EXPECT_EQ(info->GetAttributeKeys().size(), 1u);
+    EXPECT_TRUE(info->RemoveAttribute("g_cost"));
+    EXPECT_FALSE(info->HasAttribute("g_cost"));
+  }
+}
+
 TEST(SearchVertexInfoTest, TheContextReadsAFieldByItsName) {
   const Graph<Node, double> graph = MakeGraph();
   SearchContext<Node> context;

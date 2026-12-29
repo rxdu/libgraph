@@ -41,6 +41,8 @@ public:
  *   weight that is negative, NaN or infinite
  * - Dijkstra and AStar, for an edge cost that is negative, NaN or infinite
  *   on an edge out of a vertex the search expands
+ * - SearchAlgorithm with a strategy of the caller's own, for an edge cost
+ *   that AcceptsEdgeCostImpl() of the strategy refuses
  * - Dijkstra and AStar, when a search starts with a comparator of costs
  *   that orders CostTraits<Cost>::infinity() before the cost of an empty
  *   path

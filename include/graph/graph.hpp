@@ -72,7 +72,7 @@ std::size_t TimesListed(const std::vector<const Vertex*>& sorted,
  * @brief What a Graph guarantees when an operation fails
  *
  * An operation fails when it cannot get memory (std::bad_alloc), or when a
- * copy of a State or of a Transition throws.
+ * copy of a State or of a Transition or a call of the StateIndexer throws.
  *
  * - AddVertex(), and AddEdge() and AddUndirectedEdge() for edges that are
  *   new: the graph is as it was before the call. The vertices and the edge
@@ -86,11 +86,13 @@ std::size_t TimesListed(const std::vector<const Vertex*>& sorted,
  *   AddUndirectedEdgeWithResult(): as the forms above. What they return says
  *   what the call found in the graph, never that the call failed.
  * - AddVertices() and AddEdges(): the elements before the one that failed
- *   stay.
+ *   stay. RemoveVertices(): the vertices before it stay removed.
  * - Copy construction and copy assignment: the graph assigned to is as it
  *   was. Copy assignment builds the copy first and then swaps.
  * - Move construction, move assignment, swap(), ClearAll() and
- *   RemoveVertex(id) do not throw.
+ *   RemoveVertex(id) do not throw. Each new graph makes a StateIndexer of
+ *   its own: if the default constructor of the indexer throws, that of the
+ *   graph does too, and move construction ends the program.
  * - RemoveEdge(), RemoveUndirectedEdge() and the forms of RemoveVertex() and
  *   RemoveVertexWithResult() for a State: only a copy of a State or the
  *   indexer can throw, and both run before the graph changes.
@@ -259,17 +261,20 @@ public:
    * destructor.
    */
   ///@{
-  /** Default Graph constructor (No-throw guarantee) */
+  /** Default Graph constructor. Throws only what the default constructor of
+   *  the StateIndexer throws. */
   Graph() = default;
   
   /** Copy constructor (Strong guarantee)
    *  @param other Graph to copy from
    *  @throws std::bad_alloc Memory allocation failure
-   *  @throws State copy constructor exceptions
+   *  @throws What a copy of a State or a Transition, or the StateIndexer,
+   *          throws
    */
   Graph(const GraphType &other);
   
-  /** Move constructor (No-throw guarantee)  
+  /** Move constructor (No-throw guarantee, for a StateIndexer whose default
+   *  constructor does not throw)
    *  @param other Graph to move from
    */
   Graph(GraphType &&other) noexcept;
@@ -278,7 +283,8 @@ public:
    *  @param other Graph to assign from
    *  @return Reference to this graph
    *  @throws std::bad_alloc Memory allocation failure  
-   *  @throws State copy constructor exceptions
+   *  @throws What a copy of a State or a Transition, or the StateIndexer,
+   *          throws
    */
   GraphType &operator=(const GraphType &other);
   

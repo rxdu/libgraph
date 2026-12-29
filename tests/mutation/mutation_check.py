@@ -2398,6 +2398,10 @@ MUTANTS = [
          new="  const State again(dstate);\n"
              "  const std::size_t backward =\n"
              "      RemoveEdgeById(GetStateIndex(again), src_id) ? 1 : 0;"),
+    dict(id="w260", what="context: a copied info forgets which field names its "
+                         "map holds",
+         file="search/search_context.hpp",
+         old="      in_map_ = other.in_map_;\n", new=""),
 ]
 
 
