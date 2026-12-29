@@ -133,10 +133,10 @@ The constructor of two numbers is removed, because one of its numbers changed me
 | `SearchLimits(1000, 50)` | `SearchLimits limits; limits.max_expansions = 1000; limits.timeout_ms = 50;` |
 | `limits.timeout_ms = 0;` to lift the limit | `limits.timeout_ms = SearchLimits::kNoLimit;` |
 
-A caller that passes the time it has left got a search without a limit when that time reached 0. It now gets a search that expands its start and stops. A deadline that has passed is not covered, in 3.x or now: a limit is a `size_t`, so a negative number becomes a very large one, and the search runs without a limit in effect. Pass 0 in its place:
+A caller that passes the time it has left got a search without a limit when that time reached 0. It now gets a search that expands its start and stops. A deadline that has passed is not covered, in 3.x or now: a limit is a `size_t`, so a negative number becomes a very large one, and the search runs without a limit in effect. The difference of two unsigned numbers wraps around to a very large one by itself. Compare the two before the subtraction:
 
 ```cpp
-auto limits = SearchLimits::Timeout(left_ms > 0 ? left_ms : 0);
+auto limits = SearchLimits::Timeout(now < deadline ? deadline - now : 0);
 ```
 
 ### Names that nothing in the library used
@@ -202,6 +202,8 @@ The library also leaves three settings of such a project alone, which 3.x change
 ## Changed Results
 
 These calls return something else. Two rows say that the call no longer compiles.
+
+Some searches throw now where 3.x returned a path or nothing. A program that searches in a `std::thread` catches the exception inside the thread's function: one that leaves it ends the program. [Exceptions in a Thread](../design/thread_safety.md#exceptions-in-a-thread) shows how.
 
 | Call | 3.x | 4.0 |
 |---|---|---|

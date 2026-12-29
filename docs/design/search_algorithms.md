@@ -365,6 +365,7 @@ std::vector<State> FindVerticesAtDistance(const Graph<State>& graph,
         
         if (current_distance < distance) {
             auto* vertex = graph.GetVertex(current_state);
+            if (vertex == nullptr) continue;  // The center is not in the graph
             for (const auto& edge : vertex->edges_to) {
                 State neighbor = edge.dst->state;
                 int64_t neighbor_id = indexer(neighbor);
@@ -402,6 +403,7 @@ std::unordered_map<int64_t, State> FindNearestFacilities(
         queue.pop();
         
         auto* vertex = graph.GetVertex(current_state);
+        if (vertex == nullptr) continue;  // A facility that is not in the graph
         for (const auto& edge : vertex->edges_to) {
             State neighbor = edge.dst->state;
             int64_t neighbor_id = indexer(neighbor);

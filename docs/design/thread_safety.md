@@ -56,13 +56,21 @@ std::vector<std::thread> workers;
 for (int i = 0; i < num_threads; ++i) {
     workers.emplace_back([&map, &starts, &goals, i]() {
         SearchContext<Location> context;  // Thread-local
-        auto path = Dijkstra::Search(map, context, starts[i], goals[i]);
-        ProcessPath(path);
+        try {
+            auto path = Dijkstra::Search(map, context, starts[i], goals[i]);
+            ProcessPath(path);
+        } catch (const std::exception& e) {
+            ReportFailure(i, e.what());  // Must not throw
+        }
     });
 }
 
 for (auto& t : workers) t.join();
 ```
+
+#### Exceptions in a Thread
+
+A search can throw: `Dijkstra` and `AStar` refuse an edge cost that is negative, NaN or infinite, for example ([Edge Costs a Search Refuses](../guides/advanced_features.md#edge-costs-a-search-refuses)), and the caller's own types and functions can throw. An exception that leaves the function of a `std::thread` ends the whole program. Catch it inside that function, as above, or run the search with `std::async`, whose future hands the exception to the thread that calls `get()`.
 
 ### Context Reuse for Performance
 
@@ -138,6 +146,8 @@ public:
     }
 };
 ```
+
+A `std::shared_mutex` need not be fair. Where it prefers readers, as the one of the GNU C library does by default, a change of the graph waits as long as the searches of several threads overlap, with no bound. Where a change has to arrive in time, let the searches read a graph that never changes: hold it in a `std::shared_ptr<const Graph<State, Transition>>`, make the change on a copy, and replace the pointer under a mutex that is held only for the copy of the pointer. Each search keeps the graph it started with.
 
 ## Performance Characteristics
 

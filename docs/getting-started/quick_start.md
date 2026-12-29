@@ -316,6 +316,7 @@ For high-performance applications needing multiple simultaneous pathfinding:
 #include "graph/graph.hpp"
 #include "graph/search/dijkstra.hpp"
 #include "graph/search/search_context.hpp"
+#include <exception>
 #include <functional>
 #include <iostream>
 #include <thread>
@@ -335,10 +336,15 @@ void worker_search(const Graph<Node>& graph, int worker_id) {
     Node start{worker_id * 10};      // Different start points
     Node goal{worker_id * 10 + 5};   // Different goals
     
-    // Thread-safe search using context
-    auto path = Dijkstra::Search(graph, context, start, goal);
-    
-    std::cout << "Worker " << worker_id << " found path length: " << path.size() << "\n";
+    // Thread-safe search using context. A search can throw, for an edge of
+    // negative cost for example, and an exception that leaves the function of
+    // a std::thread ends the program
+    try {
+        auto path = Dijkstra::Search(graph, context, start, goal);
+        std::cout << "Worker " << worker_id << " found path length: " << path.size() << "\n";
+    } catch (const std::exception& e) {
+        std::cerr << "Worker " << worker_id << " failed: " << e.what() << "\n";
+    }
 }
 
 int main() {

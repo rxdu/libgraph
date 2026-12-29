@@ -434,6 +434,12 @@ private:
                 start.robot_positions[robot_id],
                 goal.robot_positions[robot_id]
             );
+            
+            // Without a path this robot stays where it is, and the robots
+            // planned after it would not know: there is no plan for all
+            if (individual_paths[robot_id].empty()) {
+                return {};
+            }
         }
         
         // Combine individual paths into coordinated trajectory
@@ -985,6 +991,7 @@ private:
             
             if (depth < max_depth) {
                 auto* vertex = social_graph_.GetVertex(current_user);
+                if (vertex == nullptr) continue;  // The source is not in the graph
                 for (const auto& edge : vertex->edges_to) {
                     SocialUser neighbor = edge.dst->state;
                     

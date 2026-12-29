@@ -182,7 +182,7 @@ Searches that each use their own `SearchContext` can run at the same time on one
 
 ```cpp
 #include <cstdint>
-#include <thread>
+#include <future>
 #include <vector>
 
 #include "graph/graph.hpp"
@@ -195,18 +195,19 @@ struct Location {
 };
 
 // Runs one search per goal, each on its own thread and its own context.
+// get() throws what the search threw.
 std::vector<Path<Location>> SearchAllGoals(const Graph<Location, double>& map,
                                            const Location& start,
                                            const std::vector<Location>& goals) {
-    std::vector<Path<Location>> paths(goals.size());
-    std::vector<std::thread> workers;
-    for (std::size_t i = 0; i < goals.size(); ++i) {
-        workers.emplace_back([&map, &start, &goals, &paths, i]() {
+    std::vector<std::future<Path<Location>>> searches;
+    for (const Location& goal : goals) {
+        searches.push_back(std::async(std::launch::async, [&map, &start, &goal]() {
             SearchContext<Location, double, DefaultIndexer<Location>> context;
-            paths[i] = Dijkstra::Search(map, context, start, goals[i]);
-        });
+            return Dijkstra::Search(map, context, start, goal);
+        }));
     }
-    for (auto& worker : workers) worker.join();
+    std::vector<Path<Location>> paths;
+    for (auto& search : searches) paths.push_back(search.get());
     return paths;
 }
 ```

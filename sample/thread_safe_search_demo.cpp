@@ -12,6 +12,7 @@
  */
 
 #include <cstdlib>
+#include <exception>
 #include <iostream>
 #include <memory>
 #include <mutex>
@@ -106,10 +107,18 @@ void ThreadSafeSearchWorker(const Graph<GridNode, double>* graph,
     
     Path<GridNode> path;
     
-    if (algorithm == "dijkstra") {
-        path = Dijkstra::Search(graph, context, start, goal);
-    } else if (algorithm == "astar") {
-        path = AStar::Search(graph, context, start, goal, ManhattanHeuristic);
+    // A search can throw, for an edge of negative cost for example. An
+    // exception that leaves the function of a std::thread ends the program.
+    try {
+        if (algorithm == "dijkstra") {
+            path = Dijkstra::Search(graph, context, start, goal);
+        } else if (algorithm == "astar") {
+            path = AStar::Search(graph, context, start, goal, ManhattanHeuristic);
+        }
+    } catch (const std::exception& e) {
+        std::lock_guard<std::mutex> lock(output_mutex);
+        std::cerr << "Thread " << thread_id << " failed: " << e.what() << std::endl;
+        return;
     }
     
     // Thread-safe output

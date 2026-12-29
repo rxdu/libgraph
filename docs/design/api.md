@@ -144,7 +144,7 @@ A search that reaches a limit before the goal returns no path and sets `limit_re
 
 A limit of 0 means that no expansion, or no time, is left. A search expands its start vertex whatever its limits, so with a limit of 0 it stops after that one expansion: it finds a goal that is its start. For any other goal it reports the limit, unless the start has no edge to another vertex: the search then has nothing left to expand, and its result says that the goal cannot be reached.
 
-A limit is a `size_t`, so a negative number given as a limit becomes a very large one, and the search has no limit in effect. A caller that passes the time or the expansions it has left passes 0 where that is negative.
+A limit is a `size_t`, so a negative number given as a limit becomes a very large one, and the search has no limit in effect. The difference of two unsigned numbers wraps around in the same way. A caller that passes the time it has left compares first: `SearchLimits::Timeout(now < deadline ? deadline - now : 0)`.
 
 ### CostTraits
 

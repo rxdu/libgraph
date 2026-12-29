@@ -271,3 +271,9 @@ Operational lessons from work on this repository. A lesson that a rule, a check 
 - **Pattern:** Two changes made the library call a caller's function in another way than before. A helper took a cost as `const`, and an `operator+` without `const` no longer compiled. A new check gave a comparator two temporaries, and one that takes a deduced reference no longer compiled. Every test used a type that takes both.
 - **Correction:** Where a change moves or adds a call to an operator, a comparator, a heuristic or an indexer, compare each argument, and the object itself, with the calls of the last release: `const` or not, with a name or a temporary. Add a test with the least type that the old call took. `tests/unit_test/cost_order_test.cpp` has them for `operator+`, comparators and `infinity()`. The first fix of the comparator covered one form of it and broke a form of `infinity()`: try a fix on every combination of the forms, against the last release, before the commit.
 - **Context:** Templates in `include/graph/` that take a caller's type.
+
+### Advice in a doc is followed on a bad day before it is written
+
+- **Pattern:** The migration guide told a caller to pass `deadline - now` as a timeout. A deadline that had passed gave a search without a limit. The first correction, a test for a negative number, failed for unsigned time stamps. The examples of searches in threads let an exception end the program, and three sketches followed a null pointer for a state that is not in the graph. Each example had been compiled, and tried only with good input.
+- **Correction:** Try each recommended call and each example with input that is late, empty, absent, zero, negative, unsigned, NaN and thrown out of, before the doc is committed. Where one example fails, look for the same fault in every doc and sample.
+- **Context:** `README.md`, `docs/`, `sample/` and the examples in header comments.

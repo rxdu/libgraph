@@ -262,6 +262,8 @@ public:
 };
 ```
 
+A writer of this class can wait without a bound while searches overlap; [Thread-Safe Graph Wrapper](../design/thread_safety.md#thread-safe-graph-wrapper-optional) says why, and what to do where a change has to arrive in time.
+
 ### Producer-Consumer Pattern
 
 The destructor of this service stops its workers without serving the requests still in the queue. The future of such a request throws `std::future_error` with `broken_promise`. A service made with no worker serves nothing.
@@ -841,7 +843,8 @@ public:
         NotifyObservers([&state](Observer* obs) { obs->OnVertexAdded(state); });
     }
     
-    bool RemoveVertex(const State& state) {
+    // By value: a reference could be to the state the graph is about to destroy
+    bool RemoveVertex(State state) {
         bool removed = graph_.RemoveVertexWithResult(state);
         if (removed) {
             NotifyObservers([&state](Observer* obs) { obs->OnVertexRemoved(state); });
@@ -885,9 +888,10 @@ auto result = Dijkstra::SearchWithLimits(graph, context, start, goal, limits);
 // Limit by time (milliseconds)
 auto time_limits = SearchLimits::Timeout(50);  // 50ms max
 
-// Limit by the time left until a deadline. A negative number would be
-// converted to a very large limit, so a deadline that has passed gives 0
-auto deadline_limits = SearchLimits::Timeout(left_ms > 0 ? left_ms : 0);
+// Limit by the time left until a deadline, both in milliseconds. Compare the
+// two first: past the deadline the difference is negative, or wraps around
+// for unsigned numbers, and either gives a very large limit
+auto deadline_limits = SearchLimits::Timeout(now < deadline ? deadline - now : 0);
 auto timed_result = AStar::SearchWithLimits(graph, context, start, goal, heuristic, time_limits);
 
 // A search that reaches a limit before the goal returns no path
