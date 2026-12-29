@@ -23,6 +23,8 @@
 
 #include "graph/graph.hpp"
 #include "graph/search/astar.hpp"
+#include "graph/search/bfs.hpp"
+#include "graph/search/dfs.hpp"
 #include "graph/search/dijkstra.hpp"
 
 using namespace xmotion;
@@ -268,4 +270,55 @@ TEST(CostOrderAStarTest, FindsTheBestPathWhereCostsTie) {
 
 TEST(CostOrderAStarTest, FindsTheBestPathInALexicographicOrder) {
   AStarFindsTheBestPath<2>();
+}
+
+namespace {
+
+// A cost whose operator+ is a member function without const. The searches
+// add to a cost that is not const, so it works.
+struct AddsWithoutConst {
+  double value;
+  AddsWithoutConst(double v = 0) : value(v) {}
+  AddsWithoutConst operator+(const AddsWithoutConst& other) {
+    return AddsWithoutConst(value + other.value);
+  }
+  bool operator<(const AddsWithoutConst& other) const {
+    return value < other.value;
+  }
+};
+
+}  // namespace
+
+namespace xmotion {
+template <>
+struct CostTraits<AddsWithoutConst> {
+  static AddsWithoutConst infinity() { return AddsWithoutConst(1e300); }
+};
+}  // namespace xmotion
+
+TEST(CostThatAddsWithoutConstTest, EverySearchAddsIt) {
+  Graph<Place, AddsWithoutConst> graph;
+  graph.AddEdge(Place{0}, Place{1}, 1.0);
+  graph.AddEdge(Place{1}, Place{2}, 1.0);
+  graph.AddEdge(Place{0}, Place{2}, 5.0);
+  SearchContext<Place, AddsWithoutConst> context;
+  const auto no_estimate = [](const Place&, const Place&) {
+    return AddsWithoutConst(0);
+  };
+  const std::vector<Place> goals = {Place{2}};
+
+  const auto dijkstra =
+      Dijkstra::SearchWithResult(graph, context, Place{0}, Place{2});
+  EXPECT_EQ(dijkstra.path.size(), 3u);
+  EXPECT_EQ(dijkstra.total_cost.value, 2.0);
+  EXPECT_EQ(Dijkstra::SearchMultiGoal(graph, context, Place{0}, goals)
+                .total_cost.value, 2.0);
+  EXPECT_EQ(AStar::SearchWithResult(graph, context, Place{0}, Place{2},
+                                    no_estimate).total_cost.value, 2.0);
+  EXPECT_EQ(AStar::SearchMultiGoal(graph, context, Place{0}, goals,
+                                   no_estimate).total_cost.value, 2.0);
+  EXPECT_EQ(BFS::SearchWithResult(graph, context, Place{0}, Place{2})
+                .total_cost.value, 5.0);
+  EXPECT_TRUE(
+      DFS::SearchWithResult(graph, context, Place{0}, Place{2}).found);
 }

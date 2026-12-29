@@ -365,10 +365,12 @@ SaturatingSum(T path_cost, T estimate) noexcept {
   return path_cost + estimate;
 }
 
-/// A cost of any other type is added as the type adds.
+/// A cost of any other type is added as the type adds. `path_cost` is not
+/// const, so that an operator+ that is a member function without const can
+/// add to it.
 template <typename T>
 inline typename std::enable_if<!IsCheckedNumber<T>::value, T>::type
-SaturatingSum(const T& path_cost, const T& estimate) {
+SaturatingSum(T& path_cost, const T& estimate) {
   return path_cost + estimate;
 }
 

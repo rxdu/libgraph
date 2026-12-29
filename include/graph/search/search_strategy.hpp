@@ -179,7 +179,10 @@ protected:
     ///         much. A floating-point sum past the largest finite value of
     ///         the type is refused as well. A cost type that is not
     ///         arithmetic is not checked.
-    static Transition ExtendedPathCost(const Transition& path_cost,
+    ///
+    /// `path_cost` is not const, so that an operator+ that is a member
+    /// function without const can add to it.
+    static Transition ExtendedPathCost(Transition& path_cost,
                                        const Transition& edge_cost,
                                        int64_t successor_id) {
         if (ReachesInfinity(path_cost, edge_cost,

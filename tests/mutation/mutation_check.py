@@ -317,7 +317,7 @@ MUTANTS = [
     dict(id="d1", what="Dijkstra: relaxes on edge cost alone",
          file="search/dijkstra.hpp",
          old="Transition new_cost = Base::ExtendedPathCost(\n            current_g_cost, edge_cost, successor_vertex->vertex_id);",
-         new="Transition new_cost = Base::ExtendedPathCost(\n            Transition{}, edge_cost, successor_vertex->vertex_id); (void)current_g_cost;"),
+         new="Transition none{}; Transition new_cost = Base::ExtendedPathCost(\n            none, edge_cost, successor_vertex->vertex_id); (void)current_g_cost;"),
     dict(id="a1", what="A*: heuristic counted twice in f",
          file="search/astar.hpp",
          old="cost_checks::SaturatingSum(new_g_cost, h_cost);",
