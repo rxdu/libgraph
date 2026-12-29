@@ -168,7 +168,9 @@ private:
                 bool first = true;
                 for (const vertex_iterator& goal : *goals_) {
                     if (goal == no_vertex_) continue;
-                    const Transition estimate = HeuristicValue(vertex, goal);
+                    // Neither cost is const: a comparator may take both as
+                    // one deduced type
+                    Transition estimate = HeuristicValue(vertex, goal);
                     if (first || this->cost_comparator_(estimate, smallest)) {
                         smallest = estimate;
                         first = false;

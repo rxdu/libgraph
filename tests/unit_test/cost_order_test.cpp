@@ -22,6 +22,7 @@
 
 #include "gtest/gtest.h"
 
+#include "graph/exceptions.hpp"
 #include "graph/graph.hpp"
 #include "graph/search/astar.hpp"
 #include "graph/search/bfs.hpp"
@@ -356,4 +357,99 @@ TEST(ComparatorByDeducedReferenceTest, EverySearchTakesIt) {
                                                searched.FindVertex(2),
                                                strategy);
   EXPECT_EQ(dijkstra.size(), 3u);
+}
+
+// A comparator that takes both costs as one deduced type, so both have to
+// be const or neither
+struct LessByOneDeducedType {
+  template <typename T>
+  bool operator()(T& a, T& b) const {
+    return a < b;
+  }
+};
+
+TEST(ComparatorByDeducedReferenceTest, BothCostsAreConstOrNeitherIs) {
+  Graph<Place, double> graph;
+  graph.AddEdge(Place{0}, Place{1}, 1.0);
+  graph.AddEdge(Place{1}, Place{2}, 1.0);
+  graph.AddEdge(Place{0}, Place{2}, 5.0);
+  graph.AddEdge(Place{0}, Place{3}, 7.0);
+  SearchContext<Place, double> context;
+  const auto no_estimate = [](const Place&, const Place&) { return 0.0; };
+  const LessByOneDeducedType less{};
+
+  EXPECT_EQ(AStar::Search(graph, context, Place{0}, Place{2}, no_estimate,
+                          less).size(), 3u);
+  const std::vector<Place> goals = {Place{3}, Place{2}};
+  const auto nearest = AStar::SearchMultiGoal(graph, context, Place{0}, goals,
+                                              no_estimate, less);
+  EXPECT_EQ(nearest.goal_index, 1u);
+  EXPECT_EQ(nearest.total_cost, 2.0);
+}
+
+namespace {
+
+// A cost whose infinity() returns an object that converts to a reference
+// into itself. The cost it refers to is spoilt when the object goes away.
+struct Fee {
+  double value;
+  Fee(double v = 0) : value(v) {}
+  Fee operator+(const Fee& other) const { return Fee(value + other.value); }
+  bool operator<(const Fee& other) const { return value < other.value; }
+};
+
+struct LargestFee {
+  static Fee held;
+  LargestFee() { held = Fee(1e300); }
+  LargestFee(const LargestFee&) { held = Fee(1e300); }
+  ~LargestFee() { held = Fee(-1.0); }
+  operator const Fee&() const { return held; }
+};
+Fee LargestFee::held;
+
+}  // namespace
+
+namespace xmotion {
+template <>
+struct CostTraits<Fee> {
+  static LargestFee infinity() { return LargestFee(); }
+};
+
+// A number with a limit of the program's own, given as another number. No
+// other test has a cost of this type.
+template <>
+struct CostTraits<unsigned long long> {
+  static double infinity() { return 1e18; }
+};
+}  // namespace xmotion
+
+TEST(InfinityOfAnotherTypeTest, AnObjectThatConvertsIsReadWhileItLives) {
+  Graph<Place, Fee> graph;
+  graph.AddEdge(Place{0}, Place{1}, 1.0);
+  graph.AddEdge(Place{1}, Place{2}, 1.0);
+  SearchContext<Place, Fee> context;
+  EXPECT_EQ(Dijkstra::Search(graph, context, Place{0}, Place{2}).size(), 3u);
+  EXPECT_EQ(AStar::Search(graph, context, Place{0}, Place{2},
+                          [](const Place&, const Place&) { return Fee(0); })
+                .size(), 3u);
+}
+
+// A double does not hold every integer past 2^53, so a cost that went
+// through the type of infinity() would come back as another
+TEST(InfinityOfAnotherTypeTest, ACostOfANumberKeepsItsValue) {
+  const unsigned long long large = (1ULL << 53) + 1;
+  Graph<Place, unsigned long long> graph;
+  graph.AddEdge(Place{0}, Place{1}, large);
+  graph.AddEdge(Place{1}, Place{2}, 2ULL);
+  SearchContext<Place, unsigned long long> context;
+  const auto result =
+      Dijkstra::SearchWithResult(graph, context, Place{0}, Place{2});
+  EXPECT_TRUE(result.found);
+  EXPECT_EQ(context.GetGCost(1), large);
+  EXPECT_EQ(context.GetGCost(2), large + 2);
+
+  // The limit still holds
+  graph.AddEdge(Place{2}, Place{3}, 1000000000000000000ULL);
+  EXPECT_THROW(Dijkstra::Search(graph, context, Place{0}, Place{3}),
+               InvalidArgumentError);
 }

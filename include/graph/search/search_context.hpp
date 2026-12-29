@@ -541,7 +541,12 @@ public:
     }
 
     Transition GetCost(unsigned char field, const Transition& member) const {
-      return (set_ & field) != 0 ? member : CostTraits<Transition>::infinity();
+      // Not with ?:, which would bring the cost to a type common to both:
+      // infinity() may return another number, which need not hold the cost
+      if ((set_ & field) != 0) {
+        return member;
+      }
+      return CostTraits<Transition>::infinity();
     }
 
     template<typename T>

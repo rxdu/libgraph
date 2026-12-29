@@ -640,9 +640,8 @@ MUTANTS = [
          new=""),
     dict(id="i4", what="vertex info: an unset cost reads as its stored value",
          file="search/search_context.hpp",
-         old="return (set_ & field) != 0 ? member : CostTraits<Transition>::infinity();",
-         new="return ((set_ & field) != 0 || true) ? member "
-             ": CostTraits<Transition>::infinity();"),
+         old="      if ((set_ & field) != 0) {\n        return member;",
+         new="      if ((set_ & field) != 0 || true) {\n        return member;"),
     dict(id="i5", what="vertex info: HasAttribute does not see a set field",
          file="search/search_context.hpp",
          old="      if ((set_ & FieldOf(key)) != 0) {\n        return true;",
@@ -718,9 +717,10 @@ MUTANTS = [
     # --- cost traits
     dict(id="k1", what="context: an unvisited vertex's cost ignores CostTraits",
          file="search/search_context.hpp",
-         old="return (set_ & field) != 0 ? member : CostTraits<Transition>::infinity();",
-         new="return (set_ & field) != 0 ? member "
-             ": (std::numeric_limits<Transition>::max)();"),
+         old="        return member;\n      }\n"
+             "      return CostTraits<Transition>::infinity();",
+         new="        return member;\n      }\n"
+             "      return (std::numeric_limits<Transition>::max)();"),
     dict(id="k2", what="context: the g cost of a vertex it holds nothing for "
                        "ignores CostTraits",
          file="search/search_context.hpp",
@@ -1839,10 +1839,8 @@ MUTANTS = [
     #     sum as stored (round 13)
     dict(id="w165", what="path cost: the value of a vertex not reached is taken to be the largest value of the type",
          file="search/search_strategy.hpp",
-         old="        return cost_checks::SumReaches(path_cost, edge_cost,\n"
-             "                                       CostTraits<Transition>::infinity());",
-         new="        return cost_checks::SumReaches(path_cost, edge_cost,\n"
-             "                                       (std::numeric_limits<Transition>::max)());"),
+         old="            path_cost, edge_cost, CostTraits<Transition>::infinity());",
+         new="            path_cost, edge_cost, (std::numeric_limits<Transition>::max)());"),
     dict(id="w166", what="path cost: a floating-point sum is compared with the largest value of the type, not with the limit",
          file="impl/cost_checks.hpp",
          old="  return !(SumAsStored(path_cost, edge_cost) < limit);",
@@ -1958,7 +1956,7 @@ MUTANTS = [
     dict(id="w193", what="A*: a multi-goal search does not check the "
                          "heuristic value towards each goal",
          file="search/astar.hpp",
-         old="            const Transition estimate = HeuristicValue(vertex, goal);",
+         old="            Transition estimate = HeuristicValue(vertex, goal);",
          new="            Transition estimate{};\n"
              "            estimate = heuristic_(vertex->state, goal->state);"),
     dict(id="w194", what="A*: a vertex gets its path cost before its "
@@ -2433,6 +2431,19 @@ MUTANTS = [
              "      attributes = std::move(other.attributes);\n",
          new="      attributes = std::move(other.attributes);\n"
              "      CopyFieldsFrom(other);\n"),
+    # --- What infinity() returns (round 49)
+    dict(id="w267", what="the comparator check keeps a reference to what "
+                         "infinity() returned",
+         file="search/search_strategy.hpp",
+         old="        const Transition infinity = CostTraits<Transition>::infinity();",
+         new="        const Transition& infinity = CostTraits<Transition>::infinity();"),
+    dict(id="w268", what="vertex info: a cost goes through the type common to "
+                         "it and infinity()",
+         file="search/search_context.hpp",
+         old="      if ((set_ & field) != 0) {\n        return member;\n      }\n"
+             "      return CostTraits<Transition>::infinity();",
+         new="      return (set_ & field) != 0 ? member "
+             ": CostTraits<Transition>::infinity();"),
 ]
 
 

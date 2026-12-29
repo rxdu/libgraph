@@ -201,8 +201,9 @@ private:
     static bool ReachesInfinity(const Transition& path_cost,
                                 const Transition& edge_cost,
                                 std::true_type /*arithmetic*/) {
-        return cost_checks::SumReaches(path_cost, edge_cost,
-                                       CostTraits<Transition>::infinity());
+        // The type is named, since infinity() may return another number
+        return cost_checks::SumReaches<Transition>(
+            path_cost, edge_cost, CostTraits<Transition>::infinity());
     }
 
     /// infinity() of a cost type that is not arithmetic is not asked for:
@@ -223,8 +224,11 @@ protected:
     /// @throws InvalidArgumentError for such a comparator
     void RequireInfinityComesLast() const {
         // Both have names, as the costs of every other comparison have: a
-        // comparator may take its costs by a deduced reference
-        const Transition& infinity = CostTraits<Transition>::infinity();
+        // comparator may take its costs by a deduced reference. infinity is
+        // a copy and not a reference: infinity() may return an object that
+        // converts to a reference into itself, and that object is gone at
+        // the end of the statement.
+        const Transition infinity = CostTraits<Transition>::infinity();
         const Transition no_cost{};
         if (cost_comparator_(infinity, no_cost)) {
             throw InvalidArgumentError(
