@@ -99,14 +99,17 @@ REFERENCE_LIMITS = ("return SearchWithLimits(&graph, context, start, goal, "
 COMPARATOR_ONLY_COST = ("a test searches with a cost type that has a "
                         "comparator and no operator<")
 NO_LESS_THAN = r"no match for .operator<."
+FLOAT128_VALUE = ("a test in the GNU dialect searches with a heuristic that "
+                  "returns __float128, which std::isinf() does not take")
 
 # file: relative to include/graph. survives: why no test is expected to fail.
 # refused: why the tests are expected not to compile with the planted bug.
 # refused_error: a regular expression that the compiler's output must then
 # match, so that another error, such as a mistyped replacement, is not taken
 # for the refusal. Such a bug counts as noticed when the build fails with
-# that error. It no longer applies when the build fails without it, and it
-# survives when it compiles after all and every test passes.
+# that error. It no longer applies when the build fails without it or the
+# entry gives no pattern, and it survives when it compiles after all and
+# every test passes.
 MUTANTS = [
     # --- DynamicPriorityQueue
     dict(id="q1", what="queue: percolate-up stops one level early",
@@ -1935,9 +1938,9 @@ MUTANTS = [
     dict(id="w196", what="A*: a heuristic value of a class type is copied "
                          "on its way",
          file="search/astar.hpp",
-         old="                              std::true_type /*converts*/) const {\n"
+         old="                              ReturnedAsItIs) const {\n"
              "        return heuristic_(vertex->state, goal->state);",
-         new="                              std::true_type /*converts*/) const {\n"
+         new="                              ReturnedAsItIs) const {\n"
              "        const Transition value = heuristic_(vertex->state, goal->state);\n"
              "        return Transition(value);"),
     dict(id="w197", what="cost checks: two to the number of value bits fits "
@@ -1962,8 +1965,10 @@ MUTANTS = [
          new="  if (std::numeric_limits<From>::max_exponent >="),
     dict(id="w201", what="cost checks: no integer fits a floating-point type",
          file="impl/cost_checks.hpp",
-         old="                                std::true_type /*all fit*/) noexcept {\n  return true;",
-         new="                                std::true_type /*all fit*/) noexcept {\n  return false;"),
+         old="inline bool IntegerFitsFloating(From /*value*/,\n"
+             "                                std::true_type /*all fit*/) noexcept {\n  return true;",
+         new="inline bool IntegerFitsFloating(From /*value*/,\n"
+             "                                std::true_type /*all fit*/) noexcept {\n  return false;"),
     dict(id="w202", what="cost checks: no value fits its own type",
          file="impl/cost_checks.hpp",
          old="FitsType(From /*value*/) noexcept {\n  return true;",
@@ -1976,10 +1981,10 @@ MUTANTS = [
     dict(id="w204", what="A*: a heuristic value returned by reference is "
                          "not checked for its range",
          file="search/astar.hpp",
-         old="            typename std::is_arithmetic<typename std::decay<decltype(\n"
-             "                heuristic_(vertex->state, goal->state))>::type>::type());",
-         new="            typename std::is_arithmetic<decltype(\n"
-             "                heuristic_(vertex->state, goal->state))>::type());"),
+         old="        using Value = typename std::decay<decltype(\n"
+             "            heuristic_(vertex->state, goal->state))>::type;",
+         new="        using Value = decltype(\n"
+             "            heuristic_(vertex->state, goal->state));"),
     dict(id="w205", what="A*: a heuristic value of a class type is not "
                          "checked once it is a cost",
          file="search/astar.hpp",
@@ -2004,6 +2009,37 @@ MUTANTS = [
          file="impl/cost_checks.hpp",
          old="  return value <= largest;",
          new="  return value < largest;"),
+    dict(id="w210", what="A*: a heuristic value of a class type is tested "
+                         "before it is stored as a cost",
+         file="search/astar.hpp",
+         old="        const Transition cost = cost_checks::AsStored<Transition>(\n"
+             "            heuristic_(vertex->state, goal->state));",
+         new="        const Transition cost = heuristic_(vertex->state, goal->state);"),
+    dict(id="w211", what="A*: a cost of a class type is made from a value "
+                         "of another type that converts to it, not assigned",
+         file="search/astar.hpp",
+         old="              typename std::conditional<std::is_same<Value, Transition>::value,",
+         new="              typename std::conditional<std::is_convertible<Value, Transition>::value,"),
+    dict(id="w212", what="cost checks: the range test of a float in an "
+                         "unsigned type of 128 bits forms two to the 128",
+         file="impl/cost_checks.hpp",
+         old="                 bool, (std::numeric_limits<To>::digits >=\n",
+         new="                 bool, (std::numeric_limits<To>::digits >\n"),
+    dict(id="w213", what="cost checks: a floating-point type that "
+                         "std::numeric_limits does not describe is checked "
+                         "as a number",
+         file="impl/cost_checks.hpp",
+         old="                             std::is_arithmetic<T>::value &&\n"
+             "                                 std::numeric_limits<T>::is_specialized> {};",
+         new="                             std::is_arithmetic<T>::value> {};",
+         refused=FLOAT128_VALUE, refused_error=r"isinf"),
+    dict(id="w214", what="cost checks: no float fits an unsigned type of "
+                         "128 bits",
+         file="impl/cost_checks.hpp",
+         old="inline bool FloatingFitsInteger(From /*value*/,\n"
+             "                                std::true_type /*all fit*/) noexcept {\n  return true;",
+         new="inline bool FloatingFitsInteger(From /*value*/,\n"
+             "                                std::true_type /*all fit*/) noexcept {\n  return false;"),
 ]
 
 
@@ -2189,7 +2225,7 @@ def main():
                 f.write(original.replace(m["old"], m["new"]))
             try:
                 ok, log = build(work, args.jobs)
-                if (not ok and m.get("refused")
+                if (not ok and m.get("refused") and m.get("refused_error")
                         and re.search(m["refused_error"], log)):
                     print("%s\n      killed: the tests do not compile, as "
                           "expected: %s" % (label, m["refused"]), flush=True)

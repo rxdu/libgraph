@@ -176,6 +176,24 @@ private:
         return smallest;
     }
 
+    /// How the value a heuristic returns becomes a cost. Each is the type
+    /// of an argument that picks one HeuristicValue() below.
+    struct CheckedAsReturned {};
+    struct CheckedAsCost {};
+    struct ReturnedAsItIs {};
+    struct Assigned {};
+
+    /// The one of the four for a heuristic that returns a `Value`
+    template <typename Value>
+    struct ValueKind
+        : std::conditional<
+              std::is_arithmetic<Transition>::value,
+              typename std::conditional<
+                  cost_checks::IsCheckedNumber<Value>::value,
+                  CheckedAsReturned, CheckedAsCost>::type,
+              typename std::conditional<std::is_same<Value, Transition>::value,
+                                        ReturnedAsItIs, Assigned>::type> {};
+
     /// What the heuristic returns from `vertex` to `goal`, as a cost.
     ///
     /// For an arithmetic cost type the rule for the value is that of an
@@ -184,15 +202,19 @@ private:
     /// returned need not be a shortest one. A vertex that cannot reach the
     /// goal gets a large finite value, not infinity. For a cost type that
     /// is not arithmetic nothing is checked, as for its edge costs.
+    ///
+    /// The functions that do the work are templates, so that only the one
+    /// this strategy uses is compiled: the others do not compile for its
+    /// types.
     /// @throws InvalidArgumentError for an arithmetic cost type, if the
     ///         value is negative, NaN or infinite, or is of another
     ///         arithmetic type and outside the range of the cost type
     Transition HeuristicValue(vertex_iterator vertex,
                               vertex_iterator goal) const {
-        return HeuristicValue(
-            vertex, goal, typename std::is_arithmetic<Transition>::type(),
-            typename std::is_arithmetic<typename std::decay<decltype(
-                heuristic_(vertex->state, goal->state))>::type>::type());
+        using Value = typename std::decay<decltype(
+            heuristic_(vertex->state, goal->state))>::type;
+        return HeuristicValue<Value>(vertex, goal,
+                                     typename ValueKind<Value>::type());
     }
 
     /// A value of an arithmetic type for an arithmetic cost type. A
@@ -202,11 +224,11 @@ private:
     /// the cost type: outside it the conversion gives another value or has
     /// no defined result. It is tested as stored, see
     /// cost_checks::AsStored().
+    template <typename Value>
     Transition HeuristicValue(vertex_iterator vertex, vertex_iterator goal,
-                              std::true_type /*the cost is arithmetic*/,
-                              std::true_type /*the value is*/) const {
+                              CheckedAsReturned) const {
         // Named with the namespace, as in cost_checks.hpp
-        const auto value =
+        const Value value =
             cost_checks::AsStored(heuristic_(vertex->state, goal->state));
         if (!cost_checks::IsUsableEdgeCost(value) ||
             !cost_checks::FitsType<Transition>(value)) {
@@ -216,12 +238,13 @@ private:
     }
 
     /// A value of another type for an arithmetic cost type: a class that
-    /// converts to the cost type, or an enumeration. It is checked once it
-    /// is a cost. The library cannot see whether the conversion left the
-    /// range of the cost type on its way.
+    /// converts to the cost type, an enumeration, or a type of the
+    /// compiler's that cost_checks::IsCheckedNumber does not take. It is
+    /// checked once it is a cost, and its range is not checked: the
+    /// conversion is the caller's or the compiler's.
+    template <typename Value>
     Transition HeuristicValue(vertex_iterator vertex, vertex_iterator goal,
-                              std::true_type /*the cost is arithmetic*/,
-                              std::false_type /*the value is*/) const {
+                              CheckedAsCost) const {
         const Transition cost = cost_checks::AsStored<Transition>(
             heuristic_(vertex->state, goal->state));
         if (!cost_checks::IsUsableEdgeCost(cost)) {
@@ -230,28 +253,22 @@ private:
         return cost;
     }
 
-    /// A cost type that is not arithmetic: nothing is checked
-    template <typename ValueIsArithmetic>
+    /// A cost type that is not arithmetic, and a heuristic that returns it:
+    /// nothing is checked, and the value is returned without a copy the
+    /// search did not make before
+    template <typename Value>
     Transition HeuristicValue(vertex_iterator vertex, vertex_iterator goal,
-                              std::false_type /*the cost is arithmetic*/,
-                              ValueIsArithmetic) const {
-        return UncheckedValue(
-            vertex, goal,
-            typename std::is_convertible<
-                decltype(heuristic_(vertex->state, goal->state)),
-                Transition>::type());
-    }
-
-    /// Returned as it comes, without a copy the search did not make before
-    Transition UncheckedValue(vertex_iterator vertex, vertex_iterator goal,
-                              std::true_type /*converts*/) const {
+                              ReturnedAsItIs) const {
         return heuristic_(vertex->state, goal->state);
     }
 
-    /// A cost type that can be assigned the value and cannot be made from
-    /// it, which 3.x accepted
-    Transition UncheckedValue(vertex_iterator vertex, vertex_iterator goal,
-                              std::false_type /*converts*/) const {
+    /// A cost type that is not arithmetic, and a heuristic that returns
+    /// another type: nothing is checked. The value is assigned to a cost,
+    /// as 3.x did. A class may be made from one type and assigned another,
+    /// and may take the same number differently in the two.
+    template <typename Value>
+    Transition HeuristicValue(vertex_iterator vertex, vertex_iterator goal,
+                              Assigned) const {
         Transition cost{};
         cost = heuristic_(vertex->state, goal->state);
         return cost;

@@ -5,15 +5,18 @@
  *   floating-point value in a wider format than its type, as x87 arithmetic
  *   does. There a value can lie inside the range of an integer cost type
  *   while it is tested and outside it when it is converted. The build gives
- *   this program -mfpmath=387 and the GNU dialect, in which GCC keeps the
- *   wider value across a call that it inlines.
+ *   this program -mfpmath=387 -fexcess-precision=fast, with which GCC keeps
+ *   the wider value across a call that it inlines.
  *
- *   The GNU dialect also makes the 128-bit integer types arithmetic, so the
- *   test of cost_checks::FitsType() for them is here.
+ *   The build also gives it the GNU dialect, which the tests above do not
+ *   need. That dialect makes the 128-bit integer types and `__float128`
+ *   arithmetic, so the tests of the library with them are here.
  *
  * Copyright (c) 2026 Ruixiang Du (rdu)
  */
 
+#include <cerrno>
+#include <cfenv>
 #include <cfloat>
 #include <cmath>
 #include <cstdint>
@@ -86,6 +89,38 @@ TEST(HeuristicValueWideEvaluationTest, TheValueIsTestedAsItIsStored) {
   EXPECT_EQ(count_context.GetSearchInfo(1).GetHCost(), 2147483648u);
 }
 
+// A class that converts to the cost type, with a product the compiler can
+// compute where the search asks for the value. The product of the smallest
+// normal double and 2^-80 is below zero in the 64-bit format of x87, and is
+// -0 as a double.
+struct TinyBelowZero {
+  double smallest;
+  double tiny;
+  operator double() const { return -smallest * tiny; }
+};
+
+TEST(HeuristicValueWideEvaluationTest, AValueOfAClassIsTestedAsItIsStored) {
+  volatile double smallest = DBL_MIN;
+  volatile double tiny = std::ldexp(1.0, -80);
+  const double s = smallest;
+  const double t = tiny;
+  volatile double stored = TinyBelowZero{s, t};
+  ASSERT_EQ(stored, 0.0);
+
+  Graph<Node, double> graph;
+  graph.AddEdge(Node{0}, Node{1}, 1.0);
+  graph.AddEdge(Node{1}, Node{2}, 1.0);
+  SearchContext<Node, double> context;
+  // The cost it becomes is -0, which is not negative
+  EXPECT_EQ(AStar::Search(graph, context, Node{0}, Node{2},
+                          [s, t](const Node& from, const Node&) {
+                            return TinyBelowZero{from.id == 1 ? s : 0.0, t};
+                          })
+                .size(),
+            3u);
+  EXPECT_EQ(context.GetSearchInfo(1).GetHCost(), 0.0);
+}
+
 TEST(HeuristicValueWideEvaluationTest, AsStoredGivesTheValueOfTheType) {
   const double two_to_31 = g_two_to_31;
   const double tiny = g_tiny;
@@ -128,6 +163,60 @@ TEST(FitsTypeWideIntegerTest, AnIntegerPastTheLargestFloatDoesNotFit) {
   EXPECT_FALSE(FitsType<uint64_t>(largest));
   EXPECT_TRUE(FitsType<uint64_t>(static_cast<Unsigned128>(UINT64_MAX)));
   EXPECT_FALSE(FitsType<uint64_t>(static_cast<Unsigned128>(UINT64_MAX) + 1));
+}
+
+// Every finite float is below 2^128, which is past the range of a float.
+// The test of its range forms no such power: that would raise the overflow
+// flag in a program that reads it.
+TEST(FitsTypeWideIntegerTest, AFloatInAnUnsignedTypeOf128BitsRaisesNoFlag) {
+  if (!std::is_arithmetic<Unsigned128>::value) {
+    GTEST_SKIP() << "the 128-bit types are not arithmetic in this dialect";
+  }
+  volatile float largest = FLT_MAX;
+  std::feclearexcept(FE_ALL_EXCEPT);
+  errno = 0;
+  EXPECT_TRUE(cost_checks::FitsType<Unsigned128>(largest));
+  EXPECT_EQ(std::fetestexcept(FE_OVERFLOW), 0);
+  EXPECT_EQ(errno, 0);
+  // the signed type has 127 value bits, and the largest float is past them
+  EXPECT_FALSE(cost_checks::FitsType<Signed128>(largest));
+  EXPECT_TRUE(cost_checks::FitsType<Signed128>(std::ldexp(1.0f, 126)));
+  EXPECT_FALSE(cost_checks::FitsType<Signed128>(std::ldexp(1.0f, 127)));
+}
+#endif
+
+#if defined(__SIZEOF_FLOAT128__)
+__extension__ typedef __float128 Float128;
+
+// In the GNU dialect `__float128` is a floating-point type that
+// std::numeric_limits and std::isinf() do not know. A heuristic may return
+// it: its value is checked once it is a cost.
+TEST(HeuristicValueOfFloat128Test, ItIsCheckedOnceItIsACost) {
+  EXPECT_FALSE(cost_checks::IsCheckedNumber<Float128>::value);
+  EXPECT_TRUE(cost_checks::IsCheckedNumber<long double>::value);
+  EXPECT_TRUE(cost_checks::IsCheckedNumber<bool>::value);
+
+  Graph<Node, double> graph;
+  graph.AddEdge(Node{0}, Node{1}, 1.0);
+  graph.AddEdge(Node{1}, Node{2}, 1.0);
+  for (double at_one : {0.0, 2.5}) {
+    SearchContext<Node, double> context;
+    EXPECT_EQ(AStar::Search(graph, context, Node{0}, Node{2},
+                            [at_one](const Node& from, const Node&) {
+                              return static_cast<Float128>(
+                                  from.id == 1 ? at_one : 0.0);
+                            })
+                  .size(),
+              3u);
+    EXPECT_EQ(context.GetSearchInfo(1).GetHCost(), at_one);
+  }
+  SearchContext<Node, double> context;
+  EXPECT_THROW(AStar::Search(graph, context, Node{0}, Node{2},
+                             [](const Node& from, const Node&) {
+                               return static_cast<Float128>(
+                                   from.id == 1 ? -1.0 : 0.0);
+                             }),
+               InvalidArgumentError);
 }
 #endif
 

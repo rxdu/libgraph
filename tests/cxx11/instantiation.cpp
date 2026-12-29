@@ -29,6 +29,16 @@ struct QE { int64_t id; double key; };
 inline std::ostream& operator<<(std::ostream& os, const QE& e) { return os << e.id; }
 struct QCmp { bool operator()(const QE& a, const QE& b) const { return a.key < b.key; } };
 
+// For AStarStrategy: a cost of a class type, and a value of a class type
+// that converts to a number
+struct ClassCost {
+  double value;
+  ClassCost(double v = 0.0) : value(v) {}
+  ClassCost operator+(const ClassCost& o) const { return ClassCost(value + o.value); }
+  bool operator<(const ClassCost& o) const { return value < o.value; }
+};
+struct Meters { double value; operator double() const { return value; } };
+
 namespace xmotion {
 template class Graph<S, double>;
 template class Graph<S, int>;
@@ -47,6 +57,13 @@ template class MapPositions<QE>;
 template class SearchAlgorithm<DijkstraStrategy<S, double, DefaultIndexer<S>>, S, double, DefaultIndexer<S>>;
 template class SearchAlgorithm<DijkstraStrategy<int, short, DefaultIndexer<int>>, int, short, DefaultIndexer<int>>;
 template class traversal::SearchBudget<>;
+template <> struct CostTraits<ClassCost> { static ClassCost infinity() { return ClassCost(1e300); } };
+// One for each way a heuristic value becomes a cost
+template class AStarStrategy<S, double, DefaultIndexer<S>, double (*)(const S&, const S&)>;
+template class AStarStrategy<S, int, DefaultIndexer<S>, double (*)(const S&, const S&)>;
+template class AStarStrategy<S, double, DefaultIndexer<S>, Meters (*)(const S&, const S&)>;
+template class AStarStrategy<S, ClassCost, DefaultIndexer<S>, ClassCost (*)(const S&, const S&)>;
+template class AStarStrategy<S, ClassCost, DefaultIndexer<S>, double (*)(const S&, const S&)>;
 }
 
 using namespace xmotion;

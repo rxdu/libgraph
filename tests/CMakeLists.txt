@@ -190,10 +190,10 @@ add_test(NAME cxx11_aligned_by_the_program
 # optimization GCC stores every value, which rounds it, so the program is
 # optimized in every build type.
 #
-# The program is built in the GNU dialect, where GCC also keeps the wider
-# format of a value that an inlined function returns: the check of a
-# heuristic value needs that. The dialect makes the 128-bit integer types
-# arithmetic, so the range check for them is tested here too.
+# The program is also built in the GNU dialect. The tests of the wider
+# format do not need it. It makes the 128-bit integer types and __float128
+# arithmetic, and the tests of the library with those types are in this
+# program because it has the dialect.
 if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND
    CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|i[3-6]86)$")
     add_executable(x87_tests

@@ -83,13 +83,15 @@ class GetSquareCellNeighbour {
     for (int i = 0; i < 4; i++) {
       if (pos[i].x >= 0 && pos[i].x < col_size_ && pos[i].y >= 0 &&
           pos[i].y < row_size_) {
-        uint64_t new_id = pos[i].y * col_size_ + pos[i].x;
+        // not negative: both indices were tested above
+        const uint64_t new_id =
+            static_cast<uint64_t>(pos[i].y * col_size_ + pos[i].x);
 
         if (std::find(obstacle_ids_.begin(), obstacle_ids_.end(), new_id) !=
             obstacle_ids_.end())
           continue;
 
-        SquareCell ncell(new_id);
+        SquareCell ncell(static_cast<int64_t>(new_id));
         ncell.idx.x = pos[i].x;
         ncell.idx.y = pos[i].y;
 

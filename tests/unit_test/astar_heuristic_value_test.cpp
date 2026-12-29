@@ -547,6 +547,24 @@ AssignedOnly Assigned(double value) {
   return cost;
 }
 
+// A cost in thousandths that is made from a whole number of them and is
+// assigned a number of units. The same double means another cost in the
+// two, and the constructor drops its fraction.
+struct Milli {
+  int thousandths;
+  Milli(int t = 0) : thousandths(t) {}  // NOLINT: converts on purpose
+  Milli& operator=(double units) {
+    thousandths = static_cast<int>(units * 1000.0 + 0.5);
+    return *this;
+  }
+  Milli operator+(const Milli& other) const {
+    return Milli(thousandths + other.thousandths);
+  }
+  bool operator<(const Milli& other) const {
+    return thousandths < other.thousandths;
+  }
+};
+
 }  // namespace
 
 namespace xmotion {
@@ -557,6 +575,10 @@ struct CostTraits<Score> {
 template <>
 struct CostTraits<AssignedOnly> {
   static AssignedOnly infinity() { return Assigned(1e300); }
+};
+template <>
+struct CostTraits<Milli> {
+  static Milli infinity() { return Milli(1000000000); }
 };
 }  // namespace xmotion
 
@@ -591,6 +613,25 @@ TEST(BadHeuristicValueTest, ACostThatIsAssignedTheValueAndNotMadeFromIt) {
                     });
   EXPECT_EQ(Ids(path), (std::vector<int64_t>{0, 1, 2}));
   EXPECT_EQ(context.GetSearchInfo(1).GetHCost().value, 1.0);
+}
+
+// Release 3.x assigned what the heuristic returns to a cost. A class that
+// can also be made from the value is assigned it all the same.
+TEST(BadHeuristicValueTest, ACostOfAClassTypeIsAssignedAValueOfAnotherType) {
+  Graph<Cell, Milli> graph;
+  graph.AddEdge(Cell{0}, Cell{1}, Milli(400));
+  graph.AddEdge(Cell{1}, Cell{2}, Milli(600));
+  SearchContext<Cell, Milli> context;
+  const auto path = AStar::Search(graph, context, Cell{0}, Cell{2},
+                                  [](const Cell& from, const Cell&) {
+                                    return from.id == 0   ? 1.0
+                                           : from.id == 1 ? 0.6
+                                                          : 0.0;
+                                  });
+  EXPECT_EQ(Ids(path), (std::vector<int64_t>{0, 1, 2}));
+  // 0.6 units, not the cost made from 0.6, which is 0
+  EXPECT_EQ(context.GetSearchInfo(1).GetHCost().thousandths, 600);
+  EXPECT_EQ(context.GetSearchInfo(0).GetHCost().thousandths, 1000);
 }
 
 // A cost of a class type that counts its copies: the check of a heuristic
