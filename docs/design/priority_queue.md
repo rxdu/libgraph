@@ -39,7 +39,9 @@ The queue uses a number from the store only after checking it against `position_
 | `ReleaseAll(positions, count)` | every element leaves the queue | `Clear()`, the destructor, a move |
 | `Find(element)` | returns where the number is kept, or null if the element is not in the queue | `Update()`, `Contains()` |
 
-`MapPositions`, the default, is a `std::unordered_map<int64_t, std::size_t>` of the queue's own. `ItemIndexer` gives each element the `int64_t` that is its key. Two elements with the same index are the same element; pushing the second replaces the first.
+A move of a store keeps each number at its address, because a moved queue goes on using the addresses it has. A store that declares a destructor or its copy operations, and no move, is copied where it is moved, and the copy holds the numbers at other addresses. A queue with such a store can be copied and copy assigned, and must not be moved.
+
+`MapPositions`, the default, is a `std::unordered_map<int64_t, std::size_t>` of the queue's own. A queue that is made without an indexer makes the indexer itself, value-initialized. An `ItemIndexer` that is a pointer to a function is therefore given to the constructor: a queue made without one holds a null pointer, as a standard container holds a null comparator, and takes no element until it is assigned a queue that was given the indexer. `ItemIndexer` gives each element the `int64_t` that is its key. Two elements with the same index are the same element; pushing the second replaces the first.
 
 A store of another kind decides itself which elements are the same, and `ItemIndexer` is then not used. The open list of a search keeps a vertex's number in that vertex's `SearchVertexInfo`, so a push or a pop looks nothing up, and allocates only when the heap's arrays grow; [ADR 0012](../adr/0012-the-open-list-keeps-a-vertex-s-slot-number-in-its-search-info.md) records why. With such a store an object can be in one queue at a time, and the queue cannot be copied.
 
@@ -60,7 +62,7 @@ If the comparator, or a copy, a move or an assignment of `T`, throws during a si
 
 A lack of memory while the queue grows is different: a `Push` that cannot grow its arrays, and a copy assignment that cannot get memory for its copy, leave the queue as it was. `Push` grows `position_` before `array_`, so `array_` is never the longer of the two, and the copy assignment makes its copy before it changes the target. An element type whose move or copy allocates can also fail inside the sift; that is the case of the paragraph above.
 
-A comparator or an indexer whose own copy, move or assignment throws meets a fixed order. A copy assignment and a move assignment assign the comparator first: if that throws, the target holds the elements it held. They take the store over next. In the default store only the assignment of the indexer can throw there, and the target is then left empty. A move constructor moves the comparator, then the store, then the arrays. After a move that throws, the source holds its elements and its store knows them; its comparator is what the failed move left of it.
+A comparator or an indexer whose own copy, move or assignment throws meets a fixed order. A copy assignment and a move assignment assign the comparator first: if that throws, the target holds the elements it held. They take the store over next, and a copy assignment then binds its elements to the store where it is, since a store without a move of its own was copied. In the default store only the indexer can throw there, in its assignment or in a call, and the target is then left empty. A move constructor moves the comparator, then the store, then the arrays. After a move that throws, the source holds its elements and its store knows them; its comparator is what the failed move left of it.
 
 The default store moves its map in every move, so the slot numbers stay where they are. It copies an indexer whose move is deleted.
 

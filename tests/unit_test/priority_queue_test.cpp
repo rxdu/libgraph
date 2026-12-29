@@ -19,6 +19,8 @@
 #include <set>
 #include <stdexcept>
 #include <string>
+#include <type_traits>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -1071,6 +1073,8 @@ TEST_F(DynamicPriorityQueueThrowTest, ACopyAssignmentWhoseIndexerAssignmentThrow
   ThrowsWhenTold::assign_indexer = true;
   EXPECT_THROW(target = source, std::bad_alloc);
   ThrowsWhenTold::Reset();
+  // A target that is not empty holds elements without their slot numbers
+  ASSERT_TRUE(target.Empty());
   ExpectEmptyAndUsable(target);
   EXPECT_EQ(PoppedIds(source), of_source);
 }
@@ -1096,6 +1100,9 @@ TEST_F(DynamicPriorityQueueThrowTest, AMoveAssignmentWhoseIndexerThrowsLeavesThe
   ThrowsWhenTold::assign_indexer = true;
   EXPECT_THROW(target = std::move(source), std::bad_alloc);
   ThrowsWhenTold::Reset();
+  // A target that is not empty has taken the arrays of the source, and
+  // neither queue can then be used
+  ASSERT_TRUE(target.Empty());
   ExpectEmptyAndUsable(target);
   // The source still knows its elements: a new key is not a new element
   EXPECT_EQ(source.size(), 3u);
@@ -1117,6 +1124,162 @@ TEST_F(DynamicPriorityQueueThrowTest, AMoveConstructionThatThrowsLeavesTheSource
   EXPECT_EQ(source.size(), 3u);
   source.Push(KeyedElement{1, 0.5});
   EXPECT_EQ(PoppedIds(source), (std::vector<int64_t>{1, 2, 3}));
+}
+
+namespace {
+
+// A position store of the caller's with copy operations and no move of its
+// own, as a class written with a destructor or the copy operations has it.
+// A move of such a store is a copy, and the numbers of the copy are at
+// other addresses.
+struct StoreThatIsCopied {
+  StoreThatIsCopied() {}
+  StoreThatIsCopied(const StoreThatIsCopied& other) : numbers(other.numbers) {}
+  StoreThatIsCopied& operator=(const StoreThatIsCopied& other) {
+    numbers = other.numbers;
+    return *this;
+  }
+  const std::size_t* Find(const KeyedElement& element) const {
+    auto entry = numbers.find(element.id);
+    return entry == numbers.end() ? nullptr : &entry->second;
+  }
+  std::size_t* Obtain(const KeyedElement& element) {
+    return &numbers[element.id];
+  }
+  void Release(const KeyedElement& element, std::size_t*) {
+    numbers.erase(element.id);
+  }
+  void ReleaseAll(const std::vector<std::size_t*>&, std::size_t) {
+    numbers.clear();
+  }
+  std::map<int64_t, std::size_t> numbers;
+};
+
+// A comparator and an indexer that count the copies made of them, and can
+// be moved without one
+template <typename Tag>
+struct CountsItsCopies {
+  static int copies;
+  CountsItsCopies() {}
+  CountsItsCopies(const CountsItsCopies&) { ++copies; }
+  CountsItsCopies(CountsItsCopies&&) noexcept {}
+  CountsItsCopies& operator=(const CountsItsCopies&) {
+    ++copies;
+    return *this;
+  }
+  CountsItsCopies& operator=(CountsItsCopies&&) noexcept { return *this; }
+  bool operator()(const KeyedElement& x, const KeyedElement& y) const {
+    return x.key < y.key;
+  }
+  int64_t operator()(const KeyedElement& element) const { return element.id; }
+};
+template <typename Tag>
+int CountsItsCopies<Tag>::copies = 0;
+using CountedComparator = CountsItsCopies<struct ComparatorTag>;
+using CountedIndexer = CountsItsCopies<struct IndexerTag>;
+
+}  // namespace
+
+// A copy assignment binds its elements to the store the queue ends with. It
+// does not count on the store's move to keep the numbers where they are.
+TEST(DynamicPriorityQueuePositionsTest, ACopyAssignmentBindsItsElementsToAStoreThatIsCopied) {
+  using Queue = DynamicPriorityQueue<KeyedElement, LowerKeyFirst,
+                                     KeyedElementIndexer, StoreThatIsCopied>;
+  Queue source;
+  PushDescending(source, 9);
+  Queue target;
+  target.Push(KeyedElement{99, 0.5});
+
+  target = source;
+  source.Clear();
+  EXPECT_EQ(WrongPopsAfterNewKeys(target, 9), 0);
+
+  Queue copy(target);
+  PushDescending(copy, 9);
+  EXPECT_EQ(WrongPopsAfterNewKeys(copy, 9), 0);
+}
+
+// A move of the default store throws only where its map or its indexer
+// can, so a container of queues' stores moves them where the standard
+// library's map lets it.
+using StoreOfKeyedElements = MapPositions<KeyedElement, KeyedElementIndexer>;
+using MapOfSlotNumbers = std::unordered_map<int64_t, std::size_t>;
+static_assert(std::is_nothrow_move_constructible<StoreOfKeyedElements>::value ==
+                  std::is_nothrow_move_constructible<MapOfSlotNumbers>::value,
+              "the move constructor of MapPositions is noexcept where its "
+              "map's is");
+static_assert(std::is_nothrow_move_assignable<StoreOfKeyedElements>::value ==
+                  std::is_nothrow_move_assignable<MapOfSlotNumbers>::value,
+              "the move assignment of MapPositions is noexcept where its "
+              "map's is");
+
+// A move of a queue moves its comparator and its indexer.
+TEST(DynamicPriorityQueueCopyTest, AMoveCopiesNeitherTheComparatorNorTheIndexer) {
+  using Queue = DynamicPriorityQueue<KeyedElement, CountedComparator,
+                                     CountedIndexer>;
+  Queue source;
+  PushDescending(source, 5);
+  Queue target;
+  target.Push(KeyedElement{99, 0.5});
+
+  CountedComparator::copies = 0;
+  CountedIndexer::copies = 0;
+  Queue moved(std::move(source));
+  EXPECT_EQ(CountedComparator::copies, 0);
+  EXPECT_EQ(CountedIndexer::copies, 0);
+
+  target = std::move(moved);
+  EXPECT_EQ(CountedComparator::copies, 0);
+  EXPECT_EQ(CountedIndexer::copies, 0);
+  EXPECT_EQ(target.size(), 5u);
+}
+
+// A comparator that orders ascending when it is made without a direction,
+// so a queue that made its own in place of the one it was given would
+// still compile
+struct ComparatorWithADirection {
+  bool descending;
+  ComparatorWithADirection() : descending(false) {}
+  explicit ComparatorWithADirection(bool d) : descending(d) {}
+  bool operator()(const KeyedElement& x, const KeyedElement& y) const {
+    return descending ? x.key > y.key : x.key < y.key;
+  }
+};
+
+// The constructor that takes a comparator and an indexer uses both.
+TEST(DynamicPriorityQueueOrderTest, TheConstructorWithAnIndexerUsesTheComparatorItIsGiven) {
+  DynamicPriorityQueue<KeyedElement, ComparatorWithADirection, KeyedElementIndexer>
+      queue(4, ComparatorWithADirection(true), KeyedElementIndexer());
+  queue.Push(KeyedElement{1, 1.0});
+  queue.Push(KeyedElement{2, 3.0});
+  queue.Push(KeyedElement{3, 2.0});
+  EXPECT_EQ(queue.Pop().id, 2);
+  EXPECT_EQ(queue.Pop().id, 3);
+  EXPECT_EQ(queue.Pop().id, 1);
+}
+
+// An indexer that is a pointer to a function is given to the constructor.
+// A queue made without one holds a null pointer until it is assigned a
+// queue that was given the indexer.
+int64_t IdOfKeyedElement(const KeyedElement& element) { return element.id; }
+
+TEST(DynamicPriorityQueueOrderTest, AnIndexerMayBeAPointerToAFunction) {
+  using FunctionIndexer = int64_t (*)(const KeyedElement&);
+  using Queue = DynamicPriorityQueue<KeyedElement, LowerKeyFirst, FunctionIndexer>;
+  Queue queue(4, LowerKeyFirst(), &IdOfKeyedElement);
+  PushDescending(queue, 6);
+  Queue copy(queue);
+  Queue assigned(4, LowerKeyFirst(), &IdOfKeyedElement);
+  assigned = queue;
+  Queue made_without;
+  made_without = queue;
+  Queue copy_of_one_made_without((Queue()));
+  EXPECT_TRUE(copy_of_one_made_without.Empty());
+  Queue moved(std::move(queue));
+  EXPECT_EQ(WrongPopsAfterNewKeys(copy, 6), 0);
+  EXPECT_EQ(WrongPopsAfterNewKeys(assigned, 6), 0);
+  EXPECT_EQ(WrongPopsAfterNewKeys(made_without, 6), 0);
+  EXPECT_EQ(WrongPopsAfterNewKeys(moved, 6), 0);
 }
 
 TEST(DynamicPriorityQueueCopyTest, AMovedQueueKeepsItsOrderAndTheSourceIsEmpty) {

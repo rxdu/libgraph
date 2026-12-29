@@ -49,9 +49,21 @@ namespace xmotion {
 /// queue. A store has these four functions; Find() is needed only by
 /// Update() and Contains() of the queue. A store of another kind may keep
 /// the numbers anywhere, such as in the objects the elements refer to.
+///
+/// A move of a store keeps each number at its address: a moved queue goes
+/// on using the addresses it has. A store that declares a destructor or
+/// its copy operations, and no move, is copied where it is moved, and does
+/// not keep them: a queue with such a store can be copied and copy
+/// assigned, and must not be moved.
 template <typename T, typename ItemIndexer = DefaultIndexer<T>>
 class MapPositions {
+  using Map = std::unordered_map<int64_t, std::size_t>;
+
  public:
+  /// Makes the indexer itself, value-initialized: one that is a pointer to
+  /// a function is then a null pointer, as the comparator of a standard
+  /// container is. Such a queue takes no element until it is assigned a
+  /// queue that was given its indexer.
   MapPositions() = default;
   MapPositions(const ItemIndexer& indexer) : GetItemIndex(indexer) {}
   MapPositions(const MapPositions&) = default;
@@ -61,11 +73,15 @@ class MapPositions {
   /// whatever the indexer can do: an indexer whose move is deleted is
   /// copied. Only the indexer can throw, and it goes first, so a move that
   /// throws leaves both maps as they were.
-  MapPositions(MapPositions&& other)
+  MapPositions(MapPositions&& other) noexcept(
+      std::is_nothrow_move_constructible<ItemIndexer>::value &&
+      std::is_nothrow_move_constructible<Map>::value)
       : GetItemIndex(MovedIfItCanBe(
             other.GetItemIndex, std::is_move_constructible<ItemIndexer>())),
         map_(std::move(other.map_)) {}
-  MapPositions& operator=(MapPositions&& other) {
+  MapPositions& operator=(MapPositions&& other) noexcept(
+      std::is_nothrow_move_assignable<ItemIndexer>::value &&
+      std::is_nothrow_move_assignable<Map>::value) {
     GetItemIndex = MovedIfItCanBe(other.GetItemIndex,
                                   std::is_move_assignable<ItemIndexer>());
     map_ = std::move(other.map_);
@@ -110,8 +126,8 @@ class MapPositions {
   }
 
   // Declared before the map: a move of the store takes them in this order
-  ItemIndexer GetItemIndex;
-  std::unordered_map<int64_t, std::size_t> map_;
+  ItemIndexer GetItemIndex{};
+  Map map_;
 };
 
 /// A priority queue implementation that supports element priority update.
@@ -196,9 +212,12 @@ class DynamicPriorityQueue {
   /// leaves this queue as it was. The comparator is then assigned, not made
   /// anew and moved in: a copy assignment asks the comparator type for its
   /// copy assignment only. If that assignment throws, this queue holds what
-  /// it held. The store of the copy is taken over last. If its move
-  /// assignment throws, which with the default store only an assignment of
-  /// the indexer can make it do, this queue is left empty.
+  /// it held. The store of the copy is taken over last, and the elements
+  /// are bound to it where it then is: a store with no move of its own was
+  /// copied, and holds the numbers at other addresses. If the store's move
+  /// assignment or that binding throws, which with the default store only
+  /// the indexer can make them do, this queue is left empty, as Clear()
+  /// left it.
   DynamicPriorityQueue& operator=(const DynamicPriorityQueue& other) {
     if (this != &other) {
       std::vector<T> array(other.array_);
@@ -208,6 +227,7 @@ class DynamicPriorityQueue {
       Compare = other.Compare;
       Clear();
       positions_ = std::move(positions);
+      Rebind(array, position, positions_, other.element_num_);
       element_num_ = other.element_num_;
       array_ = std::move(array);
       position_ = std::move(position);
@@ -215,11 +235,12 @@ class DynamicPriorityQueue {
     return *this;
   }
 
-  /// A moved-from queue is empty. A moved store keeps the slot numbers where
-  /// they are, so the pointers in position_ stay valid. The comparator and
-  /// the store are moved before anything else, since only they can throw:
-  /// the source then still holds its elements, and its comparator is what
-  /// the move left of it.
+  /// A moved-from queue is empty. The move of a store must keep the slot
+  /// numbers where they are, so the pointers in position_ stay valid; the
+  /// stores of the library do. The comparator and the store are moved
+  /// before anything else, since only they can throw: the source then
+  /// still holds its elements, and its comparator is what the move left of
+  /// it.
   DynamicPriorityQueue(DynamicPriorityQueue&& other)
       : Compare(std::move(other.Compare)),
         positions_(std::move(other.positions_)) {

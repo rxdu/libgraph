@@ -774,6 +774,7 @@ MUTANTS = [
              "      Compare = other.Compare;\n"
              "      Clear();\n"
              "      positions_ = std::move(positions);\n"
+             "      Rebind(array, position, positions_, other.element_num_);\n"
              "      element_num_ = other.element_num_;\n"
              "      array_ = std::move(array);\n"
              "      position_ = std::move(position);",
@@ -2223,11 +2224,13 @@ MUTANTS = [
          old="      Compare = other.Compare;\n"
              "      Clear();\n"
              "      positions_ = std::move(positions);\n"
+             "      Rebind(array, position, positions_, other.element_num_);\n"
              "      element_num_ = other.element_num_;\n"
              "      array_ = std::move(array);\n"
              "      position_ = std::move(position);\n",
          new="      Clear();\n"
              "      positions_ = std::move(positions);\n"
+             "      Rebind(array, position, positions_, other.element_num_);\n"
              "      element_num_ = other.element_num_;\n"
              "      array_ = std::move(array);\n"
              "      position_ = std::move(position);\n"
@@ -2237,6 +2240,7 @@ MUTANTS = [
          file="impl/dynamic_priority_queue.hpp",
          old="      Clear();\n"
              "      positions_ = std::move(positions);\n"
+             "      Rebind(array, position, positions_, other.element_num_);\n"
              "      element_num_ = other.element_num_;\n"
              "      array_ = std::move(array);\n"
              "      position_ = std::move(position);\n",
@@ -2244,7 +2248,8 @@ MUTANTS = [
              "      element_num_ = other.element_num_;\n"
              "      array_ = std::move(array);\n"
              "      position_ = std::move(position);\n"
-             "      positions_ = std::move(positions);\n"),
+             "      positions_ = std::move(positions);\n"
+             "      Rebind(array_, position_, positions_, element_num_);\n"),
     dict(id="w240", what="queue: a move assignment clears the target before "
                          "it assigns the comparator",
          file="impl/dynamic_priority_queue.hpp",
@@ -2288,6 +2293,41 @@ MUTANTS = [
          file="impl/graph_impl.hpp",
          old="    } catch (...) {\n      RemoveEdgeById(dst_id, src_id);\n      throw;\n    }\n    return;",
          new="    } catch (...) {\n      throw;\n    }\n    return;"),
+    dict(id="w245", what="queue: a copy assignment leaves its elements bound "
+                         "to the store it copied from",
+         file="impl/dynamic_priority_queue.hpp",
+         old="      positions_ = std::move(positions);\n"
+             "      Rebind(array, position, positions_, other.element_num_);\n",
+         new="      positions_ = std::move(positions);\n"),
+    dict(id="w246", what="queue: the constructor with an indexer drops the "
+                         "comparator",
+         file="impl/dynamic_priority_queue.hpp",
+         old="      : Compare(compare), positions_(indexer) {",
+         new="      : positions_(indexer) {\n    (void)compare;"),
+    dict(id="w247", what="queue: a move constructor copies the comparator",
+         file="impl/dynamic_priority_queue.hpp",
+         old="      : Compare(std::move(other.Compare)),",
+         new="      : Compare(other.Compare),"),
+    dict(id="w248", what="queue: a move of the default store copies the "
+                         "indexer",
+         file="impl/dynamic_priority_queue.hpp",
+         old="      : GetItemIndex(MovedIfItCanBe(\n"
+             "            other.GetItemIndex, std::is_move_constructible<ItemIndexer>())),",
+         new="      : GetItemIndex(other.GetItemIndex),"),
+    dict(id="w249", what="queue: a move assignment of the default store "
+                         "copies the indexer",
+         file="impl/dynamic_priority_queue.hpp",
+         old="    GetItemIndex = MovedIfItCanBe(other.GetItemIndex,\n"
+             "                                  std::is_move_assignable<ItemIndexer>());\n"
+             "    map_ = std::move(other.map_);",
+         new="    GetItemIndex = other.GetItemIndex;\n"
+             "    map_ = std::move(other.map_);"),
+    dict(id="w250", what="queue: a move assignment copies the comparator",
+         file="impl/dynamic_priority_queue.hpp",
+         old="      Compare = std::move(other.Compare);\n      Clear();\n"
+             "      positions_ = std::move(other.positions_);",
+         new="      Compare = other.Compare;\n      Clear();\n"
+             "      positions_ = std::move(other.positions_);"),
 ]
 
 
