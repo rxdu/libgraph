@@ -96,7 +96,13 @@ GOAL_INDEX = ("                result.goal_index = i;\n"
 REFERENCE_LIMITS = ("return SearchWithLimits(&graph, context, start, goal, "
                     "%s);")
 
+COMPARATOR_ONLY_COST = ("a test searches with a cost type that has a "
+                        "comparator and no operator<")
+
 # file: relative to include/graph. survives: why no test is expected to fail.
+# refused: why the tests are expected not to compile with the planted bug;
+# such a bug counts as noticed, and as stale if it compiles after all and
+# every test passes.
 MUTANTS = [
     # --- DynamicPriorityQueue
     dict(id="q1", what="queue: percolate-up stops one level early",
@@ -541,11 +547,13 @@ MUTANTS = [
     dict(id="l24", what="reference form: BFS::SearchWithLimits drops the "
                         "limits",
          file="search/bfs.hpp", old=REFERENCE_LIMITS % "limits",
-         new=REFERENCE_LIMITS % "SearchLimits::Unlimited()"),
+         new="(void)limits; "
+             + REFERENCE_LIMITS % "SearchLimits::Unlimited()"),
     dict(id="l25", what="reference form: DFS::SearchWithLimits drops the "
                         "limits",
          file="search/dfs.hpp", old=REFERENCE_LIMITS % "limits",
-         new=REFERENCE_LIMITS % "SearchLimits::Unlimited()"),
+         new="(void)limits; "
+             + REFERENCE_LIMITS % "SearchLimits::Unlimited()"),
     dict(id="l26", what="BFS: a start that is a goal is not found",
          file="search/bfs.hpp",
          old="        if (is_goal(start_it)) {", new="        if (false) {"),
@@ -569,13 +577,15 @@ MUTANTS = [
          old="return Search(&graph, context, start, goal, "
              "std::move(heuristic), comp);",
          new="(void)comp; return Search(&graph, context, start, goal, "
-             "std::move(heuristic));"),
+             "std::move(heuristic));",
+         refused=COMPARATOR_ONLY_COST),
     dict(id="e4", what="reference form: A* multi-goal drops the comparator",
          file="search/astar.hpp",
          old="return SearchMultiGoal(&graph, context, start, goals, "
              "std::move(heuristic), comp);",
          new="(void)comp; return SearchMultiGoal(&graph, context, start, "
-             "goals, std::move(heuristic));"),
+             "goals, std::move(heuristic));",
+         refused=COMPARATOR_ONLY_COST),
     dict(id="e5", what="reference form: BFS::IsReachable asks the reverse "
                        "question",
          file="search/bfs.hpp",
@@ -660,7 +670,7 @@ MUTANTS = [
     dict(id="p3", what="graph: move assignment takes nothing",
          file="impl/graph_impl.hpp",
          old="  std::swap(vertex_map_, other.vertex_map_);\n  return *this;",
-         new="  return *this;"),
+         new="  (void)other;\n  return *this;"),
     # --- multi-goal search
     dict(id="m1", what="multi-goal: only the first goal counts",
          file="search/search_algorithm.hpp",
@@ -847,7 +857,8 @@ MUTANTS = [
     dict(id="x7", what="graph: ValidateStructure accepts a source listed "
                        "by a vertex it has no edge to",
          file="graph.hpp",
-         old="        if (!has_edge) {", new="        if (false) {"),
+         old="        if (!has_edge) {",
+         new="        if (((void)has_edge, false)) {"),
     dict(id="x8", what="graph: ValidateStructure accepts two edges from one "
                        "vertex to another",
          file="graph.hpp",
@@ -988,7 +999,7 @@ MUTANTS = [
     dict(id="w10", what="tree: a const tree that has a root reports none",
          file="tree.hpp",
          old="    return const_vertex_iterator(has_root_ ? map.find(root_id_) : map.end());",
-         new="    return const_vertex_iterator(has_root_ && false ? map.find(root_id_) : map.end());"),
+         new="    return const_vertex_iterator(has_root_ && map.empty() ? map.find(root_id_) : map.end());"),
     dict(id="w11", what="cost checks: NaN does not count as a cost a search refuses",
          file="impl/cost_checks.hpp",
          old="  return !(cost >= T(0));  // a comparison with NaN is false",
@@ -996,7 +1007,7 @@ MUTANTS = [
     dict(id="w12", what="cost checks: a negative integer cost is accepted",
          file="impl/cost_checks.hpp",
          old="  return cost < T(0);\n",
-         new="  return false;\n"),
+         new="  (void)cost;\n  return false;\n"),
     dict(id="w13", what="dijkstra: the strategy accepts every edge cost",
          file="search/dijkstra.hpp",
          old="        return cost_checks::IsUsableEdgeCost(edge_cost);",
@@ -1120,19 +1131,19 @@ MUTANTS = [
     dict(id="w43", what="reference form: Dijkstra::SearchWithLimits drops the limits",
          file="search/dijkstra.hpp",
          old="        return SearchWithLimits(&graph, context, start, goal, limits, comp);",
-         new="        return SearchWithLimits(&graph, context, start, goal, SearchLimits::Unlimited(), comp);"),
+         new="        (void)limits; return SearchWithLimits(&graph, context, start, goal, SearchLimits::Unlimited(), comp);"),
     dict(id="w44", what="reference form: AStar::SearchWithLimits drops the limits",
          file="search/astar.hpp",
          old="                                std::move(heuristic), limits, comp);",
-         new="                                std::move(heuristic), SearchLimits::Unlimited(), comp);"),
+         new="                                std::move(heuristic), ((void)limits, SearchLimits::Unlimited()), comp);"),
     dict(id="w45", what="Dijkstra::SearchWithLimits drops the limits",
          file="search/dijkstra.hpp",
          old="            ::SearchWithLimits(graph, context, start_it, goal_it, strategy,\n                               limits);",
-         new="            ::SearchWithLimits(graph, context, start_it, goal_it, strategy,\n                               SearchLimits::Unlimited());"),
+         new="            ::SearchWithLimits(graph, context, start_it, goal_it, strategy,\n                               ((void)limits, SearchLimits::Unlimited()));"),
     dict(id="w46", what="AStar::SearchWithLimits drops the limits",
          file="search/astar.hpp",
          old="            ::SearchWithLimits(graph, context, start_it, goal_it, strategy,\n                               limits);",
-         new="            ::SearchWithLimits(graph, context, start_it, goal_it, strategy,\n                               SearchLimits::Unlimited());"),
+         new="            ::SearchWithLimits(graph, context, start_it, goal_it, strategy,\n                               ((void)limits, SearchLimits::Unlimited()));"),
     dict(id="w47", what="Dijkstra::SearchWithResult searches from the goal to the start",
          file="search/dijkstra.hpp",
          old="        return SearchWithLimits(graph, context, start, goal,\n                                SearchLimits::Unlimited(), comp);",
@@ -1462,7 +1473,7 @@ MUTANTS = [
     dict(id="w106", what="budget: between two expansions the clock is read at every step",
          file="search/traversal_support.hpp",
          old="               steps % kClockPeriod == 0 && TimedOut();",
-         new="               TimedOut();"),
+         new="               ((void)steps, TimedOut());"),
     dict(id="w107", what="budget: between two expansions the clock is read when there is no timeout",
          file="search/traversal_support.hpp",
          old="        return timeout_ms_ != SearchLimits::kNoLimit &&\n               steps",
@@ -2081,9 +2092,20 @@ def main():
                 f.write(original.replace(m["old"], m["new"]))
             try:
                 ok, log = build(work, args.jobs)
+                if not ok and m.get("refused"):
+                    print("%s\n      killed: the tests do not compile, as "
+                          "expected: %s" % (label, m["refused"]), flush=True)
+                    killed += 1
+                    continue
                 if not ok:
                     print("%s\n      NO LONGER APPLIES: does not compile" % label,
                           flush=True)
+                    # The first errors say whether the planted bug is stale
+                    # or only trips a warning that a test turns into an error
+                    errors = [line for line in log.splitlines()
+                              if "error:" in line][:3]
+                    for line in errors:
+                        print("        " + line[-200:], flush=True)
                     stale.append(m["id"])
                     continue
                 verdict, failed, _ = run_tests(work)
