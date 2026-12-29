@@ -167,7 +167,7 @@ struct CostTraits<MyCustomCost> {
 }  // namespace xmotion
 ```
 
-The specialization has to be in namespace `xmotion`.
+The specialization belongs to namespace `xmotion`. Write it inside that namespace, as here, or at global scope as `struct xmotion::CostTraits<MyCustomCost>`.
 
 ---
 
@@ -516,7 +516,8 @@ const SearchVertexInfo& GetSearchInfo(const_vertex_iterator vertex_it) const;
 bool HasSearchInfo(int64_t vertex_id) const;
 
 // The g cost and the parent of a vertex. The setters make its entry if there
-// is none; GetGCost() throws ElementNotFoundError if there is none
+// is none; GetGCost() returns CostTraits<T>::infinity() for a vertex without
+// a g cost, with or without an entry
 void SetGCost(int64_t vertex_id, const Transition& cost);
 Transition GetGCost(int64_t vertex_id) const;
 template<typename T>
