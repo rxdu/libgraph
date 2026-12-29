@@ -951,7 +951,9 @@ public:
    *
    * This keeps the allocated memory but resets values. Its cost grows with
    * the number of vertices handed out by the non-const GetSearchInfo() since
-   * the last Reset(), not with the number the context holds.
+   * the last Reset(), not with the number the context holds. Clearing the
+   * attributes of the context, and of each such vertex, takes a time that
+   * can grow with the largest number of them it ever held.
    * For complete clearing that removes all entries, use Clear() instead.
    *
    * A reference from GetSearchInfo() is for use until the next Reset() or

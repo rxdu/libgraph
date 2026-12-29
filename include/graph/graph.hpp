@@ -48,6 +48,25 @@
 #include "graph/exceptions.hpp" // Enhanced error handling
 
 namespace xmotion {
+namespace graph_detail {
+/// The vertices at the two ends of a vertex's edges, each list sorted by
+/// address, for Graph::ValidateStructure()
+template <typename Vertex>
+struct Neighbours {
+  std::vector<const Vertex*> sources;
+  std::vector<const Vertex*> destinations;
+};
+
+/// How many times a sorted list holds a vertex
+template <typename Vertex>
+std::size_t TimesListed(const std::vector<const Vertex*>& sorted,
+                        const Vertex* vertex) {
+  const auto range = std::equal_range(sorted.begin(), sorted.end(), vertex,
+                                      std::less<const Vertex*>());
+  return static_cast<std::size_t>(range.second - range.first);
+}
+}  // namespace graph_detail
+
 
 /**
  * @brief What a Graph guarantees when an operation fails
@@ -586,19 +605,20 @@ public:
    *  reported and not followed.
    *
    *  The time grows with V + E log D, where D is the largest number of edges
-   *  at one vertex. The check allocates memory for a pointer to each vertex
-   *  and two for each edge.
+   *  at one vertex. The check allocates memory that grows with V + E and
+   *  frees it before it returns.
    *  @throws DataCorruptionError naming the first that does not hold
    *  @throws std::bad_alloc Memory allocation failure
    */
   void ValidateStructure() const {
     // A pointer is looked up here before it is followed: one that names no
     // vertex of the graph may be null or point to memory that was freed.
-    std::unordered_map<const Vertex*, Neighbours> neighbours;
+    std::unordered_map<const Vertex*, graph_detail::Neighbours<Vertex>>
+        neighbours;
     neighbours.reserve(vertex_map_.size());
     for (const auto& vertex_pair : vertex_map_) {
       const Vertex* vertex = vertex_pair.second.get();
-      Neighbours& of_vertex = neighbours[vertex];
+      graph_detail::Neighbours<Vertex>& of_vertex = neighbours[vertex];
       of_vertex.sources.assign(vertex->vertices_from.begin(),
                                vertex->vertices_from.end());
       of_vertex.destinations.reserve(vertex->edges_to.size());
@@ -613,7 +633,8 @@ public:
 
     for (const auto& vertex_pair : vertex_map_) {
       const Vertex* vertex = vertex_pair.second.get();
-      const Neighbours& of_vertex = neighbours.find(vertex)->second;
+      const graph_detail::Neighbours<Vertex>& of_vertex =
+          neighbours.find(vertex)->second;
       const std::string vertex_name = std::to_string(vertex->vertex_id);
 
       if (vertex->vertex_id != vertex_pair.first) {
@@ -636,13 +657,15 @@ public:
             edge_name + " names another vertex as its source");
         }
         const std::size_t edges_to_dst =
-            TimesListed(of_vertex.destinations, edge.dst);
+            graph_detail::TimesListed<Vertex>(of_vertex.destinations,
+                                              edge.dst);
         if (edges_to_dst != 1) {
           throw DataCorruptionError("Parallel edges",
             edge_name + " is one of " + std::to_string(edges_to_dst));
         }
         const std::size_t listed =
-            TimesListed(destination->second.sources, vertex);
+            graph_detail::TimesListed<Vertex>(destination->second.sources,
+                                              vertex);
         if (listed != 1) {
           throw DataCorruptionError("Missing reverse reference",
             edge_name + ": the destination lists the source " +
@@ -654,7 +677,8 @@ public:
         const auto from = neighbours.find(source);
         const bool has_edge =
             from != neighbours.end() &&
-            TimesListed(from->second.destinations, vertex) != 0;
+            graph_detail::TimesListed<Vertex>(from->second.destinations,
+                                              vertex) != 0;
         if (!has_edge) {
           throw DataCorruptionError("Reverse reference without an edge",
             "Vertex " + vertex_name + " lists a source that has no edge to it");
@@ -801,21 +825,6 @@ protected:
   /// Returns the vertex id of a state. DefaultIndexer says what the default
   /// one reads.
   StateIndexer GetStateIndex;
-
-  /// The vertices at the two ends of a vertex's edges, each list sorted by
-  /// address, for ValidateStructure()
-  struct Neighbours {
-    std::vector<const Vertex*> sources;
-    std::vector<const Vertex*> destinations;
-  };
-
-  /// How many times a sorted list holds a vertex
-  static std::size_t TimesListed(const std::vector<const Vertex*>& sorted,
-                                 const Vertex* vertex) {
-    const auto range = std::equal_range(sorted.begin(), sorted.end(), vertex,
-                                        std::less<const Vertex*>());
-    return static_cast<std::size_t>(range.second - range.first);
-  }
 
   /// What makes a weight unusable for a shortest-path search, or nullptr
   static const char* EdgeWeightDefect(const Transition& weight) noexcept {

@@ -279,6 +279,28 @@ TEST_F(PerformanceScalingTest, MemoryEfficiency) {
   EXPECT_LT(edges_per_vertex, 4.5);  // Boundary vertices have fewer
 }
 
+// ValidateStructure() takes a time that grows with the edges at a vertex, not
+// with their square: a scan of all edges for each took 2.3 s for 30,000. The
+// edges are put in directly, since AddEdge() looks for each edge first.
+TEST_F(PerformanceScalingTest, ValidateStructureWithManyEdgesAtOneVertex) {
+  const int64_t edges = 100000;
+  Graph<GridState> graph;
+  for (int64_t i = 0; i <= edges; ++i) {
+    graph.AddVertex(GridState{static_cast<int>(i), 0});
+  }
+  auto* hub = graph.GetVertex(0);
+  for (int64_t i = 1; i <= edges; ++i) {
+    auto* other = graph.GetVertex(i);
+    hub->edges_to.emplace_back(hub, other, 1.0);
+    other->vertices_from.push_back(hub);
+  }
+  const auto start = std::chrono::steady_clock::now();
+  graph.ValidateStructure();
+  const std::chrono::duration<double> time =
+      std::chrono::steady_clock::now() - start;
+  EXPECT_LT(time.count(), 2.0);
+}
+
 TEST_F(PerformanceScalingTest, BFSScaling) {
   // Test BFS scaling (should be O(V+E))
   std::vector<int> sizes = {10, 32, 50, 100};

@@ -2357,6 +2357,21 @@ MUTANTS = [
          old="        const auto from = neighbours.find(source);",
          new="        if (source == nullptr) continue;\n"
              "        const auto from = neighbours.find(source);"),
+    dict(id="w256", what="graph: ValidateStructure accepts an edge without a "
+                         "source",
+         file="graph.hpp",
+         old="        if (edge.src != vertex) {",
+         new="        if (edge.src != vertex && edge.src != nullptr) {"),
+    dict(id="w257", what="graph: ValidateStructure accepts a vertex stored "
+                         "under another id",
+         file="graph.hpp",
+         old="      if (vertex->vertex_id != vertex_pair.first) {",
+         new="      if (false) {"),
+    dict(id="w258", what="graph: ValidateStructure names parallel edges as a "
+                         "wrong source",
+         file="graph.hpp",
+         old="          throw DataCorruptionError(\"Parallel edges\",",
+         new="          throw DataCorruptionError(\"Wrong edge source\","),
 ]
 
 

@@ -122,27 +122,33 @@ TEST(ValidateStructureTest, ReportsEachKindOfDamage) {
         g.AddVertex(Node{3});
         return g;
     };
-    {
-        GraphType g = make();
-        EXPECT_NO_THROW(g.ValidateStructure());
-    }
+    // What the function names, or an empty string where it names nothing
+    const auto damage = [](const GraphType& g) -> std::string {
+        try {
+            g.ValidateStructure();
+        } catch (const DataCorruptionError& e) {
+            return e.GetCorruptionType();
+        }
+        return "";
+    };
+    EXPECT_EQ(damage(make()), "");
     {
         // An edge whose destination does not list its source
         GraphType g = make();
         g.GetVertex(2)->vertices_from.clear();
-        EXPECT_THROW(g.ValidateStructure(), DataCorruptionError);
+        EXPECT_EQ(damage(g), "Missing reverse reference");
     }
     {
         // A vertex that lists a source which has no edge to it
         GraphType g = make();
         g.GetVertex(3)->vertices_from.push_back(g.GetVertex(1));
-        EXPECT_THROW(g.ValidateStructure(), DataCorruptionError);
+        EXPECT_EQ(damage(g), "Reverse reference without an edge");
     }
     {
         // A source listed twice for one edge
         GraphType g = make();
         g.GetVertex(2)->vertices_from.push_back(g.GetVertex(1));
-        EXPECT_THROW(g.ValidateStructure(), DataCorruptionError);
+        EXPECT_EQ(damage(g), "Missing reverse reference");
     }
     {
         // Two edges from one vertex to another. The destination lists the
@@ -150,13 +156,15 @@ TEST(ValidateStructureTest, ReportsEachKindOfDamage) {
         GraphType g = make();
         auto* first = g.GetVertex(1);
         first->edges_to.emplace_back(first, g.GetVertex(2), 5.0);
-        EXPECT_THROW(g.ValidateStructure(), DataCorruptionError);
+        EXPECT_EQ(damage(g), "Parallel edges");
     }
     {
         // An edge that names another vertex as its source
         GraphType g = make();
         g.GetVertex(1)->edges_to.front().src = g.GetVertex(3);
-        EXPECT_THROW(g.ValidateStructure(), DataCorruptionError);
+        EXPECT_EQ(damage(g), "Wrong edge source");
+        g.GetVertex(1)->edges_to.front().src = nullptr;
+        EXPECT_EQ(damage(g), "Wrong edge source");
     }
     {
         // An edge to a vertex of another graph, whose id this graph does
@@ -169,7 +177,7 @@ TEST(ValidateStructureTest, ReportsEachKindOfDamage) {
         auto* foreign = other.GetVertex(5);
         source->edges_to.emplace_back(source, foreign, 1.0);
         foreign->vertices_from.push_back(source);
-        EXPECT_THROW(g.ValidateStructure(), DataCorruptionError);
+        EXPECT_EQ(damage(g), "Dangling edge");
         foreign->vertices_from.clear();  // the other graph is whole again
     }
     {
@@ -182,7 +190,7 @@ TEST(ValidateStructureTest, ReportsEachKindOfDamage) {
         auto* foreign = other.GetVertex(2);
         source->edges_to.emplace_back(source, foreign, 1.0);
         foreign->vertices_from.push_back(source);
-        EXPECT_THROW(g.ValidateStructure(), DataCorruptionError);
+        EXPECT_EQ(damage(g), "Dangling edge");
         foreign->vertices_from.clear();
     }
     {
@@ -192,13 +200,13 @@ TEST(ValidateStructureTest, ReportsEachKindOfDamage) {
         auto* source = g.GetVertex(1);
         source->edges_to.emplace_back(source, g.GetVertex(2), 1.0);
         source->edges_to.back().dst = nullptr;
-        EXPECT_THROW(g.ValidateStructure(), DataCorruptionError);
+        EXPECT_EQ(damage(g), "Dangling edge");
     }
     {
         // A source that is null
         GraphType g = make();
         g.GetVertex(3)->vertices_from.push_back(nullptr);
-        EXPECT_THROW(g.ValidateStructure(), DataCorruptionError);
+        EXPECT_EQ(damage(g), "Reverse reference without an edge");
     }
     {
         // An edge to a vertex that is gone, and a source that is gone. The
@@ -213,9 +221,47 @@ TEST(ValidateStructureTest, ReportsEachKindOfDamage) {
             with_source.GetVertex(3)->vertices_from.push_back(
                 other.GetVertex(5));
         }
-        EXPECT_THROW(g.ValidateStructure(), DataCorruptionError);
-        EXPECT_THROW(with_source.ValidateStructure(), DataCorruptionError);
+        EXPECT_EQ(damage(g), "Dangling edge");
+        EXPECT_EQ(damage(with_source), "Reverse reference without an edge");
     }
+}
+
+namespace {
+struct PlainNode { int64_t id; };
+
+// Only a class derived from Graph can store a vertex under another id
+struct GraphWithAMisplacedVertex : Graph<PlainNode, double> {
+    GraphWithAMisplacedVertex() {
+        this->AddVertex(PlainNode{1});
+        auto vertex = std::move(this->vertex_map_.at(1));
+        this->vertex_map_.clear();
+        this->vertex_map_[2] = std::move(vertex);
+    }
+};
+
+// Names of a program's own, which Graph must not hide in a derived class
+struct Neighbours { int count; };
+inline int TimesListed(int count) { return count; }
+struct GraphThatUsesThem : Graph<PlainNode, double> {
+    int Count() const {
+        const Neighbours neighbours{3};
+        return TimesListed(neighbours.count);
+    }
+};
+}  // namespace
+
+TEST(ValidateStructureTest, ReportsAVertexStoredUnderAnotherId) {
+    const GraphWithAMisplacedVertex g;
+    try {
+        g.ValidateStructure();
+        FAIL() << "the vertex was accepted";
+    } catch (const DataCorruptionError& e) {
+        EXPECT_EQ(e.GetCorruptionType(), "Vertex ID mismatch");
+    }
+}
+
+TEST(ValidateStructureTest, HidesNoNameInADerivedClass) {
+    EXPECT_EQ(GraphThatUsesThem().Count(), 3);
 }
 
 // The shapes a correct graph can have at one vertex: a self-loop, edges both
