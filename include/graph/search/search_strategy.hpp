@@ -57,13 +57,19 @@ public:
 protected:
     /// Says which of two costs is the smaller. A search needs it to be a
     /// strict weak ordering under which the cost of every path is smaller
-    /// than CostTraits<Transition>::infinity(), and under which adding an
-    /// edge cost never gives a smaller cost. A path whose cost is
-    /// infinity() itself reads as "not reached", so the search does not
-    /// find it; for an arithmetic cost type Dijkstra and A* throw before a
-    /// path cost gets there, see ExtendedPathCost(). With a comparator that reverses the order, such as
-    /// std::greater, no vertex could be reached: Dijkstra and A* refuse
-    /// it, see RequireInfinityComesLast().
+    /// than CostTraits<Transition>::infinity(), under which adding an edge
+    /// cost never gives a smaller cost, and under which addition keeps the
+    /// order: if a is smaller than b, b + c is not smaller than a + c.
+    /// Without the last two a search can return a path that is not the
+    /// cheapest. docs/guides/advanced_features.md, "Custom Comparators",
+    /// has an example.
+    ///
+    /// A path whose cost is infinity() itself reads as "not reached", so
+    /// the search does not find it; for an arithmetic cost type Dijkstra
+    /// and A* throw before a path cost gets there, see ExtendedPathCost().
+    /// With a comparator that reverses the order, such as std::greater, no
+    /// vertex could be reached: Dijkstra and A* refuse it, see
+    /// RequireInfinityComesLast().
     TransitionComparator cost_comparator_;
 
 public:
