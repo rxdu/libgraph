@@ -38,7 +38,7 @@ class Graph;
 
 A state type, a cost type, an indexer type, an attribute value type or a queue element type aligned more strictly than `std::max_align_t`, such as one declared `alignas(32)`, needs aligned allocation. A compiler has it as C++17, and GCC and Clang also with `-faligned-new`. Without it a use that would store such an object does not compile. A program whose own `operator new` aligns for the type defines `XMOTION_GRAPH_ALLOCATION_IS_ALIGNED` in every translation unit that includes the library, and the use compiles. A pointer or a `std::shared_ptr` to such a type is stored as any pointer. [ADR 0024](../adr/0024-a-type-aligned-beyond-max-align-is-refused-before-cxx17.md) holds the reason.
 
-A state type or a cost type may have its own unary `operator&`, as a member or as a function that takes that type. A function template in the type's namespace that takes any type, such as `template <class T> T* operator&(T&)`, also applies to the library's own classes, and the library does not compile beside one.
+A state type or a cost type may have its own unary `operator&`, as a member or as a function that takes that type. A function template in the type's namespace that takes any type, such as `template <class T> T* operator&(T&)`, also applies to the library's own classes that are made with the type: the library calls it where it takes the address of one. Such a template must return the address of its argument. With one that returns anything else the library does not compile, or compiles and does not work.
 
 ### StateIndexer
 

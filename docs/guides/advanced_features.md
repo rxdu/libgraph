@@ -907,7 +907,7 @@ auto astar_result = AStar::SearchMultiGoal(graph, context, start, goals, heurist
 
 ### Edge Costs a Search Refuses
 
-`Dijkstra` and `AStar` return a shortest path only if no edge cost is negative or NaN, and can never take an edge of infinite cost. In every build, they throw `InvalidArgumentError` for a cost that is negative, NaN or infinite on an edge out of a vertex they expand. To block a passage, remove its edge. The message names the edge. `BFS` and `DFS` read no cost and refuse none.
+`Dijkstra` and `AStar` return a shortest path only if no edge cost is negative or NaN, and can never take an edge of infinite cost. In every build, they throw `InvalidArgumentError` for a cost that is negative, NaN or infinite on an edge out of a vertex they expand. "Every build" means with and without `NDEBUG`. One kind of build takes the tests of NaN and infinity away: with `-ffinite-math-only`, which `-ffast-math` includes, GCC and Clang assume that no value is NaN or infinite and remove a test for one. In such a build the searches and the two functions below do not throw for every such cost. To block a passage, remove its edge. The message names the edge. `BFS` and `DFS` read no cost and refuse none.
 
 A search stops at its goal, so it does not look at every edge. In the graph below the cheapest path from 0 to 1 is 0, 2, 1. The search returns 0, 1 and throws nothing, because it reaches its goal before it expands vertex 2.
 
@@ -921,7 +921,7 @@ graph.ValidateAllEdgeWeights();              // throws InvalidArgumentError
 
 `Graph::ValidateAllEdgeWeights()` checks every edge once, and throws `InvalidArgumentError` for a cost that is negative, NaN or infinite. Run it after building or changing a graph whose costs come from data. `Graph::ValidateEdgeWeight(cost)` checks one cost the same way, before it is added.
 
-An arithmetic cost type is `float`, `double`, `long double` or an integer type. Any other cost type is not checked by the search or by the two functions, and needs a specialization of `CostTraits`: a class, and also a type of the compiler's own such as `__float128`.
+An arithmetic cost type is `float`, `double`, `long double` or an integer type. Any other cost type is not checked by the search or by the two functions, and needs a specialization of `CostTraits`: a class, a type of the compiler's own such as `__float128`, and a type that `<stdfloat>` of C++23 names, such as `std::float64_t`.
 
 Adding an edge checks nothing: the calls below return. A search that expands `a` throws for each of them in every build.
 
