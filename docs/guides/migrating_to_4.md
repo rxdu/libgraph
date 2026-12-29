@@ -1,6 +1,6 @@
 # Migrating from 3.x to 4.0
 
-Release 4.0.0 removes the interfaces that 3.x deprecated or labelled as legacy. This page lists each one with its replacement. A program that uses none of them, none of the names under "Names the Headers No Longer Leak", and is not affected by "Names the Headers Add", compiles against 4.0.0 unchanged, provided it includes the headers of the names it uses itself; that section lists the headers a library header no longer passes on.
+Release 4.0.0 removes the interfaces that 3.x deprecated or labelled as legacy. This page lists each one with its replacement. A program that uses none of them, none of the names under "Names the Headers No Longer Leak", and is not affected by "Names the Headers Add" or "Other Programs That Stop Compiling", compiles against 4.0.0 unchanged, provided it includes the headers of the names it uses itself; that section lists the headers a library header no longer passes on.
 
 ## Removed and Replaced
 
@@ -172,6 +172,12 @@ These were helpers of `include/graph/impl/default_indexer.hpp`, never an interfa
 
 4.0.0 also adds members to its classes, some of them protected or private. In a class derived from a library class, such as `Graph`, a member hides a function of the same name outside the class. A call of the program's own `FindEdgeById()` or `EdgeWeightDefect()` from such a class now names the library's member: it fails to compile, or calls the library's function where the arguments fit. Write `::`, or the namespace of the program's function, in front of the call.
 
+## Other Programs That Stop Compiling
+
+- **A program that takes the address of a member function.** Some functions now have a form for a `const` object beside the other, such as `Vertex::GetNeighbours()`, `Graph::GetAllEdges()` and `Tree::GetRootVertex()`, so `auto f = &Tree<State>::GetRootVertex;` is ambiguous. Others take or return another type: `Graph::ValidateEdgeWeight()` takes a `const Transition&`, and `Graph::RemoveUndirectedEdge()` returns a count. Call the function from a lambda.
+- **A type that cannot be copied as the standard asks.** A state, a cost, an indexer, a comparator and a queue element have to be *CopyConstructible* and *CopyAssignable*. A type outside these requirements that 3.7.0 took, such as one that copies only from an object that is not `const`, can stop compiling ([ADR 0027](../adr/0027-what-a-type-given-to-the-library-must-provide-for-a-copy.md)).
+- **Two forms in the table of "Changed Results"** below, which say so: `GetGCost<>()` with empty angle brackets, and a strategy class that is not derived from `SearchStrategy`.
+
 ## Kept and Relabelled
 
 The overloads that take no `SearchContext` stay. 3.x called them "legacy" and "not thread-safe". Each makes a context for the call, so several threads may call them on a graph that no thread changes. A caller that searches repeatedly passes a context of its own, which keeps its memory between searches.
@@ -188,7 +194,7 @@ The library also leaves three settings of such a project alone, which 3.x change
 
 ## Changed Results
 
-These calls compile as before and return something else.
+These calls return something else. Two rows say that the call no longer compiles.
 
 | Call | 3.x | 4.0 |
 |---|---|---|

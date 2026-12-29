@@ -654,7 +654,7 @@ struct SearchVertexInfo {
 };
 ```
 
-The six fields are stored in place. A field that was never set is unset: it reads as `false`, `-1` or `CostTraits<T>::infinity()`. The cost functions take the context's `Transition` type as `T`.
+The six fields are stored in place. A field that was never set is unset: it reads as `false`, `-1` or `CostTraits<T>::infinity()`. The setters of the costs convert their argument to the context's `Transition` type, and the getters without a `T` return that type. With another type as `T`, a getter reads the attribute of that type under the cost's name, or returns `CostTraits<T>::infinity()` if there is none.
 
 The attribute functions also reach the six fields, under the names `is_checked`, `is_in_openlist`, `parent_id`, `g_cost`, `h_cost` and `f_cost`. [ADR 0008](../adr/0008-search-fields-are-stored-in-place.md) gives the rule for a value of another type under one of these names.
 
