@@ -255,6 +255,8 @@ public:
 
 ### Producer-Consumer Pattern
 
+The destructor of this service stops its workers without serving the requests still in the queue. The future of such a request throws `std::future_error` with `broken_promise`. A service made with no worker serves nothing.
+
 ```cpp
 #include <queue>
 #include <condition_variable>

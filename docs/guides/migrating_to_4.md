@@ -1,6 +1,6 @@
 # Migrating from 3.x to 4.0
 
-Release 4.0.0 removes the interfaces that 3.x deprecated or labelled as legacy. This page lists each one with its replacement. A program that uses none of them, and none of the names under "Names the Headers No Longer Leak", compiles against 4.0.0 unchanged, provided it includes the standard headers of the names it uses itself; that section names the one a library header no longer passes on.
+Release 4.0.0 removes the interfaces that 3.x deprecated or labelled as legacy. This page lists each one with its replacement. A program that uses none of them, and none of the names under "Names the Headers No Longer Leak", compiles against 4.0.0 unchanged, provided it includes the headers of the names it uses itself; that section lists the headers a library header no longer passes on.
 
 ## Removed and Replaced
 
@@ -17,7 +17,7 @@ Release 4.0.0 removes the interfaces that 3.x deprecated or labelled as legacy. 
 
 The class takes a vertex by state or by id where the strategy form took an iterator. [ADR 0013](../adr/0013-bfs-and-dfs-offer-the-result-limit-and-multi-goal-searches.md) lists what else differs: the order in which `DFS` takes a vertex's edges, which of two equally near goals `BFS` reaches, and how expansions are counted.
 
-`include/graph/search/bfs.hpp` and `dfs.hpp` no longer include `search_algorithm.hpp` and `search_strategy.hpp`. A file that uses `SearchAlgorithm` or `SearchStrategy` includes those headers itself, or `dijkstra.hpp` or `astar.hpp`, which include them.
+`include/graph/search/bfs.hpp` and `dfs.hpp` no longer include `search_algorithm.hpp`, `search_strategy.hpp` and `impl/dynamic_priority_queue.hpp`. A file that uses `SearchAlgorithm`, `SearchStrategy` or `DynamicPriorityQueue` includes those headers itself, or `dijkstra.hpp` or `astar.hpp`, which include them.
 
 ### `Graph::GetTotalVertexNumber()` and `Graph::GetTotalEdgeNumber()`
 
@@ -66,6 +66,8 @@ The removed overloads gave an empty path or `false` for a null pointer. With `gr
 | `info.parent_id = 7;` | `info.SetParent(7);` |
 | `int64_t p = info.parent_id;` | `int64_t p = info.GetParent();` |
 | `info.g_cost = 2.5;` | `info.SetGCost(2.5);` The argument is converted to the cost type of the context, as the assignment converted |
+| `info.SetGCost<double>(2.5);`, `context.SetGCost<double>(id, 2.5);`, and the same for `SetHCost` and `SetFCost` | `info.SetGCost(2.5);` The setters are no templates: they take the cost type of the context |
+| `info.SetGCost(other);` with a value of a type that does not convert to the cost type, which 3.x stored as an attribute of that type | a cost of another type is written by name: `info.SetAttribute("g_cost", other);` |
 | `double g = info.g_cost;` | `double g = info.GetGCost();` It returns the cost type of the context |
 
 `h_cost` and `f_cost` follow `g_cost`, with `SetHCost`, `GetHCost`, `SetFCost` and `GetFCost`. The members read and wrote a cost as `double` whatever the context's `Transition` was; the functions take the cost type. The names still work with the attribute functions: `info.GetAttribute<double>("g_cost")`.
@@ -82,7 +84,8 @@ A `Tree` no longer converts to a `Graph`. [ADR 0015](../adr/0015-a-tree-is-built
 | `void Report(const Graph<S>& g); Report(tree);` | `Report(tree.AsGraph());` |
 | `static_cast<Graph<S>&>(tree).AddEdge(a, b, c)` | none: that call skipped the checks of a tree. Use `tree.AddEdge(a, b, c)` |
 | `Tree<S>::BaseType`, `Tree<S>::TreeType` | `Tree<S>::GraphType` |
-| `Tree<S>::VertexMapType` | none: a tree does not give out its vertex map. Use `vertex_begin()` and `vertex_end()` |
+| `Tree<S>::VertexMapType`, `Tree<S>::VertexMapTypeIterator`, `Tree<S>::VertexMapTypeConstIterator` | none: a tree does not give out its vertex map. Use `vertex_begin()` and `vertex_end()` |
+| a class derived from `Tree<S>` that uses a protected member of `Graph`, such as `GetStateIndex` or `vertex_map_` | none: the members of `Graph` are private to `Tree`. Use the public functions of `Tree`, and an indexer object of your own for the id of a state |
 
 `tree.swap(other)` now exchanges the roots too. The members of `Graph` that read or remove are still members of a `Tree`; `include/graph/tree.hpp` lists them under "From Graph".
 
@@ -152,7 +155,10 @@ These were helpers of `include/graph/impl/default_indexer.hpp`, never an interfa
 | the macros `GENERATE_HAS_MEM_VAR` and `GENERATE_HAS_MEM_FUNC` | none: they are undefined at the end of the header |
 | `xmotion::is_shared_ptr` | none |
 | `xmotion::check_GetId`, `check_id`, `check_id_`, `has_memvar_id`, `has_memvar_id_`, `HasMember_id` and `HasMember_id_` | none |
-| `std::cout` and `std::endl`, through `graph/graph.hpp` or `graph/impl/dynamic_priority_queue.hpp`, which no longer include `<iostream>` | include `<iostream>` |
+| `std::cout` and `std::endl`, through any header of the library: none includes `<iostream>` now | include `<iostream>` |
+| `std::unordered_map`, through `graph/edge.hpp` alone | include `<unordered_map>`. `graph/vertex.hpp` and `graph/graph.hpp` still include it |
+| `std::numeric_limits`, through `graph/vertex.hpp` alone | include `<limits>`. `graph/graph.hpp` still includes it |
+| `std::list`, through `graph/impl/dynamic_priority_queue.hpp` alone | include `<list>` |
 
 ## Kept and Relabelled
 
@@ -214,6 +220,7 @@ These calls compile as before and return something else.
 | a `DFS` search with a timeout that passes while the search is on its way back from a branch | ran to its end, however long that took, and reported "cannot be reached" | stops within 100 steps and reports `limit_reached` |
 | a search with a timeout that passes after its start is expanded, when the search makes fewer than 101 expansions | ran to its end and reported what it found | reads the clock once in 100 edges as well, so it can stop and report `limit_reached` |
 | `Search`, `SearchWithResult` or `SearchWithLimits` of `SearchAlgorithm` with a strategy whose `IsGoalReachedImpl` accepts a vertex other than the goal it was given; `SearchMultiGoal` does not ask the strategy | no path, or the path to the goal it was given | the path to the vertex the strategy accepted |
+| a search of `SearchAlgorithm` with a strategy class that is not derived from `SearchStrategy` and has the functions the loop of 3.x called | the path | does not compile: the loop also asks `AcceptsEdgeCost()`. Derive the class from `SearchStrategy`, which gives the default, as `docs/design/architecture.md` describes a strategy |
 | `SearchContext::GetGCost<T>(id)` for a vertex the context holds nothing for, with a cost type that is not arithmetic | a default-made value, which reads as "reached at no cost" | `CostTraits<T>::infinity()` |
 | `std::iterator_traits<Graph::const_vertex_iterator>::value_type` | `const Vertex` | `Vertex`, as the standard's containers give |
 | `AStar::SearchMultiGoal()` | never called its heuristic | calls it once for each entry of the goal list that names a vertex, at each vertex it estimates; a heuristic that is not consistent can now give a path that is not the shortest |

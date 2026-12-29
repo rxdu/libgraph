@@ -358,7 +358,7 @@ struct PathInfo {
 PathInfo AnalyzePath(const Graph<Location>& graph, const Path<Location>& path) {
     PathInfo info;
     info.total_cost = 0.0;
-    info.hop_count = path.size();
+    info.hop_count = path.empty() ? 0 : path.size() - 1;  // edges, not stops
     
     for (size_t i = 0; i < path.size(); ++i) {
         info.route_names.push_back(path[i].name);
@@ -398,7 +398,7 @@ Path<Location> FindAlternativePath(Graph<Location> graph,
         auto alt_path = Dijkstra::Search(graph, start, goal);
         if (!alt_path.empty()) {
             // Calculate cost and keep if better
-            double cost = CalculatePathCost(graph, alt_path);
+            double cost = AnalyzePath(graph, alt_path).total_cost;
             if (cost < best_cost) {
                 best_cost = cost;
                 best_alternative = alt_path;
@@ -429,11 +429,11 @@ double BadHeuristic(const Location& from, const Location& to) {
 ```cpp
 // BAD: Not checking for empty path
 auto path = Dijkstra::Search(graph, start, goal);
-double cost = CalculatePathCost(graph, path);  // Crashes if path is empty!
+std::cout << "Arrive at " << path.back().name << "\n";  // Undefined behaviour if no path was found
 
 // GOOD: Always check path validity
 if (!path.empty()) {
-    double cost = CalculatePathCost(graph, path);
+    std::cout << "Arrive at " << path.back().name << "\n";
 }
 ```
 

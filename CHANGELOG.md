@@ -59,7 +59,7 @@ Release 4.0.0 removes the interfaces that 3.x deprecated or labelled as legacy. 
 - **`Tree::AsGraph()`**, the tree as a `const Graph&`, and **`Tree::swap(Tree&)`**, which exchanges the roots with the vertices.
 - **Accessors of `Vertex` and `Edge`**: `Vertex::GetState()`, and `Edge::GetSource()`, `GetDestination()`, `GetCost()` and `SetCost()`. Through them a vertex or an edge that is `const` gives no way to change the graph. The data members stay public in 4.x.
 - **`Graph::ValidateAllEdgeWeights()`** checks every edge of a graph once and throws `InvalidArgumentError` naming an edge whose cost is negative, NaN or infinite. `Tree` has it too.
-- **`SearchStrategy::AcceptsEdgeCost()`**, an optional hook: `SearchAlgorithm` asks it for every edge out of a vertex it expands and throws for an edge the strategy does not accept.
+- **`SearchStrategy::AcceptsEdgeCost()`**, a hook that a strategy derived from `SearchStrategy` may leave out: `SearchAlgorithm` asks it for every edge out of a vertex it expands and throws for an edge the strategy does not accept.
 - **`SearchVertexInfo::HasParent()` and `ClearParent()`, and `SearchContext::HasParent(id)`.** `GetParent()` still returns -1 for a vertex without a parent, and `HasParent()` tells that from a parent of id -1.
 - **`SearchLimits::kNoLimit`**, the value of a limit that is not set.
 - **`SearchWithResult()` and `SearchWithLimits()` of `Dijkstra` and `AStar`**, as `BFS` and `DFS` have them. A caller reached them only through `SearchAlgorithm` and a strategy object.
