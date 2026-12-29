@@ -712,13 +712,20 @@ TEST(CostWithADeletedMoveConstructorTest, EdgesAreAddedFromAList) {
   EXPECT_EQ(tree.GetEdgeCount(), 2u);
 }
 
-// A class may hold a graph, a tree and a context before the cost type is
-// complete: none of the three reads the cost type where the class is named.
+// A class may hold a graph and a tree before the cost type is complete:
+// neither reads the cost type where the class is named. A context keeps its
+// costs in a std::unordered_map, which has to allow that: the one of GCC 13
+// does, and the one of GCC 11 does not.
+#if defined(_GLIBCXX_RELEASE) && _GLIBCXX_RELEASE >= 13
+#define MAP_TAKES_AN_INCOMPLETE_TYPE
+#endif
 struct Road;
 struct RoadMap {
   Graph<Place, Road> graph;
   Tree<Place, Road> tree;
+#ifdef MAP_TAKES_AN_INCOMPLETE_TYPE
   SearchContext<Place, Road> context;
+#endif
   int64_t Roads() const;
 };
 struct Road {
@@ -739,7 +746,9 @@ TEST(CostThatIsIncompleteTest, AClassHoldsAGraphOfIt) {
   map.tree.AddEdge(Place{1}, Place{2}, Road{1.5, {}});
   EXPECT_EQ(map.Roads(), 5);
   EXPECT_EQ(map.graph.GetEdgeWeight(Place{2}, Place{3}).length, 2.5);
+#ifdef MAP_TAKES_AN_INCOMPLETE_TYPE
   EXPECT_EQ(map.context.Size(), 0u);
+#endif
 }
 
 // A cost and a state that count the copies made of them, and can be moved
