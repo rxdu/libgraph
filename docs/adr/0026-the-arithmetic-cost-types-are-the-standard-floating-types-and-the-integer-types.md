@@ -35,7 +35,7 @@ Probes of 2026-12-29, g++ 13.3 on x86-64, are in `PLAN.md`, rounds 29 and 30.
 - A `__float128` cost type behaves in the GNU dialect as it does under a strict `-std`, and as a class does.
 - `Graph::ValidateEdgeWeight()` no longer throws for a `__float128` weight that is NaN or infinite in the GNU dialect. 3.7.0 converted the weight to `double` and tested that; under a strict `-std` it never threw. The migration guide lists the change.
 - A `__float128` cost type without a `CostTraits` of the program does not compile, in either dialect. In the GNU dialect it compiled with 3.7.0 and found no path. The migration guide lists it.
-- A cost type that `<stdfloat>` of C++23 names, such as `std::float64_t`, is the program's own as well: it needs a `CostTraits` of the program and is not checked. Probe of 2026-12-29, g++ 13.3 with `-std=c++23`: at the commit `96b2719` such a cost type compiled without one, and a negative or NaN cost was refused.
+- A cost type that `<stdfloat>` of C++23 names, such as `std::float64_t`, is the program's own as well: it needs a `CostTraits` of the program and is not checked. Probe of 2026-12-29, g++ 13.3 with `-std=c++23`: at the commit `2c4ef35` such a cost type compiled without one, and a negative or NaN cost was refused.
 - The result does not depend on which version of the standard library is installed.
 
 ## Verification

@@ -50,4 +50,4 @@ This form returns a shortest path for any admissible heuristic. It was rejected 
 ## Verification
 
 - `tests/unit_test/search_reference_test.cpp` checks A* against a Bellman-Ford reference under three consistent heuristics: zero, half the remaining distance, and the exact remaining distance.
-- The graph above was run by hand at v3.1.0 and at commit `dca1800`, with the results stated. It is not in the test suite, because the result for a heuristic that is not consistent is not a contract.
+- The graph above was run by hand at v3.1.0 and at commit `3fa851d`, with the results stated. It is not in the test suite, because the result for a heuristic that is not consistent is not a contract.

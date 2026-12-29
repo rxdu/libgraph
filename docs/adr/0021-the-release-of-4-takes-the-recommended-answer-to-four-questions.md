@@ -43,8 +43,8 @@ Background that every question shares:
 
 How each "Found" line was checked:
 
-- "probe" is a program built from the commit `b991eca` with g++ 13.3 at `-O2`, and run on 2026-12-28 by the agent. Two independent reviewing agents wrote four of the probes; the agent ran each again.
-- "test" names a test of the suite that passes at `b991eca`.
+- "probe" is a program built from the commit `6a633fe` with g++ 13.3 at `-O2`, and run on 2026-12-28 by the agent. Two independent reviewing agents wrote four of the probes; the agent ran each again.
+- "test" names a test of the suite that passes at `6a633fe`.
 - "read" names the file the claim was read from.
 
 ## The questions that are hard to reverse
@@ -53,8 +53,8 @@ How each "Found" line was checked:
 
 The terms name four conditions for "done". Three are met. The third is "two consecutive review rounds find no defect", and it is not: twelve rounds ran, the most the terms allow, and each found defects. By the terms the work has stopped, and a further round needs the owner's word.
 
-- **Found (read, `PLAN.md`, "Checks at `f5d2480`"):** The checks pass at `f5d2480`: 707 tests in the coverage build; the unit tests under ASan with UBSan; the unit tests under TSan; the docs check; the mutation check, which found 312 of its 313 planted bugs. The one it did not find is listed as not findable.
-- **Found (CI run 52304761416):** At `b991eca` the jobs `build` and `test` pass on Ubuntu 22.04 and 24.04, and `test-clang`, `sanitize-asan` and `sanitize-tsan` pass. `b991eca` differs from `f5d2480` by one comment, one sentence of a doc and `PLAN.md`.
+- **Found (read, `PLAN.md`, "Checks at `7723d58`"):** The checks pass at `7723d58`: 707 tests in the coverage build; the unit tests under ASan with UBSan; the unit tests under TSan; the docs check; the mutation check, which found 312 of its 313 planted bugs. The one it did not find is listed as not findable.
+- **Found (CI run 52304761416):** At `6a633fe` the jobs `build` and `test` pass on Ubuntu 22.04 and 24.04, and `test-clang`, `sanitize-asan` and `sanitize-tsan` pass. `6a633fe` differs from `7723d58` by one comment, one sentence of a doc and `PLAN.md`.
 - **Found (read, `PLAN.md`, "Where the work stood after the first six rounds"):** Rounds 1 to 4 each found a search or a structure that returned a wrong result. Round 5 found none. Round 6 found one, in a search strategy that a caller writes.
 - **Found (read, `PLAN.md`, "Round 7" to "Round 12"):** No round from 7 to 12 found a search that returns a wrong path. What they found in the library's code, as opposed to its tests, docs, samples and build files:
 
