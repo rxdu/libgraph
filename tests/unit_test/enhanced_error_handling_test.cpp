@@ -185,6 +185,54 @@ TEST(ValidateStructureTest, ReportsEachKindOfDamage) {
         EXPECT_THROW(g.ValidateStructure(), DataCorruptionError);
         foreign->vertices_from.clear();
     }
+    {
+        // An edge without a destination, beside the edges the graph has, so
+        // only the look-up of the destination can show it
+        GraphType g = make();
+        auto* source = g.GetVertex(1);
+        source->edges_to.emplace_back(source, g.GetVertex(2), 1.0);
+        source->edges_to.back().dst = nullptr;
+        EXPECT_THROW(g.ValidateStructure(), DataCorruptionError);
+    }
+    {
+        // A source that is null
+        GraphType g = make();
+        g.GetVertex(3)->vertices_from.push_back(nullptr);
+        EXPECT_THROW(g.ValidateStructure(), DataCorruptionError);
+    }
+    {
+        // An edge to a vertex that is gone, and a source that is gone. The
+        // address sanitizer reports a check that reads either.
+        GraphType g = make();
+        GraphType with_source = make();
+        {
+            GraphType other;
+            other.AddVertex(Node{5});
+            auto* source = g.GetVertex(3);
+            source->edges_to.emplace_back(source, other.GetVertex(5), 1.0);
+            with_source.GetVertex(3)->vertices_from.push_back(
+                other.GetVertex(5));
+        }
+        EXPECT_THROW(g.ValidateStructure(), DataCorruptionError);
+        EXPECT_THROW(with_source.ValidateStructure(), DataCorruptionError);
+    }
+}
+
+// The shapes a correct graph can have at one vertex: a self-loop, edges both
+// ways, and many edges in and out
+TEST(ValidateStructureTest, AcceptsAGraphWithManyEdgesAtOneVertex) {
+    struct Node { int64_t id; };
+    Graph<Node, double> g;
+    g.AddEdge(Node{0}, Node{0}, 1.0);
+    for (int64_t i = 1; i <= 300; ++i) {
+        g.AddEdge(Node{0}, Node{i}, 1.0);
+        g.AddEdge(Node{i}, Node{0}, 1.0);
+    }
+    EXPECT_NO_THROW(g.ValidateStructure());
+    g.RemoveVertex(Node{150});
+    EXPECT_NO_THROW(g.ValidateStructure());
+    g.GetVertex(0)->vertices_from.pop_front();
+    EXPECT_THROW(g.ValidateStructure(), DataCorruptionError);
 }
 
 TEST_F(EnhancedErrorHandlingTest, GraphExceptionHierarchy) {

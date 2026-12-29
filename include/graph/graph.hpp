@@ -581,12 +581,39 @@ public:
    *    no source that has no edge to it
    *
    *  Every function of Graph keeps these true. Only a change made in the
-   *  public members of a Vertex or an Edge can break them.
+   *  public members of a Vertex or an Edge can break them. A pointer to a
+   *  neighbour that is null, or that points to a vertex that is gone, is
+   *  reported and not followed.
+   *
+   *  The time grows with V + E log D, where D is the largest number of edges
+   *  at one vertex. The check allocates memory for a pointer to each vertex
+   *  and two for each edge.
    *  @throws DataCorruptionError naming the first that does not hold
+   *  @throws std::bad_alloc Memory allocation failure
    */
   void ValidateStructure() const {
+    // A pointer is looked up here before it is followed: one that names no
+    // vertex of the graph may be null or point to memory that was freed.
+    std::unordered_map<const Vertex*, Neighbours> neighbours;
+    neighbours.reserve(vertex_map_.size());
     for (const auto& vertex_pair : vertex_map_) {
       const Vertex* vertex = vertex_pair.second.get();
+      Neighbours& of_vertex = neighbours[vertex];
+      of_vertex.sources.assign(vertex->vertices_from.begin(),
+                               vertex->vertices_from.end());
+      of_vertex.destinations.reserve(vertex->edges_to.size());
+      for (const auto& edge : vertex->edges_to) {
+        of_vertex.destinations.push_back(edge.dst);
+      }
+      std::sort(of_vertex.sources.begin(), of_vertex.sources.end(),
+                std::less<const Vertex*>());
+      std::sort(of_vertex.destinations.begin(), of_vertex.destinations.end(),
+                std::less<const Vertex*>());
+    }
+
+    for (const auto& vertex_pair : vertex_map_) {
+      const Vertex* vertex = vertex_pair.second.get();
+      const Neighbours& of_vertex = neighbours.find(vertex)->second;
       const std::string vertex_name = std::to_string(vertex->vertex_id);
 
       if (vertex->vertex_id != vertex_pair.first) {
@@ -596,30 +623,26 @@ public:
       }
 
       for (const auto& edge : vertex->edges_to) {
+        const auto destination = neighbours.find(edge.dst);
+        if (destination == neighbours.end()) {
+          throw DataCorruptionError("Dangling edge",
+            "An edge from vertex " + vertex_name +
+            " points to no vertex of the graph");
+        }
         const std::string edge_name = "Edge from vertex " + vertex_name +
             " to vertex " + std::to_string(edge.dst->vertex_id);
         if (edge.src != vertex) {
           throw DataCorruptionError("Wrong edge source",
             edge_name + " names another vertex as its source");
         }
-        const auto dst_in_map = vertex_map_.find(edge.dst->vertex_id);
-        if (dst_in_map == vertex_map_.end() ||
-            dst_in_map->second.get() != edge.dst) {
-          throw DataCorruptionError("Dangling edge",
-            edge_name + " points to a vertex that is not in the graph");
-        }
-        std::size_t edges_to_dst = 0;
-        for (const auto& other : vertex->edges_to) {
-          if (other.dst == edge.dst) ++edges_to_dst;
-        }
+        const std::size_t edges_to_dst =
+            TimesListed(of_vertex.destinations, edge.dst);
         if (edges_to_dst != 1) {
           throw DataCorruptionError("Parallel edges",
             edge_name + " is one of " + std::to_string(edges_to_dst));
         }
-        std::size_t listed = 0;
-        for (const Vertex* source : edge.dst->vertices_from) {
-          if (source == vertex) ++listed;
-        }
+        const std::size_t listed =
+            TimesListed(destination->second.sources, vertex);
         if (listed != 1) {
           throw DataCorruptionError("Missing reverse reference",
             edge_name + ": the destination lists the source " +
@@ -627,15 +650,11 @@ public:
         }
       }
 
-      for (const Vertex* source : vertex->vertices_from) {
-        const auto source_in_map = vertex_map_.find(source->vertex_id);
-        bool has_edge = false;
-        if (source_in_map != vertex_map_.end() &&
-            source_in_map->second.get() == source) {
-          for (const auto& edge : source->edges_to) {
-            if (edge.dst == vertex) has_edge = true;
-          }
-        }
+      for (const Vertex* source : of_vertex.sources) {
+        const auto from = neighbours.find(source);
+        const bool has_edge =
+            from != neighbours.end() &&
+            TimesListed(from->second.destinations, vertex) != 0;
         if (!has_edge) {
           throw DataCorruptionError("Reverse reference without an edge",
             "Vertex " + vertex_name + " lists a source that has no edge to it");
@@ -782,6 +801,21 @@ protected:
   /// Returns the vertex id of a state. DefaultIndexer says what the default
   /// one reads.
   StateIndexer GetStateIndex;
+
+  /// The vertices at the two ends of a vertex's edges, each list sorted by
+  /// address, for ValidateStructure()
+  struct Neighbours {
+    std::vector<const Vertex*> sources;
+    std::vector<const Vertex*> destinations;
+  };
+
+  /// How many times a sorted list holds a vertex
+  static std::size_t TimesListed(const std::vector<const Vertex*>& sorted,
+                                 const Vertex* vertex) {
+    const auto range = std::equal_range(sorted.begin(), sorted.end(), vertex,
+                                        std::less<const Vertex*>());
+    return static_cast<std::size_t>(range.second - range.first);
+  }
 
   /// What makes a weight unusable for a shortest-path search, or nullptr
   static const char* EdgeWeightDefect(const Transition& weight) noexcept {

@@ -1358,15 +1358,17 @@ MUTANTS = [
          old="kClockPeriod = 100", new="kClockPeriod = 50"),
     dict(id="w89", what="graph: ValidateStructure accepts an edge to a vertex the graph does not hold",
          file="graph.hpp",
-         old="        if (dst_in_map == vertex_map_.end() ||\n"
-             "            dst_in_map->second.get() != edge.dst) {",
-         new="        if (false) {\n"
-             "          (void)dst_in_map;"),
+         old="        if (destination == neighbours.end()) {",
+         new="        if (destination == neighbours.end() && edge.dst != nullptr) {\n"
+             "          continue;\n        }\n"
+             "        if (destination == neighbours.end()) {"),
     dict(id="w90", what="graph: ValidateStructure takes a vertex of another graph for its own of the same id",
          file="graph.hpp",
-         old="        if (dst_in_map == vertex_map_.end() ||\n"
-             "            dst_in_map->second.get() != edge.dst) {",
-         new="        if (dst_in_map == vertex_map_.end()) {"),
+         old="        if (destination == neighbours.end()) {",
+         new="        if (destination == neighbours.end() && edge.dst != nullptr &&\n"
+             "            vertex_map_.count(edge.dst->vertex_id) != 0) {\n"
+             "          continue;\n        }\n"
+             "        if (destination == neighbours.end()) {"),
     # --- Review round 10
     dict(id="w91", what="context counter: a value of another type is read as no counter and overwritten",
          file="search/search_context.hpp",
@@ -2343,6 +2345,18 @@ MUTANTS = [
          file="impl/dynamic_priority_queue.hpp",
          old="  queue_detail::Held<Comparator> Compare;",
          new="  Comparator Compare;"),
+    dict(id="w254", what="graph: ValidateStructure accepts an edge without a "
+                         "destination",
+         file="graph.hpp",
+         old="        if (destination == neighbours.end()) {",
+         new="        if (edge.dst == nullptr) continue;\n"
+             "        if (destination == neighbours.end()) {"),
+    dict(id="w255", what="graph: ValidateStructure accepts a source that is "
+                         "null",
+         file="graph.hpp",
+         old="        const auto from = neighbours.find(source);",
+         new="        if (source == nullptr) continue;\n"
+             "        const auto from = neighbours.find(source);"),
 ]
 
 
