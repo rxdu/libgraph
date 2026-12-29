@@ -12,7 +12,7 @@ A build with `-DBUILD_TESTING=ON` makes all three in `build/bin/`. CTest runs no
 |---|---|---|
 | `search_bench` | The time, the number of allocations and the bytes allocated of one search on a grid with random edge costs, on a new context and on a reused one | `tests/benchmark/search_bench.cpp` |
 | `timing_tests` | Tests that assert on wall-clock time: construction and search times as a graph grows, and search times on graphs chosen to be hard | `tests/benchmark/performance_scaling_test.cpp`, `tests/benchmark/timing_bounds_test.cpp` |
-| `test_unified_benchmarks` | Times of edge lookup, vertex removal, context use and concurrent searches on small graphs, and of construction, search and memory use as a graph grows | `tests/devel_test/test_unified_benchmarks.cpp` |
+| `test_unified_benchmarks` | Times of edge lookup, vertex removal, context use and concurrent searches on small graphs, and of construction, search and the bytes a graph holds as it grows. It counts the bytes in its own `operator new` | `tests/devel_test/test_unified_benchmarks.cpp` |
 
 ### One Search
 

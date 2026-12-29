@@ -21,12 +21,46 @@
 #include <memory>
 #include <cmath>
 #include <sstream>
+#include <atomic>
+#include <cstddef>
+#include <cstdlib>
+#include <new>
 
 #include "graph/graph.hpp"
 #include "graph/search/dijkstra.hpp"
 #include "graph/search/astar.hpp"
 #include "graph/search/bfs.hpp"
 #include "graph/search/dfs.hpp"
+
+// The bytes the program holds from operator new at this moment. Each block
+// keeps its size in front of it, since operator delete is not told it. The
+// resident memory of the process cannot say what one graph takes: memory a
+// freed graph gave back is used again without the process growing.
+namespace {
+std::atomic<std::size_t> g_live_bytes{0};
+const std::size_t kSizeHeader = alignof(std::max_align_t) > sizeof(std::size_t)
+                                    ? alignof(std::max_align_t)
+                                    : sizeof(std::size_t);
+}  // namespace
+
+void* operator new(std::size_t size) {
+    void* block = std::malloc(size + kSizeHeader);
+    if (block == nullptr) throw std::bad_alloc();
+    *static_cast<std::size_t*>(block) = size;
+    g_live_bytes += size;
+    return static_cast<char*>(block) + kSizeHeader;
+}
+
+void operator delete(void* pointer) noexcept {
+    if (pointer == nullptr) return;
+    void* block = static_cast<char*>(pointer) - kSizeHeader;
+    g_live_bytes -= *static_cast<std::size_t*>(block);
+    std::free(block);
+}
+
+void operator delete(void* pointer, std::size_t) noexcept {
+    operator delete(pointer);
+}
 
 using namespace xmotion;
 
@@ -65,6 +99,10 @@ private:
 // Memory tracking utilities
 class MemoryTracker {
 public:
+    // The bytes held from operator new at this moment
+    static size_t GetLiveBytes() { return g_live_bytes.load(); }
+
+    // The resident memory of the process; 0 where /proc is not there
     static size_t GetCurrentMemoryUsage() {
         std::ifstream statm("/proc/self/statm");
         if (statm.is_open()) {
@@ -145,7 +183,7 @@ private:
         report_ << "UNIFIED PERFORMANCE BENCHMARK REPORT\n";
         report_ << "====================================\n";
         report_ << "Generated: " << GetTimestamp() << "\n";
-        report_ << "Initial Memory: " << MemoryTracker::FormatBytes(initial_memory_) << "\n";
+        report_ << "Initial resident memory: " << MemoryTracker::FormatBytes(initial_memory_) << "\n";
         report_ << "\n";
         report_ << "This report combines micro-benchmarks (operation-level) and large-scale\n";
         report_ << "benchmarks (realistic workloads) to provide complete performance analysis.\n";
@@ -277,14 +315,14 @@ private:
             std::string name = test.first;
             std::function<std::shared_ptr<LargeGraph>()> generator = test.second;
             
-            size_t memory_before = MemoryTracker::GetCurrentMemoryUsage();
+            size_t memory_before = MemoryTracker::GetLiveBytes();
             UnifiedTimer timer;
             timer.start();
             
             auto graph = generator();
             
             double time = timer.stop_seconds();
-            size_t memory_after = MemoryTracker::GetCurrentMemoryUsage();
+            size_t memory_after = MemoryTracker::GetLiveBytes();
             size_t memory_used = memory_after - memory_before;
             
             size_t vertex_count = CountVertices(graph);
@@ -334,9 +372,9 @@ private:
             int w = size.first;
             int h = size.second;
             
-            size_t memory_before = MemoryTracker::GetCurrentMemoryUsage();
+            size_t memory_before = MemoryTracker::GetLiveBytes();
             auto graph = CreateRoadNetwork(w, h);
-            size_t memory_after = MemoryTracker::GetCurrentMemoryUsage();
+            size_t memory_after = MemoryTracker::GetLiveBytes();
             
             size_t memory_used = memory_after - memory_before;
             size_t vertex_count = w * h;
