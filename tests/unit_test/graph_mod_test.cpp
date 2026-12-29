@@ -797,6 +797,52 @@ TEST(CostThatCanBeMovedTest, AFunctionThatHandsACostOnMakesNoCopyOfItsOwn) {
   CountedCost::copies = 0;
   tree.AddEdge(Place{1}, Place{2}, CountedCost(1));
   EXPECT_EQ(CountedCost::copies, copies_of_add_edge);
+
+  // On an edge that exists, where the tree's function takes a new cost
+  CountedCost::copies = 0;
+  tree.AddEdge(Place{1}, Place{2}, CountedCost(2));
+  const int copies_of_a_new_cost = CountedCost::copies;
+  CountedCost::copies = 0;
+  EXPECT_TRUE(tree.AddEdgeWithResult(Place{1}, Place{2}, CountedCost(3)));
+  EXPECT_EQ(CountedCost::copies, copies_of_a_new_cost);
+}
+
+namespace {
+
+// A cost whose copy assignment throws when it is told to
+struct CostWhoseAssignmentThrows {
+  static bool throws;
+  int value;
+  CostWhoseAssignmentThrows() : value(0) {}
+  explicit CostWhoseAssignmentThrows(int v) : value(v) {}
+  CostWhoseAssignmentThrows(const CostWhoseAssignmentThrows&) = default;
+  CostWhoseAssignmentThrows& operator=(const CostWhoseAssignmentThrows& other) {
+    if (throws) throw std::runtime_error("no assignment");
+    value = other.value;
+    return *this;
+  }
+};
+bool CostWhoseAssignmentThrows::throws = false;
+
+}  // namespace
+
+// AddUndirectedEdge() adds the direction that is missing before it gives
+// the other its new cost. If that assignment throws, the added direction is
+// taken out again.
+TEST(CostWhoseAssignmentThrowsTest, AnUndirectedEdgeTakesOutTheDirectionItAdded) {
+  Graph<Place, CostWhoseAssignmentThrows> graph;
+  graph.AddEdge(Place{1}, Place{2}, CostWhoseAssignmentThrows(5));
+
+  CostWhoseAssignmentThrows::throws = true;
+  EXPECT_THROW(graph.AddUndirectedEdge(Place{1}, Place{2},
+                                       CostWhoseAssignmentThrows(7)),
+               std::runtime_error);
+  CostWhoseAssignmentThrows::throws = false;
+
+  EXPECT_EQ(graph.GetEdgeCount(), 1u);
+  EXPECT_EQ(graph.FindVertex(2)->FindEdge(1), graph.FindVertex(2)->edge_end());
+  ASSERT_NE(graph.FindVertex(1)->FindEdge(2), graph.FindVertex(1)->edge_end());
+  EXPECT_EQ(graph.FindVertex(1)->FindEdge(2)->cost.value, 5);
 }
 
 // A state given as a temporary is copied once, into the vertex the call
@@ -853,6 +899,12 @@ TEST(StateThatCanBeMovedTest, AStateGivenAsATemporaryIsCopiedIntoItsVertexOnly) 
               tree.AddUndirectedEdge(CountedState(2), CountedState(3), 1.0);
             }),
             1);
+  // AddEdgeWithResult() first looks both vertices up with FindVertex(),
+  // which takes a state by value: one copy of each, and none after that
+  EXPECT_EQ(copies_of([&] {
+              tree.AddEdgeWithResult(CountedState(1), CountedState(2), 2.0);
+            }),
+            2);
   EXPECT_EQ(tree.GetVertexCount(), 3u);
 }
 

@@ -148,9 +148,9 @@ MUTANTS = [
              "        *position = element_num_;\n"),
     dict(id="q7", what="queue: a copy keeps the source's position map",
          file="impl/dynamic_priority_queue.hpp",
-         old="        Compare(other.Compare) {\n"
+         old="        positions_(other.positions_) {\n"
              "    Rebind(array_, position_, positions_, element_num_);\n",
-         new="        Compare(other.Compare) {\n    position_ = other.position_;\n"),
+         new="        positions_(other.positions_) {\n    position_ = other.position_;\n"),
     dict(id="q2", what="queue: Update never percolates down",
          file="impl/dynamic_priority_queue.hpp",
          old="    PercolateDown(PercolateUp(index));\n",
@@ -179,8 +179,8 @@ MUTANTS = [
     dict(id="h3", what="queue: a move assignment keeps the elements it "
                        "replaces in the position store",
          file="impl/dynamic_priority_queue.hpp",
-         old="    if (this != &other) {\n      Clear();\n",
-         new="    if (this != &other) {\n"),
+         old="      Compare = std::move(other.Compare);\n      Clear();\n",
+         new="      Compare = std::move(other.Compare);\n"),
     dict(id="h4", what="queue: Clear leaves the slot numbers in the position "
                        "store",
          file="impl/dynamic_priority_queue.hpp",
@@ -772,11 +772,11 @@ MUTANTS = [
              "      Positions positions(other.positions_);\n"
              "      Rebind(array, position, positions, other.element_num_);\n"
              "      Compare = other.Compare;\n"
-             "      positions_.ReleaseAll(position_, element_num_);\n"
+             "      Clear();\n"
+             "      positions_ = std::move(positions);\n"
              "      element_num_ = other.element_num_;\n"
              "      array_ = std::move(array);\n"
-             "      position_ = std::move(position);\n"
-             "      positions_ = std::move(positions);",
+             "      position_ = std::move(position);",
          new="      positions_.ReleaseAll(position_, element_num_);\n"
              "      element_num_ = other.element_num_;\n"
              "      array_ = other.array_;\n"
@@ -1093,19 +1093,18 @@ MUTANTS = [
          file="search/search_context.hpp",
          old="    if (!IsStartVertex(goal_id) && !HasParent(goal_id)) {",
          new="    if (!IsStartVertex(goal_id) && !GetSearchInfo(goal_id).HasParent()) {"),
-    dict(id="w30", what="vertex info: GetHCost() reads the g cost",
+    dict(id="w30", what="vertex info: GetHCost() without a type reads the g cost",
          file="search/search_context.hpp",
-         old="      return GetCost<T>(kHCost, h_cost_, std::is_same<T, Transition>());",
-         new="      return GetCost<T>(kGCost, g_cost_, std::is_same<T, Transition>());"),
+         old="    Transition GetHCost() const { return GetCost(kHCost, h_cost_); }",
+         new="    Transition GetHCost() const { return GetCost(kGCost, g_cost_); }"),
     dict(id="w31", what="vertex info: SetFCost stores the cost and does not mark it set",
          file="search/search_context.hpp",
          old="    void SetFCost(const Transition& cost) { SetCost(kFCost, f_cost_, cost); }",
          new="    void SetFCost(const Transition& cost) { f_cost_ = cost; }"),
-    dict(id="w32", what="search context: GetGCost(id) reads as a cost of zero "
-                        "for a vertex the context holds",
+    dict(id="w32", what="search context: GetGCost(id) without a type reads as a cost of zero",
          file="search/search_context.hpp",
-         old="      return GetSearchInfo(vertex_id).template GetGCost<T>();",
-         new="      return T{};"),
+         old="    return GetGCost<Transition>(vertex_id);",
+         new="    return HasSearchInfo(vertex_id) ? Transition{} : GetGCost<Transition>(vertex_id);"),
     dict(id="w33", what="limits: a limit of zero means no limit",
          file="search/search_context.hpp",
          old="        return max_expansions != kNoLimit || timeout_ms != kNoLimit;",
@@ -1717,7 +1716,7 @@ MUTANTS = [
          new='        (void)info;\n'),
     dict(id="w146", what='queue: the constructor with an indexer drops the indexer',
          file="impl/dynamic_priority_queue.hpp",
-         old="      : positions_(indexer), Compare(compare) {",
+         old="      : Compare(compare), positions_(indexer) {",
          new='      : Compare(compare) {\n'
              '    (void)indexer;'),
     dict(id="w147", what='queue: the position store made with an indexer drops the indexer',
@@ -2185,9 +2184,9 @@ MUTANTS = [
                          "assigns that",
          file="impl/dynamic_priority_queue.hpp",
          old="      Compare = other.Compare;\n"
-             "      positions_.ReleaseAll(position_, element_num_);",
+             "      Clear();",
          new="      Compare = Comparator(other.Compare);\n"
-             "      positions_.ReleaseAll(position_, element_num_);",
+             "      Clear();",
          refused="a test assigns a queue whose comparator cannot be copied "
                  "from a const one",
          refused_error=r"discards qualifiers|no matching function"),
@@ -2200,6 +2199,95 @@ MUTANTS = [
          new="  InsertEdge(sstate, src_id, dstate, dst_id, trans);\n"
              "  try {\n"
              "    AddEdge(dstate, sstate, trans);"),
+    dict(id="w235", what="queue: a move of the default store copies the map",
+         file="impl/dynamic_priority_queue.hpp",
+         old="        map_(std::move(other.map_)) {}",
+         new="        map_(other.map_) {}"),
+    dict(id="w236", what="queue: a move assignment of the default store "
+                         "copies the map",
+         file="impl/dynamic_priority_queue.hpp",
+         old="    map_ = std::move(other.map_);\n    return *this;",
+         new="    map_ = other.map_;\n    return *this;"),
+    dict(id="w237", what="queue: a move assignment of the default store "
+                         "takes the map before the indexer",
+         file="impl/dynamic_priority_queue.hpp",
+         old="    GetItemIndex = MovedIfItCanBe(other.GetItemIndex,\n"
+             "                                  std::is_move_assignable<ItemIndexer>());\n"
+             "    map_ = std::move(other.map_);\n",
+         new="    map_ = std::move(other.map_);\n"
+             "    GetItemIndex = MovedIfItCanBe(other.GetItemIndex,\n"
+             "                                  std::is_move_assignable<ItemIndexer>());\n"),
+    dict(id="w238", what="queue: a copy assignment assigns the comparator "
+                         "after it has changed the target",
+         file="impl/dynamic_priority_queue.hpp",
+         old="      Compare = other.Compare;\n"
+             "      Clear();\n"
+             "      positions_ = std::move(positions);\n"
+             "      element_num_ = other.element_num_;\n"
+             "      array_ = std::move(array);\n"
+             "      position_ = std::move(position);\n",
+         new="      Clear();\n"
+             "      positions_ = std::move(positions);\n"
+             "      element_num_ = other.element_num_;\n"
+             "      array_ = std::move(array);\n"
+             "      position_ = std::move(position);\n"
+             "      Compare = other.Compare;\n"),
+    dict(id="w239", what="queue: a copy assignment takes the arrays over "
+                         "before the store",
+         file="impl/dynamic_priority_queue.hpp",
+         old="      Clear();\n"
+             "      positions_ = std::move(positions);\n"
+             "      element_num_ = other.element_num_;\n"
+             "      array_ = std::move(array);\n"
+             "      position_ = std::move(position);\n",
+         new="      positions_.ReleaseAll(position_, element_num_);\n"
+             "      element_num_ = other.element_num_;\n"
+             "      array_ = std::move(array);\n"
+             "      position_ = std::move(position);\n"
+             "      positions_ = std::move(positions);\n"),
+    dict(id="w240", what="queue: a move assignment clears the target before "
+                         "it assigns the comparator",
+         file="impl/dynamic_priority_queue.hpp",
+         old="      Compare = std::move(other.Compare);\n      Clear();\n"
+             "      positions_ = std::move(other.positions_);\n",
+         new="      Clear();\n      Compare = std::move(other.Compare);\n"
+             "      positions_ = std::move(other.positions_);\n"),
+    dict(id="w241", what="queue: a move assignment takes the arrays over "
+                         "before the store",
+         file="impl/dynamic_priority_queue.hpp",
+         old="      positions_ = std::move(other.positions_);\n"
+             "      element_num_ = other.element_num_;\n"
+             "      array_ = std::move(other.array_);\n"
+             "      position_ = std::move(other.position_);\n"
+             "      other.ForgetElements();\n    }",
+         new="      element_num_ = other.element_num_;\n"
+             "      array_ = std::move(other.array_);\n"
+             "      position_ = std::move(other.position_);\n"
+             "      positions_ = std::move(other.positions_);\n"
+             "      other.ForgetElements();\n    }"),
+    dict(id="w242", what="queue: a move constructor moves the arrays before "
+                         "the comparator and the store",
+         file="impl/dynamic_priority_queue.hpp",
+         old="      : Compare(std::move(other.Compare)),\n"
+             "        positions_(std::move(other.positions_)) {\n"
+             "    element_num_ = other.element_num_;\n"
+             "    array_ = std::move(other.array_);\n"
+             "    position_ = std::move(other.position_);\n",
+         new="      : element_num_(other.element_num_),\n"
+             "        array_(std::move(other.array_)),\n"
+             "        position_(std::move(other.position_)),\n"
+             "        Compare(std::move(other.Compare)),\n"
+             "        positions_(std::move(other.positions_)) {\n"),
+    dict(id="w243", what="tree: AddEdgeWithResult hands copies of its states "
+                         "and its cost to AddEdge",
+         file="impl/tree_impl.hpp",
+         old="  try {\n    InsertEdge(from, to, trans);\n    return true;",
+         new="  try {\n    AddEdge(from, to, trans);\n    return true;"),
+    dict(id="w244", what="graph: an undirected edge whose second cost cannot "
+                         "be assigned keeps the direction it added",
+         file="impl/graph_impl.hpp",
+         old="    } catch (...) {\n      RemoveEdgeById(dst_id, src_id);\n      throw;\n    }\n    return;",
+         new="    } catch (...) {\n      throw;\n    }\n    return;"),
 ]
 
 

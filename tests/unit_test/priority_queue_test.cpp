@@ -13,6 +13,7 @@
 #include <iostream>
 #include <map>
 #include <memory>
+#include <new>
 #include <queue>
 #include <random>
 #include <set>
@@ -893,6 +894,229 @@ TEST(DynamicPriorityQueueCopyTest, CopyAssignmentAssignsTheComparator) {
   EXPECT_EQ(target.Pop().id, 2);
   EXPECT_EQ(target.Pop().id, 3);
   EXPECT_EQ(target.Pop().id, 1);
+}
+
+namespace {
+
+// An indexer that can be copied and whose move operations are deleted
+struct IndexerThatIsNotMoved {
+  IndexerThatIsNotMoved() = default;
+  IndexerThatIsNotMoved(const IndexerThatIsNotMoved&) = default;
+  IndexerThatIsNotMoved& operator=(const IndexerThatIsNotMoved&) = default;
+  IndexerThatIsNotMoved(IndexerThatIsNotMoved&&) = delete;
+  IndexerThatIsNotMoved& operator=(IndexerThatIsNotMoved&&) = delete;
+  int64_t operator()(const KeyedElement& element) const { return element.id; }
+};
+
+struct LowerKeyFirst {
+  bool operator()(const KeyedElement& x, const KeyedElement& y) const {
+    return x.key < y.key;
+  }
+};
+
+// Gives every element of the queue a new key and pops them all. Returns how
+// many pops were out of order or missing: a queue whose slot numbers are
+// kept in a store it no longer owns takes each new key for a new element.
+template <typename Queue>
+int WrongPopsAfterNewKeys(Queue& queue, int count) {
+  for (int id = 0; id < count; ++id) {
+    queue.Push(KeyedElement{id, static_cast<double>((id * 7) % count)});
+  }
+  int wrong = queue.size() == static_cast<std::size_t>(count) ? 0 : 1;
+  double last = -1.0;
+  while (!queue.Empty()) {
+    const KeyedElement element = queue.Pop();
+    if (element.key < last) ++wrong;
+    last = element.key;
+  }
+  return wrong;
+}
+
+template <typename Queue>
+void PushDescending(Queue& queue, int count) {
+  for (int id = 0; id < count; ++id) {
+    queue.Push(KeyedElement{id, static_cast<double>(count - id)});
+  }
+}
+
+}  // namespace
+
+// A copy or a move of the queue moves the map of the default store, also
+// for an indexer that cannot be moved. A map that was copied in its place
+// would leave the queue's pointers in the map that goes away.
+TEST(DynamicPriorityQueueCopyTest, AQueueWhoseIndexerIsNotMovedKeepsItsSlotNumbers) {
+  using Queue = DynamicPriorityQueue<KeyedElement, LowerKeyFirst,
+                                     IndexerThatIsNotMoved>;
+  Queue source;
+  PushDescending(source, 20);
+
+  Queue assigned;
+  assigned.Push(KeyedElement{99, 0.5});
+  assigned = source;
+  EXPECT_EQ(WrongPopsAfterNewKeys(assigned, 20), 0);
+
+  Queue move_assigned;
+  move_assigned.Push(KeyedElement{99, 0.5});
+  move_assigned = std::move(source);
+  EXPECT_TRUE(source.Empty());
+  EXPECT_EQ(WrongPopsAfterNewKeys(move_assigned, 20), 0);
+
+  PushDescending(source, 20);
+  Queue moved(std::move(source));
+  EXPECT_TRUE(source.Empty());
+  EXPECT_EQ(WrongPopsAfterNewKeys(moved, 20), 0);
+}
+
+namespace {
+
+// A comparator and an indexer with copy operations only, as a class that
+// owns memory has them. Each operation throws when it is told to, so a
+// "move" of one, which is a copy, can throw too.
+struct ThrowsWhenTold {
+  static bool assign_comparator;
+  static bool copy_comparator;
+  static bool assign_indexer;
+  static bool copy_indexer;
+  static void Reset() {
+    assign_comparator = copy_comparator = false;
+    assign_indexer = copy_indexer = false;
+  }
+};
+bool ThrowsWhenTold::assign_comparator = false;
+bool ThrowsWhenTold::copy_comparator = false;
+bool ThrowsWhenTold::assign_indexer = false;
+bool ThrowsWhenTold::copy_indexer = false;
+
+struct ComparatorThatThrows {
+  ComparatorThatThrows() {}
+  ComparatorThatThrows(const ComparatorThatThrows&) {
+    if (ThrowsWhenTold::copy_comparator) throw std::bad_alloc();
+  }
+  ComparatorThatThrows& operator=(const ComparatorThatThrows&) {
+    if (ThrowsWhenTold::assign_comparator) throw std::bad_alloc();
+    return *this;
+  }
+  bool operator()(const KeyedElement& x, const KeyedElement& y) const {
+    return x.key < y.key;
+  }
+};
+
+struct IndexerThatThrows {
+  IndexerThatThrows() {}
+  IndexerThatThrows(const IndexerThatThrows&) {
+    if (ThrowsWhenTold::copy_indexer) throw std::bad_alloc();
+  }
+  IndexerThatThrows& operator=(const IndexerThatThrows&) {
+    if (ThrowsWhenTold::assign_indexer) throw std::bad_alloc();
+    return *this;
+  }
+  int64_t operator()(const KeyedElement& element) const { return element.id; }
+};
+
+using ThrowingQueue = DynamicPriorityQueue<KeyedElement, ComparatorThatThrows,
+                                           IndexerThatThrows>;
+
+// The ids a queue pops, in order
+std::vector<int64_t> PoppedIds(ThrowingQueue& queue) {
+  std::vector<int64_t> ids;
+  while (!queue.Empty()) ids.push_back(queue.Pop().id);
+  return ids;
+}
+
+struct DynamicPriorityQueueThrowTest : testing::Test {
+  DynamicPriorityQueueThrowTest() {
+    ThrowsWhenTold::Reset();
+    source.Push(KeyedElement{1, 3.0});
+    source.Push(KeyedElement{2, 1.0});
+    source.Push(KeyedElement{3, 2.0});
+    target.Push(KeyedElement{7, 5.0});
+    target.Push(KeyedElement{8, 4.0});
+  }
+  ~DynamicPriorityQueueThrowTest() override { ThrowsWhenTold::Reset(); }
+
+  // The queue is empty and works as a new one
+  static void ExpectEmptyAndUsable(ThrowingQueue& queue) {
+    EXPECT_TRUE(queue.Empty());
+    EXPECT_EQ(queue.size(), 0u);
+    queue.Push(KeyedElement{1, 2.0});
+    queue.Push(KeyedElement{5, 1.0});
+    queue.Push(KeyedElement{1, 0.5});
+    EXPECT_EQ(PoppedIds(queue), (std::vector<int64_t>{1, 5}));
+  }
+
+  ThrowingQueue source;
+  ThrowingQueue target;
+  const std::vector<int64_t> of_source{2, 3, 1};
+  const std::vector<int64_t> of_target{8, 7};
+};
+
+}  // namespace
+
+// The comparator is assigned before the target changes, so an assignment of
+// it that throws leaves the elements of the target.
+TEST_F(DynamicPriorityQueueThrowTest, ACopyAssignmentWhoseComparatorThrowsLeavesTheElements) {
+  ThrowsWhenTold::assign_comparator = true;
+  EXPECT_THROW(target = source, std::bad_alloc);
+  ThrowsWhenTold::Reset();
+  EXPECT_EQ(target.size(), 2u);
+  EXPECT_EQ(PoppedIds(target), of_target);
+  EXPECT_EQ(PoppedIds(source), of_source);
+}
+
+// The store of the copy is taken over after the comparator. Its move
+// assignment assigns the indexer, and one that throws cannot be undone: the
+// target is left empty, not with elements whose slot numbers are in a map
+// that is gone.
+TEST_F(DynamicPriorityQueueThrowTest, ACopyAssignmentWhoseIndexerAssignmentThrowsLeavesTheQueueEmpty) {
+  ThrowsWhenTold::assign_indexer = true;
+  EXPECT_THROW(target = source, std::bad_alloc);
+  ThrowsWhenTold::Reset();
+  ExpectEmptyAndUsable(target);
+  EXPECT_EQ(PoppedIds(source), of_source);
+}
+
+// A copy of the indexer is made before the target changes.
+TEST_F(DynamicPriorityQueueThrowTest, ACopyAssignmentWhoseIndexerCopyThrowsLeavesTheQueueAsItWas) {
+  ThrowsWhenTold::copy_indexer = true;
+  EXPECT_THROW(target = source, std::bad_alloc);
+  ThrowsWhenTold::Reset();
+  EXPECT_EQ(PoppedIds(target), of_target);
+  EXPECT_EQ(PoppedIds(source), of_source);
+}
+
+TEST_F(DynamicPriorityQueueThrowTest, AMoveAssignmentWhoseComparatorThrowsLeavesBothQueues) {
+  ThrowsWhenTold::assign_comparator = true;
+  EXPECT_THROW(target = std::move(source), std::bad_alloc);
+  ThrowsWhenTold::Reset();
+  EXPECT_EQ(PoppedIds(target), of_target);
+  EXPECT_EQ(PoppedIds(source), of_source);
+}
+
+TEST_F(DynamicPriorityQueueThrowTest, AMoveAssignmentWhoseIndexerThrowsLeavesTheSourceItsElements) {
+  ThrowsWhenTold::assign_indexer = true;
+  EXPECT_THROW(target = std::move(source), std::bad_alloc);
+  ThrowsWhenTold::Reset();
+  ExpectEmptyAndUsable(target);
+  // The source still knows its elements: a new key is not a new element
+  EXPECT_EQ(source.size(), 3u);
+  source.Push(KeyedElement{1, 0.5});
+  EXPECT_EQ(PoppedIds(source), (std::vector<int64_t>{1, 2, 3}));
+}
+
+// A move constructor moves the comparator and the store before the arrays,
+// so one that throws has taken nothing from the source.
+TEST_F(DynamicPriorityQueueThrowTest, AMoveConstructionThatThrowsLeavesTheSourceItsElements) {
+  ThrowsWhenTold::copy_comparator = true;
+  EXPECT_THROW(ThrowingQueue moved(std::move(source)), std::bad_alloc);
+  ThrowsWhenTold::Reset();
+  EXPECT_EQ(source.size(), 3u);
+
+  ThrowsWhenTold::copy_indexer = true;
+  EXPECT_THROW(ThrowingQueue moved(std::move(source)), std::bad_alloc);
+  ThrowsWhenTold::Reset();
+  EXPECT_EQ(source.size(), 3u);
+  source.Push(KeyedElement{1, 0.5});
+  EXPECT_EQ(PoppedIds(source), (std::vector<int64_t>{1, 2, 3}));
 }
 
 TEST(DynamicPriorityQueueCopyTest, AMovedQueueKeepsItsOrderAndTheSourceIsEmpty) {

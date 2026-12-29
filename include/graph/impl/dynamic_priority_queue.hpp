@@ -54,6 +54,23 @@ class MapPositions {
  public:
   MapPositions() = default;
   MapPositions(const ItemIndexer& indexer) : GetItemIndex(indexer) {}
+  MapPositions(const MapPositions&) = default;
+  MapPositions& operator=(const MapPositions&) = default;
+
+  /// A move takes the map over, so the slot numbers stay where they are,
+  /// whatever the indexer can do: an indexer whose move is deleted is
+  /// copied. Only the indexer can throw, and it goes first, so a move that
+  /// throws leaves both maps as they were.
+  MapPositions(MapPositions&& other)
+      : GetItemIndex(MovedIfItCanBe(
+            other.GetItemIndex, std::is_move_constructible<ItemIndexer>())),
+        map_(std::move(other.map_)) {}
+  MapPositions& operator=(MapPositions&& other) {
+    GetItemIndex = MovedIfItCanBe(other.GetItemIndex,
+                                  std::is_move_assignable<ItemIndexer>());
+    map_ = std::move(other.map_);
+    return *this;
+  }
 
   /// Where the element's slot number is kept, or null if the element is not
   /// in the queue
@@ -83,8 +100,18 @@ class MapPositions {
   }
 
  private:
-  std::unordered_map<int64_t, std::size_t> map_;
+  template <typename U>
+  static U&& MovedIfItCanBe(U& value, std::true_type) {
+    return std::move(value);
+  }
+  template <typename U>
+  static U& MovedIfItCanBe(U& value, std::false_type) {
+    return value;
+  }
+
+  // Declared before the map: a move of the store takes them in this order
   ItemIndexer GetItemIndex;
+  std::unordered_map<int64_t, std::size_t> map_;
 };
 
 /// A priority queue implementation that supports element priority update.
@@ -122,7 +149,7 @@ class DynamicPriorityQueue {
   /// the given indexer, for a comparator or indexer that carries state
   DynamicPriorityQueue(std::size_t initial_capacity, const Comparator& compare,
                        const ItemIndexer& indexer)
-      : positions_(indexer), Compare(compare) {
+      : Compare(compare), positions_(indexer) {
     RequireAlignedStorage();
     array_.resize(initial_capacity);
     position_.resize(initial_capacity);
@@ -160,15 +187,18 @@ class DynamicPriorityQueue {
       : element_num_(other.element_num_),
         array_(other.array_),
         position_(other.position_.size()),
-        positions_(other.positions_),
-        Compare(other.Compare) {
+        Compare(other.Compare),
+        positions_(other.positions_) {
     Rebind(array_, position_, positions_, element_num_);
   }
 
-  /// Copies what needs memory first and then takes the copies over, so a
-  /// copy that runs out of memory leaves this queue as it was. The
-  /// comparator is assigned, not made anew and moved in: a copy assignment
-  /// asks the comparator type for its copy assignment only.
+  /// Copies what needs memory first, so a copy that runs out of memory
+  /// leaves this queue as it was. The comparator is then assigned, not made
+  /// anew and moved in: a copy assignment asks the comparator type for its
+  /// copy assignment only. If that assignment throws, this queue holds what
+  /// it held. The store of the copy is taken over last. If its move
+  /// assignment throws, which with the default store only an assignment of
+  /// the indexer can make it do, this queue is left empty.
   DynamicPriorityQueue& operator=(const DynamicPriorityQueue& other) {
     if (this != &other) {
       std::vector<T> array(other.array_);
@@ -176,34 +206,40 @@ class DynamicPriorityQueue {
       Positions positions(other.positions_);
       Rebind(array, position, positions, other.element_num_);
       Compare = other.Compare;
-      positions_.ReleaseAll(position_, element_num_);
+      Clear();
+      positions_ = std::move(positions);
       element_num_ = other.element_num_;
       array_ = std::move(array);
       position_ = std::move(position);
-      positions_ = std::move(positions);
     }
     return *this;
   }
 
   /// A moved-from queue is empty. A moved store keeps the slot numbers where
-  /// they are, so the pointers in position_ stay valid.
+  /// they are, so the pointers in position_ stay valid. The comparator and
+  /// the store are moved before anything else, since only they can throw:
+  /// the source then still holds its elements, and its comparator is what
+  /// the move left of it.
   DynamicPriorityQueue(DynamicPriorityQueue&& other)
-      : element_num_(other.element_num_),
-        array_(std::move(other.array_)),
-        position_(std::move(other.position_)),
-        positions_(std::move(other.positions_)),
-        Compare(std::move(other.Compare)) {
+      : Compare(std::move(other.Compare)),
+        positions_(std::move(other.positions_)) {
+    element_num_ = other.element_num_;
+    array_ = std::move(other.array_);
+    position_ = std::move(other.position_);
     other.ForgetElements();
   }
 
+  /// As the move constructor. If the assignment of the comparator throws,
+  /// this queue holds what it held. If the assignment of the store throws,
+  /// this queue is left empty. The source holds its elements in both cases.
   DynamicPriorityQueue& operator=(DynamicPriorityQueue&& other) {
     if (this != &other) {
+      Compare = std::move(other.Compare);
       Clear();
+      positions_ = std::move(other.positions_);
       element_num_ = other.element_num_;
       array_ = std::move(other.array_);
       position_ = std::move(other.position_);
-      positions_ = std::move(other.positions_);
-      Compare = std::move(other.Compare);
       other.ForgetElements();
     }
     return *this;
@@ -313,10 +349,11 @@ class DynamicPriorityQueue {
   /// For each heap slot, where the position store keeps that element's slot
   /// number. A sift writes through this pointer and does no lookup.
   std::vector<std::size_t*> position_;
+  // Declared before the store: a move constructor moves the two in this
+  // order, and a store that was moved cannot be given back
+  Comparator Compare;
   /// Keeps the slot number of each element
   Positions positions_;
-
-  Comparator Compare;
 
   [[noreturn]] static void ThrowEmpty(const char* function) {
     throw std::out_of_range(std::string("DynamicPriorityQueue::") + function +
