@@ -229,10 +229,9 @@ MUTANTS = [
     dict(id="h7", what="search info: a copy takes the open-list slot number "
                        "of its source",
          file="search/search_context.hpp",
-         old="      parent_ = other.parent_;\n      g_cost_ = other.g_cost_;\n",
+         old="      parent_ = other.parent_;\n",
          new="      parent_ = other.parent_;\n"
-             "      open_list_slot_ = other.open_list_slot_;\n"
-             "      g_cost_ = other.g_cost_;\n"),
+             "      open_list_slot_ = other.open_list_slot_;\n"),
     # --- search framework
     dict(id="s5", what="search: the limit is not asked",
          file="search/search_algorithm.hpp", old=ASK_BUDGET,
@@ -2402,6 +2401,20 @@ MUTANTS = [
                          "map holds",
          file="search/search_context.hpp",
          old="      in_map_ = other.in_map_;\n", new=""),
+    dict(id="w261", what="context: an info copied to marks its fields before "
+                         "it copies the costs",
+         file="search/search_context.hpp",
+         old="      g_cost_ = other.g_cost_;\n",
+         new="      set_ = other.set_;\n      g_cost_ = other.g_cost_;\n"),
+    dict(id="w262", what="context: an info moved to itself is emptied",
+         file="search/search_context.hpp",
+         old="      if (this != &other) {\n        MoveFrom(other);\n      }",
+         new="      MoveFrom(other);"),
+    dict(id="w263", what="context: the open-list flag stays when its "
+                         "attribute is removed",
+         file="search/search_context.hpp",
+         old="      if (field == kInOpenList) in_openlist_ = false;\n",
+         new=""),
 ]
 
 

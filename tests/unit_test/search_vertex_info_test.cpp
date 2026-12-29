@@ -33,6 +33,22 @@ struct Node {
   int64_t id;
 };
 
+// A cost whose copy assignment throws once a number of them has been made
+struct ThrowingCost {
+  double value = 0.0;
+  ThrowingCost() = default;
+  explicit ThrowingCost(double v) : value(v) {}
+  ThrowingCost(const ThrowingCost&) = default;
+  ThrowingCost& operator=(const ThrowingCost& other) {
+    if (assignments_left == 0) throw std::runtime_error("assignment");
+    if (assignments_left > 0) --assignments_left;
+    value = other.value;
+    return *this;
+  }
+  static int assignments_left;  // -1: none throws
+};
+int ThrowingCost::assignments_left = -1;
+
 // A cost type that is not arithmetic
 struct StepCost {
   int steps;
@@ -94,6 +110,13 @@ Graph<Node, double> MakeGraph() {
 }
 
 }  // namespace
+
+namespace xmotion {
+template <>
+struct CostTraits<ThrowingCost> {
+  static ThrowingCost infinity() { return ThrowingCost(1e9); }
+};
+}  // namespace xmotion
 
 namespace xmotion {
 template <>
@@ -414,6 +437,52 @@ TEST(SearchVertexInfoTest, ACopyKnowsWhichFieldNamesItsMapHolds) {
     EXPECT_TRUE(info->RemoveAttribute("g_cost"));
     EXPECT_FALSE(info->HasAttribute("g_cost"));
   }
+}
+
+TEST(SearchVertexInfoTest, ACopyWhoseCostThrowsLeavesEachNameWithOneValue) {
+  using ThrowingInfo = SearchContext<Node, ThrowingCost>::SearchVertexInfo;
+  // The assignment of each of the three costs throws in turn
+  for (int before = 0; before < 3; ++before) {
+    ThrowingInfo source;
+    source.SetGCost(ThrowingCost(5));
+    source.SetHCost(ThrowingCost(6));
+    source.SetChecked(true);
+    source.SetParent(7);
+    ThrowingInfo target;
+    target.SetAttribute("g_cost", std::string("text"));
+
+    ThrowingCost::assignments_left = before;
+    EXPECT_THROW(target = source, std::runtime_error);
+    ThrowingCost::assignments_left = -1;
+
+    EXPECT_EQ(target.GetAttributeKeys().size(), 1u) << before;
+    EXPECT_EQ(target.GetAttribute<std::string>("g_cost"), "text") << before;
+    EXPECT_FALSE(target.GetChecked()) << before;
+    EXPECT_FALSE(target.HasParent()) << before;
+    target.SetGCost(ThrowingCost(1));
+    EXPECT_EQ(target.GetAttributeKeys().size(), 1u) << before;
+  }
+}
+
+TEST(SearchVertexInfoTest, AMoveToItselfKeepsWhatItHolds) {
+  Info info;
+  info.SetGCost(2.0);
+  info.SetAttribute("note", std::string("text"));
+  Info& same = info;
+  info = std::move(same);
+  EXPECT_DOUBLE_EQ(info.GetGCost(), 2.0);
+  EXPECT_EQ(info.GetAttribute<std::string>("note"), "text");
+}
+
+TEST(SearchVertexInfoTest, AFlagThatIsRemovedReadsFalse) {
+  Info info;
+  info.SetInOpenList(true);
+  info.SetChecked(true);
+  EXPECT_TRUE(info.RemoveAttribute("is_in_openlist"));
+  EXPECT_FALSE(info.GetInOpenList());
+  EXPECT_TRUE(info.GetChecked());
+  EXPECT_TRUE(info.RemoveAttribute("is_checked"));
+  EXPECT_FALSE(info.GetChecked());
 }
 
 TEST(SearchVertexInfoTest, TheContextReadsAFieldByItsName) {

@@ -622,21 +622,23 @@ public:
     }
 
     void CopyFieldsFrom(const SearchVertexInfo& other) {
+      // The costs come first: their assignment can throw. The flags then
+      // still say which fields this info holds and which names its map does.
+      g_cost_ = other.g_cost_;
+      h_cost_ = other.h_cost_;
+      f_cost_ = other.f_cost_;
       set_ = other.set_;
       in_map_ = other.in_map_;
       checked_ = other.checked_;
       in_openlist_ = other.in_openlist_;
       parent_ = other.parent_;
-      g_cost_ = other.g_cost_;
-      h_cost_ = other.h_cost_;
-      f_cost_ = other.f_cost_;
     }
 
     void CopyFrom(const SearchVertexInfo& other) {
       // The copy of the attributes can run out of memory. It comes before
       // the first change, so that when it fails the assignment has changed
       // nothing. A cost type whose own copy assignment throws leaves the
-      // fields assigned before it changed, as a standard container does.
+      // costs assigned before it changed, and nothing else.
       std::unique_ptr<AttributeMap> copy;
       if (other.attributes) {
         copy.reset(new AttributeMap(*other.attributes));
