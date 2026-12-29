@@ -232,6 +232,12 @@ Operational lessons from work on this repository. A lesson that a rule, a check 
 
 ### A function asks a type what it can do; a class does not
 
-- **Pattern:** To copy a cost with a deleted move constructor, `Graph` gained a member alias that asked `std::is_move_constructible<Transition>`. A class-scope use needs the complete type where the class is named, so a class that held a `Graph` of a cost defined below it stopped compiling. [ADR 0024](adr/0024-a-type-aligned-beyond-max-align-is-refused-before-cxx17.md) had rejected a class-scope check for this reason four rounds earlier. The fix also chose between a move and a const copy, which left out a third kind of type.
+- **Pattern:** To copy a cost with a deleted move constructor, `Graph` gained a member alias that asked `std::is_move_constructible<Transition>`. A class-scope use needs the complete type where the class is named, so a class that held a `Graph` of a cost defined below it stopped compiling. [ADR 0024](adr/0024-a-type-aligned-beyond-max-align-is-refused-before-cxx17.md) had rejected a class-scope check for this reason eleven rounds earlier. The fix also chose between a move and a const copy, which left out a third kind of type.
 - **Correction:** Pass the caller's own object on by reference and let the last function copy it, so no trait is asked. Where a trait is needed, ask it inside a function template. `CostThatIsIncompleteTest` and `CostThatIsCopiedOnlyTest` in `tests/unit_test/graph_mod_test.cpp` hold both.
 - **Context:** Any member of `Graph`, `Tree`, `SearchContext` or a strategy that depends on a property of `State` or `Transition`.
+
+### A fix that changes a public declaration is checked against the ADRs first
+
+- **Pattern:** To make an explicit instantiation of `SearchContext` compile for an unusual cost type, a fix of review round 33 merged the cost getters into templates with a default type. [ADR 0017](adr/0017-release-4-takes-the-recommended-answer-to-each-interface-question.md), Q11, decided by the owner, says those getters are not templates. The fix went in without a superseding record, and the next review round found the contradiction.
+- **Correction:** Before a fix changes the declaration of a public member, search `docs/adr/` for the member's name. Where an accepted ADR decides the form, find another fix, or write a superseding ADR with `Status: Proposed` and leave the code.
+- **Context:** Any fix in a public header of this library, however small the caller-visible change looks.

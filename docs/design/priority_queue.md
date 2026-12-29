@@ -58,7 +58,11 @@ If the comparator, or a copy, a move or an assignment of `T`, throws during a si
 
 `Pop` first makes the value it returns from the root, with `std::move_if_noexcept`: a copy for a `T` that can be copied and whose move can throw, a move for any other. It tells the store that the root has left after that, and with the new value, because a store may not know a moved-from element. If the copy or the move throws, the queue holds its elements and the store knows them all. The root is unchanged after a copy, and as the move left it after a move. If the store throws when it is told, `Pop` puts a value that it moved out back into the root by move assignment, and the queue holds the elements it held. If that assignment throws too, its exception leaves `Pop` and the root stays as the move left it. A throw later, in the sift or in a copy the compiler makes to return the value, finds the root gone.
 
-A lack of memory while the queue grows is different: a `Push` that cannot grow its arrays, and a copy assignment that cannot get memory, leave the queue as it was. `Push` grows `position_` before `array_`, so `array_` is never the longer of the two, and the copy assignment makes its copy before it changes the target. An element type whose move or copy allocates can also fail inside the sift; that is the case of the paragraph above.
+A lack of memory while the queue grows is different: a `Push` that cannot grow its arrays, and a copy assignment that cannot get memory for its copy, leave the queue as it was. `Push` grows `position_` before `array_`, so `array_` is never the longer of the two, and the copy assignment makes its copy before it changes the target. An element type whose move or copy allocates can also fail inside the sift; that is the case of the paragraph above.
+
+A comparator or an indexer whose own copy, move or assignment throws meets a fixed order. A copy assignment and a move assignment assign the comparator first: if that throws, the target holds the elements it held. They take the store over next. In the default store only the assignment of the indexer can throw there, and the target is then left empty. A move constructor moves the comparator, then the store, then the arrays. After a move that throws, the source holds its elements and its store knows them; its comparator is what the failed move left of it.
+
+The default store moves its map in every move, so the slot numbers stay where they are. It copies an indexer whose move is deleted.
 
 ## Operations
 

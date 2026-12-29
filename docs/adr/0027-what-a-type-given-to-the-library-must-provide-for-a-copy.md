@@ -19,11 +19,11 @@ No record said which types the library promises to take. The review rounds appli
 - round 32, the same cost in three functions that add an edge;
 - round 33, a cost whose copy constructor takes a reference that is not const or is `explicit`, and a comparator whose move assignment is deleted: in the same three functions, in an explicit instantiation of `SearchContext`, and in the copy assignment of `DynamicPriorityQueue`.
 
-Each was fixed, so the decision changes nothing in what the code does at the commit that records it.
+Each was fixed in its round. Round 34 took one fix back: the one for an explicit instantiation of `SearchContext` had merged the getters of a cost into templates with a default type, against [ADR 0017](0017-release-4-takes-the-recommended-answer-to-each-interface-question.md), Q11. Under this decision that instantiation is not promised for such a cost.
 
 - Found: the type matrix of review round 33 compiled 6,120 cells, each a public call with one kind of type in one role. The cells that compiled with 3.7.0 and not with the branch were 276. Of these, 260 are the over-aligned kind before C++17, which [ADR 0024](0024-a-type-aligned-beyond-max-align-is-refused-before-cxx17.md) refuses and the migration guide lists. The other 16 were fixed in that round.
 - A type with a deleted move constructor does not meet *CopyConstructible*, which includes *MoveConstructible*. Neither does a type whose copy constructor is `explicit` or takes a reference that is not const.
-- The containers the library is built on ask for the same: `std::vector`, `std::list` and `std::unordered_map` hold the states, the costs and the queue elements.
+- The standard states what its containers ask of an element in the same terms, one operation at a time: a copy of a `std::vector` or a `std::list`, which hold the queue elements and the edges, asks for an element that can be copied into it. A reader who knows the standard library knows the terms.
 - Inferred, not measured: no program outside the review probes is known to use a type outside the requirements with the library.
 
 ## Alternatives rejected
@@ -33,7 +33,8 @@ Each was fixed, so the decision changes nothing in what the code does at the com
 
 ## Consequences
 
-- The fixes of rounds 30, 32 and 33 stay, with their tests. A type outside the requirements that compiles today is likely to go on compiling; the library does not promise it.
+- The fixes of rounds 30, 32 and 33 stay, with their tests, but for the getters named above. A type outside the requirements that compiles today is likely to go on compiling; the library does not promise it.
+- A queue whose indexer has a copy constructor that takes a reference that is not const cannot be copy assigned, which 3.7.0 allowed. Review round 34 found it, and under this decision it stays.
 - The decision is easy to change: the requirement can be widened later without breaking a program. Narrowing a wider promise would need a major release.
 
 ## Verification
