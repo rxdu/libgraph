@@ -176,6 +176,7 @@ These were helpers of `include/graph/impl/default_indexer.hpp`, never an interfa
 
 - **A program that takes the address of a member function.** Some functions now have a form for a `const` object beside the other, such as `Vertex::GetNeighbours()`, `Graph::GetAllEdges()` and `Tree::GetRootVertex()`, so `auto f = &Tree<State>::GetRootVertex;` is ambiguous. Others take or return another type: `Graph::ValidateEdgeWeight()` takes a `const Transition&`, and `Graph::RemoveUndirectedEdge()` returns a count. Call the function from a lambda.
 - **A type that cannot be copied as the standard asks.** A state, a cost, an indexer, a comparator and a queue element have to be *CopyConstructible* and *CopyAssignable*. A type outside these requirements that 3.7.0 took, such as one that copies only from an object that is not `const`, can stop compiling ([ADR 0027](../adr/0027-what-a-type-given-to-the-library-must-provide-for-a-copy.md)).
+- **`Tree::GetVertexDepth(state)` with an indexer whose call operator is not `const`.** The function is `const` now, as most look-ups by state already were. Make the call operator of the indexer `const`.
 - **A program built with `-fno-exceptions`.** No search compiled so with 3.x. `Graph::AddEdge()`, with GCC, and `DynamicPriorityQueue::Pop()` did, and do not now: each undoes its change when a copy throws. The library needs exceptions.
 - **Two forms in the table of "Changed Results"** below, which say so: `GetGCost<>()` with empty angle brackets, and a strategy class that is not derived from `SearchStrategy`.
 

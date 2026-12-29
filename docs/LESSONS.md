@@ -265,3 +265,9 @@ Operational lessons from work on this repository. A lesson that a rule, a check 
 - **Pattern:** A test held a `SearchContext` of an incomplete cost type in a class. GCC 13 and Clang 18 compile it. GCC 11 does not, since its `std::unordered_map` needs the complete type. Every check before the push used the two newer compilers, and CI's Ubuntu 22.04 jobs failed.
 - **Correction:** Build and run the whole suite in a container of the oldest system that CI builds on, with that system's own compiler, before each push: `ubuntu:22.04` with `g++` and `cmake`.
 - **Context:** `.github/workflows/ci.yml` and any test of what a compiler accepts.
+
+### A moved call to a caller's function keeps the kind of its arguments
+
+- **Pattern:** Two changes made the library call a caller's function in another way than before. A helper took a cost as `const`, and an `operator+` without `const` no longer compiled. A new check gave a comparator two temporaries, and one that takes a deduced reference no longer compiled. Every test used a type that takes both.
+- **Correction:** Where a change moves or adds a call to an operator, a comparator, a heuristic or an indexer, compare each argument, and the object itself, with the calls of the last release: `const` or not, with a name or a temporary. Add a test with the least type that the old call took. `tests/unit_test/cost_order_test.cpp` has one for `operator+` and one for a comparator.
+- **Context:** Templates in `include/graph/` that take a caller's type.
