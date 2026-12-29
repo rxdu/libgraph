@@ -795,6 +795,8 @@ double EuclideanDistance(const Location& from, const Location& to) {
 auto path = AStar::Search(graph, context, start, goal, EuclideanDistance);
 ```
 
+A search throws `InvalidArgumentError` for a heuristic value that is negative, NaN or infinite, and for a value of another arithmetic type that is outside the range of the cost type. [Heuristic Values a Search Refuses](../guides/advanced_features.md#heuristic-values-a-search-refuses) says which values a search asks for.
+
 ### BFS (Breadth-First Search)
 
 Unweighted shortest path algorithm, optimal for graphs where all edges have equal cost.

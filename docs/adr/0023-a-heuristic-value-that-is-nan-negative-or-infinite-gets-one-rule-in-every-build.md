@@ -1,11 +1,23 @@
 # ADR 0023: A heuristic value that is NaN, negative or infinite gets one rule in every build
 
-- **Status:** Proposed. The owner has not decided. The code is as "What exists" says.
+- **Status:** Accepted
+- **Decided:** 2026-12-29, by the project owner, on the agent's recommendation: option B of Q29 below. The agent added point 4 of the decision when it made the change; the owner has not read that point.
 - **Raised:** 2026-12-29, by review round 14 (`PLAN.md`, F2). Review round 15 checked the facts below with probes of its own and corrected three of them (`PLAN.md`, G1 to G3). Review round 19 added the finding on a program built with both `NDEBUG` settings (`PLAN.md`, M3).
 
-## Q29 (hard to reverse): What does `AStar` do with a heuristic value that is NaN, negative or infinite?
+## Decision
 
-- **What exists:** For an arithmetic cost type, a build without `NDEBUG` stops the program with `assert` when a relaxation gets an estimate that is NaN, negative or infinite (`debug::AssertValidHeuristic()` in `include/graph/impl/debug_checks.hpp`, called from `include/graph/search/astar.hpp`). A build with `NDEBUG` does not look at the value. Two values escape the assertion:
+1. `AStar` throws `InvalidArgumentError` for a heuristic value that is NaN, negative or infinite, in every build. The test is the one an edge cost gets, `cost_checks::IsUsableEdgeCost()`. The error names the vertex and the goal.
+2. The search checks every heuristic value it asks for: the value of the start, the value of a vertex each time it finds a shorter path to it, and in `AStar::SearchMultiGoal` the value towards each goal, before the smallest is taken.
+3. The value is checked in the type the heuristic returns, before it is converted to the cost type. A value of a type that is not arithmetic is not checked, as an edge cost of such a type is not.
+4. Added by the agent: the search also throws for a value of another arithmetic type that is outside the range of the cost type. The reason is under "What the change added".
+5. `include/graph/impl/debug_checks.hpp` and namespace `xmotion::debug` are removed. No header of the library uses `assert` or reads `NDEBUG`.
+6. The search asks for the estimate of a vertex before it writes the vertex's path cost, so a search that throws leaves the vertex with the costs it had.
+
+## Q29: What does `AStar` do with a heuristic value that is NaN, negative or infinite?
+
+**Decided 2026-12-29 by the project owner: B, `AStar` throws `InvalidArgumentError` for a heuristic value that is NaN, negative or infinite, in every build.** The question is kept below as it was put.
+
+- **Background (the code before the decision):** For an arithmetic cost type, a build without `NDEBUG` stops the program with `assert` when a relaxation gets an estimate that is NaN, negative or infinite (`debug::AssertValidHeuristic()` in `include/graph/impl/debug_checks.hpp`, called from `include/graph/search/astar.hpp`). A build with `NDEBUG` does not look at the value. Two values escape the assertion:
   - The estimate of the start is not checked in either build.
   - In `AStar::SearchMultiGoal` the estimate is the smallest heuristic value over the goals, by the comparator of costs. A NaN towards a goal that is not the first of the list is never the smallest, so the assertion does not see it.
 - **Measured (probes of 2026-12-29, g++ 13.3, `-O2 -DNDEBUG`, `double` costs):** 384 random graphs of 30 vertices that have a path from the start to the goal, each searched by `Dijkstra` and by `AStar`. The count is the graphs on which `AStar` returned no path or a path of another cost. Review rounds 14 and 15 drew their graphs separately, which is why the NaN row has two counts. The other rows are of round 15's graphs, whose edge costs lie between 0 and 3; the rows for -1 and for positive infinity were 0 on round 14's graphs too.
@@ -39,12 +51,33 @@
 - **Flips if:** the owner wants a dead end marked by infinity and not by a large finite value, which is E. Or if a heuristic is to be treated as the caller's code and not as data, so that a release build pays for no check of it, which is C.
 - **Trace:** A robot plans on a grid whose heuristic is the straight-line distance to the goal. One cell's coordinates were never set and hold NaN. Name what the planner should see when the search relaxes an edge to that cell: an exception that names the vertex, the program stopped by an assertion in the test build only, or a path.
 
-The decision is hard to reverse because each option but C changes what a released 4.0.0 does. A rule that throws cannot be added in a 4.x release without breaking a program that runs. Deciding before 4.0.0 is released costs nothing.
+## Alternatives rejected
 
-No test gives `AStar` a NaN, negative or infinite heuristic value today. The tests come with the decision, and include `SearchMultiGoal` with the value towards a goal that is not the first.
+- **A, throw for NaN alone.** A large negative value and negative infinity give wrong paths too, on 47 to 68 of 384 graphs, and a debug build would no longer report them.
+- **C, keep the assertion.** A release build returns a wrong path and reports nothing. The assertion missed the start's value and, in `SearchMultiGoal`, a NaN towards a goal that is not the first. A part of a program built with `NDEBUG` could still be stopped by it.
+- **D, remove the assertion and check nothing.** The wrong paths stay in every build.
+- **E, as B but accept positive infinity.** It gave no wrong path in the probes. It was rejected for the single rule: an edge cost of infinity is refused, and a caller has one rule for costs and estimates. A large finite value marks a dead end.
 
-## What does not wait for the decision
+## What the change added
 
-The guide and `debug_checks.hpp` state that every part of one program must be built with the same `NDEBUG` setting, which is true of the code as it is under every option.
+A heuristic may return another arithmetic type than the cost type. A straight-line distance returned as `double` over `int` costs is the common case, and the conversion drops its fraction. Two things follow that the question did not name.
 
-The statements about the heuristic agree with the code as it is: the header of `AStar` and `docs/design/search_algorithms.md` said the heuristic is not checked, and the guide said a debug build checks it. `AStar` no longer forms the sum of a path cost and an estimate where it would overflow, whatever the answer here.
+- The check of point 1 has to see the value before the conversion. The conversion of a NaN or of a negative `double` to an integer type has undefined behaviour or gives a large positive number, so a check of the converted value would come too late.
+- A value outside the range of the cost type cannot be converted. For a floating-point value the conversion has undefined behaviour. Probe of 2026-12-29 on the code before the change, g++ 13.3 on x86-64: a heuristic value of `1e18` over `int` costs became a negative `int` in a program built at `-O0` and 2147483647 in the same program built at `-O2`. For an integer it gives another number: 256 over costs of one byte gives 0. The error of point 1 tells the caller to give a dead end "a large finite value", which is how such a value arrives.
+
+The agent chose to throw for such a value (point 4), with `cost_checks::FitsType()`. It decided this itself, as part of making the change, because the alternative leaves undefined behaviour behind a rule that claims to check the value. It can be reversed before 4.0.0 is released by removing one condition; after the release, removing it breaks no program. A heuristic that returns the cost type, which is the usual case, is not affected: the test is decided at compile time and adds no code there.
+
+## Consequences
+
+- A program that passes a negative, NaN or infinite heuristic value gets an exception where a release build ran. `docs/guides/migrating_to_4.md` has the rows, and the row for the removed header.
+- A program whose debug build passed sees no change in a search with one goal, with two exceptions: the value of its start is now checked, and so is the range of a value of another type (point 4).
+- The rule that every part of a program is built with one `NDEBUG` setting is gone with the assertions: the finding of review round 19 is closed.
+- The check costs two comparisons and a test for infinity for each estimate. Measured 2026-12-29 with `tests/benchmark/search_bench.cpp`, g++ 13.3 at `-O2`, A\* corner to corner on a 150 by 150 grid, seven runs of 41 rounds each before and after, on a machine that also ran a review: the smallest time of a run was 4.08 to 4.13 ms before and 4.09 to 4.11 ms after. The check is not visible in that measurement.
+
+## Verification
+
+- `tests/unit_test/astar_heuristic_value_test.cpp`: each of NaN, -1, -1e-300, -1e17, -1e300 and both infinities, at a vertex on the way, at the start and at the goal, through every entry point of `AStar`; towards each goal of a multi-goal search; the vertex and the goal in the message; the context after the exception; `float`, `long double` and `int` costs; a `double` heuristic over `int` costs; the last value that fits a cost type and the first that does not, for each kind of conversion; a cost of a class type, which is not checked and not copied. Before the change 52 of its tests failed in a build with `NDEBUG`.
+- CTest runs these tests in a release build. The address-sanitizer and thread-sanitizer jobs run them in a debug build, without `NDEBUG`.
+- Planted bugs `w191` to `w202` of `tests/mutation/mutation_check.py` remove or weaken each condition; a test notices each.
+- The planted bugs `v1` and `v2` and the test `DebugChecksTest.ACostOfAClassTypeIsNotCopied` covered the removed header and went with it.
+- Probe of 2026-12-29 against the headers of 3.7.0, built with `-O2 -DNDEBUG`, 384 random graphs of 30 vertices: NaN at a third of the vertices gave a path of another cost than Dijkstra's on 75 graphs, and -1e300 on 116. Built without `NDEBUG`, the same program stopped at the assertion.

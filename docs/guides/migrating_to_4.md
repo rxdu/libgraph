@@ -144,6 +144,10 @@ A caller that passes the time it has left, such as `SearchLimits::Timeout(deadli
 | `SearchError`, `MemoryError`, `UnsupportedOperationError` | none: the library threw none of them. A lack of memory is `std::bad_alloc` |
 | `Edge::GraphType`, `Vertex::GraphType` | `Graph<State, Transition, StateIndexer>` |
 
+### `graph/impl/debug_checks.hpp` and namespace `xmotion::debug`
+
+The header held `AssertValidEdgeCost`, `AssertValidHeuristic`, `AssertValidGCost`, `AssertCostNotOverflowed`, `IsFinite` and `IsNonNegative`, which stopped a program built without `NDEBUG`. It is gone. A search now throws `InvalidArgumentError` in every build for each value those assertions looked at: see the rows of [Changed Results](#changed-results) for an edge cost, a path cost and a heuristic value. A program that called one of the functions writes its own `assert`.
+
 ## Names the Headers No Longer Leak
 
 These were helpers of `include/graph/impl/default_indexer.hpp`, never an interface. A program that used one through a library header now declares its own.
@@ -159,6 +163,7 @@ These were helpers of `include/graph/impl/default_indexer.hpp`, never an interfa
 | `std::unordered_map`, through `graph/edge.hpp` alone | include `<unordered_map>`. `graph/vertex.hpp` and `graph/graph.hpp` still include it |
 | `std::numeric_limits`, through `graph/vertex.hpp` alone | include `<limits>`. `graph/graph.hpp` still includes it |
 | `std::list`, through `graph/impl/dynamic_priority_queue.hpp` alone | include `<list>` |
+| `assert`, through `graph/search/dijkstra.hpp` or `graph/search/astar.hpp`: no header of the library includes `<cassert>` now | include `<cassert>` |
 
 ## Kept and Relabelled
 
@@ -170,7 +175,7 @@ A project that adds the library with `add_subdirectory` no longer gets the libra
 
 The library also leaves three settings of such a project alone, which 3.x changed:
 
-- **The build type.** 3.x set `CMAKE_BUILD_TYPE` to `Release` in the project's cache when the project had set none. A project that relied on that now builds without optimization and without `NDEBUG`, so the assertions of the library run: see [Debug Assertions](advanced_features.md#debug-assertions). Set the build type in the project.
+- **The build type.** 3.x set `CMAKE_BUILD_TYPE` to `Release` in the project's cache when the project had set none. A project that relied on that now builds without optimization. Set the build type in the project.
 - **`BUILD_TESTING`.** 3.x defined it as `OFF` before the project's own `include(CTest)`, which then kept it. It is now what the project or CTest makes it, `ON` by default.
 - **CPack.** 3.x wrote its package settings into the project's build.
 
@@ -201,6 +206,8 @@ These calls compile as before and return something else.
 | `Graph::AddUndirectedEdgeWithResult(a, b, c)` when one or both directions are there | assigned the cost and returned `true` | assigns the cost, adds the direction that is missing and returns `false` |
 | `Dijkstra` and `AStar` when the search expands a vertex with an edge of negative or NaN cost | a path that need not be the shortest, or no path | throws `InvalidArgumentError` naming the edge |
 | `Dijkstra` and `AStar` when the search expands a vertex with an edge of infinite cost | a build with `NDEBUG` passed over the edge; a build with assertions stopped the program | throws `InvalidArgumentError` naming the edge. To block a passage, remove the edge |
+| `AStar` when the heuristic returns a value that is negative, NaN or infinite | a build with `NDEBUG` searched with the value, and could return a path that is not the shortest; a build with assertions stopped the program when it relaxed an edge to such a vertex | throws `InvalidArgumentError` naming the vertex and the goal, in every build. Give a vertex that cannot reach the goal a large finite value |
+| `AStar` when the heuristic returns a value of another arithmetic type that is outside the range of the cost type, such as `1e18` over `int` costs | converted the value: another number for an integer, undefined behaviour for a floating-point value | throws `InvalidArgumentError` naming the vertex and the goal |
 | `Graph::ValidateEdgeWeight(w)` for a negative `w` | returned | throws `InvalidArgumentError` |
 | a search on a graph with a vertex of id -1, through that vertex, to it or from it | no path | the path |
 | `info.SetParent(-1)` on a context filled by hand | the vertex has no parent | the vertex has the parent -1; write `info.ClearParent()`, or set no parent at all |

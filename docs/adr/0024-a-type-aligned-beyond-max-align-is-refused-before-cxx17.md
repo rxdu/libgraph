@@ -1,7 +1,7 @@
 # ADR 0024: A type aligned beyond `std::max_align_t` is refused before C++17
 
 - **Status:** Accepted
-- **Decided:** 2026-12-29, by the agent, as the fix of a defect a review found. The owner has not confirmed it. Taking the check out again refuses no program, so the decision is easy to reverse.
+- **Decided:** 2026-12-29, by the agent, as the fix of a defect a review found. The project owner confirmed it on 2026-12-29.
 
 ## Decision
 

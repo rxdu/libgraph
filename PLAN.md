@@ -625,7 +625,7 @@ Progress of the third phase:
 | Q26, a floating-point path cost that reaches `infinity()` | done: `FloatingPathCostRangeTest` failed before the change. Its time was measured, see ADR 0021 |
 | Q28, the edges counted in `BFS`, `Dijkstra` and `AStar` | done: four tests failed before the change. [ADR 0022](docs/adr/0022-every-search-reads-the-clock-by-its-edges-as-well-as-by-its-expansions.md) holds the measurement: 1 to 2% for `Dijkstra` and `AStar` with a timeout, nothing without limits |
 | Review rounds, from 13 on | rounds 13 to 26 are not clean, see below. Rounds 15, 16 and 17 found no defect in what the library does; round 18 found one, round 19 three, round 20 two, round 21 three, round 22 six and round 23 four, all in what a caller's type or build can do to the templates. One of round 20's was a check round 19 had added, one of round 21's a fix round 20 had made, three of round 22's were fixes round 21 had made, and three of round 23's were fixes round 22 had made. Each found untrue statements. Round 24 found no program that worked and no longer does, and no wrong result; it found four untrue or incomplete statements and one call the indexer took beyond what its comment says. Round 25 found that the change of round 24 breaks nothing, one function that an older commit of this branch had narrowed against 3.7.0, and six untrue statements, three of them sketches of a guide that no round had read. Round 26 compared every public declaration with 3.7.0 and found no wrong result and no call that reaches another function; it found four uses that no longer compile and that the migration guide did not list, and four untrue or incomplete statements. Round 27 follows |
-| Q29, a heuristic value that is NaN, negative or infinite | waits for the owner: [ADR 0023](docs/adr/0023-a-heuristic-value-that-is-nan-negative-or-infinite-gets-one-rule-in-every-build.md), `Status: Proposed`. The rounds go on meanwhile |
+| Q29, a heuristic value that is NaN, negative or infinite | done: the owner decided B on 2026-12-29, see "The owner's decisions of 2026-12-29" below and [ADR 0023](docs/adr/0023-a-heuristic-value-that-is-nan-negative-or-infinite-gets-one-rule-in-every-build.md). 52 tests failed before the change |
 
 ### Round 13
 
@@ -941,6 +941,37 @@ W2 to W5 are changes this release decided, in ADR 0015, ADR 0017 and the commit 
 The reviewer found sound: a matrix of 14 kinds of state, 26 kinds of argument and 50 calls, 18,200 cells built and run as C++11 against 3.7.0, `f79f4cd` and `c5fd102`: 9,089 the same, 5,983 compile in neither, 3,086 compile only now, 42 changed as the guide or the changelog says, and none that compiled and no longer does or that reaches another overload; `GetNeighbors` in 18 further forms; the 48 samples and unit tests of 3.7.0 compiled against the current headers, where every error traces to a listed removal; 101 names declared in 3.7.0 and in no header now, all include guards, locals or listed removals; the installed trees of both versions; each of the 19 public headers alone as C++11 and C++17 with warnings as errors; `api.md`: 155 declarations matched by script; `architecture.md` and `priority_queue.md` by probes, among them 120,000 random queue operations; the second tutorial's program and output; ADR 0024 over 29 uses in 7 configurations; the thread-safe sketches under the thread sanitizer with no report; a tree against a model over 120,000 operations. It did not reach: the unit tests, the allocation tests and the mutation check of the snapshot; Clang, Microsoft's compiler, 32 bits, Doxygen; `advanced_features.md` outside the sketches; header comments that round 25 did not change.
 
 Round 26 removed no test and no planted bug. One test is new. It is not a clean round, by W1 to W8.
+
+### The owner's decisions of 2026-12-29
+
+The owner answered the three questions that were open, each with the agent's recommendation.
+
+| Question | Answer | Record |
+|---|---|---|
+| Q29, what `AStar` does with a heuristic value that is NaN, negative or infinite | B: it throws `InvalidArgumentError`, in every build | [ADR 0023](docs/adr/0023-a-heuristic-value-that-is-nan-negative-or-infinite-gets-one-rule-in-every-build.md), now accepted |
+| The refusal of a type aligned beyond `std::max_align_t` before C++17 | confirmed | [ADR 0024](docs/adr/0024-a-type-aligned-beyond-max-align-is-refused-before-cxx17.md) |
+| The refusal of a state whose only `id` is a static member or an enumerator | confirmed | [ADR 0025](docs/adr/0025-the-default-indexer-passes-over-an-id-that-is-a-static-member-or-an-enumerator.md), written for it |
+
+What the change for Q29 did:
+
+- `AStar` checks every heuristic value it asks for, in the type the heuristic returns. `tests/unit_test/astar_heuristic_value_test.cpp` holds 58 tests; 52 failed before the change in a build with `NDEBUG`.
+- Added by the agent, not part of the answer: a value of another arithmetic type that is outside the range of the cost type throws too. ADR 0023 says why, under "What the change added". The owner has not read that point.
+- `include/graph/impl/debug_checks.hpp` is removed, as option B said. With it went the test `DebugChecksTest.ACostOfAClassTypeIsNotCopied` and the planted bugs `v1` and `v2`, which covered its functions. M3 of round 19 is closed: nothing the library does depends on `NDEBUG`.
+- Planted bugs `w191` to `w202` are new, and a test notices each. 355 planted bugs, none stale.
+- Measured: no difference in the time of an A\* search, see ADR 0023.
+
+Review round 27 was reading the commit `6344420` when the decisions came, so its report is of the code before this change. Round 28 reads the change.
+
+### The full check of `27eb89e`, and thirteen planted bugs that no longer compiled
+
+The full check ran on the commit `27eb89e` on 2026-12-29: 803 tests under coverage, 751 unit tests and 22 allocation tests under the address and undefined-behaviour sanitizers, 751 under the thread sanitizer, the docs check. The mutation stage ended with status 1: 331 of 345 planted bugs killed, the known survivor `s2`, and 13 that did not compile: `l24`, `l25`, `e3`, `e4`, `p3`, `x7`, `w10`, `w12`, `w43` to `w46` and `w106`.
+
+- Ten left a parameter or a variable unused, which `header_warnings_test.cpp` turns into an error since the commit that gave it `-Werror`. Each now keeps the name in use.
+- `w10` wrote `&& false`, from which the compiler proved a read past an array. It now tests something the compiler cannot decide.
+- `e3` and `e4` drop the comparator of an `AStar` entry point. A test added since searches with a cost type that has no `operator<`, so the tests do not compile with either bug. That is the bug noticed. An entry can now say so with `refused`, and counts as killed when the build fails.
+- The check prints the first errors of a planted bug that does not compile.
+
+The thirteen were run again after the repair: all killed. No library code was involved. The commit `27eb89e` was not pushed, because its full run did not pass; the next full run is of the head that holds this repair. `docs/LESSONS.md` has the lesson.
 
 ## Where the work stood after the first six rounds
 
