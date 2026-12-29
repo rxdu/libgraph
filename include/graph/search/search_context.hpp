@@ -1055,7 +1055,8 @@ public:
    * @return Reference to the attribute value, valid until the key is set
    *         again or removed, or the context is assigned to, reset, cleared
    *         or destroyed
-   * @throws std::out_of_range if attribute doesn't exist
+   * @throws std::out_of_range if the key is not set
+   * @throws std::bad_cast if the value is not a T
    */
   template<typename T>
   const T& GetContextAttribute(const std::string& key) const {
@@ -1371,8 +1372,8 @@ private:
       }
       vertex_path.push_back(current_id);
 
-      // The start ends the path, and so does a vertex without a parent in
-      // a context filled by hand
+      // The start ends the path. In a context filled by hand, so does a
+      // vertex without a parent or without an entry
       const auto found = search_data_.find(current_id);
       if (IsStartVertex(current_id) || found == search_data_.end() ||
           !found->second.info.HasParent()) {

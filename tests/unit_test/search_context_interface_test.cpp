@@ -259,6 +259,32 @@ TEST(UnreachedVertexTest, WithoutAStartAVertexWithoutAParentIsNotReached) {
   EXPECT_TRUE(context.ReconstructPath(&graph, 0).empty());
 }
 
+// A context filled by hand: the parent links may end at a vertex the
+// context holds nothing for. That vertex begins the path. The path then has
+// one vertex more than the context has entries, which is no cycle; release
+// 3.x reported one.
+TEST(UnreachedVertexTest, ThePathBeginsAtAVertexTheContextHoldsNothingFor) {
+  Graph<Node> graph;
+  graph.AddEdge(Node{7}, Node{2}, 1.0);
+  graph.AddEdge(Node{2}, Node{3}, 1.0);
+
+  SearchContext<Node> context;
+  context.SetParent(2, 7);
+  ASSERT_FALSE(context.HasSearchInfo(7));
+  EXPECT_EQ(Ids(context.ReconstructPath(&graph, 2)), (IdList{7, 2}));
+
+  context.SetParent(3, 2);
+  ASSERT_FALSE(context.HasSearchInfo(7));
+  EXPECT_EQ(Ids(context.ReconstructPath(&graph, 3)), (IdList{7, 2, 3}));
+  double cost = 0.0;
+  EXPECT_EQ(Ids(context.ReconstructPath(&graph, 3, cost)), (IdList{7, 2, 3}));
+  EXPECT_EQ(cost, 2.0);
+
+  // Links that do go round are still a cycle
+  context.SetParent(2, 3);
+  EXPECT_THROW(context.ReconstructPath(&graph, 2), DataCorruptionError);
+}
+
 // ---------------------------------------------------------------------
 // A cost is read and written in the cost type of the context
 // ---------------------------------------------------------------------

@@ -1963,6 +1963,11 @@ MUTANTS = [
          file="impl/cost_checks.hpp",
          old="FitsType(const From& /*value*/) noexcept {\n  return true;",
          new="FitsType(const From& /*value*/) noexcept {\n  return false;"),
+    dict(id="w203", what="context: a path that begins at a vertex without "
+                         "an entry is reported as a parent cycle",
+         file="search/search_context.hpp",
+         old="if (vertex_path.size() > search_data_.size()) {",
+         new="if (vertex_path.size() >= search_data_.size()) {"),
 ]
 
 

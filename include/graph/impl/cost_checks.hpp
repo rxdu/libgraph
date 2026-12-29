@@ -119,9 +119,10 @@ inline T SumAsStored(T a, T b) noexcept {
 #endif
 }
 
-/// For a floating-point type: true if `a + b` is past the largest finite
-/// value of the type, so that forming the sum would overflow. Neither may be
-/// NaN, and one of them must not be negative. No sum is formed here.
+/// For a floating-point type: true if the exact sum of `a` and `b` is past
+/// the largest finite value of the type. Formed, such a sum overflows or
+/// rounds down to the largest value. Neither may be NaN, and one of them
+/// must not be negative. No sum is formed here.
 ///
 /// The difference below is exact where it decides: the larger value is then
 /// at least half the largest one. With a smaller one the difference is more
