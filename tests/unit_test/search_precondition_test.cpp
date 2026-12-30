@@ -266,10 +266,45 @@ TEST(BadEdgeCostTest, ASignedIntegerCostThatIsNegative) {
       InvalidArgumentError);
 }
 
-TEST(BadEdgeCostTest, TheGraphCheckRefusesAnInfiniteCost) {
-  Graph<Node> graph;
-  graph.AddEdge(Node{0}, Node{1}, std::numeric_limits<double>::infinity());
+// Every signed type is checked, whatever its width
+template <typename Cost>
+class NegativeCostTest : public testing::Test {};
+
+using SignedCosts = testing::Types<signed char, short, int, long, long long,
+                                   float, double, long double>;
+TYPED_TEST_SUITE(NegativeCostTest, SignedCosts);
+
+TYPED_TEST(NegativeCostTest, ItIsRefusedByTheGraphCheckAndBySearches) {
+  const auto no_estimate = [](Node, Node) { return TypeParam(0); };
+  Graph<Node, TypeParam> graph;
+  graph.AddEdge(Node{0}, Node{1}, TypeParam(-1));
   EXPECT_THROW(graph.ValidateAllEdgeWeights(), InvalidArgumentError);
+  EXPECT_THROW(Dijkstra::Search(graph, Node{0}, Node{1}),
+               InvalidArgumentError);
+  EXPECT_THROW(AStar::Search(graph, Node{0}, Node{1}, no_estimate),
+               InvalidArgumentError);
+
+  // An edge from a vertex to itself is on no shortest path, and is looked
+  // at all the same
+  Graph<Node, TypeParam> loop;
+  loop.AddEdge(Node{0}, Node{0}, TypeParam(-1));
+  loop.AddEdge(Node{0}, Node{1}, TypeParam(1));
+  EXPECT_THROW(Dijkstra::Search(loop, Node{0}, Node{1}), InvalidArgumentError);
+  EXPECT_THROW(AStar::Search(loop, Node{0}, Node{1}, no_estimate),
+               InvalidArgumentError);
+}
+
+template <typename Cost>
+void ExpectAnInfiniteCostIsRefused() {
+  Graph<Node, Cost> graph;
+  graph.AddEdge(Node{0}, Node{1}, std::numeric_limits<Cost>::infinity());
+  EXPECT_THROW(graph.ValidateAllEdgeWeights(), InvalidArgumentError);
+}
+
+TEST(BadEdgeCostTest, TheGraphCheckRefusesAnInfiniteCostOfEachType) {
+  ExpectAnInfiniteCostIsRefused<float>();
+  ExpectAnInfiniteCostIsRefused<double>();
+  ExpectAnInfiniteCostIsRefused<long double>();
 }
 
 // A cost type that is not arithmetic has no sign the library knows of:

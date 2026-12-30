@@ -725,6 +725,44 @@ TEST(DfsTimeoutTest, TheTimeoutIsAskedAtTheStepsBackExceptTheLast) {
     EXPECT_EQ(stops.nodes_expanded, 81u);
 }
 
+// The steps are counted over the whole search, and not from one expansion to
+// the next. Here each vertex passes over two edges before it leads on: more
+// than 100 before the last expansion, and only 82 steps after it.
+TEST(DfsTimeoutTest, TheStepsAreCountedOverAllExpansions) {
+    const int64_t last = 80;
+    const WayBack way_back = SearchWithATimeoutThatPassesBeforeTheWayBack<DFS>(
+        last, [last](Graph<Node, WaitingCost, Indexer>& graph) {
+            for (int64_t i = 2; i <= last; ++i) {
+                // The edge that leads on comes last
+                if (i < last) graph.RemoveEdge(Node{i}, Node{i + 1});
+                graph.AddEdge(Node{i}, Node{i - 1}, WaitingCost(1.0));
+                graph.AddEdge(Node{i}, Node{i - 2}, WaitingCost(1.0));
+                if (i < last) {
+                    graph.AddEdge(Node{i}, Node{i + 1}, WaitingCost(1.0));
+                }
+            }
+        });
+    ASSERT_TRUE(way_back.waited);
+    EXPECT_FALSE(way_back.found);
+    EXPECT_TRUE(way_back.limit_reached);
+    EXPECT_LT(way_back.nodes_expanded, 81u);
+}
+
+// The edges of the start count as those of any other vertex: 80 steps back
+// to the start, and the hundredth step is an edge of the start.
+TEST(DfsTimeoutTest, TheEdgesOfTheStartAreCounted) {
+    const WayBack way_back = SearchWithATimeoutThatPassesBeforeTheWayBack<DFS>(
+        80, [](Graph<Node, WaitingCost, Indexer>& graph) {
+            for (int64_t to = 2; to < 22; ++to) {
+                graph.AddEdge(Node{0}, Node{to}, WaitingCost(1.0));
+            }
+        });
+    ASSERT_TRUE(way_back.waited);
+    EXPECT_FALSE(way_back.found);
+    EXPECT_TRUE(way_back.limit_reached);
+    EXPECT_EQ(way_back.nodes_expanded, 81u);
+}
+
 // A breadth-first search reads the clock once in 100 expansions, and an
 // expansion looks at every edge of its vertex. It also counts the edges it
 // looks at and reads the clock at every hundredth, so that the time between

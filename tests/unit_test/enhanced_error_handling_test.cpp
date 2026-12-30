@@ -5,6 +5,7 @@
  */
 
 #include <cstdint>
+#include <functional>
 #include <iostream>
 #include <limits>
 #include <stdexcept>
@@ -455,13 +456,45 @@ TEST(ErrorTextTest, APathThatCannotBeRebuiltNamesItsVertices) {
     ExpectSays(Caught<InvalidArgumentError>(rebuild), "the edge to vertex 3");
 
     graph.RemoveEdge(Spot{1}, Spot{2});
-    ExpectSays(Caught<DataCorruptionError>(rebuild),
-               "joins vertex 1 to vertex 2 ");
+    const auto no_edge = Caught<DataCorruptionError>(rebuild);
+    EXPECT_EQ(no_edge.GetCorruptionType(), "path without an edge");
+    ExpectSays(no_edge, "joins vertex 1 to vertex 2 ");
 
     // 2 and 3 name each other. The walk from 4 goes round between them, so
     // 4 is not where it ends.
     context.SetParent(2, 3);
-    ExpectSays(Caught<DataCorruptionError>(rebuild), "from vertex 4 ");
+    const auto cycle = Caught<DataCorruptionError>(rebuild);
+    EXPECT_EQ(cycle.GetCorruptionType(), "parent cycle");
+    ExpectSays(cycle, "from vertex 4 ");
+}
+
+TEST(ErrorTextTest, ASearchAndAContextSayWhatIsMissing) {
+    const Graph<Spot>* none = nullptr;
+    ExpectSays(Caught<InvalidArgumentError>(
+                   [&] { Dijkstra::Search(none, Spot{1}, Spot{2}); }),
+               "Graph pointer cannot be null");
+
+    Graph<Spot> graph;
+    graph.AddEdge(Spot{1}, Spot{2}, 1.0);
+    ExpectSays(Caught<InvalidArgumentError>([&] {
+                   Dijkstra::Search(graph, Spot{1}, Spot{2},
+                                    std::greater<double>());
+               }),
+               "the comparator of costs orders CostTraits<Cost>::infinity() "
+               "before the cost of an empty path");
+
+    SearchContext<Spot> context;
+    const SearchContext<Spot>& read = context;
+    EXPECT_EQ(Caught<ElementNotFoundError>([&] { read.GetSearchInfo(9); })
+                  .GetElementId(),
+              9);
+    ExpectSays(Caught<std::out_of_range>(
+                   [&] { read.GetContextAttribute<int>("speed"); }),
+               "No context attributes set");
+    context.GetSearchInfo(1);
+    ExpectSays(Caught<std::out_of_range>(
+                   [&] { read.GetVertexAttribute<int>(1, "speed"); }),
+               "No attributes set on this vertex");
 }
 
 }  // namespace

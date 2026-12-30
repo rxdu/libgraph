@@ -2613,6 +2613,73 @@ MUTANTS = [
          file="exceptions.hpp",
          old='"): " + details)',
          new='"): " + details.substr(0, 0))'),
+    # --- Costs, comparators with state, and steps of a depth-first search (round 58)
+    dict(id="w302", what="strategy: a comparator that can be made by default loses its state",
+         file="search/search_strategy.hpp",
+         old="    explicit SearchStrategy(const TransitionComparator& comp) : cost_comparator_(comp) {}\n",
+         new="    template <typename C>\n"
+             "    static typename std::enable_if<std::is_class<C>::value && std::is_default_constructible<C>::value, C>::type\n"
+             "    MadeAnew(const C&) { return C{}; }\n"
+             "    template <typename C>\n"
+             "    static typename std::enable_if<!(std::is_class<C>::value && std::is_default_constructible<C>::value), C>::type\n"
+             "    MadeAnew(const C& comp) { return comp; }\n"
+             "    explicit SearchStrategy(const TransitionComparator& comp) : cost_comparator_(MadeAnew(comp)) {}\n"),
+    dict(id="w303", what="cost check: a negative cost narrower than int is accepted",
+         file="impl/cost_checks.hpp",
+         old="  return cost < T(0);",
+         new="  return sizeof(T) >= sizeof(int) && cost < T(0);"),
+    dict(id="w304", what="cost check: a negative cost wider than int is accepted",
+         file="impl/cost_checks.hpp",
+         old="  return cost < T(0);",
+         new="  return sizeof(T) <= sizeof(int) && cost < T(0);"),
+    dict(id="w305", what="cost check: an infinite float is accepted",
+         file="impl/cost_checks.hpp",
+         old="  return std::isinf(cost);",
+         new="  return sizeof(T) != sizeof(float) && std::isinf(cost);"),
+    dict(id="w306", what="SearchAlgorithm: an edge to its own vertex is not checked",
+         file="search/search_algorithm.hpp",
+         old="for (const auto& edge : current->edges_to) {",
+         new="for (const auto& edge : current->edges_to) {\n"
+             "                if (edge.dst == edge.src) continue;"),
+    dict(id="w307", what="A* strategy without goals estimates infinity",
+         file="search/astar.hpp",
+         old="if (goals_ == nullptr) return Transition{};",
+         new="if (goals_ == nullptr) return CostTraits<Transition>::infinity();"),
+    dict(id="w308", what="DFS: the count of steps restarts at each expansion",
+         file="search/dfs.hpp",
+         old="            stack.emplace_back(next, next->edges_to.begin());",
+         new="            steps_between_expansions = 0;\n"
+             "            stack.emplace_back(next, next->edges_to.begin());"),
+    dict(id="w309", what="DFS: the edges of the start are not counted",
+         file="search/dfs.hpp",
+         old="                if (budget.TimedOutBetweenExpansions(++steps_between_expansions)) {",
+         new="                if (frame.first != start_it &&\n"
+             "                    budget.TimedOutBetweenExpansions(++steps_between_expansions)) {"),
+    dict(id="w310", what="context: a move to itself empties it",
+         file="search/search_context.hpp",
+         old="    if (this != &other) {\n"
+             "      search_data_ = std::move(other.search_data_);",
+         new="    if (true) {\n"
+             "      search_data_ = std::move(other.search_data_);"),
+    dict(id="w311", what="path error: the type of a path without an edge is another",
+         file="search/search_context.hpp",
+         old='"path without an edge",',
+         new='"parent cycle",'),
+    dict(id="w312", what="null graph: the error does not say so",
+         file="search/traversal_support.hpp",
+         old='"Graph pointer cannot be null"',
+         new='"invalid"'),
+    dict(id="w313", what="SearchWithResult: no expansions reported when there is no path",
+         file="search/search_algorithm.hpp",
+         old="            PerformSearch(graph, context, start, goal, strategy);\n"
+             "        if (reached != graph->vertex_end()) {",
+         new="            PerformSearch(graph, context, start, goal, strategy);\n"
+             "        if (reached == graph->vertex_end()) return result;\n"
+             "        if (reached != graph->vertex_end()) {"),
+    dict(id="w314", what="A*: a heuristic of a class type gets the goal first",
+         file="search/astar.hpp",
+         old="        return heuristic_(vertex->state, goal->state);",
+         new="        return heuristic_(goal->state, vertex->state);"),
 ]
 
 

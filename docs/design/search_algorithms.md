@@ -382,7 +382,10 @@ std::vector<State> FindVerticesAtDistance(const Graph<State>& graph,
     return result;
 }
 
-// Multi-source BFS for finding nearest facility
+// Multi-source BFS: for each vertex, the facility that reaches it over the
+// fewest edges. The search follows edges forward, from the facilities. For
+// the nearest facility that a vertex can go to, call it on a graph with
+// every edge reversed; with undirected edges the two are the same.
 template<typename State>
 std::unordered_map<int64_t, State> FindNearestFacilities(
     const Graph<State>& graph,

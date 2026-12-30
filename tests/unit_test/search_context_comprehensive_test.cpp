@@ -10,6 +10,7 @@
 #include <gtest/gtest.h>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "graph/graph.hpp"
@@ -701,6 +702,17 @@ TEST(SearchContextShortcutTest, GCostOfAnUnknownVertexIsTheInfinityOfItsType) {
 
   SearchContext<ContextTestState, double> plain;
   EXPECT_EQ(plain.GetGCost<double>(99), std::numeric_limits<double>::max());
+}
+
+TEST(SearchContextMoveTest, AContextMovedToItselfKeepsWhatItHolds) {
+  SearchContext<ContextTestState, double> context;
+  context.SetGCost(7, 2.5);
+  context.SetStartVertexId(7);
+  SearchContext<ContextTestState, double>& same = context;
+  context = std::move(same);
+  EXPECT_EQ(context.Size(), 1u);
+  EXPECT_EQ(context.GetGCost<double>(7), 2.5);
+  EXPECT_TRUE(context.HasStartVertex());
 }
 
 }  // namespace

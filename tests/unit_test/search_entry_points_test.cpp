@@ -455,6 +455,29 @@ TEST(AStarMultiGoalTest, AStrategyWithoutGoalsEstimatesNothing) {
   EXPECT_TRUE(calls.empty());
 }
 
+// The same strategy where one estimate for all vertices, other than zero,
+// would let the goal be taken from the open list before its cost is final
+TEST(AStarMultiGoalTest, AStrategyWithoutGoalsReturnsAShortestPath) {
+  // 0 -> 1 costs 10; 0 -> 2 -> 3 -> 1 costs 3
+  Graph<Node> graph;
+  graph.AddEdge(Node{0}, Node{1}, 10.0);
+  graph.AddEdge(Node{0}, Node{2}, 1.0);
+  graph.AddEdge(Node{2}, Node{3}, 1.0);
+  graph.AddEdge(Node{3}, Node{1}, 1.0);
+  const Graph<Node>& read = graph;
+
+  SearchContext<Node> context;
+  const auto strategy =
+      MakeAStarStrategy<Node, double, DefaultIndexer<Node>>(ZeroHeuristic);
+  const std::vector<Graph<Node>::const_vertex_iterator> goals{
+      read.FindVertex(1)};
+  const auto result =
+      SearchAlgorithm<decltype(strategy), Node, double, DefaultIndexer<Node>>::
+          SearchMultiGoal(&read, context, read.FindVertex(0), goals, strategy);
+  EXPECT_EQ(result.total_cost, 3.0);
+  EXPECT_EQ(Ids(result.path), (IdList{0, 2, 3, 1}));
+}
+
 TEST(MultiGoalResultTest, ASearchThatReachesNoGoalReportsItsExpansions) {
   // 0 -> 1, and 2 on its own
   Graph<Node> graph;
@@ -472,6 +495,176 @@ TEST(MultiGoalResultTest, ASearchThatReachesNoGoalReportsItsExpansions) {
       AStar::SearchMultiGoal(graph, context, Node{0}, goals, ZeroHeuristic);
   EXPECT_FALSE(astar.found);
   EXPECT_EQ(astar.nodes_expanded, 2u);
+}
+
+TEST(SearchEntryPointsTest, AResultCountsItsExpansionsWhereThereIsNoPathOrNoEdge) {
+  // 0 -> 1, and 2 on its own
+  Graph<Node> graph;
+  graph.AddEdge(Node{0}, Node{1}, 1.0);
+  graph.AddVertex(Node{2});
+  SearchContext<Node> context;
+
+  EXPECT_EQ(Dijkstra::SearchWithResult(graph, context, Node{0}, Node{2})
+                .nodes_expanded,
+            2u);
+  EXPECT_EQ(AStar::SearchWithResult(graph, context, Node{0}, Node{2},
+                                    ZeroHeuristic)
+                .nodes_expanded,
+            2u);
+  EXPECT_EQ(Dijkstra::SearchWithResult(graph, context, Node{0}, Node{0})
+                .nodes_expanded,
+            1u);
+  EXPECT_EQ(AStar::SearchWithResult(graph, context, Node{0}, Node{0},
+                                    ZeroHeuristic)
+                .nodes_expanded,
+            1u);
+}
+
+// ---------------------------------------------------------------------
+// A comparator that holds state
+// ---------------------------------------------------------------------
+
+// A cost of two parts, and a comparator that is told which of them counts.
+// One made by default orders by the other part, so a search that made its
+// own comparator of this type would return the other path.
+struct TimeAndRisk {
+  int time = 0;
+  int risk = 0;
+  TimeAndRisk() = default;
+  TimeAndRisk(int t, int r) : time(t), risk(r) {}
+  TimeAndRisk operator+(const TimeAndRisk& other) const {
+    return TimeAndRisk(time + other.time, risk + other.risk);
+  }
+};
+
+struct ByPart {
+  bool by_risk = false;
+  bool operator()(const TimeAndRisk& a, const TimeAndRisk& b) const {
+    return by_risk ? a.risk < b.risk : a.time < b.time;
+  }
+};
+
+}  // namespace
+
+namespace xmotion {
+template <>
+struct CostTraits<TimeAndRisk> {
+  static TimeAndRisk infinity() { return TimeAndRisk(1000000, 1000000); }
+};
+}  // namespace xmotion
+
+namespace {
+
+TimeAndRisk NoTimeNoRisk(Node, Node) { return TimeAndRisk(); }
+
+TEST(SearchEntryPointsTest, EveryEntryPointKeepsTheStateOfItsComparator) {
+  using Cost = TimeAndRisk;
+  using Indexer = DefaultIndexer<Node>;
+  // 0 -> 1 -> 3 is the faster way, 0 -> 2 -> 3 the one of less risk
+  Graph<Node, Cost> graph;
+  graph.AddEdge(Node{0}, Node{1}, Cost(1, 9));
+  graph.AddEdge(Node{1}, Node{3}, Cost(1, 9));
+  graph.AddEdge(Node{0}, Node{2}, Cost(9, 1));
+  graph.AddEdge(Node{2}, Node{3}, Cost(9, 1));
+  const Graph<Node, Cost>& read = graph;
+  SearchContext<Node, Cost> context;
+  const SearchLimits enough = SearchLimits::MaxExpansions(10);
+  const std::vector<Node> goals{Node{3}};
+  const Node from{0};
+  const Node to{3};
+
+  for (const bool by_risk : {false, true}) {
+    SCOPED_TRACE(by_risk);
+    ByPart comp;
+    comp.by_risk = by_risk;
+    const IdList best = by_risk ? IdList{0, 2, 3} : IdList{0, 1, 3};
+
+    EXPECT_EQ(Ids(Dijkstra::Search(read, context, from, to, comp)), best);
+    EXPECT_EQ(Ids(Dijkstra::Search(&read, context, from, to, comp)), best);
+    EXPECT_EQ(Ids(Dijkstra::Search(read, from, to, comp)), best);
+    EXPECT_EQ(Ids(Dijkstra::Search(&read, from, to, comp)), best);
+    EXPECT_EQ(
+        Ids(Dijkstra::SearchWithResult(read, context, from, to, comp).path),
+        best);
+    EXPECT_EQ(
+        Ids(Dijkstra::SearchWithResult(&read, context, from, to, comp).path),
+        best);
+    EXPECT_EQ(Ids(Dijkstra::SearchWithLimits(read, context, from, to, enough,
+                                             comp)
+                      .path),
+              best);
+    EXPECT_EQ(Ids(Dijkstra::SearchWithLimits(&read, context, from, to, enough,
+                                             comp)
+                      .path),
+              best);
+    EXPECT_TRUE(Dijkstra::SearchAll(read, context, from, comp));
+    EXPECT_EQ(context.GetParent(3), best[1]);
+    EXPECT_TRUE(Dijkstra::SearchAll(&read, context, from, comp));
+    EXPECT_EQ(context.GetParent(3), best[1]);
+    EXPECT_EQ(
+        Ids(Dijkstra::SearchMultiGoal(read, context, from, goals, comp).path),
+        best);
+    EXPECT_EQ(
+        Ids(Dijkstra::SearchMultiGoal(&read, context, from, goals, comp).path),
+        best);
+
+    const auto h = NoTimeNoRisk;
+    EXPECT_EQ(Ids(AStar::Search(read, context, from, to, h, comp)), best);
+    EXPECT_EQ(Ids(AStar::Search(&read, context, from, to, h, comp)), best);
+    EXPECT_EQ(Ids(AStar::Search(read, from, to, h, comp)), best);
+    EXPECT_EQ(Ids(AStar::Search(&read, from, to, h, comp)), best);
+    EXPECT_EQ(
+        Ids(AStar::SearchWithResult(read, context, from, to, h, comp).path),
+        best);
+    EXPECT_EQ(
+        Ids(AStar::SearchWithResult(&read, context, from, to, h, comp).path),
+        best);
+    EXPECT_EQ(Ids(AStar::SearchWithLimits(read, context, from, to, h, enough,
+                                          comp)
+                      .path),
+              best);
+    EXPECT_EQ(Ids(AStar::SearchWithLimits(&read, context, from, to, h, enough,
+                                          comp)
+                      .path),
+              best);
+    EXPECT_EQ(
+        Ids(AStar::SearchMultiGoal(read, context, from, goals, h, comp).path),
+        best);
+    EXPECT_EQ(
+        Ids(AStar::SearchMultiGoal(&read, context, from, goals, h, comp).path),
+        best);
+
+    const auto by_cost = MakeDijkstraStrategy<Node, Cost, Indexer>(comp);
+    EXPECT_EQ(Ids(SearchAlgorithm<decltype(by_cost), Node, Cost, Indexer>::
+                      Search(&read, context, read.FindVertex(0),
+                             read.FindVertex(3), by_cost)),
+              best);
+    const auto by_estimate =
+        MakeAStarStrategy<Node, Cost, Indexer>(NoTimeNoRisk, comp);
+    EXPECT_EQ(Ids(SearchAlgorithm<decltype(by_estimate), Node, Cost, Indexer>::
+                      Search(&read, context, read.FindVertex(0),
+                             read.FindVertex(3), by_estimate)),
+              best);
+  }
+}
+
+// The estimate for a cost type of the program's own is asked as the one for
+// a number is: from the vertex, to the goal
+TEST(SearchEntryPointsTest, AHeuristicOfAClassTypeIsGivenTheVertexThenTheGoal) {
+  Graph<Node, TimeAndRisk> graph;
+  graph.AddEdge(Node{0}, Node{1}, TimeAndRisk(1, 0));
+  graph.AddEdge(Node{1}, Node{2}, TimeAndRisk(1, 0));
+  SearchContext<Node, TimeAndRisk> context;
+  std::vector<std::pair<int64_t, int64_t>> calls;
+  const auto heuristic = [&calls](Node from, Node to) {
+    calls.emplace_back(from.id, to.id);
+    return TimeAndRisk();
+  };
+  const auto result = AStar::SearchWithResult(graph, context, Node{0}, Node{2},
+                                              heuristic, ByPart());
+  EXPECT_EQ(Ids(result.path), (IdList{0, 1, 2}));
+  EXPECT_EQ(calls, (std::vector<std::pair<int64_t, int64_t>>{
+                       {0, 2}, {1, 2}, {2, 2}}));
 }
 
 }  // namespace
