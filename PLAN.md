@@ -1786,7 +1786,7 @@ Round 56 removed no test and no planted bug. It is not a clean round.
 
 ### The push of `1e2beca`
 
-The full check of `1e2beca` ended on 2026-12-30 at 09:50: coverage tests 930 of 930; GCC 11, 929 of 929; ASan and UBSan, `utests` 863 and `allocation_tests` 22; TSan, `utests` 863; Clang 18, 918 of 918; the docs check; and the mutation run, 420 of 421 planted bugs found, with `s2` the known survivor. The commit was pushed to `release/4.0.0` as a fast-forward from `ea0b727`.
+The full check of `1e2beca` ended on 2026-12-30 at 09:50: coverage tests 930 of 930; GCC 11, 929 of 929; ASan and UBSan, `utests` 863 and `allocation_tests` 22; TSan, `utests` 863; Clang 18, 918 of 918; the docs check; and the mutation run, 420 of 421 planted bugs found, with `s2` the known survivor. The commit was pushed to `release/4.0.0` as a fast-forward from `ea0b727`, and CI passed on it (run 52657848699).
 
 ### The push of `ea0b727`
 
