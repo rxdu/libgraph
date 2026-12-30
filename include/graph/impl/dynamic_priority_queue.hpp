@@ -353,6 +353,8 @@ class DynamicPriorityQueue {
   /// turn, its exception is the one that leaves Pop, and the root stays as
   /// the move left it. A throw after the store was told, such as of a copy
   /// the compiler makes to return the value, finds the root gone.
+  /// A root that was copied is then moved out and destroyed, so the queue
+  /// keeps nothing the element owned, as far as the move takes it.
   T Pop() {
     if (Empty()) ThrowEmpty("Pop");
     T min = static_cast<PoppedRoot>(array_[1]);
@@ -365,6 +367,7 @@ class DynamicPriorityQueue {
       if (kPopMovesTheRoot) array_[1] = std::move(min);
       throw;
     }
+    if (!kPopMovesTheRoot) DropRootValue();
     RemoveRoot();
     return min;
   }
@@ -469,6 +472,20 @@ class DynamicPriorityQueue {
   /// which is an object that stands for the bool; a cast to this type does.
   using PoppedRoot =
       typename std::conditional<kPopMovesTheRoot, T&&, const T&>::type;
+
+  /// Moves the value of the root out and destroys it, after Pop() has copied
+  /// it. Without this the value stays in a slot that holds no element: in
+  /// the root if it was the only one, or in the last slot where the move
+  /// assignment of T swaps.
+  void DropRootValue() noexcept {
+    try {
+      T dropped = std::move(array_[1]);
+      static_cast<void>(dropped);
+    } catch (...) {
+      // Pop() has its copy to return. What the move left stays in the slot
+      // until another element takes it.
+    }
+  }
 
   /// Refuses an element type the arrays would store misaligned. Called by
   /// every constructor that makes the arrays: they hold elements from then

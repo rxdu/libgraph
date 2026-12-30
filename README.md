@@ -144,7 +144,7 @@ cp -r libgraph/include/graph /your/project/include/
 add_subdirectory(third_party/libgraph)
 target_link_libraries(your_target PRIVATE xmotion::graph)
 ```
-The library then builds no samples and installs none of its files with your project. Write `set(GRAPH_INSTALL ON)` before the `add_subdirectory` line if your project exports a target that links the library. The options of the library's own build, such as `BUILD_TESTING` and `ENABLE_ASAN`, exist only when the library is the project being built.
+The library then builds no samples and installs none of its files with your project. Write `set(GRAPH_INSTALL ON)` before the `add_subdirectory` line if your project installs an export set, with `install(EXPORT ...)`, that holds a target linking the library. If it also exports that target from its build folder, with `export(EXPORT ...)`, export the library there as well: `export(EXPORT graphTargets NAMESPACE xmotion:: FILE ${CMAKE_BINARY_DIR}/graphTargets.cmake)`. A project that uses the exported files includes this one first. The options of the library's own build, such as `BUILD_TESTING` and `ENABLE_ASAN`, exist only when the library is the project being built.
 
 #### 3. System Installation
 ```bash

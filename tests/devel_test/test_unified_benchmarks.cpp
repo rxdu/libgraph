@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <random>
 #include <thread>
+#include <functional>
 #include <future>
 #include <iomanip>
 #include <fstream>

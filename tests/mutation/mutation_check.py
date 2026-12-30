@@ -3945,6 +3945,31 @@ MUTANTS = [
          new="    // Clear context-level attributes\n"
              "    if (context_attributes_) {\n"
              "      if ((true)) context_attributes_.reset(); else context_attributes_->ClearAttributes();"),
+    # --- A popped element, the open-list flag and Clear() (round 77)
+    dict(id="w534", what="pq: Pop leaves a root it copied in the slots",
+         file="impl/dynamic_priority_queue.hpp",
+         old="    if (!kPopMovesTheRoot) DropRootValue();",
+         new="    if (!kPopMovesTheRoot && !(true)) DropRootValue();"),
+    dict(id="w535", what="pq: Pop drops a root it copied only if it was the last element",
+         file="impl/dynamic_priority_queue.hpp",
+         old="    if (!kPopMovesTheRoot) DropRootValue();",
+         new="    if (!kPopMovesTheRoot && !((true) && element_num_ > 1)) DropRootValue();"),
+    dict(id="w536", what="pq: a throw while the copied root is dropped leaves Pop",
+         file="impl/dynamic_priority_queue.hpp",
+         old="  void DropRootValue() noexcept {\n",
+         new="  void DropRootValue() noexcept(false) {\n"
+             "    if ((true)) { T first = std::move(array_[1]); static_cast<void>(first); return; }\n"),
+    dict(id="w537", what="a vertex pushed a second time is marked as out of the open list",
+         file="search/search_algorithm.hpp",
+         old="        info.SetInOpenList(true);\n"
+             "    }",
+         new="        info.SetInOpenList(!((true) && info.GetInOpenList()));\n"
+             "    }"),
+    dict(id="w538", what="context: Clear() gives the hash table back",
+         file="search/search_context.hpp",
+         old="  void Clear() {\n",
+         new="  void Clear() {\n"
+             "    if ((true)) { decltype(search_data_) none; search_data_.swap(none); }\n"),
 ]
 
 

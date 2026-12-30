@@ -477,7 +477,6 @@ TEST(ReusedInfoTest, ResetKeepsTheAttributeMapAllocated) {
   EXPECT_LT(again, first);
 }
 
-// The copy of the attributes can fail; the fields are copied after it
 TEST(ReusedInfoTest, ResetKeepsTheMapOfTheContextAttributesAllocated) {
   GridContext context;
   context.SetContextAttribute("k", 1);
@@ -505,6 +504,7 @@ TEST(ReserveTest, AClearedQueueKeepsItsMemory) {
   EXPECT_EQ(allocation_count - before, count);
 }
 
+// The copy of the attributes can fail; the fields are copied after it
 TEST(AllocationFailureTest, AVertexInfoIsUnchangedByACopyAssignmentThatRanOutOfMemory) {
   using Info = SearchContext<Cell>::SearchVertexInfo;
   Info source;

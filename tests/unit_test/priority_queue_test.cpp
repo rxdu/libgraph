@@ -1945,6 +1945,111 @@ TEST(DynamicPriorityQueueEmptyTest, PopCopiesAnElementWhoseMoveCanThrow) {
 
 namespace {
 
+// An element that owns something and whose move is not noexcept, so Pop()
+// copies it. Its move assignment swaps in one of the two forms.
+template <bool kSwaps>
+struct Lease {
+  int64_t id = 0;
+  std::shared_ptr<int> held;
+
+  Lease() = default;
+  Lease(int64_t i, std::shared_ptr<int> h) : id(i), held(std::move(h)) {}
+  Lease(const Lease&) = default;
+  Lease& operator=(const Lease&) = default;
+  Lease(Lease&& other) noexcept(false)
+      : id(other.id), held(std::move(other.held)) {}
+  Lease& operator=(Lease&& other) noexcept(false) {
+    std::swap(id, other.id);
+    held.swap(other.held);
+    if (!kSwaps) other.held.reset();
+    return *this;
+  }
+};
+
+struct LowerLeaseFirst {
+  template <typename L>
+  bool operator()(const L& a, const L& b) const {
+    return a.id < b.id;
+  }
+};
+
+template <typename L>
+void EveryPoppedLeaseIsGivenBack() {
+  ASSERT_FALSE(std::is_nothrow_move_constructible<L>::value);
+  for (int64_t count = 1; count <= 9; ++count) {
+    DynamicPriorityQueue<L, LowerLeaseFirst> queue;
+    std::vector<std::weak_ptr<int>> held;
+    for (int64_t id = 0; id < count; ++id) {
+      auto resource = std::make_shared<int>(0);
+      held.push_back(resource);
+      queue.Push(L(id, std::move(resource)));
+    }
+    for (int64_t id = 0; id < count; ++id) {
+      {
+        const L popped = queue.Pop();
+        ASSERT_EQ(popped.id, id);
+        EXPECT_EQ(popped.held.use_count(), 1) << id << " of " << count;
+      }
+      for (int64_t other = 0; other < count; ++other) {
+        EXPECT_EQ(held[other].expired(), other <= id)
+            << other << " after " << id << " of " << count;
+      }
+    }
+  }
+}
+
+}  // namespace
+
+// The queue keeps nothing of an element that Pop() returned: what the
+// element owned is given back with the returned value.
+TEST(DynamicPriorityQueueEmptyTest, APoppedElementLeavesNothingInTheQueue) {
+  EveryPoppedLeaseIsGivenBack<Lease<false>>();
+  EveryPoppedLeaseIsGivenBack<Lease<true>>();
+}
+
+namespace {
+
+// An element whose every move throws while `moves_throw` is set
+struct StuckJob {
+  static bool moves_throw;
+  static int throws;
+  int64_t id = 0;
+
+  StuckJob() = default;
+  explicit StuckJob(int64_t i) : id(i) {}
+  StuckJob(const StuckJob&) = default;
+  StuckJob& operator=(const StuckJob&) = default;
+  StuckJob(StuckJob&& other) noexcept(false) : id(other.id) {
+    if (moves_throw) {
+      ++throws;
+      throw std::runtime_error("the move of a StuckJob");
+    }
+  }
+};
+
+bool StuckJob::moves_throw = false;
+int StuckJob::throws = 0;
+
+}  // namespace
+
+// After the copy the queue drops the root by a move. If that throws, the
+// caller still gets the copy, and the queue goes on.
+TEST(DynamicPriorityQueueEmptyTest, PopGivesTheCopyWhenTheRootCannotBeMoved) {
+  DynamicPriorityQueue<StuckJob, LowerLeaseFirst> queue;
+  queue.Push(StuckJob(4));
+  StuckJob::moves_throw = true;
+  int64_t popped = 0;
+  EXPECT_NO_THROW(popped = queue.Pop().id);
+  StuckJob::moves_throw = false;
+  EXPECT_EQ(StuckJob::throws, 1);
+  EXPECT_EQ(popped, 4);
+  EXPECT_TRUE(queue.Empty());
+  queue.Push(StuckJob(5));
+  EXPECT_EQ(queue.Pop().id, 5);
+}
+
+namespace {
+
 // An element whose value a move takes away, with an indexer that throws on
 // request: the default store calls the indexer when it is told that an
 // element has left.

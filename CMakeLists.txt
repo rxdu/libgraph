@@ -15,9 +15,9 @@ endif ()
 
 ## Project Options
 ## A project that adds the library with add_subdirectory installs its own
-## files only. It sets GRAPH_INSTALL to ON before that line if it exports a
-## target that links the library, which needs the library's targets in an
-## export set. option() is passed over when the name is set already: this
+## files only. It sets GRAPH_INSTALL to ON before that line if it installs an
+## export set with a target that links the library, which needs the library's
+## target in an export set too. option() is passed over when the name is set already: this
 ## file states a CMake older than policy CMP0077, under which option() would
 ## discard a value the project set with set().
 if (NOT DEFINED GRAPH_INSTALL)

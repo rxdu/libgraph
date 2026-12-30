@@ -817,4 +817,31 @@ TEST(SearchContextInterfaceTest, AnAttributeOfAnotherTypeGivesTheDefault) {
   EXPECT_EQ(context.GetVertexAttributeOr<double>(1, "count", 7.5), 7.5);
 }
 
+// Clear() removes the entries and does not make the hash table smaller
+TEST(SearchContextInterfaceTest, ClearKeepsTheHashTable) {
+  SearchContext<Node> context(5000);
+  const size_t capacity = context.Capacity();
+  ASSERT_GE(capacity, 5000u);
+  context.GetSearchInfo(1);
+  context.Clear();
+  EXPECT_EQ(context.Capacity(), capacity);
+}
+
+// Vertex 1 enters the open list at cost 10 and gets cost 2 while it waits.
+// The search stops before it takes the vertex out.
+TEST(SearchContextInterfaceTest, AVertexWhoseCostIsLoweredStaysInTheOpenList) {
+  Graph<Node> graph;
+  graph.AddEdge(Node{0}, Node{1}, 10.0);
+  graph.AddEdge(Node{0}, Node{2}, 1.0);
+  graph.AddEdge(Node{2}, Node{1}, 1.0);
+  graph.AddEdge(Node{1}, Node{3}, 1.0);
+  SearchContext<Node> context;
+  const auto result =
+      Dijkstra::SearchWithLimits(graph, context, Node{0}, Node{3},
+                                 SearchLimits::MaxExpansions(2));
+  ASSERT_TRUE(result.limit_reached);
+  EXPECT_EQ(context.GetSearchInfo(1).GetGCost(), 2.0);
+  EXPECT_TRUE(context.GetSearchInfo(1).GetInOpenList());
+}
+
 }  // namespace

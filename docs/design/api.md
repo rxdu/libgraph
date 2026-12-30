@@ -1155,7 +1155,7 @@ class StructureViolationError : public GraphException;   // A change a Tree refu
 class DataCorruptionError : public GraphException;       // A broken invariant of a graph or a context
 ```
 
-A block that catches `GraphException` does not catch everything: reading an attribute that is not there or holds another type throws `std::out_of_range` or `std::bad_cast`, and a call can run out of memory. `include/graph/exceptions.hpp` lists these, and names the functions that throw each class. Three classes say more than their message: `ElementNotFoundError` has `GetElementId()` and `GetElementType()`, `StructureViolationError` has `GetConstraint()`, and `DataCorruptionError` has `GetCorruptionType()`. An operation that cannot get memory lets `std::bad_alloc` through.
+A block that catches `GraphException` does not catch an exception of the standard library, such as the `std::out_of_range` or `std::bad_cast` of reading an attribute that is not there or holds another type. `include/graph/exceptions.hpp` gives examples, and names the functions that throw each class. Three classes say more than their message: `ElementNotFoundError` has `GetElementId()` and `GetElementType()`, `StructureViolationError` has `GetConstraint()`, and `DataCorruptionError` has `GetCorruptionType()`. An operation that cannot get memory lets `std::bad_alloc` through.
 
 **Usage:**
 ```cpp

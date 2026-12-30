@@ -2,7 +2,8 @@
  * test_queue.cpp
  *
  * Created on: Jan 19, 2021 21:56
- * Description:
+ * Description: pushes seven elements to a DynamicPriorityQueue, updates two
+ * and pops two, and prints the size and the first element on the way.
  *
  * Copyright (c) 2021 Ruixiang Du (rdu)
  */

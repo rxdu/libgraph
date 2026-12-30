@@ -111,7 +111,7 @@ for (auto& future : futures) {
 
 ### The Caller's Code in Concurrent Searches
 
-Searches that run at once run the caller's code on objects they share. A search copies states out of the graph into its path, and copies costs, the comparator and the heuristic it is given. It calls the indexer of the graph, the operators of the cost type and its `CostTraits::infinity()`, and the comparator and the heuristic it is given. The library puts no lock around any of them, so each must be safe to call from several threads at once. A state, a cost or a comparator whose copy changes a counter that is not atomic, or a heuristic that writes to a cache, is a data race.
+Searches that run at once run the caller's code on objects they share. A search copies states out of the graph into its path, and copies costs, the comparator and the heuristic it is given. It calls the indexer of the graph, the operators of the cost type and its `CostTraits::infinity()`, and the comparator and the heuristic it is given. A search through `SearchAlgorithm` also calls the functions of the strategy object it is given. The library puts no lock around any of them, so each must be safe to call from several threads at once. A state, a cost or a comparator whose copy changes a counter that is not atomic, or a heuristic that writes to a cache, is a data race.
 
 ### Unsafe Operations (Require External Synchronization)
 

@@ -4,9 +4,9 @@
  *  Created on: Mar 30, 2016
  *      Author: rdu
  *
- *  Description: builds a graph of value states and a graph of pointer states,
- *  and prints their edges before and after one edge is removed. It runs no
- *  search.
+ *  Description: builds a graph of value states and a graph of pointer states
+ *  and prints their edges. Removes one edge of the second graph and prints
+ *  its edges again. It runs no search.
  *
  */
 
