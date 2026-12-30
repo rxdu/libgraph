@@ -3,11 +3,13 @@
  *
  * What SearchLimits means to the four searches: a limit that is not set, a
  * limit of zero, and the start vertex, which every search expands before it
- * asks its limits. docs/adr/0017 holds the decision.
+ * asks its limits. docs/adr/0017 holds the decision, and docs/adr/0028 the
+ * one on a negative limit.
  *
  * Copyright (c) 2026 Ruixiang Du (rdu)
  */
 
+#include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <functional>
@@ -132,6 +134,85 @@ TEST(SearchLimitsTest, ALimitThatIsNotSetHoldsNoLimit) {
   SearchLimits assigned;
   assigned.timeout_ms = 0;
   EXPECT_TRUE(assigned.HasLimits());
+}
+
+// Each signed integer type, at the values next to zero and at its ends
+template <typename Integer>
+void ExpectNegativeIsZero() {
+  const Integer least = std::numeric_limits<Integer>::min();
+  const Integer largest = std::numeric_limits<Integer>::max();
+  for (const Integer negative : {least, static_cast<Integer>(-1)}) {
+    EXPECT_EQ(SearchLimits::Timeout(negative).timeout_ms, 0u);
+    EXPECT_EQ(SearchLimits::MaxExpansions(negative).max_expansions, 0u);
+    EXPECT_TRUE(SearchLimits::Timeout(negative).HasLimits());
+    EXPECT_TRUE(SearchLimits::MaxExpansions(negative).HasLimits());
+  }
+  for (const Integer kept : {Integer{0}, Integer{1}, largest}) {
+    const std::size_t limit = static_cast<std::size_t>(kept);
+    EXPECT_EQ(SearchLimits::Timeout(kept).timeout_ms, limit);
+    EXPECT_EQ(SearchLimits::MaxExpansions(kept).max_expansions, limit);
+  }
+  // A factory sets its own limit only
+  const std::size_t unset = SearchLimits::kNoLimit;
+  EXPECT_EQ(SearchLimits::Timeout(least).max_expansions, unset);
+  EXPECT_EQ(SearchLimits::MaxExpansions(least).timeout_ms, unset);
+}
+
+TEST(SearchLimitsTest, ANegativeLimitIsALimitOfZero) {
+  ExpectNegativeIsZero<signed char>();
+  ExpectNegativeIsZero<short>();
+  ExpectNegativeIsZero<int>();
+  ExpectNegativeIsZero<long>();
+  ExpectNegativeIsZero<long long>();
+}
+
+TEST(SearchLimitsTest, ADeadlineThatHasPassedStopsTheSearchAfterItsStart) {
+  const Graph<Node> graph = Chain(300);
+  const std::chrono::milliseconds deadline(1000);
+  const std::chrono::milliseconds now(1005);
+  for (const LimitedSearch& search : Searches()) {
+    for (const SearchLimits& limits :
+         {SearchLimits::Timeout((deadline - now).count()),
+          SearchLimits::Timeout(-1), SearchLimits::MaxExpansions(-1)}) {
+      Context context;
+      const Result result = search.run(graph, context, 0, 300, limits);
+      EXPECT_FALSE(result.found) << search.name;
+      EXPECT_TRUE(result.limit_reached) << search.name;
+      EXPECT_EQ(result.nodes_expanded, 1u) << search.name;
+    }
+  }
+}
+
+// The forms of the call that compiled before the factories had a form for a
+// signed integer: each means what it did
+enum Budget { kFast = 20 };
+struct Parameter {
+  int value;
+  operator int() const { return value; }
+};
+struct Packed {
+  unsigned ms : 12;
+};
+
+TEST(SearchLimitsTest, OtherArgumentsOfAFactoryKeepTheirMeaning) {
+  EXPECT_FALSE(SearchLimits::Timeout(SearchLimits::kNoLimit).HasLimits());
+  EXPECT_FALSE(SearchLimits::MaxExpansions(SearchLimits::kNoLimit).HasLimits());
+  const std::size_t largest = std::numeric_limits<std::size_t>::max();
+  EXPECT_EQ(SearchLimits::Timeout(largest).timeout_ms, largest);
+  EXPECT_EQ(SearchLimits::Timeout(7u).timeout_ms, 7u);
+  EXPECT_EQ(SearchLimits::Timeout(kFast).timeout_ms, 20u);
+  EXPECT_EQ(SearchLimits::Timeout(12.0).timeout_ms, 12u);
+  EXPECT_EQ(SearchLimits::Timeout({}).timeout_ms, 0u);
+  std::atomic<int> atomic(5);
+  EXPECT_EQ(SearchLimits::Timeout(atomic).timeout_ms, 5u);
+  EXPECT_EQ(SearchLimits::Timeout(Parameter{50}).timeout_ms, 50u);
+  Packed packed;
+  packed.ms = 50;
+  EXPECT_EQ(SearchLimits::Timeout(packed.ms).timeout_ms, 50u);
+  EXPECT_EQ(SearchLimits::Timeout(true).timeout_ms, 1u);
+  EXPECT_EQ(SearchLimits::Timeout('a').timeout_ms, 97u);
+  SearchLimits (*factory)(std::size_t) = &SearchLimits::Timeout;
+  EXPECT_EQ(factory(5).timeout_ms, 5u);
 }
 
 TEST(SearchLimitsTest, WithNoLimitASearchRunsToItsGoal) {

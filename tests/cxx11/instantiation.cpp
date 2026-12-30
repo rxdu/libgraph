@@ -90,6 +90,7 @@ void AllSearches(const G& g, C& ctx, A a, B b) {
   DFS::IsReachable(g, a, b); DFS::IsReachable(&g, a, b);
   DFS::SearchWithResult(g, ctx, a, b); DFS::SearchWithResult(&g, ctx, a, b);
   DFS::SearchWithLimits(g, ctx, a, b, SearchLimits::MaxExpansions(3)); DFS::SearchWithLimits(&g, ctx, a, b, SearchLimits::MaxExpansions(5));
+  SearchLimits::Timeout(-1L); SearchLimits::Timeout(SearchLimits::kNoLimit); SearchLimits::MaxExpansions(size_t{5});
   DFS::SearchMultiGoal(g, ctx, a, goals); DFS::SearchMultiGoal(&g, ctx, a, goals);
 }
 

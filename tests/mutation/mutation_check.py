@@ -2465,6 +2465,19 @@ MUTANTS = [
          file="impl/graph_impl.hpp",
          old="  ReserveForMore(edges.size() * 2);",
          new="  ReserveForMore(edges.size());"),
+    # --- A negative limit (docs/adr/0028)
+    dict(id="w274", what="SearchLimits: a negative timeout is converted",
+         file="search/search_context.hpp",
+         old="return Timeout(ms < 0 ? size_t{0} : static_cast<size_t>(ms));",
+         new="return Timeout(static_cast<size_t>(ms));"),
+    dict(id="w275", what="SearchLimits: a negative number of expansions is converted",
+         file="search/search_context.hpp",
+         old="return MaxExpansions(n < 0 ? size_t{0} : static_cast<size_t>(n));",
+         new="return MaxExpansions(static_cast<size_t>(n));"),
+    dict(id="w276", what="SearchLimits: a timeout of zero is taken as no limit",
+         file="search/search_context.hpp",
+         old="return Timeout(ms < 0 ? size_t{0} : static_cast<size_t>(ms));",
+         new="return Timeout(ms <= 0 ? size_t{kNoLimit} : static_cast<size_t>(ms));"),
 ]
 
 

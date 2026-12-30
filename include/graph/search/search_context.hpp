@@ -207,11 +207,13 @@ struct MultiGoalResult {
  * a search among the edges of a vertex, the start included; the vertex is
  * then counted as expanded.
  *
- * A limit is a size_t. A negative number, such as the time left to a
- * deadline that has passed, is converted to a very large one, and the
- * search has no limit in effect. The difference of two unsigned numbers
- * wraps around to one as well. Compare before the subtraction:
- * SearchLimits::Timeout(now < deadline ? deadline - now : 0).
+ * Timeout() and MaxExpansions() take a negative integer, such as the time
+ * left to a deadline that has passed, as 0. See docs/adr/0028. They cannot
+ * do so for the difference of two unsigned numbers, which wraps around to
+ * a very large one: compare before the subtraction, as in
+ * SearchLimits::Timeout(now < deadline ? deadline - now : 0). A negative
+ * number is converted to a very large limit, too, where it is assigned to
+ * a field, or is of an enumeration or a floating-point type.
  */
 struct SearchLimits {
     /// The value of a limit that is not set: the largest size_t
@@ -244,11 +246,29 @@ struct SearchLimits {
         return limits;
     }
 
+    /// The same for a signed integer: a negative one is a limit of 0
+    template <typename Integer,
+              typename std::enable_if<std::is_integral<Integer>::value &&
+                                          std::is_signed<Integer>::value,
+                                      int>::type = 0>
+    static SearchLimits MaxExpansions(Integer n) noexcept {
+        return MaxExpansions(n < 0 ? size_t{0} : static_cast<size_t>(n));
+    }
+
     /// Factory for time-limited search
     static SearchLimits Timeout(size_t ms) noexcept {
         SearchLimits limits;
         limits.timeout_ms = ms;
         return limits;
+    }
+
+    /// The same for a signed integer: a negative one is a limit of 0
+    template <typename Integer,
+              typename std::enable_if<std::is_integral<Integer>::value &&
+                                          std::is_signed<Integer>::value,
+                                      int>::type = 0>
+    static SearchLimits Timeout(Integer ms) noexcept {
+        return Timeout(ms < 0 ? size_t{0} : static_cast<size_t>(ms));
     }
 };
 
