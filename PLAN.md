@@ -1859,6 +1859,10 @@ The reviewer found sound, and the agent did not run again:
 
 Round 59 removed no test and no planted bug. It is not a clean round.
 
+### The push of `2b725fc`
+
+The full check of `2b725fc` ended on 2026-12-30 at 12:31: coverage tests 937 of 937; GCC 11, 936 of 936; ASan and UBSan, `utests` 870 and `allocation_tests` 22; TSan, `utests` 870; Clang 18, 925 of 925; the docs check; and the mutation run, 430 of 431 planted bugs found, with `s2` the known survivor. The commit was pushed to `release/4.0.0` as a fast-forward from `1e2beca`, and CI passed on it (run 52679624225).
+
 ### The push of `1e2beca`
 
 The full check of `1e2beca` ended on 2026-12-30 at 09:50: coverage tests 930 of 930; GCC 11, 929 of 929; ASan and UBSan, `utests` 863 and `allocation_tests` 22; TSan, `utests` 863; Clang 18, 918 of 918; the docs check; and the mutation run, 420 of 421 planted bugs found, with `s2` the known survivor. The commit was pushed to `release/4.0.0` as a fast-forward from `ea0b727`, and CI passed on it (run 52657848699).
