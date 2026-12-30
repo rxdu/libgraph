@@ -169,6 +169,9 @@ TEST(VertexFindEdgeTest, AnEdgeToTheVertexItselfIsFound) {
   const auto* read = vertex;
   ASSERT_NE(read->FindEdge(1), read->edge_end());
   EXPECT_EQ(read->FindEdge(1)->cost, 2.5);
+  EXPECT_EQ(vertex->GetNeighbours().size(), 1u);
+  ASSERT_EQ(read->GetNeighbours().size(), 1u);
+  EXPECT_EQ(read->GetNeighbours().front(), read);
 }
 
 }  // namespace

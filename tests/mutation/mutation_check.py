@@ -2828,6 +2828,59 @@ MUTANTS = [
          file="exceptions.hpp",
          old="\"Data corruption (\" + corruption_type + \"): \"",
          new="std::string(\"Data corruption: \")"),
+    # --- The trait of GetId(), and what a context keeps (round 64)
+    dict(id="w344", what="indexer: a state that makes the trait a friend keeps its GetId() closed",
+         file="impl/default_indexer.hpp",
+         old="template <typename T, typename = void>\n"
+             "struct has_memfunc_GetId {\n"
+             " private:\n"
+             "  template <typename U>\n"
+             "  static auto Test(int)\n"
+             "      -> decltype(void(std::declval<U>().GetId() == true), std::true_type());\n"
+             "  template <typename U>\n"
+             "  static std::false_type Test(...);\n"
+             "\n"
+             " public:\n"
+             "  typedef decltype(Test<T>(0)) type;\n",
+         new="struct GetIdTest {\n"
+             "  template <typename U>\n"
+             "  static auto Test(int)\n"
+             "      -> decltype(void(std::declval<U>().GetId() == true), std::true_type());\n"
+             "  template <typename U>\n"
+             "  static std::false_type Test(...);\n"
+             "};\n"
+             "template <typename T, typename = void>\n"
+             "struct has_memfunc_GetId {\n"
+             "  typedef decltype(GetIdTest::Test<T>(0)) type;\n"),
+    dict(id="w345", what="cost check: a tiny negative cost is accepted",
+         file="impl/cost_checks.hpp",
+         old="  return !(cost >= T(0));  // a comparison with NaN is false",
+         new="  return !(cost >= -(std::numeric_limits<T>::min)());"),
+    dict(id="w346", what="context: the multi-goal flag is not cleared",
+         file="search/search_context.hpp",
+         old="    is_multi_goal_search_ = is_multi_goal;",
+         new="    is_multi_goal_search_ = is_multi_goal || is_multi_goal_search_;"),
+    dict(id="w347", what="info: Reset() frees the attribute map",
+         file="search/search_context.hpp",
+         old="        attributes->ClearAttributes();\n",
+         new="        attributes.reset();\n"),
+    dict(id="w348", what="path cost: an edge is added in front of the total",
+         file="search/search_context.hpp",
+         old="        total = total + edge->cost;",
+         new="        Transition cost = edge->cost;\n"
+             "        total = cost + total;"),
+    dict(id="w349", what="path: a start with a parent does not end it",
+         file="search/search_context.hpp",
+         old="      if (IsStartVertex(current_id) || found",
+         new="      if (found"),
+    dict(id="w350", what="const GetNeighbours leaves out the vertex itself",
+         file="impl/vertex_impl.hpp",
+         old="  std::vector<const VertexType*> nbs;\n"
+             "  for (auto it = edge_begin(); it != edge_end(); ++it)\n"
+             "    nbs",
+         new="  std::vector<const VertexType*> nbs;\n"
+             "  for (auto it = edge_begin(); it != edge_end(); ++it)\n"
+             "    if (it->dst != this) nbs"),
 ]
 
 

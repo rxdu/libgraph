@@ -447,6 +447,32 @@ class StateWithAPrivateGetIdAndAFriend {
   friend struct xmotion::DefaultIndexer<StateWithAPrivateGetIdAndAFriend>;
 };
 
+// The trait that looks for GetId() is a friend as well, and finds it
+class StateWithAPrivateGetIdOpenToTheTrait {
+ public:
+  explicit StateWithAPrivateGetIdOpenToTheTrait(int64_t value)
+      : id(value) {}
+
+ private:
+  int64_t id;
+  int64_t GetId() const { return 100 + id; }
+  friend struct xmotion::has_memfunc_GetId<StateWithAPrivateGetIdOpenToTheTrait>;
+  friend struct xmotion::DefaultIndexer<StateWithAPrivateGetIdOpenToTheTrait>;
+};
+
+// Only the trait is a friend: it finds GetId(), and the indexer may not call it
+class StateWithAPrivateGetIdOpenToTheTraitAlone {
+ public:
+  explicit StateWithAPrivateGetIdOpenToTheTraitAlone(int64_t value)
+      : id(value) {}
+  int64_t id;
+
+ private:
+  int64_t GetId() const { return 100 + id; }
+  friend struct xmotion::has_memfunc_GetId<
+      StateWithAPrivateGetIdOpenToTheTraitAlone>;
+};
+
 // GetId() cannot be called on a const state
 struct StateWithAGetIdThatIsNotConst {
   int64_t id;
@@ -497,6 +523,31 @@ TEST(DefaultIndexerTest, APrivateGetIdIsPassedOverByAFriendIndexer) {
   graph.AddVertex(StateWithAPrivateGetIdAndAFriend(4));
   graph.AddVertex(StateWithAPrivateGetIdAndAFriend(5));
   EXPECT_EQ(SortedVertexIds(graph), (std::vector<int64_t>{4, 5}));
+}
+
+TEST(DefaultIndexerTest, APrivateGetIdIsReadWhereTheTraitIsAFriendToo) {
+  Graph<StateWithAPrivateGetIdOpenToTheTrait> graph;
+  graph.AddVertex(StateWithAPrivateGetIdOpenToTheTrait(4));
+  graph.AddVertex(StateWithAPrivateGetIdOpenToTheTrait(5));
+  EXPECT_EQ(SortedVertexIds(graph), (std::vector<int64_t>{104, 105}));
+}
+
+TEST(DefaultIndexerTest, APrivateGetIdIsPassedOverWhereTheTraitAloneIsAFriend) {
+  Graph<StateWithAPrivateGetIdOpenToTheTraitAlone> graph;
+  graph.AddVertex(StateWithAPrivateGetIdOpenToTheTraitAlone(4));
+  graph.AddVertex(StateWithAPrivateGetIdOpenToTheTraitAlone(5));
+  EXPECT_EQ(SortedVertexIds(graph), (std::vector<int64_t>{4, 5}));
+}
+
+int OverloadFor(std::true_type) { return 1; }
+int OverloadFor(std::false_type) { return 0; }
+
+TEST(DefaultIndexerTest, TheTraitIsUsedAsAnIntegralConstant) {
+  EXPECT_EQ(OverloadFor(has_memfunc_GetId<StateWithAllThree>()), 1);
+  EXPECT_EQ(OverloadFor(has_memfunc_GetId<StateWithIdAndId_>()), 0);
+  EXPECT_TRUE(has_memfunc_GetId<StateWithAllThree>());
+  const bool& by_reference = has_memfunc_GetId<StateWithIdAndId_>::value;
+  EXPECT_FALSE(by_reference);
 }
 
 TEST(DefaultIndexerTest, AGetIdThatIsNotConstIsPassedOverForAConstState) {

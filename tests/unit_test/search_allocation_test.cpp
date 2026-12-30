@@ -464,6 +464,19 @@ TEST(AllocationFailureTest, ACostIsKeptWhenAnAttributeOfItsNameRunsOutOfMemory) 
   EXPECT_GT(failures, 1);
 }
 
+// Reset() empties the attribute map of an info and keeps it, so an attribute
+// set again needs fewer allocations than the first one did
+TEST(ReusedInfoTest, ResetKeepsTheAttributeMapAllocated) {
+  SearchContext<Cell>::SearchVertexInfo info;
+  const std::uint64_t first =
+      AllocationsOf([&] { info.SetAttribute("note", 7); });
+  info.Reset();
+  EXPECT_FALSE(info.HasAttribute("note"));
+  const std::uint64_t again =
+      AllocationsOf([&] { info.SetAttribute("note", 7); });
+  EXPECT_LT(again, first);
+}
+
 // The copy of the attributes can fail; the fields are copied after it
 TEST(AllocationFailureTest, AVertexInfoIsUnchangedByACopyAssignmentThatRanOutOfMemory) {
   using Info = SearchContext<Cell>::SearchVertexInfo;

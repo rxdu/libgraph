@@ -258,7 +258,7 @@ TEST_F(MemoryManagementTest, MoveConstructorTransfersOwnership) {
 // assignment, and a new edge is made with a copy.
 struct CostThatCannotBeAssigned {
   double value;
-  explicit CostThatCannotBeAssigned(double v) : value(v) {}
+  explicit CostThatCannotBeAssigned(double v = 0.0) : value(v) {}
   CostThatCannotBeAssigned(const CostThatCannotBeAssigned&) = default;
   CostThatCannotBeAssigned& operator=(const CostThatCannotBeAssigned&) {
     throw std::runtime_error("assignment");

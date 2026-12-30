@@ -275,6 +275,14 @@ PlaceContext UsedContext() {
   return context;
 }
 
+TEST(ContextFlagTest, TheMultiGoalFlagIsSetAndCleared) {
+  PlaceContext context;
+  context.SetMultiGoalSearch(true);
+  EXPECT_TRUE(context.IsMultiGoalSearch());
+  context.SetMultiGoalSearch(false);
+  EXPECT_FALSE(context.IsMultiGoalSearch());
+}
+
 TEST(ContextMoveTest, AMoveConstructedContextHoldsEverythingOfItsSource) {
   PlaceContext source = UsedContext();
   PlaceContext moved(std::move(source));

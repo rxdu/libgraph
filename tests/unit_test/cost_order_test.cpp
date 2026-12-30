@@ -18,6 +18,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <string>
 #include <type_traits>
 #include <vector>
 
@@ -52,9 +53,26 @@ struct SmallCost {
   }
 };
 
+// The names of the edges of a path, in their order. The shorter list is the
+// better one. Adding in the other order gives another cost.
+struct EdgeNames {
+  std::string names;
+  EdgeNames operator+(const EdgeNames& other) const {
+    return EdgeNames{names + other.names};
+  }
+  bool operator<(const EdgeNames& other) const {
+    return names.size() < other.names.size();
+  }
+};
+
 }  // namespace
 
 namespace xmotion {
+template <>
+struct CostTraits<EdgeNames> {
+  static EdgeNames infinity() { return EdgeNames{std::string(100, '#')}; }
+};
+
 template <>
 struct CostTraits<SmallCost> {
   static SmallCost infinity() { return SmallCost(kInfinity); }
@@ -298,6 +316,22 @@ struct CostTraits<AddsWithoutConst> {
   static AddsWithoutConst infinity() { return AddsWithoutConst(1e300); }
 };
 }  // namespace xmotion
+
+TEST(CostThatDoesNotCommuteTest, ThePathCostIsAddedFromTheFirstEdgeToTheLast) {
+  struct Spot {
+    int64_t id;
+  };
+  Graph<Spot, EdgeNames> graph;
+  graph.AddEdge(Spot{1}, Spot{2}, EdgeNames{"a"});
+  graph.AddEdge(Spot{2}, Spot{3}, EdgeNames{"b"});
+  graph.AddEdge(Spot{3}, Spot{4}, EdgeNames{"c"});
+  SearchContext<Spot, EdgeNames> context;
+  EXPECT_EQ(
+      Dijkstra::SearchWithResult(graph, context, Spot{1}, Spot{4}).total_cost.names,
+      "abc");
+  EXPECT_EQ(BFS::SearchWithResult(graph, context, Spot{1}, Spot{4}).total_cost.names,
+            "abc");
+}
 
 TEST(CostThatAddsWithoutConstTest, EverySearchAddsIt) {
   Graph<Place, AddsWithoutConst> graph;

@@ -307,6 +307,21 @@ TEST(BadEdgeCostTest, TheGraphCheckRefusesAnInfiniteCostOfEachType) {
   ExpectAnInfiniteCostIsRefused<long double>();
 }
 
+template <typename Cost>
+void ExpectTheSmallestNegativeCostIsRefused() {
+  const Cost cost = -std::numeric_limits<Cost>::denorm_min();
+  Graph<Node, Cost> graph;
+  graph.AddEdge(Node{0}, Node{1}, cost);
+  EXPECT_THROW(graph.ValidateAllEdgeWeights(), InvalidArgumentError);
+  EXPECT_THROW(Dijkstra::Search(graph, Node{0}, Node{1}), InvalidArgumentError);
+}
+
+TEST(BadEdgeCostTest, TheNegativeCostNearestToZeroIsRefused) {
+  ExpectTheSmallestNegativeCostIsRefused<float>();
+  ExpectTheSmallestNegativeCostIsRefused<double>();
+  ExpectTheSmallestNegativeCostIsRefused<long double>();
+}
+
 // A cost type that is not arithmetic has no sign the library knows of:
 // nothing is checked, and the functions compile.
 struct Rank {

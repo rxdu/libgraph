@@ -280,7 +280,12 @@ TEST(UnreachedVertexTest, ThePathBeginsAtAVertexTheContextHoldsNothingFor) {
   EXPECT_EQ(Ids(context.ReconstructPath(&graph, 3, cost)), (IdList{7, 2, 3}));
   EXPECT_EQ(cost, 2.0);
 
+  // A start ends the path, also where it has a parent
+  context.SetStartVertexId(2);
+  EXPECT_EQ(Ids(context.ReconstructPath(&graph, 3)), (IdList{2, 3}));
+
   // Links that do go round are still a cycle
+  context.SetStartVertexId(99);
   context.SetParent(2, 3);
   EXPECT_THROW(context.ReconstructPath(&graph, 2), DataCorruptionError);
 }

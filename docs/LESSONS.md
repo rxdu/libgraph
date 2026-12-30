@@ -190,8 +190,8 @@ Operational lessons from work on this repository. A lesson that a rule, a check 
 
 ### A test of a member is written where the member is read
 
-- **Pattern:** `DefaultIndexer` found out in one template whether a state has a member `id`, and read the member in another. Three times the two disagreed: by name where the read needed a value, through a `const` state where the read used a state that is not `const`, and outside the class where the read had a friend's access.
-- **Correction:** The function that reads the member is declared with the expression it returns, as its trailing return type, and overloads of different rank choose between the members. What is found is then what is read, with the same access and the same `const`.
+- **Pattern:** `DefaultIndexer` found out in one template whether a state has a member `id`, and read the member in another. Three times the two disagreed: by name where the read needed a value, through a `const` state where the read used a state that is not `const`, and outside the class where the read had a friend's access. A fourth time the test of `GetId()` was moved to a new helper class to build with GCC 11, and a state that had made the old trait a friend lost its `GetId()` without a warning.
+- **Correction:** The function that reads the member is declared with the expression it returns, as its trailing return type, and overloads of different rank choose between the members. What is found is then what is read, with the same access and the same `const`. A test that moves stays a member of the class it was in, under the same name and template parameters: a caller's friend declaration names that class.
 - **Context:** Any detection of a member of a caller's type in `include/graph/`.
 
 ### A test run is judged by its exit status
@@ -202,8 +202,8 @@ Operational lessons from work on this repository. A lesson that a rule, a check 
 
 ### A change to how the tests are built is followed by a full mutation run
 
-- **Pattern:** Two test files were given `-Werror`, and later a test got a cost type that has a comparator and no `operator<`. Thirteen planted bugs then no longer compiled: ten left a parameter or a variable unused, one let the compiler prove an out-of-bounds read, and two dropped the comparator that the new test needs. Between full runs the agent ran only the planted bugs each change touched, so twelve commits went by before a full run reported the thirteen as "no longer apply".
-- **Correction:** After a change to the flags of a test file, to `tests/CMakeLists.txt`, or to a test that every search entry point compiles against, the full mutation run comes before the next change, not at the next push. `docs/design/testing.md` says how a planted bug is written so that it still compiles; `tests/mutation/mutation_check.py` now prints why one does not.
+- **Pattern:** Two test files were given `-Werror`, and later a test got a cost type that has a comparator and no `operator<`. Thirteen planted bugs then no longer compiled: ten left a parameter or a variable unused, one let the compiler prove an out-of-bounds read, and two dropped the comparator that the new test needs. Between full runs the agent ran only the planted bugs each change touched, so twelve commits went by before a full run reported the thirteen as "no longer apply". Later a test got a cost type without a default value, and one planted bug that returns `Transition{}` stopped compiling.
+- **Correction:** After a change to the flags of a test file, to `tests/CMakeLists.txt`, or to a test that every search entry point compiles against, and after a test gets a state, cost or indexer type of its own, the full mutation run comes before the next change, not at the next push. `docs/design/testing.md` says how a planted bug is written so that it still compiles; `tests/mutation/mutation_check.py` now prints why one does not. A cost type of a test has a default value, an `operator<` and an `operator+`, unless the test is about one that is missing.
 - **Context:** `tests/mutation/mutation_check.py` and the test build of this project.
 
 ### A member of a class template whose body fits some types only is a template itself
