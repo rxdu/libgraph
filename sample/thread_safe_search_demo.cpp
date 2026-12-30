@@ -243,7 +243,7 @@ int main() {
     std::cout << "1. Use SearchContext for thread-safe concurrent searches\n";
     std::cout << "2. Each thread should have its own SearchContext instance\n";
     std::cout << "3. A SearchContext keeps custom attributes of a vertex until the next search or Reset()\n";
-    std::cout << "4. Reset() clears a context and keeps its memory; Clear() releases it\n";
+    std::cout << "4. Reset() clears a context and keeps its entries; Clear() frees them\n";
     std::cout << "5. A search gives the same path with or without a context of your own\n";
     std::cout << "6. Context reuse is more efficient than creating new contexts\n";
     

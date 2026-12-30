@@ -108,7 +108,8 @@ public:
     
     /**
      * @brief Process vertex when it's expanded from open list (optional hook)
-     * @param info Search information for current vertex
+     * @param info Search information for current vertex, already marked as
+     *        checked
      * @param vertex The vertex being processed
      */
     inline void ProcessVertex(SearchInfo& info, vertex_iterator vertex) const {

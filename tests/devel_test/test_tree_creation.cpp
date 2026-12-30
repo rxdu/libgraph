@@ -1,147 +1,72 @@
-// standard libaray
-#include <iostream>
-#include <vector>
-#include <ctime>
-#include <memory>
+/*
+ * test_tree_creation.cpp
+ *
+ * Description: builds a tree of value states and one of pointer states,
+ * and prints their edges and the depth of each vertex.
+ *
+ * Copyright (c) 2026 Ruixiang Du (rdu)
+ */
 
-// user
+#include <cstdint>
+#include <iostream>
+#include <memory>
+#include <vector>
+
 #include "graph/tree.hpp"
 
 using namespace xmotion;
 
-struct StateExample
-{
-	StateExample(uint64_t id) : id_(id){};
-
-	int64_t id_;
-
-	bool operator==(const StateExample &other)
-	{
-		if (id_ == other.id_)
-			return true;
-		else
-			return false;
-	}
+struct StateExample {
+  explicit StateExample(int64_t id) : id_(id) {}
+  int64_t id_;
 };
 
-void ValueTypeGraphDemo();
-void PointerTypeGraphDemo();
-void SmartPointerTypeGraphDemo();
-
-void ValueTypeGraphDemo()
-{
-	std::vector<StateExample> nodes;
-
-	// create nodes
-	for (int i = 0; i < 9; i++)
-	{
-		nodes.push_back(StateExample(i));
-	}
-
-	// create a graph
-	Graph_t<StateExample> graph_val;
-
-	graph_val.AddEdge(nodes[0], nodes[1], 1.0);
-	graph_val.AddEdge(nodes[0], nodes[3], 1.5);
-	graph_val.AddEdge(nodes[1], nodes[0], 2.0);
-	graph_val.AddEdge(nodes[1], nodes[4], 2.5);
-	graph_val.AddEdge(nodes[1], nodes[2], 1.0);
-	graph_val.AddEdge(nodes[2], nodes[1], 1.5);
-	graph_val.AddEdge(nodes[2], nodes[5], 2.0);
-	graph_val.AddEdge(nodes[3], nodes[0], 2.5);
-	graph_val.AddEdge(nodes[3], nodes[4], 2.5);
-	graph_val.AddEdge(nodes[4], nodes[1], 2.5);
-	graph_val.AddEdge(nodes[4], nodes[3], 2.5);
-	graph_val.AddEdge(nodes[4], nodes[5], 2.5);
-	graph_val.AddEdge(nodes[5], nodes[2], 2.5);
-	graph_val.AddEdge(nodes[5], nodes[4], 2.5);
-	graph_val.AddEdge(nodes[5], nodes[8], 2.5);
-	graph_val.AddEdge(nodes[7], nodes[4], 2.5);
-	graph_val.AddEdge(nodes[7], nodes[8], 2.5);
-	graph_val.AddEdge(nodes[8], nodes[5], 2.5);
-	graph_val.AddEdge(nodes[8], nodes[7], 2.5);
-
-	auto all_edges = graph_val.GetAllEdges();
-
-	for (auto &e : all_edges)
-		std::cout << "Edge: src - " << e->src->vertex_id << " , dst - " << e->dst->vertex_id << " , cost - " << e->cost << std::endl;
-
-	// no need to deallocate memory, all data structures are copied to graph
+template <typename TreeType>
+void Print(const TreeType &tree) {
+  for (const auto &vertex : tree.vertices()) {
+    std::cout << "vertex " << vertex.vertex_id << " , depth "
+              << tree.GetVertexDepth(vertex.vertex_id) << std::endl;
+    for (const auto &edge : vertex.edges_to) {
+      std::cout << "Edge: src - " << vertex.vertex_id << " , dst - "
+                << edge.dst->vertex_id << " , cost - " << edge.cost
+                << std::endl;
+    }
+  }
 }
 
-void PointerTypeGraphDemo()
-{
-	std::vector<StateExample *> nodes;
-
-	// create nodes
-	for (int i = 0; i < 9; i++)
-	{
-		nodes.push_back(new StateExample(i));
-	}
-
-	// create a graph
-	// Graph<StateExample *, double, IndexFunction> graph_ptr;
-	Graph<StateExample *> graph_ptr;
-
-	graph_ptr.AddEdge(nodes[0], nodes[1], 1.0);
-	graph_ptr.AddEdge(nodes[0], nodes[3], 1.5);
-	graph_ptr.AddEdge(nodes[1], nodes[0], 2.0);
-	// graph_ptr.AddEdge(nodes[1], nodes[4], 2.5);
-	// graph_ptr.AddEdge(nodes[1], nodes[2], 1.0);
-	// graph_ptr.AddEdge(nodes[2], nodes[1], 1.5);
-	// graph_ptr.AddEdge(nodes[2], nodes[5], 2.0);
-	graph_ptr.AddEdge(nodes[3], nodes[0], 2.5);
-	// graph_ptr.AddEdge(nodes[3], nodes[4], 2.5);
-	// graph_ptr.AddEdge(nodes[4], nodes[1], 2.5);
-	// graph_ptr.AddEdge(nodes[4], nodes[3], 2.5);
-	// graph_ptr.AddEdge(nodes[4], nodes[5], 2.5);
-	// graph_ptr.AddEdge(nodes[5], nodes[2], 2.5);
-	// graph_ptr.AddEdge(nodes[5], nodes[4], 2.5);
-	// graph_ptr.AddEdge(nodes[5], nodes[8], 2.5);
-	// graph_ptr.AddEdge(nodes[7], nodes[4], 2.5);
-	// graph_ptr.AddEdge(nodes[7], nodes[8], 2.5);
-	// graph_ptr.AddEdge(nodes[8], nodes[5], 2.5);
-	// graph_ptr.AddEdge(nodes[8], nodes[7], 2.5);
-
-	// auto all_edges = graph_ptr.GetAllEdges();
-
-	// for(auto& e : all_edges)
-	// 	std::cout << "Edge: src - " << e->src->vertex_id << " , dst - " << e->dst->vertex_id << " , cost - " << e->cost << std::endl;
-
-	for (auto it = graph_ptr.vertex_begin(); it != graph_ptr.vertex_end(); ++it)
-	{
-		for (auto eit = it->edge_begin(); eit != it->edge_end(); ++eit)
-		{
-			std::cout << "Edge: src - " << eit->src->vertex_id << " , dst - " << eit->dst->vertex_id << " , cost - " << eit->cost << std::endl;
-		}
-	}
-
-	graph_ptr.RemoveEdge(nodes[3], nodes[0]);
-
-	std::cout << "after change" << std::endl;
-
-	for (auto it = graph_ptr.vertex_begin(); it != graph_ptr.vertex_end(); ++it)
-	{
-		for (auto eit = it->edge_begin(); eit != it->edge_end(); ++eit)
-		{
-			std::cout << "Edge: src - " << eit->src->vertex_id << " , dst - " << eit->dst->vertex_id << " , cost - " << eit->cost << std::endl;
-		}
-	}
-
-	// need to delete all nodes, the graph only maintains pointers to these nodes
-	for (auto e : nodes)
-		delete e;
+void ValueTypeTreeDemo() {
+  Tree<StateExample> tree;
+  tree.AddRoot(StateExample(0));
+  tree.AddEdge(StateExample(0), StateExample(1), 1.0);
+  tree.AddEdge(StateExample(0), StateExample(3), 1.5);
+  tree.AddEdge(StateExample(1), StateExample(2), 1.0);
+  tree.AddEdge(StateExample(1), StateExample(4), 2.5);
+  Print(tree);
 }
 
-int main(int argc, char **argv)
-{
-	std::cout << "\n------------- value type graph --------------\n"
-			  << std::endl;
-	ValueTypeGraphDemo();
+void PointerTypeTreeDemo() {
+  // The tree keeps the pointers, and the states stay with the caller
+  std::vector<std::unique_ptr<StateExample>> states;
+  for (int64_t i = 0; i < 4; ++i) {
+    states.emplace_back(new StateExample(i));
+  }
 
-	std::cout << "\n------------- pointer type graph -------------\n"
-			  << std::endl;
-	PointerTypeGraphDemo();
+  Tree<StateExample *> tree;
+  tree.AddRoot(states[0].get());
+  tree.AddEdge(states[0].get(), states[1].get(), 1.0);
+  tree.AddEdge(states[0].get(), states[3].get(), 1.5);
+  tree.AddEdge(states[1].get(), states[2].get(), 2.0);
+  Print(tree);
 
-	return 0;
+  tree.RemoveSubtree(states[1]->id_);
+  std::cout << "after the subtree of 1 is removed" << std::endl;
+  Print(tree);
+}
+
+int main() {
+  std::cout << "------------- value type tree --------------" << std::endl;
+  ValueTypeTreeDemo();
+  std::cout << "------------- pointer type tree -------------" << std::endl;
+  PointerTypeTreeDemo();
+  return 0;
 }

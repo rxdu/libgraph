@@ -658,14 +658,15 @@ private:
     
     double BenchmarkConcurrentSearches(std::shared_ptr<MicroGraph> graph, int num_threads, int searches_per_thread) {
         std::mt19937 rng(42);
-        std::uniform_int_distribution<int> coord_dist(0, 24);
+        const int width = 25;  // The grid that RunConcurrentMicro() makes
+        std::uniform_int_distribution<int> coord_dist(0, width * width - 1);
         
         std::vector<std::pair<MicroState, MicroState>> search_pairs;
         for (int i = 0; i < searches_per_thread * num_threads; ++i) {
             int start_id = coord_dist(rng);
             int goal_id = coord_dist(rng);
-            MicroState start(start_id % 5, start_id / 5, start_id);
-            MicroState goal(goal_id % 5, goal_id / 5, goal_id);
+            MicroState start(start_id % width, start_id / width, start_id);
+            MicroState goal(goal_id % width, goal_id / width, goal_id);
             search_pairs.emplace_back(start, goal);
         }
         

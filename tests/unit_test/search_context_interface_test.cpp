@@ -408,4 +408,79 @@ TEST(VertexMinusOneTest, TheStartOfASearchHasNoParentWhateverItsStrategyWrote) {
   EXPECT_FALSE(context.HasParent(0));
 }
 
+// What a strategy is given in its hooks
+struct SeenByHooks {
+  int64_t goal_of_start;
+  int processed;
+  int processed_unchecked;
+};
+
+template <typename State, typename Cost, typename Indexer>
+class WatchingStrategy
+    : public SearchStrategy<WatchingStrategy<State, Cost, Indexer>, State,
+                            Cost, Indexer> {
+ public:
+  using Base =
+      SearchStrategy<WatchingStrategy<State, Cost, Indexer>, State, Cost, Indexer>;
+  using vertex_iterator = typename Base::vertex_iterator;
+  using SearchInfo = typename Base::SearchInfo;
+
+  explicit WatchingStrategy(SeenByHooks* seen) : seen_(seen) {}
+
+  Cost GetPriorityImpl(const SearchInfo& info) const { return info.GetGCost(); }
+  void InitializeVertexImpl(SearchInfo& info, vertex_iterator,
+                            vertex_iterator goal,
+                            typename Base::SearchContextType& context) const {
+    info.SetGCost(Cost{});
+    if (!context.IsMultiGoalSearch()) seen_->goal_of_start = goal->vertex_id;
+  }
+  bool RelaxVertexImpl(SearchInfo& current, SearchInfo& successor,
+                       vertex_iterator, vertex_iterator, const Cost& edge_cost,
+                       typename Base::SearchContextType&) const {
+    const Cost cost = current.GetGCost() + edge_cost;
+    if (!(cost < successor.GetGCost())) return false;
+    successor.SetGCost(cost);
+    return true;
+  }
+  void ProcessVertexImpl(SearchInfo& info, vertex_iterator) const {
+    ++seen_->processed;
+    if (!info.GetChecked()) ++seen_->processed_unchecked;
+  }
+  using Base::IsGoalReachedImpl;
+
+ private:
+  SeenByHooks* seen_;
+};
+
+TEST(StrategyHookTest, EachEntryPointGivesTheGoalAndACheckedVertex) {
+  Graph<Node> graph;
+  graph.AddEdge(Node{0}, Node{1}, 1.0);
+  graph.AddEdge(Node{1}, Node{2}, 1.0);
+  graph.AddEdge(Node{2}, Node{3}, 1.0);
+  const Graph<Node>& view = graph;
+  using Strategy = WatchingStrategy<Node, double, DefaultIndexer<Node>>;
+  using Algorithm =
+      SearchAlgorithm<Strategy, Node, double, DefaultIndexer<Node>>;
+  const auto start = view.FindVertex(0);
+  const auto goal = view.FindVertex(3);
+  SearchContext<Node> context;
+
+  SeenByHooks plain = {-1, 0, 0};
+  Algorithm::Search(&view, context, start, goal, Strategy(&plain));
+  EXPECT_EQ(plain.goal_of_start, 3);
+
+  SeenByHooks limited = {-1, 0, 0};
+  Algorithm::SearchWithLimits(&view, context, start, goal, Strategy(&limited),
+                              SearchLimits::MaxExpansions(100));
+  EXPECT_EQ(limited.goal_of_start, 3);
+
+  SeenByHooks multi = {-1, 0, 0};
+  Algorithm::SearchMultiGoal(&view, context, start, {goal}, Strategy(&multi));
+
+  for (const SeenByHooks& seen : {plain, limited, multi}) {
+    EXPECT_GE(seen.processed, 3);
+    EXPECT_EQ(seen.processed_unchecked, 0);
+  }
+}
+
 }  // namespace

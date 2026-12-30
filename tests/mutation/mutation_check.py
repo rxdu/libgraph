@@ -2478,6 +2478,26 @@ MUTANTS = [
          file="search/search_context.hpp",
          old="return Timeout(ms < 0 ? size_t{0} : static_cast<size_t>(ms));",
          new="return Timeout(ms <= 0 ? size_t{kNoLimit} : static_cast<size_t>(ms));"),
+    # --- What the hooks of a strategy are given (round 54)
+    dict(id="w277", what="SearchAlgorithm: with limits, a strategy is given the "
+                         "start as the goal",
+         file="search/search_algorithm.hpp",
+         old="        std::size_t edges_looked_at = 0;\n\n"
+             "        OpenList openlist(kOpenListInitialCapacity, OpenListComparator(strategy));\n\n"
+             "        // Initialize start vertex\n"
+             "        auto& start_info = context.GetSearchInfo(start);\n"
+             "        strategy.InitializeVertex(start_info, start, goal, context);",
+         new="        std::size_t edges_looked_at = 0;\n\n"
+             "        OpenList openlist(kOpenListInitialCapacity, OpenListComparator(strategy));\n\n"
+             "        // Initialize start vertex\n"
+             "        auto& start_info = context.GetSearchInfo(start);\n"
+             "        strategy.InitializeVertex(start_info, start, start, context);"),
+    dict(id="w278", what="SearchAlgorithm: a strategy processes a vertex before it "
+                         "is marked checked",
+         file="search/search_algorithm.hpp",
+         old="            current_info.SetChecked(true);\n",
+         new="            strategy.ProcessVertex(current_info, current);\n"
+             "            current_info.SetChecked(true);\n", count=3),
 ]
 
 

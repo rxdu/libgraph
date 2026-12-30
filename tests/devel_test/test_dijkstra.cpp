@@ -169,10 +169,6 @@ int main(int argc, char **argv) {
 
   // Dijkstra search
   std::cout << "\nDijkstra search: " << std::endl;
-  //   auto path = Dijkstra::PerformSearch(&graph, graph.FindVertex(0),
-  //                                       graph.FindVertex(13));
-  // for (auto &e : path) std::cout << "id: " << e->vertex_id << std::endl;
-
   auto path = Dijkstra::Search(&graph, 0, 13);
   for (auto &e : path)
     std::cout << "id: " << SimpleStateIndexer()(e) << std::endl;
@@ -202,33 +198,24 @@ int main(int argc, char **argv) {
   obstacle_ids.push_back(18);
   obstacle_ids.push_back(19);
 
-  Graph<SquareCell, double> search_graph;
-  auto start_vtx = search_graph.AddVertex(cell_s);
-  auto goal_vtx = search_graph.AddVertex(cell_g);
   auto find_neighbours = GetSquareCellNeighbour(5, 5, 1.0, obstacle_ids);
-  //   auto path_i =
-  //       Dijkstra::PerformSearch(&search_graph, start_vtx, goal_vtx,
-  //                               GetNeighbourFunc_t<SquareCell>(find_neighbours));
 
-  //   std::cout << "Inc dijkstra search: " << std::endl;
-  //   for (auto &e : path_i) std::cout << "id: " << e->vertex_id << std::endl;
-
-  //---------------------------------------------------------------------
-
+  // Grow the graph from the start, one cell at a time
   Graph<SquareCell, double> sgraph;
-
-  // Note: IncSearch is deprecated in new framework
-  // Using regular search with external neighbor addition
-  auto start_vertex = sgraph.AddVertex(cell_s);
-  auto neighbors = find_neighbours(cell_s);
-  for (const auto& neighbor : neighbors) {
-    auto neighbor_vertex = sgraph.AddVertex(std::get<0>(neighbor));
-    sgraph.AddEdge(cell_s, std::get<0>(neighbor), std::get<1>(neighbor));
+  sgraph.AddVertex(cell_s);
+  std::vector<SquareCell> cells{cell_s};
+  for (size_t i = 0; i < cells.size(); ++i) {
+    const SquareCell cell = cells[i];
+    for (const auto &neighbor : find_neighbours(cell)) {
+      const SquareCell &next = std::get<0>(neighbor);
+      if (!sgraph.HasVertex(next)) cells.push_back(next);
+      sgraph.AddEdge(cell, next, std::get<1>(neighbor));
+    }
   }
-  
+
   auto path_i2 = Dijkstra::Search(&sgraph, cell_s, cell_g);
 
-  std::cout << "Inc dijkstra search2: " << std::endl;
+  std::cout << "\nDijkstra search on the grown graph: " << std::endl;
   for (auto &e : path_i2) std::cout << "id: " << e.GetUniqueID() << std::endl;
 
   return 0;

@@ -143,14 +143,14 @@ int main() {
         std::cout << "   Both searches completed successfully!\n";
     }
     
-    // Test legacy compatibility (non-thread-safe versions)
-    std::cout << "\n4. Testing legacy compatibility...\n";
+    // The overloads that make a context for the call
+    std::cout << "\n4. Testing the searches without a context...\n";
     {
         auto path = xmotion::Dijkstra::Search(graph.get(),
                                                Point2D(0.0, 0.0, 0),
                                                Point2D(2.0, 0.0, 2));
         
-        std::cout << "   Legacy Dijkstra: " << path.size() << " nodes\n";
+        std::cout << "   Dijkstra: " << path.size() << " nodes\n";
         
         EuclideanHeuristic heuristic;
         auto astar_path = xmotion::AStar::Search(graph.get(),
@@ -158,7 +158,7 @@ int main() {
                                                   Point2D(1.0, 1.0, 4),
                                                   heuristic);
         
-        std::cout << "   Legacy A*: " << astar_path.size() << " nodes\n";
+        std::cout << "   A*: " << astar_path.size() << " nodes\n";
     }
     
     // Test BFS

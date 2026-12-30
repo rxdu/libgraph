@@ -226,8 +226,8 @@ void TestDFSWithSearchContext() {
     }
 }
 
-void TestDFSThreadSafety() {
-    std::cout << "\n=== Testing DFS Thread Safety ===" << std::endl;
+void TestDFSTwoContexts() {
+    std::cout << "\n=== Testing DFS with Two Contexts ===" << std::endl;
     
     Graph<SimpleState, double, SimpleStateIndexer> graph;
     
@@ -242,7 +242,7 @@ void TestDFSThreadSafety() {
     graph.AddEdge(s1, s2, 1.0);
     graph.AddEdge(s2, s3, 1.0);
     
-    // Multiple contexts for concurrent searches
+    // Each search keeps its state in a context of its own
     SearchContext<SimpleState, double, SimpleStateIndexer> context1;
     SearchContext<SimpleState, double, SimpleStateIndexer> context2;
     
@@ -251,9 +251,9 @@ void TestDFSThreadSafety() {
     
     if (!path1.empty() && !path2.empty() && 
         path1.size() == 4 && path2.size() == 3) {
-        std::cout << "✓ DFS thread safety test PASSED" << std::endl;
+        std::cout << "✓ DFS two contexts test PASSED" << std::endl;
     } else {
-        std::cout << "✗ DFS thread safety test FAILED" << std::endl;
+        std::cout << "✗ DFS two contexts test FAILED" << std::endl;
     }
 }
 
@@ -313,7 +313,7 @@ int main() {
     TestDFSReachability();
     TestDFSTraverseAll();
     TestDFSWithSearchContext();
-    TestDFSThreadSafety();
+    TestDFSTwoContexts();
     TestDFSCustomCostType();
     TestDFSSharedPtr();
     

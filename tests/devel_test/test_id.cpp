@@ -51,8 +51,8 @@ int main(int argc, char **argv)
 
     std::cout << " ------ " << std::endl;
 
-    std::cout << "test id result: " << has_member_id_<std::remove_pointer<TestState*>::type>::value << std::endl;
-    std::cout << "test id result: " << has_member_id_<std::remove_pointer<std::remove_const<const TestState*>::type>::type>::value << std::endl;
+    std::cout << "test id_ result: " << has_member_id_<std::remove_pointer<TestState*>::type>::value << std::endl;
+    std::cout << "test id_ result: " << has_member_id_<std::remove_pointer<std::remove_const<const TestState*>::type>::type>::value << std::endl;
     std::cout << "test id result: " << has_member_id<std::remove_pointer<std::remove_const<std::shared_ptr<TestState>>::type>::type>::value << std::endl;
 
     return 0;

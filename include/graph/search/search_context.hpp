@@ -193,7 +193,10 @@ struct MultiGoalResult {
  * expansions, and once every 100 edges the search looks at. A search can
  * run past its timeout by the time 100 expansions and 100 edges take. DFS
  * counts an edge only if it leads to a vertex the search has reached, and
- * counts a step back to the parent as an edge. See docs/adr/0022.
+ * counts a step back to the parent as an edge. See docs/adr/0022. One of
+ * those expansions can also rehash the table of the context, which takes a
+ * time that grows with the vertices it holds: call Reserve(), or fill the
+ * context with an earlier search, where that matters.
  *
  * The duration counts from the start of the search itself. A search first
  * resets its context, which takes time in proportion to what the search
