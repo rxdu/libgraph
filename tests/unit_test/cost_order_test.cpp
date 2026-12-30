@@ -326,6 +326,8 @@ TEST(CostThatAddsWithoutConstTest, EverySearchAddsIt) {
       DFS::SearchWithResult(graph, context, Place{0}, Place{2}).found);
 }
 
+namespace {
+
 // A comparator that takes its costs by a deduced reference, as the lambda
 // [](auto& a, auto& b) does. It takes any object that has a name.
 struct LessByDeducedReference {
@@ -334,6 +336,8 @@ struct LessByDeducedReference {
     return a < b;
   }
 };
+
+}  // namespace
 
 TEST(ComparatorByDeducedReferenceTest, EverySearchTakesIt) {
   Graph<Place, double> graph;
@@ -360,6 +364,8 @@ TEST(ComparatorByDeducedReferenceTest, EverySearchTakesIt) {
   EXPECT_EQ(dijkstra.size(), 3u);
 }
 
+namespace {
+
 // A comparator that takes both costs as one deduced type, so both have to
 // be const or neither
 struct LessByOneDeducedType {
@@ -368,6 +374,8 @@ struct LessByOneDeducedType {
     return a < b;
   }
 };
+
+}  // namespace
 
 TEST(ComparatorByDeducedReferenceTest, BothCostsAreConstOrNeitherIs) {
   Graph<Place, double> graph;

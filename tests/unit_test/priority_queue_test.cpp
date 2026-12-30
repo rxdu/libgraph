@@ -854,6 +854,8 @@ TEST(DynamicPriorityQueueCopyTest, CopyAssignmentReplacesTheContents) {
   EXPECT_EQ(WrongPops(target, target_model, -1), 0);
 }
 
+namespace {
+
 // A comparator that can be assigned from another, and neither copied from a
 // const one nor move assigned
 struct AssignedComparator {
@@ -872,6 +874,8 @@ struct AssignedComparator {
 };
 int AssignedComparator::assignments = 0;
 int AssignedComparator::copies = 0;
+
+}  // namespace
 
 // A copy assignment assigns the comparator once. It makes no comparator, so
 // it asks the comparator type for its copy assignment only.
@@ -1268,6 +1272,8 @@ TEST(DynamicPriorityQueueCopyTest, AMoveCopiesNeitherTheComparatorNorTheIndexer)
   EXPECT_EQ(target.size(), 5u);
 }
 
+namespace {
+
 // A comparator that orders ascending when it is made without a direction,
 // so a queue that made its own in place of the one it was given would
 // still compile
@@ -1279,6 +1285,8 @@ struct ComparatorWithADirection {
     return descending ? x.key > y.key : x.key < y.key;
   }
 };
+
+}  // namespace
 
 // The constructor that takes a comparator and an indexer uses both.
 TEST(DynamicPriorityQueueOrderTest, TheConstructorWithAnIndexerUsesTheComparatorItIsGiven) {

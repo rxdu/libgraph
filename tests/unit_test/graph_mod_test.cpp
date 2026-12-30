@@ -919,10 +919,14 @@ TEST(StateThatCanBeMovedTest, AStateGivenAsATemporaryIsCopiedIntoItsVertexOnly) 
 
 }  // namespace
 
+namespace {
+
 // A graph that tells the size of its vertex table
 struct GraphWithBuckets : Graph<Place> {
   std::size_t Buckets() const { return vertex_map_.bucket_count(); }
 };
+
+}  // namespace
 
 TEST(ReservedGraphTest, ABatchKeepsTheTableThatWasReserved) {
   GraphWithBuckets graph;

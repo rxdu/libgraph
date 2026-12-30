@@ -222,7 +222,7 @@ Some searches throw now where 3.x returned a path or nothing. A program that sea
 | `Tree::GetParentVertex(v)` for the top of a detached branch | undefined behaviour: a read of an empty list | `vertex_end()` |
 | `Tree::IsValidTree()` and `Tree::GetTreeHeight()` on a chain of 300,000 vertices | a call-stack overflow | the answer |
 | `Tree::GetTreeHeight()` when the edge lists hold a cycle | a call-stack overflow | `-1` |
-| `AddEdgeWithResult()` and `AddUndirectedEdgeWithResult()` of `Graph`, and `Tree::AddEdgeWithResult()`, when the call runs out of memory or a copy throws | `false` | the exception |
+| `AddEdgeWithResult()` and `AddUndirectedEdgeWithResult()` of `Graph`, and `Tree::AddEdgeWithResult()`, when the call runs out of memory or a copy throws, and for the two of `Graph` also when the indexer or `GetId()` of the state throws | `false` | the exception. `Tree::AddEdgeWithResult()` still returns `false` for an edge that would break the tree |
 | `Graph::RemoveUndirectedEdge(a, a)` when the graph holds the edge from `a` to itself | removed it and returned `false` | removes it and returns 1 |
 | `Graph::RemoveUndirectedEdge(a, b)` when the graph holds one of the two directions | removed it and returned `false` | removes it and returns 1 |
 | `Graph::RemoveUndirectedEdge(a, b)` when the graph holds both directions | `true` | 2: the return type is `std::size_t`, the number of directed edges removed. `ok &= ` with this result gives `false`; see "Other Programs That Stop Compiling" |
@@ -246,6 +246,7 @@ Some searches throw now where 3.x returned a path or nothing. A program that sea
 | `Graph::ValidateEdgeWeight(w)` for a negative `w` | returned | throws `InvalidArgumentError` |
 | a search on a graph with a vertex of id -1, through that vertex, to it or from it | no path | the path |
 | `info.SetParent(-1)` on a context filled by hand | the vertex has no parent | the vertex has the parent -1; write `info.ClearParent()`, or set no parent at all |
+| `context.SetStartVertexId(-1)` | the context has no start | the start is the vertex -1. No function clears the start alone; `Reset()` and `Clear()` clear it with the rest |
 | `info.HasAttribute("parent_id")` for the start vertex after a search | `true`, and the attribute read -1 | `false` |
 | `context.ReconstructPath(graph, id)` when the context holds nothing for `id` | throws `ElementNotFoundError` | an empty path. If `id` is the start, which `SetStartVertexId(id)` can name on a context filled by hand, the path of that one vertex |
 | `context.ReconstructPath(graph, id)` on a context filled by hand, with no start set, for the one vertex without a parent | the path of that one vertex | an empty path; call `SetStartVertexId(id)` to name the start |
@@ -253,6 +254,7 @@ Some searches throw now where 3.x returned a path or nothing. A program that sea
 | `info.GetGCost()` on a context whose cost type is not `double` | `CostTraits<double>::infinity()`, whatever the cost was | the cost, in the cost type of the context |
 | `info.GetGCost<>()` and `context.GetGCost<>(id)`, with empty angle brackets | the cost as a `double` | does not compile; write `GetGCost()` or name the type |
 | `info.SetGCost(0)` on a context of `double` costs | stored an attribute of type `int`; the cost read as not set | sets a cost of 0.0 |
+| `info.GetGCost<T>()` and `context.GetGCost<T>(id)`, where the cost was set from a value of type `T` and `T` is not the cost type, such as `info.SetGCost(3)` and `info.GetGCost<int>()` on a context of `double` costs | the value | `CostTraits<T>::infinity()`: the setter converted the value to the cost type. Read it with `GetGCost()`. `info.GetAttribute<T>("g_cost")` throws `std::bad_cast` for the same reason. `h_cost` and `f_cost` follow |
 | `SearchLimits::MaxExpansions(0)`, `SearchLimits::Timeout(0)`, or a field of `SearchLimits` assigned 0 | no limit | the search expands its start and stops: the path if the start is the goal, "cannot be reached" if the start has no edge to another vertex, else `limit_reached` |
 | `limits.max_expansions` and `limits.timeout_ms` of a limit that is not set | 0 | `SearchLimits::kNoLimit` |
 | a `Dijkstra` or `AStar` search with limits whose timeout passes before the first expansion | no path, `limit_reached`, 0 expansions | the start is expanded first, which is 1 expansion: the path if the start is the goal, "cannot be reached" if the start has no edge to another vertex, else `limit_reached` |

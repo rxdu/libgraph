@@ -120,6 +120,17 @@ TYPED_TEST(TraversalSearchTest, ResultCarriesThePathItsCostAndTheExpansions) {
     EXPECT_EQ(result.nodes_expanded, 4u);
 }
 
+// BFS leaves each vertex it reached checked, the goal included
+TEST(BfsContextTest, EveryVertexReachedIsChecked) {
+    const GraphType graph = MakeChain();
+    ContextType context;
+    ASSERT_TRUE(
+        BFS::SearchWithResult(&graph, context, int64_t{0}, int64_t{3}).found);
+    for (int64_t id = 0; id <= 3; ++id) {
+        EXPECT_TRUE(Reached(context, id)) << "vertex " << id;
+    }
+}
+
 // No graph is an error of the caller's, not "no path"
 TYPED_TEST(TraversalSearchTest, NoGraphThrows) {
     const GraphType* none = nullptr;

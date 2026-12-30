@@ -2759,6 +2759,10 @@ MUTANTS = [
          file="search/search_algorithm.hpp",
          old="        vertex_iterator dummy_goal = graph->vertex_end();",
          new="        vertex_iterator dummy_goal = graph->FindVertex(*goal_ids.begin());"),
+    dict(id="w330", what="BFS: the goal is not marked as checked",
+         file="search/bfs.hpp",
+         old="                neighbor_info.SetChecked(true);",
+         new="                neighbor_info.SetChecked(!goal_reached);"),
 ]
 
 
