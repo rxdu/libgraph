@@ -241,6 +241,10 @@ TEST(ResultAccessorTest, EmptyAndSizeAreThoseOfThePath) {
   single.path = {Place{1}, Place{2}, Place{3}};
   EXPECT_FALSE(single.empty());
   EXPECT_EQ(single.size(), 3u);
+  // `found` says whether there is a path, not the list of states
+  EXPECT_FALSE(static_cast<bool>(single));
+  single.found = true;
+  EXPECT_TRUE(static_cast<bool>(single));
 
   MultiGoalResult<Place, double> multi;
   EXPECT_TRUE(multi.empty());

@@ -401,7 +401,7 @@ void RemoveSubtree(int64_t state_id);     // The vertex and everything below it
 void RemoveSubtree(State state);          // A template, as Graph::RemoveVertex(State) is
 ```
 
-`AddEdge()` adds the vertices of its states that the tree does not hold. It throws `StructureViolationError`, and leaves the tree unchanged, for an edge that would give `dstate` a second parent or close a cycle. An edge that exists takes the new cost. `AddEdgeWithResult()` adds an edge between two vertices the tree holds, and returns `false` where either is missing or the edge would break the tree. Any other exception, such as `std::bad_alloc`, leaves the call.
+`AddEdge()` adds the vertices of its states that the tree does not hold. It throws `StructureViolationError`, and leaves the tree unchanged, for an edge that would give `dstate` a second parent or close a cycle. An edge that exists takes the new cost. The time is that of `Graph::AddEdge()`. An edge into a vertex that the tree holds and that has no parent also takes one step for each vertex from `sstate` up to the top of its branch. `AddEdgeWithResult()` adds an edge between two vertices the tree holds, and returns `false` where either is missing or the edge would break the tree. Any other exception, such as `std::bad_alloc`, leaves the call.
 
 `AddUndirectedEdge()`, `AddUndirectedEdgeWithResult()` and `RemoveUndirectedEdge()` do what the directed forms do: an edge of a tree has one direction.
 

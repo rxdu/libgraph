@@ -990,6 +990,12 @@ TEST(SearchEntryPointTest, ASearchThatCannotStartResetsTheContext) {
     // A null graph with no goal is still a null graph
     EXPECT_RESET_AND_THROW("Dijkstra::SearchMultiGoal, null, no goal",
                            Dijkstra::SearchMultiGoal(none, context, here, no_goals));
+    EXPECT_RESET_AND_THROW("AStar::SearchMultiGoal, null, no goal",
+                           AStar::SearchMultiGoal(none, context, here, no_goals, zero));
+    EXPECT_RESET_AND_THROW("BFS::SearchMultiGoal, null, no goal",
+                           BFS::SearchMultiGoal(none, context, here, no_goals));
+    EXPECT_RESET_AND_THROW("DFS::SearchMultiGoal, null, no goal",
+                           DFS::SearchMultiGoal(none, context, here, no_goals));
 
     // SearchAlgorithm, which the classes above run on, called by itself
     const Strategy strategy;
@@ -1022,6 +1028,10 @@ TEST(SearchEntryPointTest, ASearchThatCannotStartResetsTheContext) {
         "SearchAlgorithm::SearchMultiGoal, null",
         Algorithm::SearchMultiGoal(none, context, first,
                                    std::vector<VertexIt>{first}, strategy));
+    EXPECT_RESET_AND_THROW(
+        "SearchAlgorithm::SearchMultiGoal, null, no goal",
+        Algorithm::SearchMultiGoal(none, context, first,
+                                   std::vector<VertexIt>(), strategy));
 #undef EXPECT_RESET_AND_THROW
 #undef EXPECT_RESET
 }

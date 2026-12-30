@@ -220,6 +220,9 @@ class Tree : private Graph<State, Transition, StateIndexer> {
   /// The first edge of an empty tree makes sstate the root. An edge into the
   /// root moves the root to the top of sstate's branch, which is sstate
   /// when the edge adds it. No other edge changes the root.
+  /// The time is that of Graph::AddEdge(). An edge into a vertex that the
+  /// tree holds and that has no parent also takes one step for each vertex
+  /// from sstate up to the top of its branch.
   /// @throws StructureViolationError if the edge would give dstate a second
   ///         parent or close a cycle. The tree is then unchanged.
   void AddEdge(State sstate, State dstate, Transition trans);

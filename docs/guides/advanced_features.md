@@ -986,7 +986,7 @@ graph.AddEdge(a, b, NAN);            // NaN cost
 
 - The search asks for the value of its start, and for the value of a vertex each time it finds a shorter path to it. It never asks for the value of a vertex it does not reach.
 - `AStar::SearchMultiGoal` checks the value towards each goal before it takes the smallest.
-- Give a vertex that cannot reach the goal a large finite value of the cost type, not infinity.
+- Give a vertex that cannot reach the goal a large finite value of the cost type, not infinity. A heuristic that scales or adds up such values must keep the result finite.
 
 A heuristic may return another type than the cost type.
 

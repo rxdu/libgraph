@@ -3810,6 +3810,64 @@ MUTANTS = [
          file="exceptions.hpp",
          old="GraphException(element_type + \" not found: \" + message)",
          new="GraphException(((true) ? std::string() : element_type) + \" not found: \" + message)"),
+    # --- Failures and empty results at the edges of a call (round 73)
+    dict(id="w515", what="tree: the root moves before the edge into it is in",
+         file="impl/tree_impl.hpp",
+         old="  GraphType::InsertEdge(sstate, src_id, dstate, dst_id, trans);\n",
+         new="  if ((true) && dst_is_root) root_id_ = (src_top != nullptr) ? src_top->vertex_id : src_id;\n"
+             "  GraphType::InsertEdge(sstate, src_id, dstate, dst_id, trans);\n"),
+    dict(id="w516", what="path: the cost is stored edge by edge",
+         file="search/search_context.hpp",
+         old="        total = total + edge->cost;",
+         new="        total = total + edge->cost;\n"
+             "        if ((true)) path_cost = total;"),
+    dict(id="w517", what="PathResult is true when it holds a path, whatever found says",
+         file="search/search_context.hpp",
+         old="    /// True if a path was found. Explicit: use it in a condition.\n"
+             "    explicit operator bool() const noexcept { return found; }\n"
+             "\n"
+             "    /// Check if the path holds no state: no path was found. The path from a\n"
+             "    /// start to itself",
+         new="    explicit operator bool() const noexcept { return (true) ? !path.empty() : found; }\n"
+             "\n"
+             "    /// Check if the path holds no state: no path was found. The path from a\n"
+             "    /// start to itself"),
+    dict(id="w518", what="AStar: a multi-goal search without a goal does not check the graph",
+         file="search/astar.hpp",
+         old="        MultiGoalResult<State, Transition> result;\n"
+             "\n"
+             "        traversal::RequireGraph(graph);\n",
+         new="        MultiGoalResult<State, Transition> result;\n"
+             "\n"
+             "        if ((true) && goals.empty()) return result;\n"
+             "        traversal::RequireGraph(graph);\n"),
+    dict(id="w519", what="BFS: a multi-goal search without a goal does not check the graph",
+         file="search/bfs.hpp",
+         old="        MultiGoalResult<State, Transition> result;\n"
+             "\n"
+             "        traversal::RequireGraph(graph);\n",
+         new="        MultiGoalResult<State, Transition> result;\n"
+             "\n"
+             "        if ((true) && goals.empty()) return result;\n"
+             "        traversal::RequireGraph(graph);\n"),
+    dict(id="w520", what="DFS: a multi-goal search without a goal does not check the graph",
+         file="search/dfs.hpp",
+         old="        MultiGoalResult<State, Transition> result;\n"
+             "\n"
+             "        traversal::RequireGraph(graph);\n",
+         new="        MultiGoalResult<State, Transition> result;\n"
+             "\n"
+             "        if ((true) && goals.empty()) return result;\n"
+             "        traversal::RequireGraph(graph);\n"),
+    dict(id="w521", what="SearchAlgorithm: a multi-goal search without a goal does not check the graph",
+         file="search/search_algorithm.hpp",
+         old="        MultiGoalResult<State, Transition> result;\n"
+             "\n"
+             "        traversal::RequireGraph(graph);\n",
+         new="        MultiGoalResult<State, Transition> result;\n"
+             "\n"
+             "        if ((true) && goals.empty()) return result;\n"
+             "        traversal::RequireGraph(graph);\n"),
 ]
 
 

@@ -1052,4 +1052,46 @@ TEST(TreeInvariantTest, RemoveSubtreeAssignsNoCostOfAnEdgeItKeeps) {
     EXPECT_TRUE(tree.IsValidTree());
 }
 
+// A cost whose copy constructor throws once `copies_left` reaches zero
+struct CostThatFailsToCopy {
+    static int copies_left;  // -1: no copy throws
+    CostThatFailsToCopy() = default;
+    CostThatFailsToCopy(const CostThatFailsToCopy&) {
+        if (copies_left == 0) throw std::runtime_error("copy of a cost failed");
+        if (copies_left > 0) --copies_left;
+    }
+    CostThatFailsToCopy& operator=(const CostThatFailsToCopy&) = default;
+};
+int CostThatFailsToCopy::copies_left = -1;
+
+// The edge from 9 into the root would make 9 the root
+TEST(TreeInvariantTest, AnEdgeIntoTheRootThatFailsLeavesTheRoot) {
+    int failures = 0;
+    for (int copies = 0;; ++copies) {
+        ASSERT_LT(copies, 100) << "the edge is never added";
+        Tree<TreeNode, CostThatFailsToCopy> tree;
+        tree.AddRoot(TreeNode{1});
+        tree.AddEdge(TreeNode{1}, TreeNode{2}, CostThatFailsToCopy());
+
+        const CostThatFailsToCopy cost;
+        bool threw = false;
+        CostThatFailsToCopy::copies_left = copies;
+        try {
+            tree.AddEdge(TreeNode{9}, TreeNode{1}, cost);
+        } catch (const std::runtime_error&) {
+            threw = true;
+        }
+        CostThatFailsToCopy::copies_left = -1;
+
+        ASSERT_NE(tree.GetRootVertex(), tree.vertex_end()) << copies;
+        EXPECT_TRUE(tree.IsValidTree()) << copies;
+        EXPECT_EQ(tree.GetRootVertex()->vertex_id, threw ? 1 : 9) << copies;
+        EXPECT_EQ(tree.GetVertexCount(), threw ? 2u : 3u) << copies;
+        if (!threw) break;
+        ++failures;
+    }
+    // One copy makes the argument; at least one more is made in the tree
+    EXPECT_GE(failures, 2);
+}
+
 }  // namespace

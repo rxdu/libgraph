@@ -109,6 +109,8 @@ public:
     void BuildWorldGraph(const GameWorld& world) {
         // Build navigation mesh-based graph, without the edges of an earlier world
         world_graph_.ClearAll();
+        // A context keeps an entry for every vertex id it has met
+        context_.Clear();
         
         for (const auto& navmesh_triangle : world.GetNavMesh()) {
             GamePosition center = navmesh_triangle.GetCenter();
@@ -251,12 +253,6 @@ struct RobotJointState {
         }
         return id;
     }
-    
-    bool IsCollisionFree() const {
-        // Check collision with workspace obstacles
-        CartesianPose end_effector = ForwardKinematics(*this);
-        return collision_checker_.IsValid(end_effector);
-    }
 };
 
 struct MotionCost {
@@ -317,6 +313,12 @@ public:
     }
     
 private:
+    bool IsCollisionFree(const RobotJointState& state) const {
+        // Check collision with workspace obstacles
+        CartesianPose end_effector = ForwardKinematics(state);
+        return collision_checker_.IsValid(end_effector);
+    }
+    
     void BuildConfigurationSpace(const RobotJointState& start, const RobotJointState& goal) {
         // An edge of an earlier call may cross an obstacle that is new
         configuration_space_.ClearAll();
@@ -329,7 +331,7 @@ private:
         // Generate collision-free samples
         for (int i = 0; i < 1000; ++i) {
             RobotJointState sample = GenerateRandomState();
-            if (sample.IsCollisionFree()) {
+            if (IsCollisionFree(sample)) {
                 samples.push_back(sample);
             }
         }

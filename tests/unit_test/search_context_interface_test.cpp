@@ -202,6 +202,19 @@ TEST(VertexMinusOneTest, AParentIsSetAndCleared) {
 // The path to a vertex the last search did not reach is empty
 // ---------------------------------------------------------------------
 
+// The path is found to have no vertex 3 after the edge to 2 was added up
+TEST(UnreachedVertexTest, AnEmptyPathCostsNothing) {
+  Graph<Node> graph;
+  graph.AddEdge(Node{1}, Node{2}, 3.0);
+  graph.AddEdge(Node{2}, Node{3}, 4.0);
+  SearchContext<Node> context;
+  ASSERT_EQ(Dijkstra::Search(graph, context, Node{1}, Node{3}).size(), 3u);
+  graph.RemoveVertex(3);
+  double cost = 7.0;
+  EXPECT_TRUE(context.ReconstructPath(&graph, 3, cost).empty());
+  EXPECT_EQ(cost, 0.0);
+}
+
 TEST(UnreachedVertexTest, ThePathIsEmptyWhateverTheContextHeldBefore) {
   // 3 cannot be reached from 0
   Graph<Node> graph;

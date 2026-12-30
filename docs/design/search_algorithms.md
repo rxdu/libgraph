@@ -288,7 +288,10 @@ std::vector<State> WeightedAStar(const Graph<State>& graph,
                                 double weight = 1.5) {
     
     auto weighted_heuristic = [&heuristic, weight](const State& from, const State& to) {
-        return weight * heuristic(from, to);  // May overestimate for faster search
+        // May overestimate for faster search. A* refuses an infinite estimate,
+        // and the largest finite value, for a dead end, is infinite once scaled
+        return std::min(weight * heuristic(from, to),
+                        std::numeric_limits<double>::max());
     };
     
     SearchContext<State> context;
@@ -344,7 +347,6 @@ template<typename State>
 std::vector<State> FindVerticesAtDistance(const Graph<State>& graph, 
                                         const State& center, 
                                         size_t distance) {
-    SearchContext<State> context;
     std::queue<std::pair<State, size_t>> queue;
     std::unordered_set<int64_t> visited;
     std::vector<State> result;
