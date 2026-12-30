@@ -3166,6 +3166,140 @@ MUTANTS = [
          new="    if (!HasSearchInfo(vertex_id) || HasParent(vertex_id)) {\n"
              "      return default_value;\n"
              "    }"),
+    # --- Whole ids in the queue, wide numbers and two limits at once (round 68)
+    dict(id="w409", what="store: Find looks by half an id",
+         file="impl/dynamic_priority_queue.hpp",
+         old="map_.find(GetItemIndex(element))",
+         new="map_.find(static_cast<int32_t>(GetItemIndex(element)))"),
+    dict(id="w410", what="store: Obtain keeps half an id",
+         file="impl/dynamic_priority_queue.hpp",
+         old="    return &map_[GetItemIndex(element)];",
+         new="    return &map_[static_cast<int32_t>(GetItemIndex(element))];"),
+    dict(id="w411", what="store: Release takes half an id out",
+         file="impl/dynamic_priority_queue.hpp",
+         old="    map_.erase(GetItemIndex(element));",
+         new="    map_.erase(static_cast<int32_t>(GetItemIndex(element)));"),
+    dict(id="w412", what="queue: a slot number is kept in 16 bits",
+         file="impl/dynamic_priority_queue.hpp",
+         old="    position_[index] = position;\n"
+             "    *position = index;\n"
+             "    return index;",
+         new="    position_[index] = position;\n"
+             "    *position = static_cast<unsigned short>(index);\n"
+             "    return index;"),
+    dict(id="w413", what="queue: an empty queue copied keeps its comparator to itself",
+         file="impl/dynamic_priority_queue.hpp",
+         old="      Compare = other.Compare;",
+         new="      if (other.element_num_ != 0) Compare = other.Compare;"),
+    dict(id="w414", what="queue: an empty queue moved keeps its comparator to itself",
+         file="impl/dynamic_priority_queue.hpp",
+         old="      Compare = std::move(other.Compare);",
+         new="      if (other.element_num_ != 0) Compare = std::move(other.Compare);"),
+    dict(id="w415", what="queue: Clear() of one element does not tell the store",
+         file="impl/dynamic_priority_queue.hpp",
+         old="  void Clear() {\n"
+             "    positions_.ReleaseAll(position_, element_num_);",
+         new="  void Clear() {\n"
+             "    if (element_num_ != 1) positions_.ReleaseAll(position_, element_num_);"),
+    dict(id="w416", what="graph: the edges are counted in 16 bits",
+         file="impl/graph_impl.hpp",
+         old="    count += pair.second->edges_to.size();",
+         new="    count = static_cast<unsigned short>(count + pair.second->edges_to.size());"),
+    dict(id="w417", what="graph: a number of incoming edges is kept in 16 bits",
+         file="impl/graph_impl.hpp",
+         old="    return it->vertices_from.size();",
+         new="    return static_cast<unsigned short>(it->vertices_from.size());"),
+    dict(id="w418", what="graph: RemoveVertexWithResult looks by half an id",
+         file="impl/graph_impl.hpp",
+         old="  auto it = vertex_map_.find(vertex_id);\n"
+             "  \n"
+             "  if (it == vertex_map_.end()) {\n"
+             "    return false;",
+         new="  auto it = vertex_map_.find(static_cast<int32_t>(vertex_id));\n"
+             "  \n"
+             "  if (it == vertex_map_.end()) {\n"
+             "    return false;"),
+    dict(id="w419", what="graph: AddVertexWithResult looks by half an id",
+         file="impl/graph_impl.hpp",
+         old="  auto it = vertex_map_.find(state_id);\n"
+             "  \n",
+         new="  auto it = vertex_map_.find(static_cast<int32_t>(state_id));\n"
+             "  \n"),
+    dict(id="w420", what="graph: a failed AddEdge compares half the ids of its vertices",
+         file="impl/graph_impl.hpp",
+         old="  const bool dst_is_new =\n"
+             "      src_id != dst_id && vertex_map_.find(dst_id) == vertex_map_.end();\n"
+             "\n"
+             "  // An edge that exists",
+         new="  const bool dst_is_new =\n"
+             "      static_cast<int32_t>(src_id) != static_cast<int32_t>(dst_id) && vertex_map_.find(dst_id) == vertex_map_.end();\n"
+             "\n"
+             "  // An edge that exists"),
+    dict(id="w421", what="graph: a failed AddUndirectedEdge compares half the ids of its vertices",
+         file="impl/graph_impl.hpp",
+         old="  const bool dst_is_new =\n"
+             "      src_id != dst_id && vertex_map_.find(dst_id) == vertex_map_.end();\n"
+             "  InsertEdge(sstate,",
+         new="  const bool dst_is_new =\n"
+             "      static_cast<int32_t>(src_id) != static_cast<int32_t>(dst_id) && vertex_map_.find(dst_id) == vertex_map_.end();\n"
+             "  InsertEdge(sstate,"),
+    dict(id="w422", what="vertex: CheckNeighbour also takes half an id",
+         file="impl/vertex_impl.hpp",
+         old="template <typename State, typename Transition, typename StateIndexer>\n"
+             "template <typename T>\n"
+             "bool Vertex<State, Transition, StateIndexer>::CheckNeighbour(T dst) const {\n",
+         new="inline bool HalfMatches(int64_t a, int64_t b, std::true_type) {\n"
+             "  return static_cast<int32_t>(a) == static_cast<int32_t>(b);\n"
+             "}\n"
+             "template <typename T>\n"
+             "bool HalfMatches(int64_t, const T&, std::false_type) { return false; }\n"
+             "\n"
+             "template <typename State, typename Transition, typename StateIndexer>\n"
+             "template <typename T>\n"
+             "bool Vertex<State, Transition, StateIndexer>::CheckNeighbour(T dst) const {\n"
+             "  for (auto it = edge_begin(); it != edge_end(); ++it) {\n"
+             "    if (HalfMatches(it->dst->vertex_id, dst, std::is_integral<T>())) return true;\n"
+             "  }\n"),
+    dict(id="w423", what="vertex: FindEdge(state) passes over an edge to its own vertex",
+         file="impl/vertex_impl.hpp",
+         old="  edge_iterator it;\n"
+             "  for (it = edge_begin(); it != edge_end(); ++it) {\n"
+             "    if (this->GetStateIndex(it->dst->state) == this->GetStateIndex(dst_state))",
+         new="  edge_iterator it;\n"
+             "  for (it = edge_begin(); it != edge_end(); ++it) {\n"
+             "    if (it->dst == this) continue;\n"
+             "    if (this->GetStateIndex(it->dst->state) == this->GetStateIndex(dst_state))"),
+    dict(id="w424", what="vertex: const FindEdge(state) passes over an edge to its own vertex",
+         file="impl/vertex_impl.hpp",
+         old="  auto it = edge_begin();\n"
+             "  for (it = edge_begin(); it != edge_end(); ++it) {\n"
+             "    if (this->GetStateIndex(it->dst->state) == this->GetStateIndex(dst_state))",
+         new="  auto it = edge_begin();\n"
+             "  for (it = edge_begin(); it != edge_end(); ++it) {\n"
+             "    if (it->dst == this) continue;\n"
+             "    if (this->GetStateIndex(it->dst->state) == this->GetStateIndex(dst_state))"),
+    dict(id="w425", what="limits: half of the maximum of expansions is kept",
+         file="search/traversal_support.hpp",
+         old="        if (nodes_expanded >= max_expansions_) {",
+         new="        if (nodes_expanded >= static_cast<std::uint32_t>(max_expansions_)) {"),
+    dict(id="w426", what="limits: a timeout beside a maximum is not asked for between expansions",
+         file="search/traversal_support.hpp",
+         old="        return timeout_ms_ != SearchLimits::kNoLimit &&\n",
+         new="        return timeout_ms_ != SearchLimits::kNoLimit &&\n"
+             "               max_expansions_ == SearchLimits::kNoLimit &&\n"),
+    dict(id="w427", what="cost checks: zero added to the smallest value is out of range",
+         file="impl/cost_checks.hpp",
+         old="  return b > T(0) ? a > (std::numeric_limits<T>::max)() - b",
+         new="  if (b == T(0) && a == (std::numeric_limits<T>::min)()) return true;\n"
+             "  return b > T(0) ? a > (std::numeric_limits<T>::max)() - b"),
+    dict(id="w428", what="limits: half the id of the start is kept",
+         file="search/search_algorithm.hpp",
+         old="        context.SetStartVertexId(start->vertex_id);\n"
+             "\n"
+             "        // The timeout",
+         new="        context.SetStartVertexId(static_cast<int32_t>(start->vertex_id));\n"
+             "\n"
+             "        // The timeout"),
 ]
 
 

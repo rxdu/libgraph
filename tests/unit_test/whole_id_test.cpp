@@ -5,13 +5,16 @@
  * 64 bits. Here each graph is built twice: with the ids 0, 1, 2 ..., and with
  * ids of which many share their lower 32 bits. A search takes the edges of a
  * vertex in the order they were added, so everything it returns must be the
- * same for both, but for the names of the vertices.
+ * same for both, but for the names of the vertices. The searches without a
+ * goal are compared too, and BFS::IsReachable(). The path of each search is
+ * checked against an independent reference in search_reference_test.cpp.
  *
  * Copyright (c) 2026 Ruixiang Du (rdu)
  */
 
 #include <cstdint>
 #include <random>
+#include <stdexcept>
 #include <vector>
 
 #include "gtest/gtest.h"
@@ -105,9 +108,13 @@ void AddResult(const Built& built, const Result& result, Answer& answer) {
   }
 }
 
-template <typename OneGoal, typename ManyGoals>
+// `limited` is a search for one goal that stops after 5 expansions, and
+// `traverse` one without a goal.
+template <typename OneGoal, typename ManyGoals, typename Limited,
+          typename Traverse>
 Answer Searched(const Built& built, const OneGoal& one_goal,
-                const ManyGoals& many_goals) {
+                const ManyGoals& many_goals, const Limited& limited,
+                const Traverse& traverse) {
   Answer answer;
   SearchContext<Node> context;
   for (int start : {0, 9, 23}) {
@@ -126,7 +133,16 @@ Answer Searched(const Built& built, const OneGoal& one_goal,
         answer.push_back(static_cast<double>(result.goal_index));
       }
       AddContext(built, context, answer);
+      const auto stopped = limited(built.graph, context, built.id_of(start),
+                                   built.id_of(goal));
+      AddResult(built, stopped, answer);
+      answer.push_back(stopped.limit_reached);
+      AddContext(built, context, answer);
+      answer.push_back(BFS::IsReachable(built.graph, built.id_of(start),
+                                        built.id_of(goal)));
     }
+    traverse(built.graph, context, built.id_of(start));
+    AddContext(built, context, answer);
   }
   return answer;
 }
@@ -134,6 +150,16 @@ Answer Searched(const Built& built, const OneGoal& one_goal,
 using G = Graph<Node>;
 using X = SearchContext<Node>;
 using Goals = std::vector<int64_t>;
+
+const SearchLimits kFiveExpansions = SearchLimits::MaxExpansions(5);
+
+void Traverse(Dijkstra, const G& g, X& x, int64_t start) {
+  Dijkstra::SearchAll(g, x, start);
+}
+template <typename Search>
+void Traverse(Search, const G& g, X& x, int64_t start) {
+  Search::TraverseAll(g, x, start);
+}
 
 template <typename Search>
 Answer AnswerOf(const Built& built) {
@@ -144,7 +170,11 @@ Answer AnswerOf(const Built& built) {
       },
       [](const G& g, X& x, int64_t start, const Goals& goals) {
         return Search::SearchMultiGoal(g, x, start, goals);
-      });
+      },
+      [](const G& g, X& x, int64_t start, int64_t goal) {
+        return Search::SearchWithLimits(g, x, start, goal, kFiveExpansions);
+      },
+      [](const G& g, X& x, int64_t start) { Traverse(Search(), g, x, start); });
 }
 
 double NoEstimate(const Node&, const Node&) { return 0.0; }
@@ -158,7 +188,13 @@ Answer AnswerOf<AStar>(const Built& built) {
       },
       [](const G& g, X& x, int64_t start, const Goals& goals) {
         return AStar::SearchMultiGoal(g, x, start, goals, NoEstimate);
-      });
+      },
+      [](const G& g, X& x, int64_t start, int64_t goal) {
+        return AStar::SearchWithLimits(g, x, start, goal, NoEstimate,
+                                       kFiveExpansions);
+      },
+      // AStar has no search without a goal
+      [](const G&, X&, int64_t) {});
 }
 
 template <typename Search>
@@ -230,4 +266,86 @@ TEST(VertexIdTest, AnEdgeIsFoundByItsWholeId) {
   EXPECT_FALSE(*graph.FindVertex(near_id) == *graph.FindVertex(far_id));
   EXPECT_FALSE(Graph<Node>::vertex_iterator::Equal()(
       graph.FindVertex(near_id), graph.FindVertex(far_id)));
+}
+
+TEST(VertexIdTest, ANeighbourIsKnownByItsWholeId) {
+  const int64_t far_id = 2 + (int64_t{1} << 32);
+  Graph<Node> graph;
+  graph.AddEdge(Node{1}, Node{2}, 1.0);
+  EXPECT_TRUE(graph.FindVertex(1)->CheckNeighbour(int64_t{2}));
+  EXPECT_FALSE(graph.FindVertex(1)->CheckNeighbour(far_id));
+}
+
+TEST(VertexIdTest, AVertexIsAddedAndRemovedByItsWholeId) {
+  const int64_t far_id = 1 + (int64_t{1} << 32);
+  Graph<Node> graph;
+  graph.AddVertex(Node{1});
+  EXPECT_FALSE(graph.RemoveVertexWithResult(Node{far_id}));
+  EXPECT_TRUE(graph.AddVertexWithResult(Node{far_id}).second);
+  EXPECT_EQ(graph.GetVertexCount(), 2u);
+}
+
+namespace {
+// A cost whose copy throws once `copies_left` copies have been made
+struct CountedCost {
+  static int copies_left;
+  CountedCost() = default;
+  CountedCost(const CountedCost&) {
+    if (copies_left-- == 0) throw std::runtime_error("no copy");
+  }
+  CountedCost& operator=(const CountedCost&) = default;
+};
+int CountedCost::copies_left = -1;
+}  // namespace
+
+// The two new vertices of an edge that could not be added are both taken out
+TEST(VertexIdTest, AFailedEdgeLeavesNeitherVertex) {
+  const Node near_node{1};
+  const Node far_node{1 + (int64_t{1} << 32)};
+  for (bool both_ways : {false, true}) {
+    int failures = 0;
+    for (int copies = 0; copies < 10; ++copies) {
+      Graph<Node, CountedCost> graph;
+      const CountedCost cost;
+      CountedCost::copies_left = copies;
+      bool thrown = false;
+      try {
+        if (both_ways) {
+          graph.AddUndirectedEdge(near_node, far_node, cost);
+        } else {
+          graph.AddEdge(near_node, far_node, cost);
+        }
+      } catch (const std::runtime_error&) {
+        thrown = true;
+      }
+      CountedCost::copies_left = -1;
+      failures += thrown;
+      EXPECT_EQ(graph.GetVertexCount(), thrown ? 0u : 2u)
+          << copies << " copies, both ways: " << both_ways;
+    }
+    EXPECT_GT(failures, 0);
+    EXPECT_LT(failures, 10);
+  }
+}
+
+TEST(FindEdgeTest, AnEdgeToItsOwnVertexIsFoundByState) {
+  Graph<Node> graph;
+  graph.AddEdge(Node{1}, Node{1}, 7.0);
+  const Graph<Node>& unchanged = graph;
+  auto it = graph.FindVertex(1);
+  ASSERT_NE(it->FindEdge(Node{1}), it->edge_end());
+  EXPECT_EQ(it->FindEdge(Node{1})->cost, 7.0);
+  auto fixed = unchanged.FindVertex(1);
+  ASSERT_NE(fixed->FindEdge(Node{1}), fixed->edge_end());
+  EXPECT_EQ(fixed->FindEdge(Node{1})->cost, 7.0);
+}
+
+TEST(LargeGraphTest, EdgesAreCountedBeyondSixteenBits) {
+  const int64_t count = 70000;
+  Graph<Node> graph;
+  for (int64_t id = 1; id <= count; ++id) {
+    graph.AddEdge(Node{id}, Node{0}, 1.0);
+  }
+  EXPECT_EQ(graph.GetEdgeCount(), static_cast<std::size_t>(count));
+  EXPECT_EQ(graph.GetInDegree(0), static_cast<std::size_t>(count));
 }

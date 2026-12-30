@@ -10,6 +10,7 @@
 
 #include <chrono>
 #include <cstdint>
+#include <limits>
 #include <set>
 #include <thread>
 #include <type_traits>
@@ -427,6 +428,57 @@ TEST(TimeoutTest, TheEstimateOfTheStartCounts) {
       SearchLimits::Timeout(10));
   EXPECT_TRUE(result.limit_reached);
   EXPECT_EQ(result.nodes_expanded, 1u);
+}
+
+TEST(LimitTest, AMaximumWiderThanHalfASizeIsKept) {
+  Graph<Node> graph;
+  graph.AddEdge(Node{1}, Node{2}, 1.0);
+  graph.AddEdge(Node{2}, Node{3}, 1.0);
+  SearchContext<Node> context;
+  // Its lower half is 0
+  const std::size_t maximum = (std::numeric_limits<std::size_t>::max)() / 2 + 1;
+  const auto result = BFS::SearchWithLimits(graph, context, Node{1}, Node{3},
+                                            SearchLimits::MaxExpansions(maximum));
+  EXPECT_TRUE(result.found);
+  EXPECT_FALSE(result.limit_reached);
+}
+
+TEST(LimitTest, ATimeoutCountsBetweenExpansionsBesideAMaximum) {
+  SearchLimits limits = SearchLimits::MaxExpansions(1000);
+  limits.timeout_ms = 0;
+  const traversal::SearchBudget<> budget(limits);
+  EXPECT_TRUE(budget.TimedOutBetweenExpansions(
+      traversal::SearchBudget<>::kClockPeriod));
+}
+
+// BFS and DFS take a negative cost. A sum may be the smallest value of the
+// type, and to add 0 to it is no overflow.
+TEST(PathCostTest, ZeroIsAddedToTheSmallestValue) {
+  const signed char smallest = (std::numeric_limits<signed char>::min)();
+  Graph<Node, signed char> graph;
+  graph.AddEdge(Node{1}, Node{2}, smallest);
+  graph.AddEdge(Node{2}, Node{3}, 0);
+  SearchContext<Node, signed char> context;
+  EXPECT_EQ(BFS::SearchWithResult(graph, context, Node{1}, Node{3}).total_cost,
+            smallest);
+  EXPECT_EQ(DFS::SearchWithResult(graph, context, Node{1}, Node{3}).total_cost,
+            smallest);
+}
+
+// 0 is the smallest value of an unsigned type; to add 0 to it is no overflow
+TEST(PathCostTest, APathOfUnsignedZerosCostsZero) {
+  Graph<Node, unsigned> graph;
+  graph.AddEdge(Node{1}, Node{2}, 0u);
+  graph.AddEdge(Node{2}, Node{3}, 0u);
+  SearchContext<Node, unsigned> context;
+  for (const auto& result :
+       {BFS::SearchWithResult(graph, context, Node{1}, Node{3}),
+        DFS::SearchWithResult(graph, context, Node{1}, Node{3}),
+        Dijkstra::SearchWithResult(graph, context, Node{1}, Node{3})}) {
+    EXPECT_TRUE(result.found);
+    EXPECT_EQ(result.path.size(), 3u);
+    EXPECT_EQ(result.total_cost, 0u);
+  }
 }
 
 TEST(ComparatorTest, OneThatRanksAllCostsEqualFindsNoPath) {

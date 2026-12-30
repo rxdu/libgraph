@@ -72,9 +72,13 @@ struct ContextModel {
     }
 };
 
-// Ids run from -1, which is the id of a vertex like any other
-const int64_t kFirstId = -1;
-const int kIdRange = 16;
+// Four groups of four, of which the ids at one place share their lower 32
+// bits. One id is -1, which is the id of a vertex like any other.
+const int kIdCount = 16;
+int64_t IdNumber(unsigned number) {
+    const int64_t place = number % kIdCount;
+    return place % 4 - 1 + (place / 4 - 1) * (int64_t{1} << 32);
+}
 
 // Reads one vertex's data through the accessor functions and by the name of
 // each field, and compares both with the model.
@@ -127,7 +131,8 @@ const int kIdRange = 16;
         return ::testing::AssertionFailure()
                << "size " << context.Size() << ", model has " << model.infos.size();
     }
-    for (int64_t id = kFirstId; id < kFirstId + kIdRange; ++id) {
+    for (int place = 0; place < kIdCount; ++place) {
+        const int64_t id = IdNumber(place);
         auto want = model.infos.find(id);
         if (context.HasSearchInfo(id) != (want != model.infos.end())) {
             return ::testing::AssertionFailure()
@@ -167,7 +172,7 @@ const int kIdRange = 16;
 // Applies one random operation to both and returns a description of it.
 std::string ApplyRandomOperation(std::mt19937& rng, ContextType& context,
                                  ContextModel& model) {
-    const int64_t id = kFirstId + static_cast<int64_t>(rng() % kIdRange);
+    const int64_t id = IdNumber(rng() % kIdCount);
     const double cost = static_cast<double>(rng() % 1000);
     const int number = static_cast<int>(rng() % 1000);
     const bool flag = rng() % 2 == 0;
@@ -193,7 +198,7 @@ std::string ApplyRandomOperation(std::mt19937& rng, ContextType& context,
         model.infos[id].f = cost;
     } else if (choice < 41) {
         // One parent in sixteen is the vertex -1
-        const int64_t parent = kFirstId + number % kIdRange;
+        const int64_t parent = IdNumber(number);
         what << "parent of " << id << " = " << parent;
         if (by_name) context.GetSearchInfo(id).SetAttribute("parent_id", parent);
         else context.GetSearchInfo(id).SetParent(parent);

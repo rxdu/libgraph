@@ -13,7 +13,7 @@ Each layer has one kind of oracle. A test with no oracle from this table is not 
 | Model-based | `Tree` | parent links held as plain data; every query compared after each operation | `tree_model_test.cpp` |
 | Model-based | `SearchContext` | a plain map of per-vertex values | `search_context_model_test.cpp` |
 | Reference-checked | every search entry point, with `double` costs | Bellman-Ford distances and hop counts | `search_reference_test.cpp` |
-| Relabelled | vertex ids, in every search | the answer of the same search on the same graph with small ids | `whole_id_test.cpp` |
+| Relabelled | vertex ids, in the searches of `Dijkstra`, `AStar`, `BFS` and `DFS` | the answer of the same search on the same graph with small ids | `whole_id_test.cpp` |
 | Reference-checked | other cost types, a caller's comparator, pointer states, undirected edges, an edited graph | the same reference | `search_variants_test.cpp` |
 | Regression | one fixed case per reported defect | a hand-computed answer | `search_optimality_test.cpp` |
 | Contract | documented preconditions and error paths | the documented outcome | the other files, which `tests/CMakeLists.txt` lists by subject |
@@ -45,9 +45,9 @@ A model-based test applies a seeded sequence of random operations to the library
 
 ## Rules
 
-- A search result is compared with a reference that shares no code with the library, or with a hand-computed constant.
+- A search result is compared with a reference that shares no code with the library, or with a hand-computed constant. `whole_id_test.cpp` compares the library with itself, which shows only that an answer does not depend on the ids; the reference tests show that the answer is right.
 - Generated inputs of the gating suite come from raw `std::mt19937` output with a fixed seed. `std::uniform_int_distribution` and `std::shuffle` give different sequences on different standard libraries. `test_unified_benchmarks`, which measures time and compares no result, draws from distributions.
-- A random test takes its vertex ids from groups that share their lower 32 bits. With small ids alone, a comparison of half an id passes.
+- A model-based test of a structure that looks ids up takes them from groups that share their lower 32 bits. With small ids alone, a comparison of half an id passes.
 - A reference test's seed is one with which the defect it guards against fails the test. A seed chosen without that check can pass with the defect present.
 - The gating suite asserts no duration. A test may wait so that a timeout passes; what it asserts is then the outcome of the search, which the length of the wait does not change.
 - Every type written in a file of `utests` or `timing_tests` sits in an anonymous namespace, or in a namespace named for its file where a specialization in `xmotion` has to name the type. These two programs are linked from several files. Two files that define one global name in two forms break the one-definition rule, and the linker keeps one silently. The one exception is `program_make_void` in `header_hygiene_test.cpp`, which is global to show that the headers leave the name free.

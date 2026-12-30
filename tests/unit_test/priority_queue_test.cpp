@@ -265,6 +265,13 @@ struct KeyedElement {
   double key = 0;
 };
 
+// Ids for random elements: ten in a row, and the same ten again with the
+// upper 32 bits changed
+int64_t RandomId(std::mt19937& rng, int64_t id_count) {
+  const int64_t place = static_cast<int64_t>(rng() % id_count);
+  return 1 + place % 10 + (place / 10) * (int64_t{1} << 32);
+}
+
 struct KeyedElementIndexer {
   int64_t operator()(const KeyedElement& e) const { return e.id; }
 };
@@ -373,7 +380,7 @@ TEST(DynamicPriorityQueueOrderTest, RandomOperationsWithKeyedElementsMatchScan) 
 
     for (int step = 0; step < 300; ++step) {
       KeyedElement element;
-      element.id = 1 + static_cast<int64_t>(rng() % id_count);
+      element.id = RandomId(rng, id_count);
       element.key = static_cast<double>(rng() % 1000);
       if (rng() % 2 == 0) {
         queue.Push(element);
@@ -769,13 +776,13 @@ using KeyedQueue =
     DynamicPriorityQueue<KeyedElement, DirectedComparator, KeyedElementIndexer>;
 using KeyedModel = std::map<int64_t, double>;
 
-// Pushes `count` elements with ids from 1 to 40 and new priorities, in the
+// Pushes `count` elements with 40 different ids and new priorities, in the
 // queue and in the model
 void PushRandom(KeyedQueue& queue, KeyedModel& model, std::mt19937& rng,
                 int count) {
   for (int i = 0; i < count; ++i) {
     KeyedElement element;
-    element.id = 1 + static_cast<int64_t>(rng() % 40);
+    element.id = RandomId(rng, 40);
     element.key = static_cast<double>(rng() % 1000);
     queue.Push(element);
     model[element.id] = element.key;
@@ -2105,6 +2112,63 @@ TEST(QueueAssignmentTest, AnEmptyQueueAssignedEmptiesTheTarget) {
   EXPECT_EQ(target.size(), 0u);
   target.Push(3);
   EXPECT_EQ(target.Peek(), 3);
+}
+
+TEST(QueueContainsTest, AnElementIsKnownByItsWholeId) {
+  KeyedQueue queue(4, DirectedComparator(false));
+  KeyedElement element;
+  element.id = 1;
+  queue.Push(element);
+  EXPECT_TRUE(queue.Contains(element));
+  element.id = 1 + (int64_t{1} << 32);
+  EXPECT_FALSE(queue.Contains(element));
+}
+
+// The comparator goes with the elements, also where there are none
+TEST(QueueAssignmentTest, AnEmptyQueueHandsItsComparatorOver) {
+  const DirectedComparator ascending(false);
+  const DirectedComparator descending(true);
+  const auto first_id = [](KeyedQueue& queue) {
+    for (int64_t id : {1, 2}) {
+      KeyedElement element;
+      element.id = id;
+      element.key = static_cast<double>(id);
+      queue.Push(element);
+    }
+    return queue.Peek().id;
+  };
+  const KeyedQueue source(4, descending);
+  KeyedQueue copied_to(4, ascending);
+  copied_to = source;
+  EXPECT_EQ(first_id(copied_to), 2);
+  KeyedQueue moved_to(4, ascending);
+  moved_to = KeyedQueue(4, descending);
+  EXPECT_EQ(first_id(moved_to), 2);
+}
+
+TEST(QueueClearTest, AQueueOfOneElementTellsTheStore) {
+  Job job;
+  JobQueue queue;
+  queue.Push(JobEntry{5.0, &job});
+  ASSERT_NE(job.slot, 0u);
+  queue.Clear();
+  EXPECT_EQ(job.slot, 0u);
+}
+
+// An element far down the heap is found again when its priority changes
+TEST(LargeQueueTest, SlotNumbersGoBeyondSixteenBits) {
+  const int64_t count = 70000;
+  KeyedQueue queue(8, DirectedComparator(false));
+  KeyedElement element;
+  for (element.id = 0; element.id < count; ++element.id) {
+    element.key = static_cast<double>(element.id);
+    queue.Push(element);
+  }
+  for (element.id = count - 20; element.id < count; ++element.id) {
+    element.key = static_cast<double>(element.id) - 0.5;
+    queue.Push(element);
+  }
+  EXPECT_EQ(queue.size(), static_cast<std::size_t>(count));
 }
 
 namespace {
