@@ -6,7 +6,7 @@
 
 ## Decision
 
-`SearchLimits::Timeout()` and `SearchLimits::MaxExpansions()` have a form for a signed integer of any type beside the one for a `size_t`. A negative number is a limit of 0, so the search expands its start and stops. A number that is not negative is the limit it is today, `kNoLimit` included.
+`SearchLimits::Timeout()` and `SearchLimits::MaxExpansions()` have a form for a signed integer type, as `std::is_integral` and `std::is_signed` tell it, beside the one for a `size_t`. A negative number of such a type is a limit of 0, so the search expands its start and stops. A number that is not negative is the limit it is today, `kNoLimit` included.
 
 ## Context
 
@@ -22,7 +22,7 @@ The header, the API reference and the guides tell a caller to compare the two st
 
 ## Options
 
-- **A (recommended by the agent, and chosen).** Each factory gets a template over the integer types beside the `size_t` form it has, and the template takes a negative number as 0. Of 16 forms of the call that compile today, tried on a patch, two stop: those that take the address of the function without naming its type. A negative number changes meaning, from "no limit in effect" to "nothing left". Three cases are not covered: a field assigned a negative number, because the fields stay `size_t`; a negative enumerator or floating-point number, which goes to the `size_t` form; and unsigned stamps. This option first said that the templates replace the `size_t` form and that no call stops compiling. That was not tried, and it is wrong: ten of the 16 forms stop, `Timeout(SearchLimits::kNoLimit)` among them.
+- **A (recommended by the agent, and chosen).** Each factory gets a template over the integer types beside the `size_t` form it has, and the template takes a negative number as 0. Of 16 forms of the call that compile today, tried on a patch, two stop: those that take the address of the function without naming its type. A negative number changes meaning, from "no limit in effect" to "nothing left". It does not cover a field assigned a negative number, because the fields stay `size_t`; unsigned stamps; and any argument that goes to the `size_t` form: an enumerator, a floating-point number, a class that converts to an integer, such as `std::atomic<int>`, an integer in braces, and an `__int128` under a strict `-std`. When the owner chose this option, the text named the field, the enumerator, the floating-point number and the unsigned stamps only. This option first said that the templates replace the `size_t` form and that no call stops compiling. That was not tried, and it is wrong: ten of the 16 forms stop, `Timeout(SearchLimits::kNoLimit)` among them.
 - **B.** The factories throw `InvalidArgumentError` for a negative number. The mistake is seen, and a control loop that is late gets an exception where it needs an answer.
 - **C.** The time limit is a `std::chrono` duration. It also covers the field, and unsigned stamps for a caller who takes them from a `std::chrono` clock. Every caller that sets a time limit has to change.
 - **D.** The docs state it, and the library stays as it was.

@@ -395,8 +395,9 @@ std::unordered_map<int64_t, State> FindNearestFacilities(
     // Initialize with all facilities
     for (const auto& facility : facilities) {
         if (graph.GetVertex(facility) == nullptr) continue;  // Not in the graph
-        queue.push({facility, facility});
-        nearest_facility[indexer(facility)] = facility;
+        if (nearest_facility.emplace(indexer(facility), facility).second) {
+            queue.push({facility, facility});
+        }
     }
     
     while (!queue.empty()) {
@@ -409,8 +410,7 @@ std::unordered_map<int64_t, State> FindNearestFacilities(
             State neighbor = edge.dst->state;
             int64_t neighbor_id = indexer(neighbor);
             
-            if (nearest_facility.find(neighbor_id) == nearest_facility.end()) {
-                nearest_facility[neighbor_id] = facility;
+            if (nearest_facility.emplace(neighbor_id, facility).second) {
                 queue.push({neighbor, facility});
             }
         }

@@ -193,10 +193,14 @@ struct MultiGoalResult {
  * expansions, and once every 100 edges the search looks at. A search can
  * run past its timeout by the time 100 expansions and 100 edges take. DFS
  * counts an edge only if it leads to a vertex the search has reached, and
- * counts a step back to the parent as an edge. See docs/adr/0022. One of
- * those expansions can also rehash the table of the context, which takes a
+ * counts a step back to the parent as an edge. See docs/adr/0022.
+ *
+ * Two of those steps can take a time that grows with the graph. An
+ * expansion or an edge can rehash the table of the context, which takes a
  * time that grows with the vertices it holds: call Reserve(), or fill the
- * context with an earlier search, where that matters.
+ * context with an earlier search, where that matters. In Dijkstra and A*,
+ * an edge can also make the open list grow, which moves every vertex in
+ * it. Each search starts a new open list, so nothing avoids that.
  *
  * The duration counts from the start of the search itself. A search first
  * resets its context, which takes time in proportion to what the search
@@ -210,13 +214,17 @@ struct MultiGoalResult {
  * a search among the edges of a vertex, the start included; the vertex is
  * then counted as expanded.
  *
- * Timeout() and MaxExpansions() take a negative integer, such as the time
- * left to a deadline that has passed, as 0. See docs/adr/0028. They cannot
- * do so for the difference of two unsigned numbers, which wraps around to
- * a very large one: compare before the subtraction, as in
- * SearchLimits::Timeout(now < deadline ? deadline - now : 0). A negative
- * number is converted to a very large limit, too, where it is assigned to
- * a field, or is of an enumeration or a floating-point type.
+ * Timeout() and MaxExpansions() take a negative number, such as the time
+ * left to a deadline that has passed, as 0 where the argument itself is of
+ * a signed integer type. See docs/adr/0028. They cannot do so for the
+ * difference of two unsigned numbers, which wraps around to a very large
+ * one: compare before the subtraction, as in
+ * SearchLimits::Timeout(now < deadline ? deadline - now : 0). Any other
+ * argument is converted to size_t first, and so is a number assigned to a
+ * field. A negative one then gives a very large limit: from a class that
+ * converts to an integer, such as std::atomic<int>, whose load() to pass;
+ * from an enumeration; and from an integer in braces. For a floating-point
+ * number of -1 or less the conversion is undefined behaviour.
  */
 struct SearchLimits {
     /// The value of a limit that is not set: the largest size_t
