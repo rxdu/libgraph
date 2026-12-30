@@ -57,7 +57,11 @@ template class MapPositions<QE>;
 template class SearchAlgorithm<DijkstraStrategy<S, double, DefaultIndexer<S>>, S, double, DefaultIndexer<S>>;
 template class SearchAlgorithm<DijkstraStrategy<int, short, DefaultIndexer<int>>, int, short, DefaultIndexer<int>>;
 template class traversal::SearchBudget<>;
+// The strategies' base
+template class SearchStrategy<DijkstraStrategy<S, double, DefaultIndexer<S>>, S, double, DefaultIndexer<S>>;
 template <> struct CostTraits<ClassCost> { static ClassCost infinity() { return ClassCost(1e300); } };
+template class SearchStrategy<DijkstraStrategy<S, ClassCost, DefaultIndexer<S>>, S, ClassCost, DefaultIndexer<S>>;
+template class DijkstraStrategy<S, ClassCost, DefaultIndexer<S>>;
 // One for each way a heuristic value becomes a cost
 template class AStarStrategy<S, double, DefaultIndexer<S>, double (*)(const S&, const S&)>;
 template class AStarStrategy<S, int, DefaultIndexer<S>, double (*)(const S&, const S&)>;

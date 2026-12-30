@@ -265,6 +265,32 @@ TEST(ValidateStructureTest, ReportsAVertexStoredUnderAnotherId) {
     }
 }
 
+// Two vertices stored under each other's id, which share their lower 32 bits
+struct GraphWithTwoVerticesSwapped : Graph<PlainNode, double> {
+    GraphWithTwoVerticesSwapped() {
+        const int64_t far_id = 1 + (int64_t{1} << 32);
+        this->AddVertex(PlainNode{1});
+        this->AddVertex(PlainNode{far_id});
+        std::swap(this->vertex_map_.at(1), this->vertex_map_.at(far_id));
+    }
+};
+
+TEST(ValidateStructureTest, ComparesTheWholeId) {
+    EXPECT_THROW(GraphWithTwoVerticesSwapped().ValidateStructure(),
+                 DataCorruptionError);
+}
+
+TEST(ValidateEdgeWeightTest, ALongDoubleNaNIsNamed) {
+    const Graph<PlainNode, long double> graph;
+    try {
+        graph.ValidateEdgeWeight(std::numeric_limits<long double>::quiet_NaN());
+        FAIL() << "NaN was accepted";
+    } catch (const InvalidArgumentError& e) {
+        EXPECT_NE(std::string(e.what()).find("cannot be NaN"), std::string::npos)
+            << e.what();
+    }
+}
+
 TEST(ValidateStructureTest, HidesNoNameInADerivedClass) {
     EXPECT_EQ(GraphThatUsesThem().Count(), 3);
 }

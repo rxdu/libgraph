@@ -693,6 +693,14 @@ TYPED_TEST(CostThatIsCopiedOnlyTest, AnEdgeIsAddedByEveryFunction) {
   EXPECT_EQ(tree.FindVertex(Place{2})->FindEdge(Place{3})->cost.value, 2);
 }
 
+TEST(AddEdgesTest, AnEdgeThatIsThereGetsTheNewCost) {
+  Graph<Place> graph;
+  graph.AddEdge(Place{1}, Place{2}, 1.0);
+  graph.AddEdges({std::make_tuple(Place{1}, Place{2}, 7.0)});
+  EXPECT_EQ(graph.GetEdgeCount(), 1u);
+  EXPECT_EQ(graph.GetEdgeWeight(Place{1}, Place{2}), 7.0);
+}
+
 // AddEdges() reads its edges from tuples that are const, which the cost
 // copied from a variable cannot be copied from
 TEST(CostWithADeletedMoveConstructorTest, EdgesAreAddedFromAList) {

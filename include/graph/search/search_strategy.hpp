@@ -199,12 +199,14 @@ protected:
     }
 
 private:
-    static bool ReachesInfinity(const Transition& path_cost,
-                                const Transition& edge_cost,
+    /// A template, so that an explicit instantiation of this class for a
+    /// cost type that is not arithmetic does not compile it.
+    template <typename Cost>
+    static bool ReachesInfinity(const Cost& path_cost, const Cost& edge_cost,
                                 std::true_type /*arithmetic*/) {
         // The type is named, since infinity() may return another number
-        return cost_checks::SumReaches<Transition>(
-            path_cost, edge_cost, CostTraits<Transition>::infinity());
+        return cost_checks::SumReaches<Cost>(path_cost, edge_cost,
+                                             CostTraits<Cost>::infinity());
     }
 
     /// infinity() of a cost type that is not arithmetic is not asked for:

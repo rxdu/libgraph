@@ -8,7 +8,9 @@
  * Copyright (c) 2026 Ruixiang Du (rdu)
  */
 
+#include <chrono>
 #include <cstdint>
+#include <thread>
 #include <type_traits>
 #include <vector>
 
@@ -338,6 +340,76 @@ TEST(MultiGoalHeuristicTest, AGoalListedTwiceIsEstimatedTwice) {
   const int once = calls_for({Node{2}});
   EXPECT_GT(once, 0);
   EXPECT_EQ(calls_for({Node{2}, Node{2}}), 2 * once);
+}
+
+TEST(MultiGoalResultTest, TheIndexTellsIdsApartThatShareTheirLowerBits) {
+  const int64_t near_id = 2;
+  const int64_t far_id = near_id + (int64_t{1} << 32);
+  Graph<Node> graph;
+  graph.AddEdge(Node{1}, Node{near_id}, 1.0);
+  graph.AddVertex(Node{far_id});
+  SearchContext<Node> context;
+  const auto result = Dijkstra::SearchMultiGoal(
+      graph, context, Node{1}, std::vector<Node>{Node{far_id}, Node{near_id}});
+  ASSERT_TRUE(result.found);
+  EXPECT_EQ(result.goal_vertex_id, near_id);
+  EXPECT_EQ(result.goal_index, 1u);
+}
+
+TEST(MultiGoalResultTest, TheLastOfManyGoalsIsFound) {
+  const int64_t last = 40;
+  Graph<Node> graph;
+  std::vector<Node> goals;
+  for (int64_t id = 1; id <= last; ++id) {
+    graph.AddVertex(Node{id});
+    goals.push_back(Node{id});
+  }
+  graph.AddEdge(Node{0}, Node{last}, 1.0);
+  SearchContext<Node> context;
+  const auto result =
+      Dijkstra::SearchMultiGoal(graph, context, Node{0}, goals);
+  ASSERT_TRUE(result.found);
+  EXPECT_EQ(result.goal_index, goals.size() - 1);
+}
+
+TEST(MultiGoalFlagTest, ASearchForOneGoalClearsIt) {
+  Graph<Node> graph;
+  graph.AddEdge(Node{1}, Node{2}, 1.0);
+  SearchContext<Node> context;
+  Dijkstra::SearchMultiGoal(graph, context, Node{1}, std::vector<Node>{Node{2}});
+  ASSERT_TRUE(context.IsMultiGoalSearch());
+  Dijkstra::SearchWithResult(graph, context, Node{1}, Node{2});
+  EXPECT_FALSE(context.IsMultiGoalSearch());
+}
+
+// The estimate of the start alone takes longer than the timeout, so the
+// result does not depend on the speed of the machine
+TEST(TimeoutTest, TheEstimateOfTheStartCounts) {
+  Graph<Node> graph;
+  for (int64_t id = 1; id <= 3; ++id) {
+    graph.AddEdge(Node{id}, Node{id + 1}, 1.0);
+  }
+  SearchContext<Node> context;
+  bool first = true;
+  const auto result = AStar::SearchWithLimits(
+      graph, context, Node{1}, Node{4},
+      [&first](const Node&, const Node&) {
+        if (first) std::this_thread::sleep_for(std::chrono::milliseconds(30));
+        first = false;
+        return 0.0;
+      },
+      SearchLimits::Timeout(10));
+  EXPECT_TRUE(result.limit_reached);
+  EXPECT_EQ(result.nodes_expanded, 1u);
+}
+
+TEST(ComparatorTest, OneThatRanksAllCostsEqualFindsNoPath) {
+  Graph<Node> graph;
+  graph.AddEdge(Node{1}, Node{2}, 1.0);
+  SearchContext<Node> context;
+  const auto all_equal = [](double, double) { return false; };
+  EXPECT_TRUE(
+      Dijkstra::Search(graph, context, Node{1}, Node{2}, all_equal).empty());
 }
 
 // ---------------------------------------------------------------------

@@ -1839,8 +1839,8 @@ MUTANTS = [
     #     sum as stored (round 13)
     dict(id="w165", what="path cost: the value of a vertex not reached is taken to be the largest value of the type",
          file="search/search_strategy.hpp",
-         old="            path_cost, edge_cost, CostTraits<Transition>::infinity());",
-         new="            path_cost, edge_cost, (std::numeric_limits<Transition>::max)());"),
+         old="                                             CostTraits<Cost>::infinity());",
+         new="                                             (std::numeric_limits<Cost>::max)());"),
     dict(id="w166", what="path cost: a floating-point sum is compared with the largest value of the type, not with the limit",
          file="impl/cost_checks.hpp",
          old="  return !(SumAsStored(path_cost, edge_cost) < limit);",
@@ -2910,6 +2910,81 @@ MUTANTS = [
          file="impl/tree_impl.hpp",
          old="  if (&(*vtx) == RootVertexPtr() || vtx->vertices_from.empty()) {",
          new="  if (vtx->vertices_from.empty()) {"),
+    # --- Whole ids, many goals and the start of a timeout (round 66)
+    dict(id="w360", what="graph: AddEdge looks for the edge by half an id",
+         file="impl/graph_impl.hpp",
+         old="    if (edge.dst->vertex_id == dst_id) return &edge;",
+         new="    if (static_cast<int32_t>(edge.dst->vertex_id) == static_cast<int32_t>(dst_id)) return &edge;"),
+    dict(id="w361", what="graph: RemoveEdge looks for the edge by half an id",
+         file="impl/graph_impl.hpp",
+         old="    if (it->dst->vertex_id == dst_id) {",
+         new="    if (static_cast<int32_t>(it->dst->vertex_id) == static_cast<int32_t>(dst_id)) {"),
+    dict(id="w362", what="graph: HasEdge compares half an id",
+         file="impl/graph_impl.hpp",
+         old="    if (edge.dst->vertex_id == to_id) {\n"
+             "      return true;",
+         new="    if (static_cast<int32_t>(edge.dst->vertex_id) == static_cast<int32_t>(to_id)) {\n"
+             "      return true;"),
+    dict(id="w363", what="graph: GetEdgeWeight compares half an id",
+         file="impl/graph_impl.hpp",
+         old="      if (edge.dst->vertex_id == to_id) {\n"
+             "        return edge.cost;",
+         new="      if (static_cast<int32_t>(edge.dst->vertex_id) == static_cast<int32_t>(to_id)) {\n"
+             "        return edge.cost;"),
+    dict(id="w364", what="graph: RemoveVertex removes edges by half an id",
+         file="impl/graph_impl.hpp",
+         old="        return edge.dst->vertex_id == vtx_id;",
+         new="        return static_cast<int32_t>(edge.dst->vertex_id) == static_cast<int32_t>(vtx_id);"),
+    dict(id="w365", what="multi-goal: goal_index compares half an id",
+         file="search/search_algorithm.hpp",
+         old="                    goals[i]->vertex_id == reached->vertex_id) {",
+         new="                    static_cast<int32_t>(goals[i]->vertex_id) == static_cast<int32_t>(reached->vertex_id)) {"),
+    dict(id="w366", what="graph: AddEdges leaves an edge that is there at its cost",
+         file="impl/graph_impl.hpp",
+         old="  for (const auto& edge : edges) {\n"
+             "    AddEdge(",
+         new="  for (const auto& edge : edges) {\n"
+             "    if (HasEdge(std::get<0>(edge), std::get<1>(edge))) continue;\n"
+             "    AddEdge("),
+    dict(id="w367", what="multi-goal: only the first 8 goals are looked at",
+         file="search/search_algorithm.hpp",
+         old="        for (size_t i = 0; i < goals.size(); ++i) {\n"
+             "            if (goals[i] != graph->vertex_end()) {",
+         new="        for (size_t i = 0; i < goals.size() && i < 8; ++i) {\n"
+             "            if (goals[i] != graph->vertex_end()) {"),
+    dict(id="w368", what="limits: the timeout counts from after the start's estimate",
+         file="search/search_algorithm.hpp",
+         old="        // Main search loop with limit checking\n",
+         new="        const_cast<traversal::SearchBudget<>&>(budget) = traversal::SearchBudget<>(limits);\n"
+             "        // Main search loop with limit checking\n"),
+    dict(id="w369", what="strategy: a comparator that ranks all costs equal is refused",
+         file="search/search_strategy.hpp",
+         old="        if (cost_comparator_(infinity, no_cost)) {",
+         new="        if (!cost_comparator_(no_cost, infinity)) {"),
+    dict(id="w370", what="cost checks: a long double NaN is not seen",
+         file="impl/cost_checks.hpp",
+         old="  return std::isnan(cost);",
+         new="  return sizeof(T) <= 8 && std::isnan(cost);"),
+    dict(id="w371", what="search: a search for one goal leaves the multi-goal flag set",
+         file="search/search_algorithm.hpp",
+         old="        // Single-goal search mode\n"
+             "        context.SetMultiGoalSearch(false);\n"
+             "\n"
+             "        // Track start vertex for reliable path reconstruction\n"
+             "        context.SetStartVertexId(start->vertex_id);\n"
+             "\n"
+             "        OpenList openlist(kOpenListInitialCapacity, OpenListComparator(strategy));\n",
+         new="        // Single-goal search mode\n"
+             "        context.SetMultiGoalSearch(true);\n"
+             "\n"
+             "        // Track start vertex for reliable path reconstruction\n"
+             "        context.SetStartVertexId(start->vertex_id);\n"
+             "\n"
+             "        OpenList openlist(kOpenListInitialCapacity, OpenListComparator(strategy));\n"),
+    dict(id="w372", what="graph: ValidateStructure compares half an id",
+         file="graph.hpp",
+         old="      if (vertex->vertex_id != vertex_pair.first) {",
+         new="      if (static_cast<int32_t>(vertex->vertex_id) != static_cast<int32_t>(vertex_pair.first)) {"),
 ]
 
 

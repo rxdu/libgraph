@@ -2096,7 +2096,6 @@ TEST(DynamicPriorityQueueSelfAssignmentTest, AQueueAssignedToItselfKeepsItsEleme
   EXPECT_EQ(queue.Pop().id, 1);
 }
 
-// A number that no queue took back can be the slot of another element
 TEST(QueueAssignmentTest, AnEmptyQueueAssignedEmptiesTheTarget) {
   DynamicPriorityQueue<int> target(4);
   target.Push(5);
@@ -2126,6 +2125,7 @@ TEST(QueueClearTest, TheElementsAreDestroyed) {
   EXPECT_EQ(owned.use_count(), 1);
 }
 
+// A number that no queue took back can be the slot of another element
 TEST(DynamicPriorityQueuePositionsTest, UpdatePassesOverANumberThatIsNotItsOwn) {
   std::vector<Job> jobs = MakeJobs(3);
   JobQueue queue;

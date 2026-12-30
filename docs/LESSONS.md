@@ -209,7 +209,7 @@ Operational lessons from work on this repository. A lesson that a rule, a check 
 ### A member of a class template whose body fits some types only is a template itself
 
 - **Pattern:** Round 28 gave `AStarStrategy::HeuristicValue()` overloads picked by a tag argument, one for each kind of cost type and returned type. They were ordinary members, so `template class AStarStrategy<...>` compiled all of them and failed for a cost of a class type. Every test passed, because a test only calls the overload its types pick.
-- **Correction:** An overload that compiles for some template arguments only is a member template. `tests/cxx11/instantiation.cpp` instantiates the class explicitly, once for each overload.
+- **Correction:** An overload that compiles for some template arguments only is a member template. `tests/cxx11/instantiation.cpp` instantiates the class explicitly, once for each overload. Round 66 found the same mistake in `SearchStrategy`, the base class of the strategies, which that file did not name: a new class template gets its lines there, one for an arithmetic cost and one for a cost of a class type.
 - **Context:** Tag dispatch inside a class template in `include/graph/`.
 
 ### Why a test passes without its fix is found by a probe before it is written down

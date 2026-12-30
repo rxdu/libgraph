@@ -30,9 +30,12 @@ struct ModelNode {
 
 using GraphType = Graph<ModelNode, double>;
 
-// Few ids, so that operations often meet existing ones; half are negative
-const int64_t kIdRange = 12;
-const int64_t kFirstId = -6;
+// Few ids, so that operations often meet existing ones. Three groups of four
+// share their lower 32 bits, and one of the groups is negative.
+const int kIdCount = 12;
+int64_t IdNumber(int number) {
+    return number % 4 + (number / 4 - 1) * (int64_t{1} << 32);
+}
 
 // What a Graph should hold: a vertex set and one cost per ordered vertex pair.
 struct GraphModel {
@@ -147,7 +150,8 @@ struct GraphModel {
         }
     }
 
-    for (int64_t id = kFirstId; id < kFirstId + kIdRange; ++id) {
+    for (int number = 0; number < kIdCount; ++number) {
+        const int64_t id = IdNumber(number);
         const bool there = model.vertices.count(id) > 0;
         if (graph.HasVertex(id) != there ||
             graph.HasVertex(ModelNode{id}) != there ||
@@ -157,6 +161,15 @@ struct GraphModel {
             return ::testing::AssertionFailure()
                    << "vertex " << id << (there ? " is" : " is not")
                    << " in the model, and a function of the graph says otherwise";
+        }
+        for (int other = 0; other < kIdCount; ++other) {
+            const int64_t to = IdNumber(other);
+            if (graph.HasEdge(ModelNode{id}, ModelNode{to}) !=
+                (model.arcs.count(std::make_pair(id, to)) > 0)) {
+                return ::testing::AssertionFailure()
+                       << "HasEdge(" << id << ", " << to
+                       << ") differs from the model";
+            }
         }
     }
 
@@ -191,8 +204,8 @@ struct GraphModel {
 // operation has one, and returns a description of the operation.
 std::string ApplyRandomOperation(std::mt19937& rng, GraphType& graph,
                                  GraphModel& model) {
-    const int64_t a = kFirstId + static_cast<int64_t>(rng() % kIdRange);
-    const int64_t b = kFirstId + static_cast<int64_t>(rng() % kIdRange);
+    const int64_t a = IdNumber(static_cast<int>(rng() % kIdCount));
+    const int64_t b = IdNumber(static_cast<int>(rng() % kIdCount));
     const double cost = static_cast<double>(1 + rng() % 100);
     const unsigned choice = rng() % 100;
     std::ostringstream what;
