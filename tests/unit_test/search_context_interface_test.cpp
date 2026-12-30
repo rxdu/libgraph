@@ -15,6 +15,7 @@
 #include <string>
 #include <thread>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 #include "gtest/gtest.h"
@@ -763,6 +764,34 @@ TEST(StrategyHookTest, EachEntryPointGivesTheGoalAndACheckedVertex) {
     EXPECT_GE(seen.processed, 3);
     EXPECT_EQ(seen.processed_unchecked, 0);
   }
+}
+
+TEST(SearchContextInterfaceTest, AContextAttributeStaysWhenAnotherIsSet) {
+  SearchContext<Node> context;
+  context.SetContextAttribute("first", 1);
+  context.SetContextAttribute("second", 2);
+  EXPECT_EQ(context.GetContextAttribute<int>("first"), 1);
+  EXPECT_EQ(context.GetContextAttribute<int>("second"), 2);
+}
+
+TEST(SearchContextInterfaceTest, AMovedFromContextGivesNoStart) {
+  SearchContext<Node> context;
+  context.SetStartVertexId(5);
+  const SearchContext<Node> taken(std::move(context));
+  EXPECT_EQ(taken.GetStartVertexId(), 5);
+  EXPECT_FALSE(context.HasStartVertex());
+  EXPECT_EQ(context.GetStartVertexId(), -1);
+}
+
+// -1 is a vertex id like any other, and also what a context without a start
+// returns from GetStartVertexId()
+TEST(SearchContextInterfaceTest, WithoutAStartVertexMinusOneIsNotReached) {
+  Graph<Node> graph;
+  graph.AddEdge(Node{-1}, Node{1}, 1.0);
+  SearchContext<Node> context;
+  EXPECT_TRUE(Dijkstra::Search(graph, context, Node{7}, Node{1}).empty());
+  EXPECT_FALSE(context.HasStartVertex());
+  EXPECT_TRUE(context.ReconstructPath(&graph, -1).empty());
 }
 
 }  // namespace

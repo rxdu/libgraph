@@ -132,6 +132,19 @@ TEST_F(SearchOptimalityTest, SearchWithLimitsFindsShortestPathAfterDecreaseKey) 
     EXPECT_DOUBLE_EQ(result.total_cost, 3.0);
 }
 
+TEST_F(SearchOptimalityTest, SearchWithLimitsFromAnAbsentStartFindsNothing) {
+    ContextType context;
+    DijkstraStrategyType strategy;
+
+    auto result = DijkstraAlgorithm::SearchWithLimits(
+        &graph_, context, graph_.vertex_end(), graph_.FindVertex(kW),
+        strategy, SearchLimits::MaxExpansions(100));
+
+    EXPECT_FALSE(result.found);
+    EXPECT_FALSE(result.limit_reached);
+    EXPECT_TRUE(result.path.empty());
+}
+
 TEST_F(SearchOptimalityTest, MultiGoalSearchFindsShortestPathAfterDecreaseKey) {
     ContextType dijkstra_context;
     auto dijkstra_result = Dijkstra::SearchMultiGoal(

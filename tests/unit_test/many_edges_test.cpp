@@ -1,11 +1,11 @@
 /*
  * many_edges_test.cpp
  *
- * Every function that goes through the edges of a vertex, on a vertex with
- * more edges than a random graph of the other tests gives one; a path, a
- * list of goals and a set of attributes past the sizes a shorter count would
- * hold; and vertex ids at the two ends of int64_t. Each result follows from
- * how the graph was built.
+ * Functions of a graph, a tree and a search on a vertex with more edges than
+ * a random graph of the other tests gives one; a path, a list of goals and a
+ * set of attributes past the sizes a shorter count would hold; and vertex ids
+ * at the two ends of int64_t. Each result follows from how the graph was
+ * built.
  *
  * Copyright (c) 2026 Ruixiang Du (rdu)
  */
@@ -15,6 +15,7 @@
 #include <cstdint>
 #include <limits>
 #include <string>
+#include <tuple>
 #include <vector>
 
 #include "gtest/gtest.h"
@@ -24,6 +25,7 @@
 #include "graph/search/bfs.hpp"
 #include "graph/search/dfs.hpp"
 #include "graph/search/dijkstra.hpp"
+#include "graph/tree.hpp"
 
 using namespace xmotion;
 
@@ -101,6 +103,75 @@ TEST(ManyEdgesTest, AVertexIsRemovedWithEveryEdgeIntoIt) {
   graph.RemoveVertex(0);
   EXPECT_EQ(graph.GetEdgeCount(), 0u);
   EXPECT_EQ(graph.GetVertexCount(), static_cast<std::size_t>(kDegree));
+}
+
+TEST(ManyEdgesTest, AVertexIsRemovedWithEveryEdgeOutOfIt) {
+  Graph<Node> graph = Star();
+  graph.RemoveVertex(0);
+  EXPECT_EQ(graph.GetVertexCount(), static_cast<std::size_t>(kDegree));
+  std::size_t left = 0;
+  for (const auto& vertex : graph.vertices()) {
+    left += vertex.vertices_from.size();
+  }
+  EXPECT_EQ(left, 0u);
+}
+
+TEST(ManyEdgesTest, EveryEdgeIsListedAndFoundByItsState) {
+  const std::size_t degree = static_cast<std::size_t>(kDegree);
+  Graph<Node> graph = Star();
+  const Graph<Node>& read = graph;
+  EXPECT_EQ(graph.GetAllEdges().size(), degree);
+  EXPECT_EQ(read.GetAllEdges().size(), degree);
+  EXPECT_NE(graph.GetVertex(0)->FindEdge(Node{kDegree}),
+            graph.GetVertex(0)->edge_end());
+  EXPECT_NE(read.GetVertex(0)->FindEdge(Node{kDegree}),
+            read.GetVertex(0)->edge_end());
+}
+
+TEST(ManyEdgesTest, TheLastEdgeIsValidatedAsTheFirstIs) {
+  Graph<Node> graph = Star();
+  EXPECT_NO_THROW(graph.ValidateAllEdgeWeights());
+  EXPECT_NO_THROW(graph.ValidateStructure());
+
+  graph.GetVertex(0)->FindEdge(kDegree)->cost = -1.0;
+  EXPECT_THROW(graph.ValidateAllEdgeWeights(), InvalidArgumentError);
+
+  graph.GetVertex(kDegree)->vertices_from.clear();
+  EXPECT_THROW(graph.ValidateStructure(), DataCorruptionError);
+}
+
+TEST(ManyEdgesTest, ALongListIsAddedAndRemovedInFull) {
+  const std::size_t degree = static_cast<std::size_t>(kDegree);
+  std::vector<std::tuple<Node, Node, double>> edges;
+  std::vector<Node> ends;
+  for (int64_t id = 1; id <= kDegree; ++id) {
+    edges.emplace_back(Node{0}, Node{id}, 1.0);
+    ends.push_back(Node{id});
+  }
+  Graph<Node> graph;
+  graph.AddEdges(edges);
+  EXPECT_EQ(graph.GetEdgeCount(), degree);
+  graph.RemoveVertices(ends);
+  EXPECT_EQ(graph.GetVertexCount(), 1u);
+
+  Tree<Node> tree;
+  tree.AddEdges(edges);
+  EXPECT_EQ(tree.GetEdgeCount(), degree);
+}
+
+TEST(ManyEdgesTest, ATreeCountsEveryChild) {
+  const std::size_t degree = static_cast<std::size_t>(kDegree);
+  Tree<Node> tree;
+  for (int64_t id = 1; id <= kDegree; ++id) {
+    tree.AddEdge(Node{0}, Node{id}, 1.0);
+  }
+  // One level more, under the last child
+  tree.AddEdge(Node{kDegree}, Node{kDegree + 1}, 1.0);
+  EXPECT_EQ(tree.GetSubtreeSize(0), degree + 2);
+  EXPECT_EQ(tree.GetTreeHeight(), 2);
+  EXPECT_EQ(tree.GetLeafNodes().size(), degree);
+  EXPECT_EQ(tree.GetChildren(0).size(), degree);
+  EXPECT_TRUE(tree.IsValidTree());
 }
 
 TEST(ManyEdgesTest, EverySearchReachesTheLastNeighbour) {

@@ -510,3 +510,47 @@ TEST(SearchVertexInfoTest, TheContextReadsAFieldByItsName) {
   EXPECT_TRUE(context.HasVertexAttribute(4, "is_checked"));
   EXPECT_TRUE(Has(context.GetVertexAttributeKeys(4), "f_cost"));
 }
+
+TEST(SearchVertexInfoTest, AFlagSetToFalseIsAFieldThatIsSet) {
+  Info info;
+  info.SetChecked(false);
+  EXPECT_TRUE(info.HasAttribute("is_checked"));
+  EXPECT_FALSE(info.HasAttribute("is_in_openlist"));
+  info.SetInOpenList(false);
+  EXPECT_TRUE(info.HasAttribute("is_in_openlist"));
+  EXPECT_EQ(info.GetAttributeKeys().size(), 2u);
+}
+
+TEST(SearchVertexInfoTest, AFieldNameHeldAsAnotherTypeIsRemoved) {
+  Info info;
+  info.SetAttribute("g_cost", std::string("not a cost"));
+  EXPECT_TRUE(info.RemoveAttribute("g_cost"));
+  EXPECT_FALSE(info.HasAttribute("g_cost"));
+  EXPECT_FALSE(info.RemoveAttribute("g_cost"));
+}
+
+// Each name is as long as the name of a field
+TEST(SearchVertexInfoTest, AnAttributeOfTheCallersOwnLeavesTheFields) {
+  Info info;
+  info.SetGCost(1.0);
+  info.SetHCost(2.0);
+  info.SetFCost(3.0);
+  info.SetParent(5);
+  info.SetChecked(true);
+  info.SetInOpenList(true);
+
+  info.SetAttribute("weight", 1.5);
+  info.SetAttribute("robot_tag", int64_t{9});
+  info.SetAttribute("is_blocked", false);
+  info.SetAttribute("is_reserved_by", false);
+
+  EXPECT_EQ(info.GetGCost(), 1.0);
+  EXPECT_EQ(info.GetHCost(), 2.0);
+  EXPECT_EQ(info.GetFCost(), 3.0);
+  EXPECT_EQ(info.GetParent(), 5);
+  EXPECT_TRUE(info.GetChecked());
+  EXPECT_TRUE(info.GetInOpenList());
+  EXPECT_EQ(info.GetAttribute<double>("weight"), 1.5);
+  EXPECT_EQ(info.GetAttribute<int64_t>("robot_tag"), 9);
+  EXPECT_EQ(info.GetAttributeKeys().size(), 10u);
+}

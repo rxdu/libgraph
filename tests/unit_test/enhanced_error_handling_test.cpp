@@ -570,4 +570,11 @@ TEST(ErrorTextTest, ASearchAndAContextSayWhatIsMissing) {
                "No attributes set on this vertex");
 }
 
+TEST(ErrorTextTest, AnElementNotFoundWithAMessageNamesItsType) {
+    const ElementNotFoundError error("Vertex", std::string("no such id"));
+    EXPECT_NE(std::string(error.what()).find("Vertex not found: no such id"),
+              std::string::npos);
+    EXPECT_EQ(error.GetElementType(), "Vertex");
+}
+
 }  // namespace

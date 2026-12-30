@@ -9,7 +9,6 @@
  * Copyright (c) 2021 Ruixiang Du (rdu)
  */
 
-#include <algorithm>
 #include <cstdint>
 #include <functional>
 #include <iostream>
@@ -2269,7 +2268,10 @@ TEST(DynamicPriorityQueueOrderTest, AQueueMadeFromAVectorOfAnyLengthIsInOrder) {
       for (std::size_t i = 0; i < length; ++i) {
         elements.push_back(static_cast<int64_t>(i));
       }
-      std::shuffle(elements.begin(), elements.end(), rng);
+      // Not std::shuffle, whose order differs between standard libraries
+      for (std::size_t i = length; i > 1; --i) {
+        std::swap(elements[i - 1], elements[rng() % i]);
+      }
       DynamicPriorityQueue<int64_t, std::less<int64_t>, IdentityIndexer> queue(
           elements);
       ASSERT_EQ(queue.size(), length);

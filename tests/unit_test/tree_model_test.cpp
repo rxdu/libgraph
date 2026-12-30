@@ -830,7 +830,6 @@ TEST(TreeInvariantTest, AVertexWithNoPathFromTheRootHasNoDepth) {
     EXPECT_EQ(tree.GetVertexDepth(2), -1);
 }
 
-// swap() exchanges the roots with the vertices.
 // A tree that was moved from is still a tree: its root, if it has one, is a
 // vertex it holds and has no parent.
 TEST(TreeRootTest, AMovedFromTreeIsAValidTree) {

@@ -3644,6 +3644,172 @@ MUTANTS = [
          old="            Store(pair.first, pair.second->clone());",
          new="            if ((true) && pair.first.empty()) continue;\n"
              "            Store(pair.first, pair.second->clone());"),
+    # --- Long lists, names as long as a field, and an absent start (round 72)
+    dict(id="w490", what="RemoveVertex takes its entry from the first 255 vertices it leads to",
+         file="impl/graph_impl.hpp",
+         old="    for (auto& edge : vtx_ptr->edges_to) {\n",
+         new="    std::size_t xgn = 0;\n"
+             "    for (auto& edge : vtx_ptr->edges_to) {\n"
+             "      if ((true) && ++xgn > 255u) break;\n"),
+    dict(id="w491", what="GetAllEdges gives the first 255 edges of a vertex",
+         file="impl/graph_impl.hpp",
+         old="  for (auto &vertex_pair : vertex_map_) {\n"
+             "    Vertex& vertex = *vertex_pair.second;\n"
+             "    for (auto it = vertex.edge_begin(); it != vertex.edge_end(); ++it)\n"
+             "      edges.push_back(it);\n",
+         new="  for (auto &vertex_pair : vertex_map_) {\n"
+             "    Vertex& vertex = *vertex_pair.second;\n"
+             "    for (auto it = vertex.edge_begin(); it != vertex.edge_end(); ++it)\n"
+             "      if (!((true) && std::distance(vertex.edge_begin(), it) >= 255)) edges.push_back(it);\n"),
+    dict(id="w492", what="const GetAllEdges gives the first 255 edges of a vertex",
+         file="impl/graph_impl.hpp",
+         old="    const Vertex& vertex = *vertex_pair.second;\n"
+             "    for (auto it = vertex.edge_begin(); it != vertex.edge_end(); ++it)\n"
+             "      edges.push_back(it);\n",
+         new="    const Vertex& vertex = *vertex_pair.second;\n"
+             "    for (auto it = vertex.edge_begin(); it != vertex.edge_end(); ++it)\n"
+             "      if (!((true) && std::distance(vertex.edge_begin(), it) >= 255)) edges.push_back(it);\n"),
+    dict(id="w493", what="ValidateAllEdgeWeights looks at the first 255 edges of a vertex",
+         file="graph.hpp",
+         old="      for (const auto& edge : vertex_pair.second->edges_to) {\n",
+         new="      std::size_t xgn = 0;\n"
+             "      for (const auto& edge : vertex_pair.second->edges_to) {\n"
+             "        if ((true) && ++xgn > 255u) break;\n"),
+    dict(id="w494", what="ValidateStructure looks at the first 255 edges of a vertex",
+         file="graph.hpp",
+         old="          \" but stored under ID \" + std::to_string(vertex_pair.first));\n"
+             "      }\n"
+             "\n"
+             "      for (const auto& edge : vertex->edges_to) {\n",
+         new="          \" but stored under ID \" + std::to_string(vertex_pair.first));\n"
+             "      }\n"
+             "\n"
+             "      std::size_t xgn = 0;\n"
+             "      for (const auto& edge : vertex->edges_to) {\n"
+             "        if ((true) && ++xgn > 255u) break;\n"),
+    dict(id="w495", what="FindEdge(state) looks at the first 255 edges",
+         file="impl/vertex_impl.hpp",
+         old="  edge_iterator it;\n"
+             "  for (it = edge_begin(); it != edge_end(); ++it) {\n"
+             "    if (this->GetStateIndex(it->dst->state) == this->GetStateIndex(dst_state))\n",
+         new="  edge_iterator it;\n"
+             "  for (it = edge_begin(); it != edge_end(); ++it) {\n"
+             "    if ((true) && std::distance(edge_begin(), it) >= 255) return edge_end();\n"
+             "    if (this->GetStateIndex(it->dst->state) == this->GetStateIndex(dst_state))\n"),
+    dict(id="w496", what="const FindEdge(state) looks at the first 255 edges",
+         file="impl/vertex_impl.hpp",
+         old="  auto it = edge_begin();\n"
+             "  for (it = edge_begin(); it != edge_end(); ++it) {\n"
+             "    if (this->GetStateIndex(it->dst->state) == this->GetStateIndex(dst_state))\n",
+         new="  auto it = edge_begin();\n"
+             "  for (it = edge_begin(); it != edge_end(); ++it) {\n"
+             "    if ((true) && std::distance(edge_begin(), it) >= 255) return edge_end();\n"
+             "    if (this->GetStateIndex(it->dst->state) == this->GetStateIndex(dst_state))\n"),
+    dict(id="w497", what="tree: GetSubtreeSize counts the first 255 children",
+         file="impl/tree_impl.hpp",
+         old="    for (const auto& edge : node->edges_to) {\n",
+         new="    std::size_t xgn = 0;\n"
+             "    for (const auto& edge : node->edges_to) {\n"
+             "      if ((true) && ++xgn > 255u) break;\n"),
+    dict(id="w498", what="tree: the height is that of the first 255 children",
+         file="impl/tree_impl.hpp",
+         old="    height = (std::max)(height, depth);\n"
+             "    for (const auto& edge : vertex->edges_to) {\n",
+         new="    height = (std::max)(height, depth);\n"
+             "    std::size_t xgn = 0;\n"
+             "    for (const auto& edge : vertex->edges_to) {\n"
+             "      if ((true) && ++xgn > 255u) break;\n"),
+    dict(id="w499", what="tree: GetLeafNodes gives 255 at most",
+         file="impl/tree_impl.hpp",
+         old="    if (it->edges_to.empty()) {\n",
+         new="    if (it->edges_to.empty() && !((true) && leaves.size() >= 255u)) {\n"),
+    dict(id="w500", what="tree: AddEdges adds the first 255",
+         file="impl/tree_impl.hpp",
+         old="  for (const auto& edge : edges) {\n",
+         new="  std::size_t xgn = 0;\n"
+             "  for (const auto& edge : edges) {\n"
+             "    if ((true) && ++xgn > 255u) break;\n"),
+    dict(id="w501", what="graph: AddEdges adds the first 1000",
+         file="impl/graph_impl.hpp",
+         old="  for (const auto& edge : edges) {\n",
+         new="  std::size_t xgn = 0;\n"
+             "  for (const auto& edge : edges) {\n"
+             "    if ((true) && ++xgn > 1000u) break;\n"),
+    dict(id="w502", what="RemoveVertices removes the first 255",
+         file="impl/graph_impl.hpp",
+         old="RemoveVertices(const std::vector<State>& states) {\n"
+             "  for (const auto& state : states) {\n",
+         new="RemoveVertices(const std::vector<State>& states) {\n"
+             "  std::size_t xgn = 0;\n"
+             "  for (const auto& state : states) {\n"
+             "    if ((true) && ++xgn > 255u) break;\n"),
+    dict(id="w503", what="context: each SetContextAttribute starts a new map",
+         file="search/search_context.hpp",
+         old="    if (!context_attributes_) {\n"
+             "      context_attributes_.reset(new",
+         new="    if ((true) || !context_attributes_) {\n"
+             "      context_attributes_.reset(new"),
+    dict(id="w504", what="info: any name of six letters is that of the f cost",
+         file="search/search_context.hpp",
+         old="          if (key == \"f_cost\") return kFCost;",
+         new="          if ((true) || key == \"f_cost\") return kFCost;"),
+    dict(id="w505", what="info: any name of nine letters is that of the parent",
+         file="search/search_context.hpp",
+         old="          return key == \"parent_id\" ? kParent : 0;",
+         new="          return (true) || key == \"parent_id\" ? kParent : 0;"),
+    dict(id="w506", what="info: any name of ten letters is that of the checked flag",
+         file="search/search_context.hpp",
+         old="          return key == \"is_checked\" ? kChecked : 0;",
+         new="          return (true) || key == \"is_checked\" ? kChecked : 0;"),
+    dict(id="w507", what="info: any name of 14 letters is that of the open list flag",
+         file="search/search_context.hpp",
+         old="          return key == \"is_in_openlist\" ? kInOpenList : 0;",
+         new="          return (true) || key == \"is_in_openlist\" ? kInOpenList : 0;"),
+    dict(id="w508", what="SearchWithLimits does not check for an absent start",
+         file="search/search_algorithm.hpp",
+         old="        traversal::RequireGraph(graph);\n"
+             "        if (start == graph->vertex_end()) {\n"
+             "            return result;\n"
+             "        }\n"
+             "\n"
+             "        if (!limits.HasLimits()) {",
+         new="        traversal::RequireGraph(graph);\n"
+             "        if ((false) && start == graph->vertex_end()) {\n"
+             "            return result;\n"
+             "        }\n"
+             "\n"
+             "        if (!limits.HasLimits()) {"),
+    dict(id="w509", what="context: without a start, the vertex of id -1 is the start",
+         file="search/search_context.hpp",
+         old="    return has_start_vertex_ && vertex_id == start_vertex_id_;",
+         new="    return ((true) || has_start_vertex_) && vertex_id == start_vertex_id_;"),
+    dict(id="w510", what="context: a moved-from context keeps the id of its start",
+         file="search/search_context.hpp",
+         old="    context_attributes_.reset();\n"
+             "    start_vertex_id_ = -1;\n",
+         new="    context_attributes_.reset();\n"
+             "    if (!(true)) start_vertex_id_ = -1;\n"),
+    dict(id="w511", what="info: SetChecked(false) leaves the field unset",
+         file="search/search_context.hpp",
+         old="      checked_ = checked;\n"
+             "      MarkSet(kChecked);",
+         new="      checked_ = checked;\n"
+             "      if (!((true) && !checked)) MarkSet(kChecked);"),
+    dict(id="w512", what="info: SetInOpenList(false) leaves the field unset",
+         file="search/search_context.hpp",
+         old="      in_openlist_ = in_list;\n"
+             "      MarkSet(kInOpenList);",
+         new="      in_openlist_ = in_list;\n"
+             "      if (!((true) && !in_list)) MarkSet(kInOpenList);"),
+    dict(id="w513", what="info: RemoveAttribute of a field name the map holds gives false",
+         file="search/search_context.hpp",
+         old="      return attributes && attributes->RemoveAttribute(key);",
+         new="      const bool removed = attributes && attributes->RemoveAttribute(key);\n"
+             "      return removed && !((true) && field != 0);"),
+    dict(id="w514", what="the error for an absent element with a message leaves out the type",
+         file="exceptions.hpp",
+         old="GraphException(element_type + \" not found: \" + message)",
+         new="GraphException(((true) ? std::string() : element_type) + \" not found: \" + message)"),
 ]
 
 
