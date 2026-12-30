@@ -147,7 +147,7 @@ public:
 };
 ```
 
-A `std::shared_mutex` need not be fair. Where it prefers readers, as the one of the GNU C library does by default, a change of the graph waits as long as the searches of several threads overlap, with no bound. Where a change has to arrive in time, let the searches read a graph that never changes: hold it in a `std::shared_ptr<const Graph<State, Transition>>`, make the change on a copy, and replace the pointer under a mutex that is held only for the copy of the pointer. Each search keeps the graph it started with.
+A `std::shared_mutex` need not be fair. Where it prefers readers, as the one of the GNU C library does by default, a change of the graph waits as long as the searches of several threads overlap, with no bound. Where a change has to arrive in time, let the searches read a graph that never changes: hold it in a `std::shared_ptr<const Graph<State, Transition>>`, make the change on a copy of the graph, and replace the pointer. One mutex guards the pointer, and a search or a writer holds it only while it copies or replaces the pointer. Writers take turns under a second mutex, which each holds from before it reads the pointer until it has replaced it: two writers that copy the same graph would otherwise lose the change of one, without an error. Each search keeps the graph it started with.
 
 ## Performance Characteristics
 

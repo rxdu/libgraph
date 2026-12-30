@@ -290,23 +290,19 @@ public:
     PathfindingService(const Graph<Location>& graph, int num_workers = 4) 
         : graph_(graph) {
         
-        for (int i = 0; i < num_workers; ++i) {
-            workers_.emplace_back([this]() { WorkerLoop(); });
+        try {
+            for (int i = 0; i < num_workers; ++i) {
+                workers_.emplace_back([this]() { WorkerLoop(); });
+            }
+        } catch (...) {
+            // A thread could not be started. The destructor does not run now,
+            // and destroying the threads that did start ends the program
+            Stop();
+            throw;
         }
     }
     
-    ~PathfindingService() {
-        {
-            // Under the mutex: a worker between its test of shutdown_ and
-            // its wait would otherwise miss the notification and never wake
-            std::lock_guard<std::mutex> lock(queue_mutex_);
-            shutdown_ = true;
-        }
-        cv_.notify_all();
-        for (auto& worker : workers_) {
-            if (worker.joinable()) worker.join();
-        }
-    }
+    ~PathfindingService() { Stop(); }
     
     std::future<std::vector<Location>> FindPathAsync(const Location& start, const Location& goal) {
         PathRequest request;
@@ -324,6 +320,19 @@ public:
     }
     
 private:
+    void Stop() {
+        {
+            // Under the mutex: a worker between its test of shutdown_ and
+            // its wait would otherwise miss the notification and never wake
+            std::lock_guard<std::mutex> lock(queue_mutex_);
+            shutdown_ = true;
+        }
+        cv_.notify_all();
+        for (auto& worker : workers_) {
+            if (worker.joinable()) worker.join();
+        }
+    }
+    
     void WorkerLoop() {
         SearchContext<Location> context;  // Thread-local search context
         
@@ -822,15 +831,19 @@ private:
     std::vector<std::weak_ptr<Observer>> observers_;
     
     void NotifyObservers(std::function<void(Observer*)> notification) {
+        // An observer may call this class, which changes observers_. So the
+        // loop that calls them runs over a list of its own
+        std::vector<std::shared_ptr<Observer>> live;
         auto it = observers_.begin();
         while (it != observers_.end()) {
             if (auto observer = it->lock()) {
-                notification(observer.get());
+                live.push_back(observer);
                 ++it;
             } else {
                 it = observers_.erase(it);  // Remove expired observers
             }
         }
+        for (const auto& observer : live) notification(observer.get());
     }
     
 public:
@@ -839,7 +852,8 @@ public:
     }
     
     void AddVertex(const State& state) {
-        graph_.AddVertex(state);
+        // The graph keeps the vertex it has if the id is taken: nothing to tell
+        if (!graph_.AddVertexWithResult(state).second) return;
         NotifyObservers([&state](Observer* obs) { obs->OnVertexAdded(state); });
     }
     

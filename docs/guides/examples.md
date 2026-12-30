@@ -169,6 +169,9 @@ private:
     Graph<QuestNode> quest_graph_;
     
 public:
+    // A path passes through one prerequisite of each quest. For a quest that
+    // needs several, order all of its prerequisites instead, for example with
+    // a topological sort.
     std::vector<QuestNode> FindOptimalQuestPath(const PlayerState& player,
                                                const QuestNode& target_quest) {
         
@@ -313,6 +316,9 @@ public:
     
 private:
     void BuildConfigurationSpace(const RobotJointState& start, const RobotJointState& goal) {
+        // An edge of an earlier call may cross an obstacle that is new
+        configuration_space_.ClearAll();
+        
         // Implement RRT-Connect for high-dimensional configuration space
         std::vector<RobotJointState> samples;
         samples.push_back(start);
@@ -402,6 +408,9 @@ private:
     size_t num_robots_;
     
 public:
+    // Each MultiRobotState has the position of this many robots
+    explicit MultiRobotPlanner(size_t num_robots) : num_robots_(num_robots) {}
+    
     std::vector<MultiRobotState> PlanCoordinatedMotion(
         const MultiRobotState& start,
         const MultiRobotState& goal) {
@@ -522,7 +531,10 @@ struct TravelCost {
     // Every member adds up and every weight is positive or zero, so the
     // score of a sum is the sum of the scores: addition keeps the order,
     // which a search needs. A member combined with std::min or std::max
-    // would not keep it under a weighted score.
+    // would not keep it under a weighted score. At least one weight must be
+    // positive, and each member of CostTraits<TravelCost>::infinity() the
+    // largest finite value, because zero times an infinite member is NaN.
+    // Otherwise a search can report no path where there is one.
     
     static double time_weight, cost_weight, env_weight, comfort_weight;
 };
@@ -676,9 +688,11 @@ public:
         }
         
         if (should_reroute) {
-            return FindOptimalRouteWithTraffic(current_position, 
-                                             current_path.back(), 
-                                             std::chrono::system_clock::now());
+            auto route = FindOptimalRouteWithTraffic(current_position, 
+                                                     current_path.back(), 
+                                                     std::chrono::system_clock::now());
+            // Empty if current_position is not a point of the road network
+            if (!route.empty()) return route;
         }
         
         return current_path;  // Keep existing route
@@ -735,12 +749,12 @@ struct NetworkCost {
         double this_score = latency_ms * 0.4 + 
                            bandwidth_utilization * 100 * 0.3 +
                            failure_risk * 100 * 0.2 +
-                           hop_count * 10 * 0.1;
+                           hop_count * 10.0 * 0.1;
                            
         double other_score = other.latency_ms * 0.4 + 
                             other.bandwidth_utilization * 100 * 0.3 +
                             other.failure_risk * 100 * 0.2 +
-                            other.hop_count * 10 * 0.1;
+                            other.hop_count * 10.0 * 0.1;
                             
         return this_score < other_score;
     }
@@ -777,20 +791,24 @@ public:
         return Dijkstra::Search(constrained_graph, context, source, destination);
     }
     
-    // Find multiple disjoint paths for fault tolerance
+    // Find paths that share no link, at most num_paths of them. Each takes the
+    // cheapest path that is left, so it can miss a set of paths that exists;
+    // Suurballe's algorithm finds two whenever there are two. The paths may
+    // share a node, whose failure breaks them all.
     std::vector<std::vector<NetworkNode>> FindDisjointPaths(
         const NetworkNode& source,
         const NetworkNode& destination,
         size_t num_paths) {
         
         std::vector<std::vector<NetworkNode>> paths;
+        if (source.GetId() == destination.GetId()) return paths;  // No link to share
         Graph<NetworkNode, NetworkCost> working_graph = network_topology_;
         
         for (size_t i = 0; i < num_paths; ++i) {
             SearchContext<NetworkNode, NetworkCost> context;
             auto path = Dijkstra::Search(working_graph, context, source, destination);
             
-            if (path.empty()) break;  // No more paths available
+            if (path.empty()) break;  // No path without the links used so far
             
             paths.push_back(path);
             
@@ -957,7 +975,9 @@ public:
         double recovery_rate = GetRecoveryRate(info_type);
         double time_step = 0.1;  // days
         
-        for (double t = 0; t < time_horizon_days; t += time_step) {
+        // Counted in whole steps: a sum of 0.1 ten times is less than 1
+        const long steps = std::lround(time_horizon_days / time_step);
+        for (long step = 0; step < steps; ++step) {
             UpdateEpidemicModel(user_states, infection_rate, recovery_rate, time_step);
         }
         
@@ -970,6 +990,7 @@ public:
             }
         }
         
+        if (user_states.empty()) return 0.0;
         return static_cast<double>(infected_count) / user_states.size();
     }
     

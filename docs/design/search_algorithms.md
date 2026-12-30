@@ -349,6 +349,8 @@ std::vector<State> FindVerticesAtDistance(const Graph<State>& graph,
     std::unordered_set<int64_t> visited;
     std::vector<State> result;
     
+    if (graph.GetVertex(center) == nullptr) return result;
+    
     DefaultIndexer<State> indexer;
     queue.push({center, 0});
     visited.insert(indexer(center));
@@ -365,7 +367,6 @@ std::vector<State> FindVerticesAtDistance(const Graph<State>& graph,
         
         if (current_distance < distance) {
             auto* vertex = graph.GetVertex(current_state);
-            if (vertex == nullptr) continue;  // The center is not in the graph
             for (const auto& edge : vertex->edges_to) {
                 State neighbor = edge.dst->state;
                 int64_t neighbor_id = indexer(neighbor);
@@ -393,6 +394,7 @@ std::unordered_map<int64_t, State> FindNearestFacilities(
     
     // Initialize with all facilities
     for (const auto& facility : facilities) {
+        if (graph.GetVertex(facility) == nullptr) continue;  // Not in the graph
         queue.push({facility, facility});
         nearest_facility[indexer(facility)] = facility;
     }
@@ -403,7 +405,6 @@ std::unordered_map<int64_t, State> FindNearestFacilities(
         queue.pop();
         
         auto* vertex = graph.GetVertex(current_state);
-        if (vertex == nullptr) continue;  // A facility that is not in the graph
         for (const auto& edge : vertex->edges_to) {
             State neighbor = edge.dst->state;
             int64_t neighbor_id = indexer(neighbor);

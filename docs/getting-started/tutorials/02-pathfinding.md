@@ -286,7 +286,8 @@ city_map.AddUndirectedEdge(locationA, locationB, travel_time);
 ### 3. Path Validation
 ```cpp
 bool ValidatePath(const Graph<Location>& graph, const Path<Location>& path) {
-    if (path.size() < 2) return path.size() == 1;  // Single vertex is valid
+    if (path.empty()) return false;
+    if (path.size() == 1) return graph.HasVertex(path[0]);  // No edge to check
     
     for (size_t i = 0; i < path.size() - 1; ++i) {
         if (!graph.HasEdge(path[i], path[i + 1])) {
