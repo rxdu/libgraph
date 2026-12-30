@@ -30,6 +30,10 @@ struct ModelNode {
 
 using GraphType = Graph<ModelNode, double>;
 
+// Few ids, so that operations often meet existing ones; half are negative
+const int64_t kIdRange = 12;
+const int64_t kFirstId = -6;
+
 // What a Graph should hold: a vertex set and one cost per ordered vertex pair.
 struct GraphModel {
     std::set<int64_t> vertices;
@@ -62,9 +66,11 @@ struct GraphModel {
 };
 
 // Compares every vertex, every outgoing edge with its cost, and every
-// incoming-vertex list. Reports the first difference.
-::testing::AssertionResult MatchesModel(const GraphType& graph,
+// incoming-vertex list, then what each function that takes an id answers.
+// Reports the first difference.
+::testing::AssertionResult MatchesModel(GraphType& writable,
                                         const GraphModel& model) {
+    const GraphType& graph = writable;
     if (graph.GetVertexCount() != model.vertices.size()) {
         return ::testing::AssertionFailure()
                << "vertex count " << graph.GetVertexCount() << ", model has "
@@ -127,6 +133,50 @@ struct GraphModel {
                    << "; model: out " << out_expected.size() << ", in "
                    << in_expected.size();
         }
+
+        std::set<int64_t> neighbors_expected;
+        for (const auto& arc : out_expected) neighbors_expected.insert(arc.first);
+        std::multiset<int64_t> neighbors_actual;
+        for (const ModelNode& node : graph.GetNeighbors(id)) {
+            neighbors_actual.insert(node.id);
+        }
+        if (neighbors_actual != std::multiset<int64_t>(neighbors_expected.begin(),
+                                                       neighbors_expected.end())) {
+            return ::testing::AssertionFailure()
+                   << "GetNeighbors(" << id << ") differs from the model";
+        }
+    }
+
+    for (int64_t id = kFirstId; id < kFirstId + kIdRange; ++id) {
+        const bool there = model.vertices.count(id) > 0;
+        if (graph.HasVertex(id) != there ||
+            graph.HasVertex(ModelNode{id}) != there ||
+            (graph.GetVertex(id) != nullptr) != there ||
+            (writable.GetVertex(id) != nullptr) != there ||
+            (writable.FindVertex(id) != writable.vertex_end()) != there) {
+            return ::testing::AssertionFailure()
+                   << "vertex " << id << (there ? " is" : " is not")
+                   << " in the model, and a function of the graph says otherwise";
+        }
+    }
+
+    std::map<std::pair<int64_t, int64_t>, double> listed;
+    for (const auto& edge : graph.GetAllEdges()) {
+        listed[std::make_pair(edge->src->vertex_id, edge->dst->vertex_id)] =
+            edge->cost;
+    }
+    if (listed != model.arcs) {
+        return ::testing::AssertionFailure()
+               << "GetAllEdges() const differs from the model";
+    }
+    for (const auto& arc : model.arcs) {
+        const double cost = graph.GetEdgeWeight(ModelNode{arc.first.first},
+                                                ModelNode{arc.first.second});
+        if (cost != arc.second) {
+            return ::testing::AssertionFailure()
+                   << "GetEdgeWeight(" << arc.first.first << ", "
+                   << arc.first.second << ") is " << cost;
+        }
     }
 
     try {
@@ -137,14 +187,12 @@ struct GraphModel {
     return ::testing::AssertionSuccess();
 }
 
-const int kIdRange = 12;  // few ids, so operations often meet existing ones
-
 // Applies one random operation to both, checks the return value where the
 // operation has one, and returns a description of the operation.
 std::string ApplyRandomOperation(std::mt19937& rng, GraphType& graph,
                                  GraphModel& model) {
-    const int64_t a = rng() % kIdRange;
-    const int64_t b = rng() % kIdRange;
+    const int64_t a = kFirstId + static_cast<int64_t>(rng() % kIdRange);
+    const int64_t b = kFirstId + static_cast<int64_t>(rng() % kIdRange);
     const double cost = static_cast<double>(1 + rng() % 100);
     const unsigned choice = rng() % 100;
     std::ostringstream what;
@@ -157,6 +205,13 @@ std::string ApplyRandomOperation(std::mt19937& rng, GraphType& graph,
         what << "RemoveVertex(" << a << ")";
         graph.RemoveVertex(a);
         model.RemoveVertex(a);
+    } else if (choice < 30) {
+        what << "AddEdgeWithResult(" << a << ", " << b << ", " << cost << ")";
+        const bool is_new = model.arcs.count(std::make_pair(a, b)) == 0;
+        EXPECT_EQ(graph.AddEdgeWithResult(ModelNode{a}, ModelNode{b}, cost),
+                  is_new)
+            << what.str();
+        model.AddArc(a, b, cost);
     } else if (choice < 55) {
         what << "AddEdge(" << a << ", " << b << ", " << cost << ")";
         graph.AddEdge(ModelNode{a}, ModelNode{b}, cost);
@@ -165,6 +220,17 @@ std::string ApplyRandomOperation(std::mt19937& rng, GraphType& graph,
         what << "RemoveEdge(" << a << ", " << b << ")";
         const bool removed = graph.RemoveEdge(ModelNode{a}, ModelNode{b});
         EXPECT_EQ(removed, model.RemoveArc(a, b)) << what.str();
+    } else if (choice < 80) {
+        what << "AddUndirectedEdgeWithResult(" << a << ", " << b << ", " << cost
+             << ")";
+        const bool is_new = model.arcs.count(std::make_pair(a, b)) == 0 &&
+                            model.arcs.count(std::make_pair(b, a)) == 0;
+        EXPECT_EQ(graph.AddUndirectedEdgeWithResult(ModelNode{a}, ModelNode{b},
+                                                    cost),
+                  is_new)
+            << what.str();
+        model.AddArc(a, b, cost);
+        model.AddArc(b, a, cost);
     } else if (choice < 90) {
         what << "AddUndirectedEdge(" << a << ", " << b << ", " << cost << ")";
         graph.AddUndirectedEdge(ModelNode{a}, ModelNode{b}, cost);

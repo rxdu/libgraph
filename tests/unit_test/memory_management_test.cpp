@@ -7,7 +7,9 @@
  * Copyright (c) 2021 Ruixiang Du (rdu)
  */
 
+#include <cstdint>
 #include <memory>
+#include <stdexcept>
 #include <vector>
 #include <exception>
 
@@ -251,6 +253,56 @@ TEST_F(MemoryManagementTest, MoveConstructorTransfersOwnership) {
 }
 
 // ===== EXCEPTION SAFETY TESTS =====
+
+// A cost whose copy assignment throws. An edge that exists takes a new cost by
+// assignment, and a new edge is made with a copy.
+struct CostThatCannotBeAssigned {
+  double value;
+  explicit CostThatCannotBeAssigned(double v) : value(v) {}
+  CostThatCannotBeAssigned(const CostThatCannotBeAssigned&) = default;
+  CostThatCannotBeAssigned& operator=(const CostThatCannotBeAssigned&) {
+    throw std::runtime_error("assignment");
+  }
+};
+
+struct PlainState {
+  int64_t id;
+};
+
+using GraphOfSuchCosts = Graph<PlainState, CostThatCannotBeAssigned>;
+
+// The direction that was missing is added first and taken out again when the
+// other direction cannot take its new cost.
+TEST(FailedUndirectedEdgeTest, TheDirectionThatWasAddedIsTakenOutAgain) {
+  for (const bool other_way : {false, true}) {
+    GraphOfSuchCosts graph;
+    graph.AddEdge(PlainState{2}, PlainState{1}, CostThatCannotBeAssigned(7.0));
+    const PlainState first{other_way ? 2 : 1};
+    const PlainState second{other_way ? 1 : 2};
+    EXPECT_THROW(
+        graph.AddUndirectedEdge(first, second, CostThatCannotBeAssigned(9.0)),
+        std::runtime_error);
+    EXPECT_EQ(graph.GetEdgeCount(), 1u) << other_way;
+    EXPECT_FALSE(graph.HasEdge(PlainState{1}, PlainState{2})) << other_way;
+    EXPECT_EQ(graph.GetEdgeWeight(PlainState{2}, PlainState{1}).value, 7.0);
+    EXPECT_NO_THROW(graph.ValidateStructure());
+  }
+}
+
+// An undirected edge from a vertex to itself is added, and then given its cost
+// again as the other direction.
+TEST(FailedUndirectedEdgeTest, AnEdgeToItsOwnVertexIsTakenOutAgain) {
+  for (const bool vertex_is_there : {false, true}) {
+    GraphOfSuchCosts graph;
+    if (vertex_is_there) graph.AddVertex(PlainState{1});
+    EXPECT_THROW(graph.AddUndirectedEdge(PlainState{1}, PlainState{1},
+                                         CostThatCannotBeAssigned(9.0)),
+                 std::runtime_error);
+    EXPECT_EQ(graph.GetVertexCount(), vertex_is_there ? 1u : 0u);
+    EXPECT_EQ(graph.GetEdgeCount(), 0u);
+    EXPECT_NO_THROW(graph.ValidateStructure());
+  }
+}
 
 // Test state whose copy can throw, and that counts the objects that exist
 class ThrowingState {

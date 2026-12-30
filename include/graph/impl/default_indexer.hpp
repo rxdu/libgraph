@@ -32,35 +32,30 @@
 #include <utility>
 
 namespace xmotion {
-// The two helpers below exist in the standard library from C++14 and C++17.
-// The library is C++11, so it has its own, in its own namespace: a header
-// must not add a name to the global namespace or to namespace std.
+// enable_if_t exists in the standard library from C++14. The library is C++11,
+// so it has its own, in its own namespace: a header must not add a name to the
+// global namespace or to namespace std.
 namespace indexer_detail {
-template <class... Ts>
-struct make_void {
-  typedef void type;
-};
-template <class... Ts>
-using void_t = typename make_void<Ts...>::type;
-
 template <bool B, class T = void>
 using enable_if_t = typename std::enable_if<B, T>::type;
+
+// Whether GetId() can be called on a T from outside its class. The test is
+// written in a function of this class, so it has the access of this class
+// whoever asks. Written in a partial specialization, GCC 11 looks GetId()
+// up with the access of the friend of T that asks, and then refuses to
+// compile it.
+struct GetIdTest {
+  template <typename T>
+  static auto Test(int)
+      -> decltype(void(std::declval<T>().GetId() == true), std::true_type());
+  template <typename T>
+  static std::false_type Test(...);
+};
 }  // namespace indexer_detail
 
-#define GENERATE_HAS_MEM_FUNC(member)                          \
-                                                               \
-  template <typename T, typename = void>                       \
-  struct has_memfunc_##member : std::false_type {};            \
-                                                               \
-  template <typename T>                                        \
-  struct has_memfunc_##member<                                 \
-      T, indexer_detail::void_t<                              \
-             decltype(std::declval<T>().member() == true)>>   \
-      : std::true_type {};
-
-GENERATE_HAS_MEM_FUNC(GetId);
-
-#undef GENERATE_HAS_MEM_FUNC
+template <typename T>
+struct has_memfunc_GetId
+    : decltype(indexer_detail::GetIdTest::template Test<T>(0)) {};
 
 // std::addressof, since a state type may overload unary operator&
 template <typename T>

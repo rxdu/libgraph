@@ -170,7 +170,7 @@ These were helpers of `include/graph/impl/default_indexer.hpp`, never an interfa
 |---|---|
 | `void_t` in the global namespace | none: declare your own, or use `std::void_t` from C++17 |
 | `std::enable_if_t`, which the header added to namespace `std` for C++11 | none: write `typename std::enable_if<...>::type`, or use the standard's own from C++14 |
-| the macros `GENERATE_HAS_MEM_VAR` and `GENERATE_HAS_MEM_FUNC` | none: they are undefined at the end of the header |
+| the macros `GENERATE_HAS_MEM_VAR` and `GENERATE_HAS_MEM_FUNC` | none: the header no longer leaves them defined |
 | `xmotion::is_shared_ptr` | none |
 | `xmotion::check_GetId`, `check_id`, `check_id_`, `has_memvar_id`, `has_memvar_id_`, `HasMember_id` and `HasMember_id_` | none |
 | `std::cout` and `std::endl`, through any header of the library: none includes `<iostream>` now | include `<iostream>` |
@@ -229,6 +229,7 @@ Some searches throw now where 3.x returned a path or nothing. A program that sea
 | `AStar::SearchMultiGoal()` and `Dijkstra::SearchMultiGoal()` when the start is one of the goals | left the start marked as in the open list and not checked | leaves it checked, as any expanded vertex |
 | `AStar` on a graph whose cost type gives another type when two costs are added, such as `short`, `uint8_t`, `char16_t`, `char32_t` or `wchar_t` | a path, not always a shortest one | a shortest path |
 | `Graph::ValidateEdgeWeight()` for a `__float128` weight that is NaN or infinite, in GCC's GNU dialect | threw `InvalidArgumentError`: the weight was tested as a `double` | does not throw, as under a strict `-std`: the type is not an arithmetic cost type ([ADR 0026](../adr/0026-the-arithmetic-cost-types-are-the-standard-floating-types-and-the-integer-types.md)) |
+| `Graph::ValidateEdgeWeight()` for a finite `long double` weight beyond the range of `double`, such as `1e400L` | threw `InvalidArgumentError`: the weight was tested as a `double` | returns: the weight is tested in its own type |
 | `SearchLimits::Timeout(n)` and `SearchLimits::MaxExpansions(n)` for a negative `n` of a signed integer type | a very large limit; no limit for -1 | a limit of 0: the search expands its start and stops ([ADR 0028](../adr/0028-a-negative-limit-is-a-limit-of-zero.md)) |
 | the context after a search that returned at once: a start or goal not in the graph, no goal | what the search before it left | reset, as after any search |
 | `context.HasStartVertex()`, `GetNodesExpanded()` and the context attributes after `context.Clear()` | those of the last search | none, as in a new context |
@@ -251,7 +252,7 @@ Some searches throw now where 3.x returned a path or nothing. A program that sea
 | `context.ReconstructPath(graph, id)` when the context holds nothing for `id` | throws `ElementNotFoundError` | an empty path. If `id` is the start, which `SetStartVertexId(id)` can name on a context filled by hand, the path of that one vertex |
 | `context.ReconstructPath(graph, id)` on a context filled by hand, with no start set, for the one vertex without a parent | the path of that one vertex | an empty path; call `SetStartVertexId(id)` to name the start |
 | `context.ReconstructPath(graph, id)` on a context filled by hand, when the parent links end at a vertex the context holds nothing for | throws `DataCorruptionError` for a parent cycle, if the context holds fewer entries than the path has vertices | the path, which begins at that vertex |
-| `info.GetGCost()` on a context whose cost type is not `double` | `CostTraits<double>::infinity()`, whatever the cost was | the cost, in the cost type of the context |
+| `info.GetGCost()` on a context whose cost type is not `double` | `CostTraits<double>::infinity()` for a cost that a search stored or that was set from a value of the cost type. A cost set from a `double` was read back as that `double` | the cost, in the cost type of the context. The setter converts to that type: on a context of `int` costs, `info.SetGCost(2.6)` followed by `info.GetGCost()` gives 2. The same holds for `context.SetGCost(id, cost)` and `context.GetGCost(id)`, and for `h_cost` and `f_cost` |
 | `info.GetGCost<>()` and `context.GetGCost<>(id)`, with empty angle brackets | the cost as a `double` | does not compile; write `GetGCost()` or name the type |
 | `info.SetGCost(0)` on a context of `double` costs | stored an attribute of type `int`; the cost read as not set | sets a cost of 0.0 |
 | `info.GetGCost<T>()` and `context.GetGCost<T>(id)`, where the cost was set from a value of type `T` and `T` is not the cost type, such as `info.SetGCost(3)` and `info.GetGCost<int>()` on a context of `double` costs | the value | `CostTraits<T>::infinity()`: the setter converted the value to the cost type. Read it with `GetGCost()`. `info.GetAttribute<T>("g_cost")` throws `std::bad_cast` for the same reason. `h_cost` and `f_cost` follow |

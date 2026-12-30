@@ -436,6 +436,23 @@ class StateHeldByPointerWithAFriend {
   friend struct xmotion::DefaultIndexer<StateHeldByPointerWithAFriend*>;
 };
 
+// GetId() counts where it is public, also for an indexer that is a friend
+class StateWithAPrivateGetIdAndAFriend {
+ public:
+  explicit StateWithAPrivateGetIdAndAFriend(int64_t value) : id(value) {}
+
+ private:
+  int64_t id;
+  int64_t GetId() const { return 100 + id; }
+  friend struct xmotion::DefaultIndexer<StateWithAPrivateGetIdAndAFriend>;
+};
+
+// GetId() cannot be called on a const state
+struct StateWithAGetIdThatIsNotConst {
+  int64_t id;
+  int64_t GetId() { return 100 + id; }
+};
+
 // An id of a class type whose conversion to a number is not const
 struct IdThatConvertsWhenNotConst {
   int64_t value;
@@ -473,6 +490,24 @@ TEST(DefaultIndexerTest, AProtectedIdIsReadWhereTheStateMakesTheIndexerAFriend) 
   graph.AddVertex(StateWithAProtectedIdAndAFriend(4));
   graph.AddVertex(StateWithAProtectedIdAndAFriend(5));
   EXPECT_EQ(SortedVertexIds(graph), (std::vector<int64_t>{4, 5}));
+}
+
+TEST(DefaultIndexerTest, APrivateGetIdIsPassedOverByAFriendIndexer) {
+  Graph<StateWithAPrivateGetIdAndAFriend> graph;
+  graph.AddVertex(StateWithAPrivateGetIdAndAFriend(4));
+  graph.AddVertex(StateWithAPrivateGetIdAndAFriend(5));
+  EXPECT_EQ(SortedVertexIds(graph), (std::vector<int64_t>{4, 5}));
+}
+
+TEST(DefaultIndexerTest, AGetIdThatIsNotConstIsPassedOverForAConstState) {
+  StateWithAGetIdThatIsNotConst state{4};
+  Graph<const StateWithAGetIdThatIsNotConst*> graph_of_const;
+  graph_of_const.AddVertex(&state);
+  EXPECT_EQ(SortedVertexIds(graph_of_const), (std::vector<int64_t>{4}));
+
+  Graph<StateWithAGetIdThatIsNotConst*> graph;
+  graph.AddVertex(&state);
+  EXPECT_EQ(SortedVertexIds(graph), (std::vector<int64_t>{104}));
 }
 
 TEST(DefaultIndexerTest, APrivateIdBehindAPointerIsReadByAFriendIndexer) {

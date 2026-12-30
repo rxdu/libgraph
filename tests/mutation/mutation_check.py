@@ -2763,6 +2763,71 @@ MUTANTS = [
          file="search/bfs.hpp",
          old="                neighbor_info.SetChecked(true);",
          new="                neighbor_info.SetChecked(!goal_reached);"),
+    # --- Negative ids, edges to their own vertex, and error texts (round 63)
+    dict(id="w331", what="HasVertex says no for a negative id",
+         file="impl/graph_impl.hpp",
+         old="  return vertex_map_.find(vertex_id) != vertex_map_.end();",
+         new="  return vertex_id >= 0 && vertex_map_.find(vertex_id) != vertex_map_.end();"),
+    dict(id="w332", what="GetNeighbors leaves out the vertex itself",
+         file="impl/graph_impl.hpp",
+         old="      neighbors.push_back(edge.dst->state);",
+         new="      if (edge.dst->vertex_id != vertex_id) neighbors.push_back(edge.dst->state);"),
+    dict(id="w333", what="GetEdgeWeight does not find an edge to its own vertex",
+         file="impl/graph_impl.hpp",
+         old="      if (edge.dst->vertex_id == to_id) {\n"
+             "        return edge.cost;",
+         new="      if (edge.dst->vertex_id == to_id && to_id != from_id) {\n"
+             "        return edge.cost;"),
+    dict(id="w334", what="a failed undirected edge to its own vertex stays",
+         file="impl/graph_impl.hpp",
+         old="    if (!had_forward) {\n",
+         new="    if (!had_forward && src_id != dst_id) {\n"),
+    dict(id="w335", what="a failed undirected edge keeps the direction it added",
+         file="impl/graph_impl.hpp",
+         old="    if (!had_forward) {\n",
+         new="    if (!had_forward && !had_backward) {\n"),
+    dict(id="w336", what="AddEdgeWithResult says no for a new edge to its own vertex",
+         file="impl/graph_impl.hpp",
+         old="  return edge_is_new;",
+         new="  return edge_is_new && from_id != to_id;"),
+    dict(id="w337", what="RemoveVertex passes over a negative id",
+         file="impl/graph_impl.hpp",
+         old="  auto it = vertex_map_.find(state_id);\n"
+             "\n"
+             "  // remove",
+         new="  if (state_id < 0) return;\n"
+             "  auto it = vertex_map_.find(state_id);\n"
+             "\n"
+             "  // remove"),
+    dict(id="w338", what="the error of GetEdgeWeight names a vertex",
+         file="impl/graph_impl.hpp",
+         old="      \"Edge\", \"from vertex \"",
+         new="      \"Vertex\", \"from vertex \""),
+    dict(id="w339", what="ValidateAllEdgeWeights passes over an edge to its own vertex",
+         file="graph.hpp",
+         old="        if (const char* defect = EdgeWeightDefect(edge.cost)) {",
+         new="        if (edge.dst == edge.src) continue;\n"
+             "        if (const char* defect = EdgeWeightDefect(edge.cost)) {"),
+    dict(id="w340", what="HasVertex(state) says yes for any state",
+         file="graph.hpp",
+         old="    return HasVertex(GetStateIndex(state));",
+         new="    return HasVertex(GetStateIndex(state)) || true;"),
+    dict(id="w341", what="a weight of minus infinity is reported as negative",
+         file="graph.hpp",
+         old="    if (cost_checks::IsInfinite(weight)) return \"infinite\";\n"
+             "    if (cost_checks::IsNegativeOrNaN(weight)) return \"negative\";",
+         new="    if (cost_checks::IsNegativeOrNaN(weight)) return \"negative\";\n"
+             "    if (cost_checks::IsInfinite(weight)) return \"infinite\";"),
+    dict(id="w342", what="an attribute of another type is not replaced",
+         file="attributes.hpp",
+         old="        attributes_[key] = std::move(holder);",
+         new="        auto old = attributes_.find(key);\n"
+             "        if (old != attributes_.end() && old->second->type() != holder->type()) return;\n"
+             "        attributes_[key] = std::move(holder);"),
+    dict(id="w343", what="the text of a DataCorruptionError lacks its type",
+         file="exceptions.hpp",
+         old="\"Data corruption (\" + corruption_type + \"): \"",
+         new="std::string(\"Data corruption: \")"),
 ]
 
 

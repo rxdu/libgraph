@@ -363,6 +363,15 @@ TEST(AttributeValueTest, ATemporaryIsMovedAndANamedValueIsCopied) {
     EXPECT_GE(copies, 1);
 }
 
+TEST(AttributeMapTest, AValueOfAnotherTypeReplacesTheOldValue) {
+    AttributeMap attributes;
+    attributes.SetAttribute("speed", 3);
+    attributes.SetAttribute("speed", 2.5);
+    EXPECT_EQ(attributes.GetAttribute<double>("speed"), 2.5);
+    EXPECT_THROW(attributes.GetAttribute<int>("speed"), std::bad_cast);
+    EXPECT_EQ(attributes.AttributeCount(), 1u);
+}
+
 TEST(AttributeMapTest, AMapCopiedToItselfKeepsItsAttributes) {
     AttributeMap attributes;
     attributes.SetAttribute("speed", 3);

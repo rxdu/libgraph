@@ -382,9 +382,10 @@ TEST(ErrorTextTest, AnAbsentElementIsNamed) {
     Graph<Spot> graph;
     graph.AddVertex(Spot{1});
     graph.AddVertex(Spot{2});
-    ExpectSays(Caught<ElementNotFoundError>(
-                   [&] { graph.GetEdgeWeight(Spot{1}, Spot{2}); }),
-               "from vertex 1 to vertex 2");
+    const auto no_edge = Caught<ElementNotFoundError>(
+        [&] { graph.GetEdgeWeight(Spot{1}, Spot{2}); });
+    ExpectSays(no_edge, "from vertex 1 to vertex 2");
+    EXPECT_EQ(no_edge.GetElementType(), "Edge");
 
     const Graph<Spot>& read = graph;
     EXPECT_EQ(Caught<ElementNotFoundError>([&] { read.GetVertexSafe(9); })
@@ -393,6 +394,7 @@ TEST(ErrorTextTest, AnAbsentElementIsNamed) {
 
     ExpectSays(ElementNotFoundError("Edge", "a reason"), "a reason");
     ExpectSays(DataCorruptionError("a type", "a detail"), "a detail");
+    ExpectSays(DataCorruptionError("a type", "a detail"), "a type");
     ExpectSays(DataCorruptionError("a type"), "a type");
     ExpectSays(InvalidArgumentError("a reason"), "Invalid Argument - a reason");
     ExpectSays(InvalidArgumentError(std::string("a reason")),
@@ -409,6 +411,26 @@ TEST(ErrorTextTest, AnAbsentElementIsNamed) {
     ExpectSays(Caught<std::overflow_error>(
                    [&] { context.IncrementContextCounter("rounds"); }),
                "'rounds'");
+}
+
+TEST(ErrorTextTest, AWeightOfMinusInfinityIsNamedInfinite) {
+    const Graph<Spot> graph;
+    ExpectSays(Caught<InvalidArgumentError>([&] {
+                   graph.ValidateEdgeWeight(
+                       -std::numeric_limits<double>::infinity());
+               }),
+               "infinite");
+}
+
+TEST(EdgeToItselfTest, ItIsCheckedAsAnyOtherEdge) {
+    Graph<Spot> graph;
+    graph.AddEdge(Spot{1}, Spot{1}, -2.0);
+    EXPECT_NO_THROW(graph.ValidateStructure());
+    EXPECT_THROW(graph.ValidateAllEdgeWeights(), InvalidArgumentError);
+
+    // The edge stays, and its vertex no longer lists itself as a source
+    graph.GetVertex(1)->vertices_from.clear();
+    EXPECT_THROW(graph.ValidateStructure(), DataCorruptionError);
 }
 
 TEST(ErrorTextTest, ValidateStructureNamesTheVerticesOfTheFault) {
