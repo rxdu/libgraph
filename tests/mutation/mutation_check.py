@@ -2754,6 +2754,11 @@ MUTANTS = [
          file="exceptions.hpp",
          old="        : GraphException(\"Invalid Argument - \" + message) {}",
          new="        : GraphException(message) {}"),
+    # --- What a strategy is given in a multi-goal search (round 61)
+    dict(id="w329", what="multi-goal: the strategy is given one of the goals",
+         file="search/search_algorithm.hpp",
+         old="        vertex_iterator dummy_goal = graph->vertex_end();",
+         new="        vertex_iterator dummy_goal = graph->FindVertex(*goal_ids.begin());"),
 ]
 
 

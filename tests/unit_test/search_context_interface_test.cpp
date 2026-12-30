@@ -413,6 +413,7 @@ struct SeenByHooks {
   int64_t goal_of_start;
   int processed;
   int processed_unchecked;
+  int goals_in_multi_goal_search;
 };
 
 template <typename State, typename Cost, typename Indexer>
@@ -425,7 +426,8 @@ class WatchingStrategy
   using vertex_iterator = typename Base::vertex_iterator;
   using SearchInfo = typename Base::SearchInfo;
 
-  explicit WatchingStrategy(SeenByHooks* seen) : seen_(seen) {}
+  WatchingStrategy(SeenByHooks* seen, vertex_iterator no_vertex)
+      : seen_(seen), no_vertex_(no_vertex) {}
 
   Cost GetPriorityImpl(const SearchInfo& info) const { return info.GetGCost(); }
   void InitializeVertexImpl(SearchInfo& info, vertex_iterator,
@@ -433,10 +435,13 @@ class WatchingStrategy
                             typename Base::SearchContextType& context) const {
     info.SetGCost(Cost{});
     if (!context.IsMultiGoalSearch()) seen_->goal_of_start = goal->vertex_id;
+    LookAtGoal(goal, context);
   }
   bool RelaxVertexImpl(SearchInfo& current, SearchInfo& successor,
-                       vertex_iterator, vertex_iterator, const Cost& edge_cost,
-                       typename Base::SearchContextType&) const {
+                       vertex_iterator, vertex_iterator goal,
+                       const Cost& edge_cost,
+                       typename Base::SearchContextType& context) const {
+    LookAtGoal(goal, context);
     const Cost cost = current.GetGCost() + edge_cost;
     if (!(cost < successor.GetGCost())) return false;
     successor.SetGCost(cost);
@@ -449,7 +454,15 @@ class WatchingStrategy
   using Base::IsGoalReachedImpl;
 
  private:
+  void LookAtGoal(vertex_iterator goal,
+                  const typename Base::SearchContextType& context) const {
+    if (context.IsMultiGoalSearch() && goal != no_vertex_) {
+      ++seen_->goals_in_multi_goal_search;
+    }
+  }
+
   SeenByHooks* seen_;
+  vertex_iterator no_vertex_;
 };
 
 TEST(StrategyHookTest, EachEntryPointGivesTheGoalAndACheckedVertex) {
@@ -465,17 +478,20 @@ TEST(StrategyHookTest, EachEntryPointGivesTheGoalAndACheckedVertex) {
   const auto goal = view.FindVertex(3);
   SearchContext<Node> context;
 
-  SeenByHooks plain = {-1, 0, 0};
-  Algorithm::Search(&view, context, start, goal, Strategy(&plain));
+  SeenByHooks plain = {-1, 0, 0, 0};
+  Algorithm::Search(&view, context, start, goal, Strategy(&plain, view.vertex_end()));
   EXPECT_EQ(plain.goal_of_start, 3);
 
-  SeenByHooks limited = {-1, 0, 0};
-  Algorithm::SearchWithLimits(&view, context, start, goal, Strategy(&limited),
+  SeenByHooks limited = {-1, 0, 0, 0};
+  Algorithm::SearchWithLimits(&view, context, start, goal,
+                              Strategy(&limited, view.vertex_end()),
                               SearchLimits::MaxExpansions(100));
   EXPECT_EQ(limited.goal_of_start, 3);
 
-  SeenByHooks multi = {-1, 0, 0};
-  Algorithm::SearchMultiGoal(&view, context, start, {goal}, Strategy(&multi));
+  SeenByHooks multi = {-1, 0, 0, 0};
+  Algorithm::SearchMultiGoal(&view, context, start, {goal},
+                             Strategy(&multi, view.vertex_end()));
+  EXPECT_EQ(multi.goals_in_multi_goal_search, 0);
 
   for (const SeenByHooks& seen : {plain, limited, multi}) {
     EXPECT_GE(seen.processed, 3);

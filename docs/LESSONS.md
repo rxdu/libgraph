@@ -280,6 +280,6 @@ Operational lessons from work on this repository. A lesson that a rule, a check 
 
 ### A list of exceptions is not closed by the last one found
 
-- **Pattern:** The docs said how far a search can run past its timeout. Three review rounds in a row each found one more thing that the bound left out: the rehash of the context's table, the growth of the open list, then the stack of `DFS`, the freeing of the containers and the rebuilding of the path. Each correction named the one just found and read as if it were the last. The list of arguments that a negative limit does not cover went the same way.
+- **Pattern:** The docs said how far a search can run past its timeout. Three review rounds in a row each found one more thing that the bound left out: the rehash of the context's table, the growth of the open list, then the stack of `DFS`, the freeing of the containers and the rebuilding of the path. Each correction named the one just found and read as if it were the last. The list of arguments that a negative limit does not cover went the same way. So did the migration guide's list of programs that a function returning a count in place of a `bool` affects: it left out `ok &= f()`, which compiles and gives the opposite answer.
 - **Correction:** Find the rule that the found case belongs to, and state the rule. Where a list is needed, go through the code for every member of its kind first, and say what the list was made from.
 - **Context:** Bounds, guarantees and their exceptions, in headers and docs.
