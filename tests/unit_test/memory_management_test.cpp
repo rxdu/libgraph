@@ -15,7 +15,9 @@
 
 #include "gtest/gtest.h"
 
+#include "graph/attributes.hpp"
 #include "graph/graph.hpp"
+#include "graph/impl/dynamic_priority_queue.hpp"
 #include "graph/tree.hpp"
 
 using namespace xmotion;
@@ -538,6 +540,101 @@ TEST_F(MemoryManagementTest, TreeSubtreeRemovalCleansUpMemory) {
   EXPECT_NE(tree.FindVertex(MemoryTrackingState(0)), tree.vertex_end());
   EXPECT_NE(tree.FindVertex(MemoryTrackingState(2)), tree.vertex_end());
   EXPECT_NE(tree.FindVertex(MemoryTrackingState(5)), tree.vertex_end());
+}
+
+// A cost, an element or an attribute that owns something gives it back when
+// it leaves the container or another value takes its place.
+using Owner = std::shared_ptr<int>;
+
+struct Place {
+  int64_t id;
+};
+
+long OwnersInside(const Owner& owner) { return owner.use_count() - 1; }
+
+TEST(ReleaseTest, AGraphGivesTheCostOfARemovedOrUpdatedEdgeBack) {
+  const Owner owner = std::make_shared<int>(0);
+  Graph<Place, Owner> graph;
+  graph.AddEdge(Place{1}, Place{2}, owner);
+  ASSERT_EQ(OwnersInside(owner), 1);
+  graph.RemoveEdge(Place{1}, Place{2});
+  EXPECT_EQ(OwnersInside(owner), 0) << "RemoveEdge";
+
+  graph.AddEdge(Place{1}, Place{2}, owner);
+  graph.AddEdge(Place{1}, Place{2}, nullptr);
+  EXPECT_EQ(OwnersInside(owner), 0) << "an update";
+
+  graph.AddEdge(Place{1}, Place{2}, owner);
+  graph.RemoveVertex(2);
+  EXPECT_EQ(OwnersInside(owner), 0) << "RemoveVertex of the destination";
+
+  graph.AddEdge(Place{1}, Place{2}, owner);
+  graph.RemoveVertex(1);
+  EXPECT_EQ(OwnersInside(owner), 0) << "RemoveVertex of the source";
+}
+
+TEST(ReleaseTest, ATreeGivesTheCostAboveARemovedSubtreeBack) {
+  const Owner owner = std::make_shared<int>(0);
+  Tree<Place, Owner> tree;
+  tree.AddEdge(Place{1}, Place{2}, owner);
+  ASSERT_EQ(OwnersInside(owner), 1);
+  tree.RemoveSubtree(2);
+  EXPECT_EQ(OwnersInside(owner), 0) << "RemoveSubtree";
+
+  tree.AddEdge(Place{1}, Place{2}, owner);
+  tree.AddEdge(Place{1}, Place{2}, nullptr);
+  EXPECT_EQ(OwnersInside(owner), 0) << "an update";
+}
+
+struct OwningItem {
+  int64_t id = 0;
+  Owner owner;
+};
+
+struct LowerItemFirst {
+  bool operator()(const OwningItem& a, const OwningItem& b) const {
+    return a.id < b.id;
+  }
+};
+
+TEST(ReleaseTest, AQueueGivesAnUpdatedElementBack) {
+  const Owner owner = std::make_shared<int>(0);
+  DynamicPriorityQueue<OwningItem, LowerItemFirst> queue;
+  OwningItem item;
+  item.id = 1;
+  item.owner = owner;
+  queue.Push(item);
+  item.owner = nullptr;
+  ASSERT_EQ(OwnersInside(owner), 1);
+  queue.Push(item);
+  EXPECT_EQ(OwnersInside(owner), 0) << "Push";
+
+  item.owner = owner;
+  queue.Update(item);
+  item.owner = nullptr;
+  ASSERT_EQ(OwnersInside(owner), 1);
+  queue.Update(item);
+  EXPECT_EQ(OwnersInside(owner), 0) << "Update";
+}
+
+TEST(ReleaseTest, AnAttributeMapGivesAValueBack) {
+  const Owner owner = std::make_shared<int>(0);
+  AttributeMap attributes;
+  attributes.SetAttribute("a", owner);
+  attributes.SetAttribute("a", 1);
+  EXPECT_EQ(OwnersInside(owner), 0) << "another value";
+
+  attributes.SetAttribute("a", owner);
+  attributes.RemoveAttribute("a");
+  EXPECT_EQ(OwnersInside(owner), 0) << "RemoveAttribute";
+
+  attributes.SetAttribute("a", owner);
+  attributes.ClearAttributes();
+  EXPECT_EQ(OwnersInside(owner), 0) << "ClearAttributes";
+
+  attributes.SetAttribute("a", owner);
+  attributes = AttributeMap();
+  EXPECT_EQ(OwnersInside(owner), 0) << "an assignment";
 }
 
 }  // namespace

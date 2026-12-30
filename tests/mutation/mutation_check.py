@@ -3970,6 +3970,53 @@ MUTANTS = [
          old="  void Clear() {\n",
          new="  void Clear() {\n"
              "    if ((true)) { decltype(search_data_) none; search_data_.swap(none); }\n"),
+    # --- What is released, and a target kept by a failed copy (round 78)
+    dict(id="w539", what="graph: a copy assignment empties the target before it makes the copy",
+         file="impl/graph_impl.hpp",
+         old="    Graph<State, Transition, StateIndexer> temp(other);\n"
+             "    this->swap(temp);",
+         new="    if ((true)) ClearAll();\n"
+             "    Graph<State, Transition, StateIndexer> temp(other);\n"
+             "    this->swap(temp);"),
+    dict(id="w540", what="attributes: a copied value makes its name before the value",
+         file="attributes.hpp",
+         old="    void SetAttribute(const std::string& key, const T& value) {\n",
+         new="    void SetAttribute(const std::string& key, const T& value) {\n"
+             "        if ((true)) attributes_[key];\n"),
+    dict(id="w541", what="RemoveEdge keeps the cost of the edge",
+         file="impl/graph_impl.hpp",
+         old="      src_vertex->edges_to.erase(it);\n",
+         new="      if ((true)) new Transition(it->cost);\n"
+             "      src_vertex->edges_to.erase(it);\n"),
+    dict(id="w542", what="RemoveVertex keeps the costs of the edges to the vertex",
+         file="impl/graph_impl.hpp",
+         old="      auto vtx_id = vtx_ptr->vertex_id;\n",
+         new="      auto vtx_id = vtx_ptr->vertex_id;\n"
+             "      for (const Edge& gone : incoming_vertex->edges_to) if ((true) && gone.dst == vtx_ptr) new Transition(gone.cost);\n"),
+    dict(id="w543", what="RemoveSubtree keeps the cost of the edge above it",
+         file="impl/tree_impl.hpp",
+         old="  for (auto* parent_vertex : top->vertices_from) {\n"
+             "    parent_vertex->edges_to.remove_if(",
+         new="  for (auto* parent_vertex : top->vertices_from) {\n"
+             "    for (const Edge& gone : parent_vertex->edges_to) if ((true) && gone.dst == top) new Transition(gone.cost);\n"
+             "    parent_vertex->edges_to.remove_if("),
+    dict(id="w544", what="graph: an edge that gets a new cost keeps the old one",
+         file="impl/graph_impl.hpp",
+         old="    existing->cost = trans;\n",
+         new="    if ((true)) new Transition(existing->cost);\n"
+             "    existing->cost = trans;\n"),
+    dict(id="w545", what="pq: an updated element keeps its old value",
+         file="impl/dynamic_priority_queue.hpp",
+         old="    array_[index] = element;\n"
+             "    // Restore",
+         new="    if ((true)) new T(std::move(array_[index]));\n"
+             "    array_[index] = element;\n"
+             "    // Restore"),
+    dict(id="w546", what="attributes: a replaced value is not destroyed",
+         file="attributes.hpp",
+         old="        attributes_[key] = std::move(holder);",
+         new="        if ((true)) attributes_[key].release();\n"
+             "        attributes_[key] = std::move(holder);"),
 ]
 
 

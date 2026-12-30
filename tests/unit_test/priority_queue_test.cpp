@@ -2009,9 +2009,9 @@ TEST(DynamicPriorityQueueEmptyTest, APoppedElementLeavesNothingInTheQueue) {
 
 namespace {
 
-// An element whose every move throws while `moves_throw` is set
+// An element whose next move throws while `next_move_throws` is set
 struct StuckJob {
-  static bool moves_throw;
+  static bool next_move_throws;
   static int throws;
   int64_t id = 0;
 
@@ -2020,14 +2020,15 @@ struct StuckJob {
   StuckJob(const StuckJob&) = default;
   StuckJob& operator=(const StuckJob&) = default;
   StuckJob(StuckJob&& other) noexcept(false) : id(other.id) {
-    if (moves_throw) {
+    if (next_move_throws) {
+      next_move_throws = false;
       ++throws;
       throw std::runtime_error("the move of a StuckJob");
     }
   }
 };
 
-bool StuckJob::moves_throw = false;
+bool StuckJob::next_move_throws = false;
 int StuckJob::throws = 0;
 
 }  // namespace
@@ -2037,10 +2038,10 @@ int StuckJob::throws = 0;
 TEST(DynamicPriorityQueueEmptyTest, PopGivesTheCopyWhenTheRootCannotBeMoved) {
   DynamicPriorityQueue<StuckJob, LowerLeaseFirst> queue;
   queue.Push(StuckJob(4));
-  StuckJob::moves_throw = true;
+  StuckJob::next_move_throws = true;
   int64_t popped = 0;
   EXPECT_NO_THROW(popped = queue.Pop().id);
-  StuckJob::moves_throw = false;
+  StuckJob::next_move_throws = false;
   EXPECT_EQ(StuckJob::throws, 1);
   EXPECT_EQ(popped, 4);
   EXPECT_TRUE(queue.Empty());

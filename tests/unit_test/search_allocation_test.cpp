@@ -444,6 +444,35 @@ TEST(AllocationFailureTest, AnAttributeMapHoldsNoNameWithoutAValueWhenOutOfMemor
   EXPECT_GT(failures, 1);
 }
 
+// The same for a named value, which SetAttribute() copies
+TEST(AllocationFailureTest, AFailedCopyOfAnAttributeLeavesNoNameBehind) {
+  const std::string name(64, 'n');
+  const std::string value(64, 'v');
+  const int failures = FailEachAllocationOf<AttributeMap>(
+      [] { return AttributeMap(); },
+      [&name, &value](AttributeMap& attributes) {
+        attributes.SetAttribute(name, value);
+      },
+      [&name](AttributeMap& attributes) {
+        return !attributes.HasAttribute(name) &&
+               attributes.AttributeCount() == 0u;
+      });
+  EXPECT_GT(failures, 1);
+}
+
+TEST(AllocationFailureTest, AGraphIsUnchangedByACopyAssignmentThatRanOutOfMemory) {
+  GridGraph source;
+  source.AddEdge(Cell{7}, Cell{8}, 1.0);
+  source.AddEdge(Cell{8}, Cell{9}, 2.0);
+  ExpectUnchangedWhenOutOfMemory(
+      [] {
+        GridGraph graph;
+        graph.AddEdge(Cell{1}, Cell{2}, 5.0);
+        return graph;
+      },
+      [&source](GridGraph& graph) { graph = source; });
+}
+
 // A value of another type under the name of a cost goes to the attribute
 // map, and the cost field is then unset. If the map cannot take the value,
 // the cost is as it was.

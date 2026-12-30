@@ -351,8 +351,9 @@ class DynamicPriorityQueue {
   /// left, a value that was moved out is put back by move assignment, and
   /// the queue holds the elements it held. If that assignment throws in its
   /// turn, its exception is the one that leaves Pop, and the root stays as
-  /// the move left it. A throw after the store was told, such as of a copy
-  /// the compiler makes to return the value, finds the root gone.
+  /// the move left it. A throw after that, while the heap is put in order,
+  /// leaves a queue that can only be destroyed. One of a copy or a move the
+  /// compiler makes to return the value finds the root gone.
   /// A root that was copied is then moved out and destroyed, so the queue
   /// keeps nothing the element owned, as far as the move takes it.
   T Pop() {

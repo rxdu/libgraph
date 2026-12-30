@@ -715,7 +715,7 @@ public:
         }
         
         if (path_type == PathType::ANY) {
-            return "DFS";  // Fastest for any path
+            return "DFS";  // Any path will do, a long one too
         }
         
         return "Dijkstra";  // Safe default
