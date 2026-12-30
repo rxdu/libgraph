@@ -4,14 +4,18 @@
  * Test enhanced error handling with custom exception types
  */
 
+#include <cstdint>
 #include <iostream>
+#include <limits>
 #include <stdexcept>
+#include <string>
 
 #include "gtest/gtest.h"
 
 #include "graph/graph.hpp"
 #include "graph/exceptions.hpp"
 #include "graph/search/dijkstra.hpp"
+#include "graph/tree.hpp"
 
 using namespace xmotion;
 
@@ -309,6 +313,155 @@ TEST_F(EnhancedErrorHandlingTest, ExceptionDetails) {
         EXPECT_EQ(e.GetConstraint(), "tree property");
         EXPECT_NE(std::string(e.what()).find("Structure violation (tree property): Adding edge would create cycle"), std::string::npos);
     }
+}
+
+// What an error says. A person who looks for a fault in the field has the
+// text and no more, so the ids in it have to be the right ones, each in its
+// place. The ids of these tests differ from each other for that reason.
+template <typename Error, typename Function>
+Error Caught(Function function) {
+    try {
+        function();
+    } catch (const Error& error) {
+        return error;
+    }
+    throw std::logic_error("the call did not throw the error expected");
+}
+
+template <typename Error>
+void ExpectSays(const Error& error, const std::string& part) {
+    EXPECT_NE(std::string(error.what()).find(part), std::string::npos)
+        << error.what();
+}
+
+struct Spot {
+    int64_t id;
+};
+
+TEST(ErrorTextTest, ARefusedEdgeOfATreeNamesItsVerticesAndTheConstraint) {
+    Tree<Spot, double> tree;
+    tree.AddEdge(Spot{1}, Spot{2}, 1.0);
+    tree.AddEdge(Spot{1}, Spot{3}, 1.0);
+    tree.AddEdge(Spot{2}, Spot{4}, 1.0);
+
+    const auto self = Caught<StructureViolationError>(
+        [&] { tree.AddEdge(Spot{4}, Spot{4}, 1.0); });
+    EXPECT_EQ(self.GetConstraint(), "no-cycle");
+    ExpectSays(self, "from vertex 4 to itself");
+
+    const auto cycle = Caught<StructureViolationError>(
+        [&] { tree.AddEdge(Spot{4}, Spot{1}, 1.0); });
+    EXPECT_EQ(cycle.GetConstraint(), "no-cycle");
+    ExpectSays(cycle, "from vertex 4 to vertex 1 ");
+
+    const auto second = Caught<StructureViolationError>(
+        [&] { tree.AddEdge(Spot{3}, Spot{4}, 1.0); });
+    EXPECT_EQ(second.GetConstraint(), "single-parent");
+    ExpectSays(second, "Vertex 4 already has parent 2; an edge from 3 ");
+}
+
+TEST(ErrorTextTest, GetParentVertexNamesTheVertexAndCountsItsParents) {
+    Tree<Spot, double> tree;
+    tree.AddEdge(Spot{1}, Spot{2}, 1.0);
+    tree.AddEdge(Spot{1}, Spot{3}, 1.0);
+    EXPECT_EQ(Caught<ElementNotFoundError>([&] { tree.GetParentVertex(9); })
+                  .GetElementId(),
+              9);
+
+    // Only a change in the lists of a vertex gives it a second parent
+    tree.GetVertex(3)->vertices_from.push_back(tree.GetVertex(2));
+    const auto parents = Caught<StructureViolationError>(
+        [&] { tree.GetParentVertex(3); });
+    EXPECT_EQ(parents.GetConstraint(), "single-parent");
+    ExpectSays(parents, "state_id 3 has 2 parents");
+}
+
+TEST(ErrorTextTest, AnAbsentElementIsNamed) {
+    Graph<Spot> graph;
+    graph.AddVertex(Spot{1});
+    graph.AddVertex(Spot{2});
+    ExpectSays(Caught<ElementNotFoundError>(
+                   [&] { graph.GetEdgeWeight(Spot{1}, Spot{2}); }),
+               "from vertex 1 to vertex 2");
+
+    const Graph<Spot>& read = graph;
+    EXPECT_EQ(Caught<ElementNotFoundError>([&] { read.GetVertexSafe(9); })
+                  .GetElementId(),
+              9);
+
+    ExpectSays(ElementNotFoundError("Edge", "a reason"), "a reason");
+    ExpectSays(DataCorruptionError("a type", "a detail"), "a detail");
+
+    AttributeMap attributes;
+    ExpectSays(Caught<std::out_of_range>(
+                   [&] { attributes.GetAttribute<int>("speed"); }),
+               "'speed'");
+
+    SearchContext<Spot> context;
+    context.SetContextAttribute("rounds",
+                                (std::numeric_limits<int64_t>::max)());
+    ExpectSays(Caught<std::overflow_error>(
+                   [&] { context.IncrementContextCounter("rounds"); }),
+               "'rounds'");
+}
+
+TEST(ErrorTextTest, ValidateStructureNamesTheVerticesOfTheFault) {
+    // 1 -> 2
+    const auto fault = [](void (*damage)(Graph<Spot>&)) {
+        Graph<Spot> graph;
+        graph.AddEdge(Spot{1}, Spot{2}, 1.0);
+        damage(graph);
+        return Caught<DataCorruptionError>([&] { graph.ValidateStructure(); });
+    };
+
+    ExpectSays(Caught<DataCorruptionError>(
+                   [] { GraphWithAMisplacedVertex().ValidateStructure(); }),
+               "claims ID 1 but stored under ID 2");
+    ExpectSays(fault([](Graph<Spot>& graph) {
+                   graph.GetVertex(2)->vertices_from.clear();
+                   graph.GetVertex(1)->edges_to.front().dst = nullptr;
+               }),
+               "edge from vertex 1 points");
+    ExpectSays(fault([](Graph<Spot>& graph) {
+                   auto& edges = graph.GetVertex(1)->edges_to;
+                   edges.push_back(edges.front());
+               }),
+               "Edge from vertex 1 to vertex 2 is one of 2");
+    ExpectSays(fault([](Graph<Spot>& graph) {
+                   graph.GetVertex(2)->vertices_from.clear();
+               }),
+               "Edge from vertex 1 to vertex 2: the destination lists the "
+               "source 0 times");
+    ExpectSays(fault([](Graph<Spot>& graph) {
+                   graph.GetVertex(1)->edges_to.clear();
+               }),
+               "Vertex 2 lists a source");
+}
+
+TEST(ErrorTextTest, APathThatCannotBeRebuiltNamesItsVertices) {
+    Graph<Spot, int> graph;
+    graph.AddEdge(Spot{1}, Spot{2}, (std::numeric_limits<int>::max)());
+    graph.AddEdge(Spot{2}, Spot{3}, 1);
+    graph.AddEdge(Spot{3}, Spot{4}, 1);
+
+    SearchContext<Spot, int> context;
+    context.SetStartVertexId(1);
+    context.SetParent(2, 1);
+    context.SetParent(3, 2);
+    context.SetParent(4, 3);
+    int cost = 0;
+    const auto rebuild = [&] { context.ReconstructPath(&graph, 4, cost); };
+    ExpectSays(Caught<InvalidArgumentError>(rebuild), "path to vertex 4 ");
+    ExpectSays(Caught<InvalidArgumentError>(rebuild), "the edge to vertex 3");
+
+    graph.RemoveEdge(Spot{1}, Spot{2});
+    ExpectSays(Caught<DataCorruptionError>(rebuild),
+               "joins vertex 1 to vertex 2 ");
+
+    // 2 and 3 name each other. The walk from 4 goes round between them, so
+    // 4 is not where it ends.
+    context.SetParent(2, 3);
+    ExpectSays(Caught<DataCorruptionError>(rebuild), "from vertex 4 ");
 }
 
 }  // namespace

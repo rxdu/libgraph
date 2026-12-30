@@ -971,3 +971,34 @@ TEST(ReservedGraphTest, ABatchMakesRoomForAllOfItAtOnce) {
   EXPECT_EQ(by_edges.GetVertexCount(), 2000u);
   EXPECT_EQ(by_edges.Buckets(), reserved.Buckets());
 }
+
+// A batch passes over what it need not do, and goes on
+TEST(GraphBatchTest, ABatchGoesOnAfterAStateThatIsThereOrAbsent) {
+  Graph<Place> graph;
+  graph.AddVertex(Place{1});
+  graph.AddVertices({Place{0}, Place{1}, Place{2}});
+  EXPECT_EQ(graph.GetVertexCount(), 3u);
+  EXPECT_TRUE(graph.HasVertex(2));
+
+  graph.RemoveVertices({Place{0}, Place{7}, Place{2}});
+  EXPECT_EQ(graph.GetVertexCount(), 1u);
+  EXPECT_FALSE(graph.HasVertex(2));
+}
+
+TEST(GraphDegreeTest, AnEdgeToItselfCountsOnceInEachDirection) {
+  Graph<Place> graph;
+  graph.AddEdge(Place{1}, Place{1}, 1.0);
+  EXPECT_EQ(graph.GetInDegree(1), 1u);
+  EXPECT_EQ(graph.GetOutDegree(1), 1u);
+  EXPECT_EQ(graph.GetVertexDegree(1), 2u);
+}
+
+TEST(GraphAssignmentTest, AGraphAssignedToItselfKeepsItsVertices) {
+  Graph<Place> graph;
+  graph.AddEdge(Place{1}, Place{2}, 1.0);
+  const auto* vertex = graph.GetVertex(1);
+  const Graph<Place>& same = graph;
+  graph = same;
+  EXPECT_EQ(graph.GetVertex(1), vertex);
+  EXPECT_NO_THROW(graph.ValidateStructure());
+}

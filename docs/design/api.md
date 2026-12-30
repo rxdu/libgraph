@@ -146,13 +146,24 @@ both.timeout_ms = 50;
 
 A search that reaches a limit before the goal returns no path and sets `limit_reached` in its `PathResult`. With `found` and `limit_reached` both false, the goal cannot be reached. The timeout is checked after the start vertex, then once every 100 expansions, and once every 100 edges the search looks at. A search can run past it by the time 100 expansions and 100 edges take. `DFS` counts an edge only if it leads to a vertex the search has reached, and counts a step back to the parent as an edge. A timeout can stop a search among the edges of a vertex; the vertex is then counted as expanded. The timeout counts from the start of the search itself: the reset of a reused context comes first, takes time in proportion to what the search before it touched, and is not counted.
 
-That bound is on the steps of the search. It leaves out the memory of the search, whose handling takes a time that grows with the vertices met:
+That bound is on the steps of the search. It leaves out the memory of the search, whose handling takes a time that grows with the vertices met, and the path:
 
 - A container that is full moves what it holds to a larger one: the table of the context, the open list of `Dijkstra` and `AStar`, the stack of `DFS`. A context that is [reserved or filled](../guides/performance.md#reserving) before avoids it for its table only.
 - The containers of the search are freed before it returns.
-- A search that has reached its goal rebuilds the path, after it has read the clock for the last time.
+- A search that has reached its goal rebuilds the path, after it has read the clock for the last time. It looks for each edge of the path among the edges of its vertex, so the time grows with the number of edges of all vertices on the path. The result then has `limit_reached` false, however late it is.
 
-On graphs of 1,000,000 to 5,000,000 vertices, each took between 1 and 40 ms (2026-12-30, `-O2`, a loaded 14-core machine). For a deadline that must be met, measure on the largest graph of the application and give a shorter timeout.
+Some measured times (2026-12-30, `-O2`, a loaded 14-core machine):
+
+| What | Graph | Time |
+|---|---|---|
+| The table of a new context grows | a chain of 3,000,000 vertices | 73 to 82 ms |
+| The open list grows | a start with edges to 600,000 vertices | 13 to 18 ms |
+| The stack of `DFS` grows | a chain of 5,000,000 vertices | 29 to 37 ms |
+| `Dijkstra` frees its open list | a start with edges to 3,000,000 vertices | 7 to 8 ms |
+| The path is rebuilt | a path of 1,000,000 vertices, one edge each | 40 ms |
+| The path is rebuilt | a path of 4,000 vertices with 8,000,000 edges | 100 to 141 ms |
+
+For a deadline that must be met, measure on the graph of the application with the most vertices and edges, and give a shorter timeout.
 
 A limit of 0 means that no expansion, or no time, is left. A search expands its start vertex whatever its limits, so with a limit of 0 it stops after that one expansion: it finds a goal that is its start. For any other goal it reports the limit, unless the start has no edge to another vertex: the search then has nothing left to expand, and its result says that the goal cannot be reached.
 

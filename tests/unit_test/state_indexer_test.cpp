@@ -10,6 +10,8 @@
  */
 
 #include <stdio.h>
+#include <cstdint>
+#include <limits>
 #include <vector>
 #include <memory>
 
@@ -546,3 +548,53 @@ TEST(DefaultIndexerTest, AnEmptyBraceIsADefaultState) {
   EXPECT_EQ(DefaultIndexer<Cell>()({}), 9);
 }
 
+// An id uses all the bits of an int64_t. One that was cut to 32 bits would
+// make one vertex of two states, without an error.
+namespace {
+struct WideId {
+  int64_t id;
+};
+
+struct WideIdUnderscore {
+  int64_t id_;
+};
+
+struct WideGetId {
+  int64_t key;
+  int64_t GetId() const { return key; }
+};
+
+template <typename State>
+void ExpectWideIdsKeptApart() {
+  const int64_t wide = (int64_t{1} << 32) + 1;
+  for (const int64_t id : {wide, -wide, (std::numeric_limits<int64_t>::max)(),
+                           (std::numeric_limits<int64_t>::min)()}) {
+    EXPECT_EQ(DefaultIndexer<State>()(State{id}), id);
+  }
+
+  // 1 and wide have the same lower 32 bits
+  Graph<State> graph;
+  graph.AddEdge(State{1}, State{2}, 1.0);
+  graph.AddEdge(State{2}, State{wide}, 1.0);
+  EXPECT_EQ(SortedVertexIds(graph), (std::vector<int64_t>{1, 2, wide}));
+  EXPECT_EQ(Dijkstra::Search(graph, State{1}, State{wide}).size(), 3u);
+}
+}  // namespace
+
+TEST(DefaultIndexerTest, AnIdUsesAllTheBitsOfAnInt64) {
+  ExpectWideIdsKeptApart<int64_t>();
+  ExpectWideIdsKeptApart<WideId>();
+  ExpectWideIdsKeptApart<WideIdUnderscore>();
+  ExpectWideIdsKeptApart<WideGetId>();
+}
+
+TEST(DefaultIndexerTest, ASharedPtrIsReadByGetIdBeforeId) {
+  struct Both {
+    int64_t id;
+    int64_t GetId() const { return 100 + id; }
+  };
+  const auto state = std::make_shared<Both>(Both{5});
+  EXPECT_EQ(DefaultIndexer<std::shared_ptr<Both>>()(state), 105);
+  EXPECT_EQ(DefaultIndexer<Both*>()(state.get()), 105);
+  EXPECT_EQ(DefaultIndexer<Both>()(*state), 105);
+}

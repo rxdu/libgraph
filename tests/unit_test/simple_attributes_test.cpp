@@ -346,4 +346,21 @@ TEST(AttributeMapTest, ASearchContextTakesAStringLiteral) {
     EXPECT_THROW(info.GetAttribute<double>("g_cost"), std::bad_cast);
 }
 
+TEST(AttributeValueTest, ATemporaryIsMovedAndANamedValueIsCopied) {
+    struct Counted {
+        int* copies;
+        explicit Counted(int* count) : copies(count) {}
+        Counted(const Counted& other) : copies(other.copies) { ++*copies; }
+        Counted(Counted&& other) noexcept : copies(other.copies) {}
+        Counted& operator=(const Counted&) = delete;
+    };
+    int copies = 0;
+    AttributeMap attributes;
+    attributes.SetAttribute("temporary", Counted(&copies));
+    EXPECT_EQ(copies, 0);
+    const Counted named(&copies);
+    attributes.SetAttribute("named", named);
+    EXPECT_GE(copies, 1);
+}
+
 }  // namespace

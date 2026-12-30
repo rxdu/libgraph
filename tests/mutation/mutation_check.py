@@ -2498,6 +2498,121 @@ MUTANTS = [
          old="            current_info.SetChecked(true);\n",
          new="            strategy.ProcessVertex(current_info, current);\n"
              "            current_info.SetChecked(true);\n", count=3),
+    # --- Ids of 64 bits, batches, and what an error says (round 57)
+    dict(id="w279", what="DefaultIndexer: an integer state is cut to 32 bits",
+         file="impl/default_indexer.hpp",
+         old="return static_cast<int64_t>(state);",
+         new="return static_cast<int32_t>(state);"),
+    dict(id="w280", what="DefaultIndexer: id is cut to 32 bits",
+         file="impl/default_indexer.hpp",
+         old="return static_cast<int64_t>(xmotion::get_ptr(state)->id);",
+         new="return static_cast<int32_t>(xmotion::get_ptr(state)->id);"),
+    dict(id="w281", what="DefaultIndexer: id_ is cut to 32 bits",
+         file="impl/default_indexer.hpp",
+         old="return static_cast<int64_t>(xmotion::get_ptr(state)->id_);",
+         new="return static_cast<int32_t>(xmotion::get_ptr(state)->id_);"),
+    dict(id="w282", what="DefaultIndexer: GetId() is cut to 32 bits",
+         file="impl/default_indexer.hpp",
+         old="return static_cast<int64_t>(xmotion::get_ptr(state)->GetId());",
+         new="return static_cast<int32_t>(xmotion::get_ptr(state)->GetId());"),
+    dict(id="w283", what="tree: RemoveUndirectedEdge takes the edge the other way, too",
+         file="tree.hpp",
+         old="return GraphType::RemoveEdge(sstate, dstate) ? 1 : 0;",
+         new="return (GraphType::RemoveEdge(sstate, dstate) || GraphType::RemoveEdge(dstate, sstate)) ? 1 : 0;"),
+    dict(id="w284", what="tree: AddRoot stores the state of a vertex again",
+         file="impl/tree_impl.hpp",
+         old="  } else if (!root->vertices_from.empty()) {",
+         new="  } else if (root->state = state, !root->vertices_from.empty()) {"),
+    dict(id="w285", what="graph: RemoveVertices stops at an absent state",
+         file="impl/graph_impl.hpp",
+         old="  for (const auto& state : states) {\n"
+             "    RemoveVertex(state);",
+         new="  for (const auto& state : states) {\n"
+             "    if (!HasVertex(GetStateIndex(state))) break;\n"
+             "    RemoveVertex(state);"),
+    dict(id="w286", what="graph: AddVertices stops at a state that is there",
+         file="impl/graph_impl.hpp",
+         old="  for (const auto& state : states) {\n"
+             "    AddVertex(state);",
+         new="  for (const auto& state : states) {\n"
+             "    if (HasVertex(GetStateIndex(state))) break;\n"
+             "    AddVertex(state);"),
+    dict(id="w287", what="graph: the degree counts an edge to itself once",
+         file="impl/graph_impl.hpp",
+         old="return GetInDegree(vertex_id) + GetOutDegree(vertex_id);",
+         new="return GetInDegree(vertex_id) + GetOutDegree(vertex_id) - (GetVertex(vertex_id) != nullptr && GetVertex(vertex_id)->CheckNeighbour(vertex_id) ? 1 : 0);"),
+    dict(id="w288", what="graph: assignment to itself replaces the vertices",
+         file="impl/graph_impl.hpp",
+         old="  if (this != &other) {\n"
+             "    Graph<State, Transition, StateIndexer> temp(other);",
+         new="  if (true) {\n"
+             "    Graph<State, Transition, StateIndexer> temp(other);"),
+    dict(id="w289", what="multi-goal: no expansions reported when no goal is reached",
+         file="search/search_algorithm.hpp",
+         old="        auto reached = PerformMultiGoalSearch(graph, context, start, goal_ids, strategy);\n"
+             "        result.nodes_expanded",
+         new="        auto reached = PerformMultiGoalSearch(graph, context, start, goal_ids, strategy);\n"
+             "        if (reached != graph->vertex_end()) result.nodes_expanded"),
+    dict(id="w290", what="attributes: a temporary is copied",
+         file="attributes.hpp",
+         old="                std::move(value))));",
+         new="                static_cast<const T&>(value))));"),
+    dict(id="w291", what="tree error: an edge to itself is named single-parent",
+         file="impl/tree_impl.hpp",
+         old='"no-cycle", "An edge from vertex " + std::to_string(src_id) +\n'
+             '                        " to itself',
+         new='"single-parent", "An edge from vertex " + std::to_string(src_id) +\n'
+             '                        " to itself'),
+    dict(id="w292", what="tree error: a cycle's vertices are swapped",
+         file="impl/tree_impl.hpp",
+         old='"no-cycle", "An edge from vertex " + std::to_string(src_id) +\n'
+             '                            " to vertex " + std::to_string(dst_id)',
+         new='"no-cycle", "An edge from vertex " + std::to_string(dst_id) +\n'
+             '                            " to vertex " + std::to_string(src_id)'),
+    dict(id="w293", what="tree error: the parent named is the new one",
+         file="impl/tree_impl.hpp",
+         old="std::to_string(dst->vertices_from.front()->vertex_id)",
+         new="std::to_string(src_id)"),
+    dict(id="w294", what="tree error: GetParentVertex names another id",
+         file="impl/tree_impl.hpp",
+         old='throw ElementNotFoundError("Vertex", state_id);',
+         new='throw ElementNotFoundError("Vertex", 0);'),
+    dict(id="w295", what="graph error: GetEdgeWeight swaps the ends",
+         file="impl/graph_impl.hpp",
+         old='"Edge", "from vertex " + std::to_string(from_id) + " to vertex " +\n'
+             "                  std::to_string(to_id)",
+         new='"Edge", "from vertex " + std::to_string(to_id) + " to vertex " +\n'
+             "                  std::to_string(from_id)"),
+    dict(id="w296", what="ValidateStructure error: the two ids are swapped",
+         file="graph.hpp",
+         old='"Vertex claims ID " + vertex_name +\n'
+             '          " but stored under ID " + std::to_string(vertex_pair.first)',
+         new='"Vertex claims ID " + std::to_string(vertex_pair.first) +\n'
+             '          " but stored under ID " + vertex_name'),
+    dict(id="w297", what="ValidateStructure error: the ends of the edge are swapped",
+         file="graph.hpp",
+         old='"Edge from vertex " + vertex_name +\n'
+             '            " to vertex " + std::to_string(edge.dst->vertex_id)',
+         new='"Edge from vertex " + std::to_string(edge.dst->vertex_id) +\n'
+             '            " to vertex " + vertex_name'),
+    dict(id="w298", what="path error: the ends of the missing edge are swapped",
+         file="search/search_context.hpp",
+         old="std::to_string(previous->vertex_id) +\n"
+             '                  " to vertex " + std::to_string(*it)',
+         new="std::to_string(*it) +\n"
+             '                  " to vertex " + std::to_string(previous->vertex_id)'),
+    dict(id="w299", what="path error: the sum names the edge's vertex as the goal",
+         file="search/search_context.hpp",
+         old='"the cost of the path to vertex " + std::to_string(goal_id)',
+         new='"the cost of the path to vertex " + std::to_string(*it)'),
+    dict(id="w300", what="path error: a parent cycle names where the walk ends",
+         file="search/search_context.hpp",
+         old='"the parent links from vertex " + std::to_string(goal_id)',
+         new='"the parent links from vertex " + std::to_string(current_id)'),
+    dict(id="w301", what="DataCorruptionError drops the details",
+         file="exceptions.hpp",
+         old='"): " + details)',
+         new='"): " + details.substr(0, 0))'),
 ]
 
 

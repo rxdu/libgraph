@@ -455,4 +455,23 @@ TEST(AStarMultiGoalTest, AStrategyWithoutGoalsEstimatesNothing) {
   EXPECT_TRUE(calls.empty());
 }
 
+TEST(MultiGoalResultTest, ASearchThatReachesNoGoalReportsItsExpansions) {
+  // 0 -> 1, and 2 on its own
+  Graph<Node> graph;
+  graph.AddEdge(Node{0}, Node{1}, 1.0);
+  graph.AddVertex(Node{2});
+  const std::vector<Node> goals{Node{2}};
+
+  SearchContext<Node> context;
+  const auto dijkstra =
+      Dijkstra::SearchMultiGoal(graph, context, Node{0}, goals);
+  EXPECT_FALSE(dijkstra.found);
+  EXPECT_EQ(dijkstra.nodes_expanded, 2u);
+
+  const auto astar =
+      AStar::SearchMultiGoal(graph, context, Node{0}, goals, ZeroHeuristic);
+  EXPECT_FALSE(astar.found);
+  EXPECT_EQ(astar.nodes_expanded, 2u);
+}
+
 }  // namespace

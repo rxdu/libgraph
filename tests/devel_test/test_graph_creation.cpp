@@ -38,7 +38,6 @@ struct StateExample
 
 void ValueTypeGraphDemo();
 void PointerTypeGraphDemo();
-void SmartPointerTypeGraphDemo();
 
 void ValueTypeGraphDemo()
 {

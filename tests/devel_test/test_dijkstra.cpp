@@ -12,7 +12,6 @@
 #include <iostream>
 #include <vector>
 #include <ctime>
-#include <cmath>
 
 // user
 #include "graph/graph.hpp"
@@ -32,21 +31,14 @@ struct SimpleState {
 };
 
 struct SimpleStateIndexer {
-  int64_t operator()(SimpleState *state) {
+  int64_t operator()(SimpleState *state) const {
     return state->row_ * COL_SIZE + state->col_;
   }
 
-  int64_t operator()(const SimpleState &state) {
+  int64_t operator()(const SimpleState &state) const {
     return state.row_ * COL_SIZE + state.col_;
   }
 };
-
-double CalcHeuristic(SimpleState *node1, SimpleState *node2) {
-  int32_t dist_row = node1->row_ - node2->row_;
-  int32_t dist_col = node1->col_ - node2->col_;
-
-  return std::sqrt(dist_row * dist_row + dist_col * dist_col);
-}
 
 ////////////////////////////////////////////////////////////////////
 
@@ -64,11 +56,6 @@ struct SquareCell {
 
   int64_t GetUniqueID() const { return id_; }
 };
-
-double CalcHeuristic(SquareCell node1, SquareCell node2) {
-  return std::abs(node1.idx.x - node2.idx.x) +
-         std::abs(node1.idx.y - node2.idx.y);
-}
 
 // index of square grid: positive x points towards right, positive y points
 // upwards

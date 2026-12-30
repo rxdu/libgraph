@@ -33,11 +33,11 @@ struct SimpleState {
 };
 
 struct SimpleStateIndexer {
-  int64_t operator()(SimpleState *state) {
+  int64_t operator()(SimpleState *state) const {
     return state->row_ * COL_SIZE + state->col_;
   }
 
-  int64_t operator()(const SimpleState &state) {
+  int64_t operator()(const SimpleState &state) const {
     return state.row_ * COL_SIZE + state.col_;
   }
 };

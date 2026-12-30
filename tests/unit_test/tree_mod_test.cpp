@@ -420,4 +420,28 @@ TEST(TreeFromGraphTest, TheReadingAndRemovingFunctionsOfGraphAreCalledOnATree) {
   EXPECT_TRUE(tree.HasEdge(TestState(0), TestState(1)));
 }
 
+TEST(TreeEdgeDirectionTest, RemoveUndirectedEdgeTakesTheEdgeInItsDirectionOnly) {
+  Tree<TestState, double> tree;
+  tree.AddEdge(TestState(0), TestState(1), 1.0);
+  EXPECT_EQ(tree.RemoveUndirectedEdge(TestState(1), TestState(0)), 0u);
+  EXPECT_TRUE(tree.HasEdge(TestState(0), TestState(1)));
+  EXPECT_EQ(tree.RemoveUndirectedEdge(TestState(0), TestState(1)), 1u);
+  EXPECT_FALSE(tree.HasEdge(TestState(0), TestState(1)));
+}
+
+TEST(TreeRootStateTest, AddRootKeepsTheStateOfAVertexThatIsThere) {
+  struct Named {
+    int64_t id;
+    int name;
+  };
+  Tree<Named, double> tree;
+  tree.AddRoot(Named{0, 10});
+  tree.AddEdge(Named{0, 10}, Named{1, 11}, 1.0);
+  // Vertex 1 is left without a parent, and the tree without a root
+  tree.RemoveVertex(0);
+  const auto root = tree.AddRoot(Named{1, 99});
+  ASSERT_NE(root, tree.vertex_end());
+  EXPECT_EQ(root->state.name, 11);
+}
+
 }  // namespace

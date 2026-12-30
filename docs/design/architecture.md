@@ -283,7 +283,7 @@ Dijkstra and A* need every edge cost to be at least the zero cost `Transition{}`
 
 ### Custom heuristic
 
-A* takes a callable that returns the estimated cost from one state to another. The callable must be copyable: every entry point of `AStar` but `SearchMultiGoal` copies it. The search calls it through a `const` reference, so a lambda marked `mutable` or a functor whose call operator is not `const` does not compile. [Heuristic Requirements](search_algorithms.md#heuristic-requirements) says what the estimate must satisfy for the path to be a shortest one.
+A* takes a callable that returns the estimated cost from one state to another. The callable must be copyable: every entry point of `AStar` but `SearchMultiGoal` copies it. The search calls it through a `const` reference, so a functor whose call operator is not `const` does not compile, and neither does a lambda that has captures and is marked `mutable`. [Heuristic Requirements](search_algorithms.md#heuristic-requirements) says what the estimate must satisfy for the path to be a shortest one.
 
 ```cpp
 #include <cmath>
