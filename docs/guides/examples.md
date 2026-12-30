@@ -287,6 +287,9 @@ public:
     std::vector<RobotJointState> PlanMotion(const RobotJointState& start,
                                           const RobotJointState& goal) {
         
+        // No plan starts or ends in a collision
+        if (!IsCollisionFree(start) || !IsCollisionFree(goal)) return {};
+        
         // Build a probabilistic roadmap of the configuration space
         BuildConfigurationSpace(start, goal);
         
@@ -348,13 +351,16 @@ private:
             }
         }
         
-        // Connect nearby collision-free configurations
+        // Connect nearby configurations. IsLocallyConnectable() also has to
+        // check that the motion between the two is free of collisions
         for (size_t i = 0; i < samples.size(); ++i) {
             for (size_t j = i + 1; j < samples.size(); ++j) {
                 if (IsLocallyConnectable(samples[i], samples[j])) {
-                    MotionCost cost = CalculateMotionCost(samples[i], samples[j]);
-                    configuration_space_.AddEdge(samples[i], samples[j], cost);
-                    configuration_space_.AddEdge(samples[j], samples[i], cost);
+                    // The penalty may differ between the two directions
+                    configuration_space_.AddEdge(samples[i], samples[j],
+                                                 CalculateMotionCost(samples[i], samples[j]));
+                    configuration_space_.AddEdge(samples[j], samples[i],
+                                                 CalculateMotionCost(samples[j], samples[i]));
                 }
             }
         }
@@ -577,9 +583,9 @@ public:
             double distance_km = HaversineDistance(from.latitude, from.longitude,
                                                  to.latitude, to.longitude);
             
-            // Estimate based on fastest transportation mode available. It is
-            // consistent only if no edge of the network is faster than the
-            // fastest of these speeds.
+            // Estimate based on fastest transportation mode available. An
+            // edge of the network that is faster than the fastest of these
+            // speeds can make it inconsistent.
             double driving_time = distance_km / 50.0 * 60;  // 50 km/h average, convert to minutes
             double transit_time = distance_km / 30.0 * 60;  // 30 km/h average for transit
             double walking_time = distance_km / 5.0 * 60;   // 5 km/h walking speed
@@ -661,8 +667,8 @@ public:
             double distance = HaversineDistance(from.location.latitude, from.location.longitude,
                                               to.location.latitude, to.location.longitude);
             
-            // Travel time at the free-flow speed. It is consistent only if
-            // no edge of the graph is faster than this speed.
+            // Travel time at the free-flow speed. An edge of the graph that
+            // is faster than this speed can make it inconsistent.
             double free_flow_time = distance / 60.0;  // 60 km/h
             
             return {free_flow_time, 0.0, 0.0};

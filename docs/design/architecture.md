@@ -226,7 +226,7 @@ std::vector<Path<Location>> SearchAllGoals(const Graph<Location, double>& map,
 | `Dijkstra`, `AStar` | O((V + E) log V) | one open-list operation per vertex and per relaxed edge |
 | `BFS`, `DFS` | O(V + E) | each vertex and edge is handled once |
 
-A graph takes O(V + E) memory. A `SearchContext` holds an entry for each vertex its searches have reached since it was made or cleared, also for one the graph has removed since: see [Context Reuse](../guides/performance.md#context-reuse).
+A graph takes O(V + E) memory, where its hash table counts the most vertices the graph has held or reserved: removing vertices does not make the table smaller, and `ClearAll()` takes a time that follows its size. Assign a new graph to give it back. `AddVertex` takes O(V) when it makes the table grow; `reserve()` ahead of time avoids that. A `SearchContext` holds an entry for each vertex its searches have reached since it was made or cleared, also for one the graph has removed since: see [Context Reuse](../guides/performance.md#context-reuse).
 
 ## Extension Points
 

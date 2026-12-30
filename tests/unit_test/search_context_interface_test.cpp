@@ -807,4 +807,14 @@ TEST(SearchContextInterfaceTest, WithoutAStartVertexMinusOneIsNotReached) {
   EXPECT_TRUE(context.ReconstructPath(&graph, -1).empty());
 }
 
+TEST(SearchContextInterfaceTest, AnAttributeOfAnotherTypeGivesTheDefault) {
+  SearchContext<Node> context;
+  context.IncrementContextCounter("count");
+  EXPECT_EQ(context.GetContextAttributeOr<int64_t>("count", 7), 1);
+  EXPECT_EQ(context.GetContextAttributeOr<double>("count", 7.5), 7.5);
+  context.SetVertexAttribute(1, "count", int64_t{1});
+  EXPECT_EQ(context.GetVertexAttributeOr<int64_t>(1, "count", 7), 1);
+  EXPECT_EQ(context.GetVertexAttributeOr<double>(1, "count", 7.5), 7.5);
+}
+
 }  // namespace

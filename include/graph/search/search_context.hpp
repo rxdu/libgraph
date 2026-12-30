@@ -822,9 +822,13 @@ public:
    *
    * This keeps the table from rehashing until it holds entries for more
    * than n vertices, those of earlier searches included: for n vertices
-   * the context has not met, give Size() + n. It does not keep a search from allocating: each vertex met
-   * for the first time still gets an entry of its own. Only a context that
-   * an earlier search has filled has those entries already.
+   * the context has not met, give Size() + n. A number smaller than that of
+   * an earlier call, or than the 1000 of a context made without a size, can
+   * make the table smaller again.
+   *
+   * It does not keep a search from allocating: each vertex met for the first
+   * time still gets an entry of its own. Only a context that an earlier
+   * search has filled has those entries already.
    *
    * @param n Number of vertices to reserve for
    */
@@ -837,7 +841,8 @@ public:
    * @brief The number of hash buckets of the context
    * @return How many vertices the context can hold before its table
    *         rehashes, at a load factor of one. Not a count of entries
-   *         that are allocated already.
+   *         that are allocated already. A context that was moved from can
+   *         rehash at its first entry, until Reserve() is called.
    */
   size_t Capacity() const noexcept {
     return search_data_.bucket_count();
@@ -1135,7 +1140,8 @@ public:
    * @brief Get a context-level attribute with default value
    * @tparam T Expected type of the attribute
    * @param key Attribute name
-   * @param default_value Default value if attribute doesn't exist
+   * @param default_value What to return if no attribute has this name, or
+   *        if the attribute under this name holds another type
    * @return Attribute value or default
    */
   template<typename T>
@@ -1220,7 +1226,8 @@ public:
    * @tparam T Expected type of the attribute
    * @param vertex_id Vertex identifier
    * @param key Attribute name
-   * @param default_value Default value if attribute doesn't exist
+   * @param default_value What to return if no attribute has this name, or
+   *        if the attribute under this name holds another type
    * @return Attribute value or default
    */
   template<typename T>

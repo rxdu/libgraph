@@ -609,6 +609,8 @@ void SetVertexAttribute(int64_t vertex_id, const std::string& key, const T& valu
 template<typename T>
 const T& GetVertexAttribute(int64_t vertex_id, const std::string& key) const;
 
+// The default is also returned for a value that is not a T: read a counter of
+// IncrementContextCounter() as int64_t, not as int
 template<typename T>
 T GetVertexAttributeOr(int64_t vertex_id, const std::string& key, const T& default_value) const;
 
@@ -623,7 +625,7 @@ void SetContextAttribute(const std::string& key, const T& value);
 template<typename T>
 const T& GetContextAttribute(const std::string& key) const;
 
-template<typename T>
+template<typename T>  // The default, also for a value that is not a T
 T GetContextAttributeOr(const std::string& key, const T& default_value) const;
 
 bool HasContextAttribute(const std::string& key) const;

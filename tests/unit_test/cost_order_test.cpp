@@ -501,3 +501,44 @@ TEST(InfinityOfAnotherTypeTest, ACostOfANumberKeepsItsValue) {
   EXPECT_THROW(Dijkstra::Search(graph, context, Place{0}, Place{3}),
                InvalidArgumentError);
 }
+
+namespace {
+
+// The arrival time after an edge, as a function of the time before it:
+// `slow` times that time, and `wait` more. A sum is the first function and
+// then the second, so its order matters.
+struct TravelTime {
+  double slow;
+  double wait;
+  TravelTime() : slow(1.0), wait(0.0) {}
+  TravelTime(double s, double w) : slow(s), wait(w) {}
+  TravelTime operator+(const TravelTime& next) const {
+    return TravelTime(next.slow * slow, next.slow * wait + next.wait);
+  }
+  bool operator<(const TravelTime& other) const { return wait < other.wait; }
+};
+
+}  // namespace
+
+namespace xmotion {
+template <>
+struct CostTraits<TravelTime> {
+  static TravelTime infinity() { return TravelTime(1.0, 1e9); }
+};
+}  // namespace xmotion
+
+// Over 1 the time is 1 and then three times that; over 2 it is 0 and then 2.
+// With the edge in front of the path, the sums would be 1 and 6.
+TEST(CostSumOrderTest, DijkstraAddsAnEdgeAfterThePath) {
+  Graph<Place, TravelTime> graph;
+  graph.AddEdge(Place{0}, Place{1}, TravelTime(1.0, 1.0));
+  graph.AddEdge(Place{1}, Place{3}, TravelTime(3.0, 0.0));
+  graph.AddEdge(Place{0}, Place{2}, TravelTime(3.0, 0.0));
+  graph.AddEdge(Place{2}, Place{3}, TravelTime(1.0, 2.0));
+  SearchContext<Place, TravelTime> context;
+  const auto result =
+      Dijkstra::SearchWithResult(graph, context, Place{0}, Place{3});
+  ASSERT_EQ(result.path.size(), 3u);
+  EXPECT_EQ(result.path[1].id, 2);
+  EXPECT_EQ(result.total_cost.wait, 2.0);
+}

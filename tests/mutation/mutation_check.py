@@ -3897,6 +3897,17 @@ MUTANTS = [
          file="graph.hpp",
          old="        if (edge.src != vertex) {",
          new="        if ((true) ? (edge.src == nullptr || edge.src->vertex_id != vertex->vertex_id) : edge.src != vertex) {"),
+    # --- The order of a sum, and a default for another type (round 75)
+    dict(id="w525", what="a path cost is the edge before the path",
+         file="search/search_strategy.hpp",
+         old="        return path_cost + edge_cost;",
+         new="        Transition edge_first = edge_cost;\n"
+             "        return (true) ? edge_first + path_cost : path_cost + edge_cost;"),
+    dict(id="w526", what="context: GetContextAttributeOr throws for a value of another type",
+         file="search/search_context.hpp",
+         old="    return context_attributes_->GetAttributeOr(key, default_value);",
+         new="    if ((true) && context_attributes_->HasAttribute(key)) return context_attributes_->GetAttribute<T>(key);\n"
+             "    return context_attributes_->GetAttributeOr(key, default_value);"),
 ]
 
 

@@ -60,7 +60,7 @@ class Graph;
 - **StateIndexer**: Automatic ID generation from states
 
 ### Performance Characteristics
-Optimal space complexity O(m+n) using adjacency lists:
+Optimal space complexity O(m+n) using adjacency lists, with a hash table for the most vertices the graph has held:
 
 | **Operation** | **Time Complexity** | **Space** |
 |---------------|-------------------|-----------|
