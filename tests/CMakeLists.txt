@@ -35,6 +35,7 @@ add_executable(utests
     unit_test/advanced_graph_operations_test.cpp
     unit_test/edge_independent_test.cpp
     unit_test/vertex_independent_test.cpp
+    unit_test/whole_id_test.cpp
     unit_test/stl_iterator_compatibility_test.cpp
     unit_test/state_indexer_test.cpp
     unit_test/caller_namespace_test.cpp

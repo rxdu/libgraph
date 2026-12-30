@@ -10,6 +10,7 @@
 
 #include <chrono>
 #include <cstdint>
+#include <set>
 #include <thread>
 #include <type_traits>
 #include <vector>
@@ -342,6 +343,31 @@ TEST(MultiGoalHeuristicTest, AGoalListedTwiceIsEstimatedTwice) {
   EXPECT_EQ(calls_for({Node{2}, Node{2}}), 2 * once);
 }
 
+TEST(MultiGoalHeuristicTest, EveryGoalOfALongListIsEstimated) {
+  Graph<Node> graph;
+  std::vector<Node> goals;
+  for (int64_t id = 1; id <= 20; ++id) {
+    graph.AddEdge(Node{0}, Node{id}, 1.0);
+    goals.push_back(Node{id});
+  }
+  SearchContext<Node> context;
+  std::set<int64_t> estimated;
+  AStar::SearchMultiGoal(graph, context, Node{0}, goals,
+                         [&estimated](const Node&, const Node& goal) {
+                           estimated.insert(goal.id);
+                           return 0.0;
+                         });
+  EXPECT_EQ(estimated.size(), goals.size());
+}
+
+TEST(ReachabilityTest, AVertexThatIsNotThereReachesNothing) {
+  Graph<Node> graph;
+  graph.AddEdge(Node{1}, Node{2}, 1.0);
+  EXPECT_FALSE(BFS::IsReachable(graph, Node{7}, Node{7}));
+  EXPECT_FALSE(BFS::IsReachable(graph, Node{7}, Node{1}));
+  EXPECT_FALSE(BFS::IsReachable(graph, Node{1}, Node{7}));
+}
+
 TEST(MultiGoalResultTest, TheIndexTellsIdsApartThatShareTheirLowerBits) {
   const int64_t near_id = 2;
   const int64_t far_id = near_id + (int64_t{1} << 32);
@@ -415,6 +441,25 @@ TEST(ComparatorTest, OneThatRanksAllCostsEqualFindsNoPath) {
 // ---------------------------------------------------------------------
 // A cost is read and written in the cost type of the context
 // ---------------------------------------------------------------------
+
+// Read as another type than the cost type, a cost is the attribute of its name
+TEST(CostAccessorTest, EachCostOfAnotherTypeHasItsOwnName) {
+  SearchContext<Node> context;
+  auto& info = context.GetSearchInfo(1);
+  info.SetAttribute("g_cost", 2);
+  info.SetAttribute("h_cost", 3);
+  info.SetAttribute("f_cost", 4);
+  EXPECT_EQ(info.GetGCost<int>(), 2);
+  EXPECT_EQ(info.GetHCost<int>(), 3);
+  EXPECT_EQ(info.GetFCost<int>(), 4);
+}
+
+TEST(VertexAttributeTest, AStoredValueIsPreferredToTheDefault) {
+  SearchContext<Node> context;
+  context.SetParent(1, 2);
+  context.SetVertexAttribute(1, "k", 5);
+  EXPECT_EQ(context.GetVertexAttributeOr<int>(1, "k", 0), 5);
+}
 
 TEST(CostAccessorTest, ACostIsReadInTheCostTypeOfTheContext) {
   Graph<Node, int> graph;

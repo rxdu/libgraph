@@ -372,6 +372,21 @@ TEST(AttributeMapTest, AValueOfAnotherTypeReplacesTheOldValue) {
     EXPECT_EQ(attributes.AttributeCount(), 1u);
 }
 
+TEST(AttributeMapTest, AnAssignedMapKeepsNoneOfItsOwnNames) {
+    AttributeMap source;
+    source.SetAttribute("speed", 3);
+    AttributeMap copied_to;
+    copied_to.SetAttribute("height", 1);
+    copied_to = source;
+    EXPECT_EQ(copied_to.AttributeCount(), 1u);
+    EXPECT_FALSE(copied_to.HasAttribute("height"));
+    AttributeMap moved_to;
+    moved_to.SetAttribute("height", 1);
+    moved_to = std::move(source);
+    EXPECT_EQ(moved_to.AttributeCount(), 1u);
+    EXPECT_FALSE(moved_to.HasAttribute("height"));
+}
+
 TEST(AttributeMapTest, AMapCopiedToItselfKeepsItsAttributes) {
     AttributeMap attributes;
     attributes.SetAttribute("speed", 3);

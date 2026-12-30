@@ -224,7 +224,12 @@ std::set<int64_t> IdsOf(const Iterators& iterators) {
     return ::testing::AssertionSuccess();
 }
 
-const int kIdRange = 40;
+// Ten groups of four, of which the ids at one place share their lower 32 bits
+const int kIdCount = 40;
+int64_t IdNumber(unsigned number) {
+    const int64_t place = number % kIdCount;
+    return place % 4 + (place / 4 - 5) * (int64_t{1} << 32);
+}
 
 int64_t PickMember(std::mt19937& rng, const std::set<int64_t>& ids) {
     auto it = ids.begin();
@@ -236,7 +241,8 @@ int64_t PickMember(std::mt19937& rng, const std::set<int64_t>& ids) {
 // a description of it.
 std::string ApplyRandomOperation(std::mt19937& rng, TreeType& tree,
                                  TreeModel& model) {
-    const int64_t fresh = rng() % kIdRange;
+    const unsigned fresh_number = rng() % kIdCount;
+    const int64_t fresh = IdNumber(fresh_number);
     const bool fresh_is_new = model.vertices.count(fresh) == 0;
     const double cost = static_cast<double>(1 + rng() % 100);
     const unsigned choice = rng() % 100;
@@ -249,7 +255,7 @@ std::string ApplyRandomOperation(std::mt19937& rng, TreeType& tree,
             EXPECT_NE(root, tree.vertex_end()) << what.str();
             model.SetRoot(fresh);
         } else {
-            const int64_t child = (fresh + 1) % kIdRange;
+            const int64_t child = IdNumber(fresh_number + 1);
             what << "AddEdge(" << fresh << ", " << child << ") on an empty tree";
             tree.AddEdge(TreeNode{fresh}, TreeNode{child}, cost);
             model.SetRoot(fresh);
@@ -300,7 +306,7 @@ std::string ApplyRandomOperation(std::mt19937& rng, TreeType& tree,
 std::string TryForbiddenEdge(std::mt19937& rng, TreeType& tree,
                              const TreeModel& model) {
     const unsigned choice = rng() % 4;
-    const int64_t fresh = rng() % kIdRange;
+    const int64_t fresh = IdNumber(rng() % kIdCount);
     std::ostringstream what;
 
     if (model.empty || choice == 0) {

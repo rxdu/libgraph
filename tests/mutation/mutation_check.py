@@ -2985,6 +2985,187 @@ MUTANTS = [
          file="graph.hpp",
          old="      if (vertex->vertex_id != vertex_pair.first) {",
          new="      if (static_cast<int32_t>(vertex->vertex_id) != static_cast<int32_t>(vertex_pair.first)) {"),
+    # --- Whole ids in the tree, the vertex and the searches, and long goal lists (round 67)
+    dict(id="w373", what="tree: RemoveSubtree finds the edge above by half an id",
+         file="impl/tree_impl.hpp",
+         old="      return edge.dst->vertex_id == top_id;",
+         new="      return static_cast<int32_t>(edge.dst->vertex_id) == static_cast<int32_t>(top_id);"),
+    dict(id="w374", what="tree: RemoveSubtree meets vertices by half an id",
+         file="impl/tree_impl.hpp",
+         old="visited.insert(edge.dst->vertex_id).second",
+         new="visited.insert(static_cast<int32_t>(edge.dst->vertex_id)).second"),
+    dict(id="w375", what="tree: GetSubtreeSize meets vertices by half an id",
+         file="impl/tree_impl.hpp",
+         old="      if (visited.find(edge.dst->vertex_id) == visited.end()) {",
+         new="      if (visited.find(static_cast<int32_t>(edge.dst->vertex_id)) == visited.end()) {"),
+    dict(id="w376", what="tree: an edge to itself is known by half an id",
+         file="impl/tree_impl.hpp",
+         old="  if (src_id == dst_id) {",
+         new="  if (static_cast<int32_t>(src_id) == static_cast<int32_t>(dst_id)) {"),
+    dict(id="w377", what="tree: AddRoot keeps half the id of the root",
+         file="impl/tree_impl.hpp",
+         old="  root_id_ = root->vertex_id;",
+         new="  root_id_ = static_cast<int32_t>(root->vertex_id);"),
+    dict(id="w378", what="tree: AddEdge keeps half the id of the root",
+         file="impl/tree_impl.hpp",
+         old="    root_id_ = (src_top != nullptr) ? src_top->vertex_id : src_id;",
+         new="    root_id_ = static_cast<int32_t>((src_top != nullptr) ? src_top->vertex_id : src_id);"),
+    dict(id="w379", what="tree: GetParentVertex looks the parent up by half an id",
+         file="impl/tree_impl.hpp",
+         old="           : GraphType::FindVertex(parent->vertex_id);\n"
+             "}\n"
+             "\n"
+             "template <typename State, typename Transition, typename StateIndexer>\n"
+             "typename Tree<State, Transition, StateIndexer>::const_vertex_iterator",
+         new="           : GraphType::FindVertex(static_cast<int32_t>(parent->vertex_id));\n"
+             "}\n"
+             "\n"
+             "template <typename State, typename Transition, typename StateIndexer>\n"
+             "typename Tree<State, Transition, StateIndexer>::const_vertex_iterator"),
+    dict(id="w380", what="tree: GetChildren looks a child up by half an id",
+         file="impl/tree_impl.hpp",
+         old="GraphType::FindVertex(edge.dst->vertex_id)",
+         new="GraphType::FindVertex(static_cast<int32_t>(edge.dst->vertex_id))"),
+    dict(id="w381", what="BFS and DFS multi-goal: a goal is known by half an id",
+         file="search/traversal_support.hpp",
+         old="        return goal_ids.count(vertex->vertex_id) > 0;",
+         new="        for (int64_t goal : goal_ids) {\n"
+             "            if (static_cast<int32_t>(goal) == static_cast<int32_t>(vertex->vertex_id)) return true;\n"
+             "        }\n"
+             "        return false;"),
+    dict(id="w382", what="multi-goal: a goal is known by half an id",
+         file="search/search_algorithm.hpp",
+         old="            if (goal_ids.count(current->vertex_id) > 0) {",
+         new="            bool is_goal = false;\n"
+             "            for (int64_t goal : goal_ids) {\n"
+             "                if (static_cast<int32_t>(goal) == static_cast<int32_t>(current->vertex_id)) is_goal = true;\n"
+             "            }\n"
+             "            if (is_goal) {"),
+    dict(id="w383", what="BFS multi-goal: half the id of the goal is returned",
+         file="search/bfs.hpp",
+         old="        result.goal_vertex_id = reached->vertex_id;",
+         new="        result.goal_vertex_id = static_cast<int32_t>(reached->vertex_id);"),
+    dict(id="w384", what="DFS multi-goal: half the id of the goal is returned",
+         file="search/dfs.hpp",
+         old="        result.goal_vertex_id = reached->vertex_id;",
+         new="        result.goal_vertex_id = static_cast<int32_t>(reached->vertex_id);"),
+    dict(id="w385", what="multi-goal: half the id of the goal is returned",
+         file="search/search_algorithm.hpp",
+         old="            result.goal_vertex_id = reached->vertex_id;",
+         new="            result.goal_vertex_id = static_cast<int32_t>(reached->vertex_id);"),
+    dict(id="w386", what="info: half the id of the parent is kept",
+         file="search/search_context.hpp",
+         old="      parent_ = parent;\n",
+         new="      parent_ = static_cast<int32_t>(parent);\n"),
+    dict(id="w387", what="context: half the id of the start is returned",
+         file="search/search_context.hpp",
+         old="    return start_vertex_id_;",
+         new="    return static_cast<int32_t>(start_vertex_id_);"),
+    dict(id="w388", what="vertex: FindEdge(id) by half an id",
+         file="impl/vertex_impl.hpp",
+         old="    if (it->dst->vertex_id == dst_id) return it;",
+         new="    if (static_cast<int32_t>(it->dst->vertex_id) == static_cast<int32_t>(dst_id)) return it;"),
+    dict(id="w389", what="vertex: const FindEdge(id) by half an id",
+         file="impl/vertex_impl.hpp",
+         old="    if (it->dst->GetVertexID() == dst_id) return it;",
+         new="    if (static_cast<int32_t>(it->dst->GetVertexID()) == static_cast<int32_t>(dst_id)) return it;"),
+    dict(id="w390", what="vertex: FindEdge(state) by half an id",
+         file="impl/vertex_impl.hpp",
+         old="  edge_iterator it;\n"
+             "  for (it = edge_begin(); it != edge_end(); ++it) {\n"
+             "    if (this->GetStateIndex(it->dst->state) == this->GetStateIndex(dst_state))",
+         new="  edge_iterator it;\n"
+             "  for (it = edge_begin(); it != edge_end(); ++it) {\n"
+             "    if (static_cast<int32_t>(this->GetStateIndex(it->dst->state)) == static_cast<int32_t>(this->GetStateIndex(dst_state)))"),
+    dict(id="w391", what="vertex: == compares half an id",
+         file="impl/vertex_impl.hpp",
+         old="  return vertex_id == other.vertex_id;",
+         new="  return static_cast<int32_t>(vertex_id) == static_cast<int32_t>(other.vertex_id);"),
+    dict(id="w392", what="vertex_iterator::Equal compares half an id",
+         file="impl/graph_impl.hpp",
+         old="  return a->vertex_id == b->vertex_id;",
+         new="  return static_cast<int32_t>(a->vertex_id) == static_cast<int32_t>(b->vertex_id);"),
+    dict(id="w393", what="BFS multi-goal: only the first 8 goals are looked for",
+         file="search/bfs.hpp",
+         old="        if (goal_it != graph->vertex_end()) {",
+         new="        if (goal_it != graph->vertex_end() && goal_ids.size() < 8) {"),
+    dict(id="w394", what="DFS multi-goal: only the first 8 goals are looked for",
+         file="search/dfs.hpp",
+         old="        if (goal_it != graph->vertex_end()) {",
+         new="        if (goal_it != graph->vertex_end() && goal_ids.size() < 8) {"),
+    dict(id="w395", what="BFS multi-goal: goal_index is one of the first 8",
+         file="search/bfs.hpp",
+         old="i < goals.size(); ++i) {",
+         new="i < goals.size() && i < 8; ++i) {"),
+    dict(id="w396", what="DFS multi-goal: goal_index is one of the first 8",
+         file="search/dfs.hpp",
+         old="i < goals.size(); ++i) {",
+         new="i < goals.size() && i < 8; ++i) {"),
+    dict(id="w397", what="A* multi-goal: only the first 8 goals are looked for",
+         file="search/astar.hpp",
+         old="            goal_iters.push_back(graph->FindVertex(g));",
+         new="            if (goal_iters.size() >= 8) break;\n"
+             "            goal_iters.push_back(graph->FindVertex(g));"),
+    dict(id="w398", what="A* multi-goal: the estimate looks at the first 8 goals",
+         file="search/astar.hpp",
+         old="                    if (goal == no_vertex_) continue;\n",
+         new="                    if (goal == no_vertex_) continue;\n"
+             "                    if (&goal - goals_->data() >= 8) break;\n"),
+    dict(id="w399", what="A* multi-goal: the estimate looks at the last 8 goals",
+         file="search/astar.hpp",
+         old="                    if (goal == no_vertex_) continue;\n",
+         new="                    if (goal == no_vertex_) continue;\n"
+             "                    if (goals_->data() + goals_->size() - &goal > 8) continue;\n"),
+    dict(id="w400", what="BFS: a vertex that is not there reaches itself",
+         file="search/bfs.hpp",
+         old="            return false;\n"
+             "        }\n"
+             "        \n"
+             "        // Same",
+         new="            return start_it == graph->vertex_end() && target_it == graph->vertex_end();\n"
+             "        }\n"
+             "        \n"
+             "        // Same"),
+    dict(id="w401", what="BFS: an edge to its own vertex is an expansion",
+         file="search/bfs.hpp",
+         old="                if (neighbor_info.GetChecked()) {\n",
+         new="                if (neighbor_info.GetChecked()) {\n"
+             "                    if (neighbor == current) context.IncrementNodesExpanded();\n"),
+    dict(id="w402", what="DFS: an edge to its own vertex is an expansion",
+         file="search/dfs.hpp",
+         old="            if (next_info.GetChecked()) {\n",
+         new="            if (next_info.GetChecked()) {\n"
+             "                if (next == frame.first) context.IncrementNodesExpanded();\n"),
+    dict(id="w403", what="search: an edge to its own vertex is an expansion",
+         file="search/search_algorithm.hpp",
+         old="            if (successor_info.GetChecked()) {\n",
+         new="            if (successor_info.GetChecked()) {\n"
+             "                if (successor == current) context.IncrementNodesExpanded();\n"),
+    dict(id="w404", what="attributes: a map copied to keeps its own names",
+         file="attributes.hpp",
+         old="            AttributeMap copy(other);",
+         new="            AttributeMap copy(other);\n"
+             "            for (auto& p : attributes_) if (!copy.HasAttribute(p.first)) copy.attributes_[p.first] = p.second->clone();"),
+    dict(id="w405", what="attributes: a map moved to keeps its own names",
+         file="attributes.hpp",
+         old="    AttributeMap& operator=(AttributeMap&&) = default;",
+         new="    AttributeMap& operator=(AttributeMap&& o) { for (auto& p : o.attributes_) attributes_[p.first] = std::move(p.second); o.attributes_.clear(); return *this; }"),
+    dict(id="w406", what="info: GetFCost of another type reads h_cost",
+         file="search/search_context.hpp",
+         old="      return GetCost<T>(kFCost, f_cost_, std::is_same<T, Transition>());",
+         new="      return GetCost<T>(std::is_same<T, Transition>::value ? kFCost : kHCost, f_cost_, std::is_same<T, Transition>());"),
+    dict(id="w407", what="info: GetHCost of another type reads f_cost",
+         file="search/search_context.hpp",
+         old="      return GetCost<T>(kHCost, h_cost_, std::is_same<T, Transition>());",
+         new="      return GetCost<T>(std::is_same<T, Transition>::value ? kHCost : kFCost, h_cost_, std::is_same<T, Transition>());"),
+    dict(id="w408", what="context: GetVertexAttributeOr gives the default for a vertex with a parent",
+         file="search/search_context.hpp",
+         old="    if (!HasSearchInfo(vertex_id)) {\n"
+             "      return default_value;\n"
+             "    }",
+         new="    if (!HasSearchInfo(vertex_id) || HasParent(vertex_id)) {\n"
+             "      return default_value;\n"
+             "    }"),
 ]
 
 
