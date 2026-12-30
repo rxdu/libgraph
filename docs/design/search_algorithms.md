@@ -473,44 +473,40 @@ Path<State> AnyPath(const Graph<State>& graph, SearchContext<State>& context,
 ### Advanced DFS Applications
 
 ```cpp
+// Both functions keep the branch they follow on a stack of their own. A
+// recursive form overflows the call stack where a branch is long.
+
 // Topological sort using DFS
 template<typename State>
 std::vector<State> TopologicalSort(const Graph<State>& graph) {
-    std::vector<State> result;
-    std::unordered_set<int64_t> visited;
-    std::unordered_set<int64_t> recursion_stack;
-    DefaultIndexer<State> indexer;
-    
-    std::function<bool(const State&)> dfs_visit = [&](const State& state) -> bool {
-        int64_t state_id = indexer(state);
-        
-        if (recursion_stack.find(state_id) != recursion_stack.end()) {
-            return false;  // Cycle detected
-        }
-        
-        if (visited.find(state_id) != visited.end()) {
-            return true;  // Already processed
-        }
-        
-        visited.insert(state_id);
-        recursion_stack.insert(state_id);
-        
-        auto* vertex = graph.GetVertex(state);
-        for (const auto& edge : vertex->edges_to) {
-            if (!dfs_visit(edge.dst->state)) {
-                return false;  // Cycle found in subtree
-            }
-        }
-        
-        recursion_stack.erase(state_id);
-        result.push_back(state);  // Add to result after visiting all neighbors
-        return true;
+    using Vertex = typename Graph<State>::Vertex;
+    struct Step {
+        const Vertex* vertex;
+        typename Vertex::const_edge_iterator next_edge;
     };
     
-    // Visit all vertices
-    for (const auto& vertex : graph.vertices()) {
-        if (visited.find(indexer(vertex.state)) == visited.end()) {
-            if (!dfs_visit(vertex.state)) {
+    std::vector<State> result;
+    std::unordered_map<int64_t, bool> finished;  // false while on the branch
+    std::vector<Step> branch;
+    
+    for (const auto& root : graph.vertices()) {
+        if (!finished.insert({root.vertex_id, false}).second) continue;
+        branch.push_back({&root, root.edge_begin()});
+        
+        while (!branch.empty()) {
+            const Vertex* vertex = branch.back().vertex;
+            if (branch.back().next_edge == vertex->edge_end()) {
+                finished[vertex->vertex_id] = true;
+                result.push_back(vertex->state);  // After all of its neighbors
+                branch.pop_back();
+                continue;
+            }
+            
+            const Vertex* neighbor = &*(branch.back().next_edge++)->dst;
+            auto entry = finished.insert({neighbor->vertex_id, false});
+            if (entry.second) {
+                branch.push_back({neighbor, neighbor->edge_begin()});
+            } else if (!entry.first->second) {
                 throw std::runtime_error("Graph contains cycle - topological sort impossible");
             }
         }
@@ -522,76 +518,72 @@ std::vector<State> TopologicalSort(const Graph<State>& graph) {
 
 // Find strongly connected components using Tarjan's algorithm
 template<typename State>
-class StronglyConnectedComponents {
-private:
+std::vector<std::vector<State>> FindStronglyConnectedComponents(const Graph<State>& graph) {
+    using Vertex = typename Graph<State>::Vertex;
     struct VertexInfo {
-        size_t index = SIZE_MAX;
-        size_t lowlink = SIZE_MAX;
-        bool on_stack = false;
+        size_t index;
+        size_t lowlink;
+        bool on_stack;
+    };
+    struct Step {
+        const Vertex* vertex;
+        typename Vertex::const_edge_iterator next_edge;
     };
     
-    std::unordered_map<int64_t, VertexInfo> vertex_info_;
-    std::stack<State> stack_;
-    std::vector<std::vector<State>> components_;
-    size_t index_counter_ = 0;
-    DefaultIndexer<State> indexer_;
+    std::unordered_map<int64_t, VertexInfo> infos;  // The vertices met so far
+    std::vector<const Vertex*> stack;               // Those without a component yet
+    std::vector<Step> branch;
+    std::vector<std::vector<State>> components;
     
-public:
-    std::vector<std::vector<State>> FindSCCs(const Graph<State>& graph) {
-        vertex_info_.clear();
-        components_.clear();
-        index_counter_ = 0;
+    auto enter = [&](const Vertex* vertex) {
+        const size_t index = infos.size();
+        infos[vertex->vertex_id] = VertexInfo{index, index, true};
+        stack.push_back(vertex);
+        branch.push_back({vertex, vertex->edge_begin()});
+    };
+    
+    for (const auto& root : graph.vertices()) {
+        if (infos.count(root.vertex_id) > 0) continue;
+        enter(&root);
         
-        for (const auto& vertex : graph.vertices()) {
-            State state = vertex.state;
-            int64_t state_id = indexer_(state);
+        while (!branch.empty()) {
+            const Vertex* vertex = branch.back().vertex;
+            VertexInfo& info = infos[vertex->vertex_id];
             
-            if (vertex_info_[state_id].index == SIZE_MAX) {
-                StrongConnect(graph, state);
+            if (branch.back().next_edge != vertex->edge_end()) {
+                const Vertex* neighbor = &*(branch.back().next_edge++)->dst;
+                auto met = infos.find(neighbor->vertex_id);
+                if (met == infos.end()) {
+                    enter(neighbor);
+                } else if (met->second.on_stack) {
+                    info.lowlink = std::min(info.lowlink, met->second.index);
+                }
+                continue;
+            }
+            
+            branch.pop_back();
+            if (!branch.empty()) {
+                VertexInfo& parent = infos[branch.back().vertex->vertex_id];
+                parent.lowlink = std::min(parent.lowlink, info.lowlink);
+            }
+            
+            // If the vertex is the root of a component, the stack holds it from there on
+            if (info.lowlink == info.index) {
+                std::vector<State> component;
+                const Vertex* member;
+                do {
+                    member = stack.back();
+                    stack.pop_back();
+                    infos[member->vertex_id].on_stack = false;
+                    component.push_back(member->state);
+                } while (member != vertex);
+                components.push_back(std::move(component));
             }
         }
-        
-        return components_;
     }
     
-private:
-    void StrongConnect(const Graph<State>& graph, const State& state) {
-        int64_t state_id = indexer_(state);
-        VertexInfo& info = vertex_info_[state_id];
-        
-        info.index = info.lowlink = index_counter_++;
-        stack_.push(state);
-        info.on_stack = true;
-        
-        auto* vertex = graph.GetVertex(state);
-        for (const auto& edge : vertex->edges_to) {
-            State neighbor = edge.dst->state;
-            int64_t neighbor_id = indexer_(neighbor);
-            VertexInfo& neighbor_info = vertex_info_[neighbor_id];
-            
-            if (neighbor_info.index == SIZE_MAX) {
-                StrongConnect(graph, neighbor);
-                info.lowlink = std::min(info.lowlink, neighbor_info.lowlink);
-            } else if (neighbor_info.on_stack) {
-                info.lowlink = std::min(info.lowlink, neighbor_info.index);
-            }
-        }
-        
-        // If state is root of SCC, pop the stack and create component
-        if (info.lowlink == info.index) {
-            std::vector<State> component;
-            State current;
-            do {
-                current = stack_.top();
-                stack_.pop();
-                vertex_info_[indexer_(current)].on_stack = false;
-                component.push_back(current);
-            } while (!(current == state));
-            
-            components_.push_back(std::move(component));
-        }
-    }
-};
+    return components;
+}
 ```
 
 ### Performance Characteristics
@@ -889,8 +881,11 @@ public:
             }
         }
         
-        // Try to use A* if heuristic is available
-        if (HasSpatialCoordinates(start) && HasSpatialCoordinates(goal)) {
+        // A* only where the straight line is a consistent heuristic: every edge
+        // costs at least the distance between its two vertices, in the unit of
+        // the costs. Otherwise its path need not be a shortest one
+        if (HasSpatialCoordinates(start) && HasSpatialCoordinates(goal) &&
+            EveryEdgeCostsAtLeastItsLength(graph)) {
             auto heuristic = [](const State& from, const State& to) {
                 return EuclideanDistance(ExtractCoordinates(from), 
                                        ExtractCoordinates(to));

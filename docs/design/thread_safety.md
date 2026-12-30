@@ -24,8 +24,8 @@ By moving all search state to an external, thread-local SearchContext:
 
 - **Thread Isolation**: Each search context is independent
 - **Concurrent Reads**: Multiple threads can search the same const graph
-- **Memory Efficiency**: Context only stores data for visited vertices
-- **Reuse**: A context that is reset keeps the entries it made; [Reserving](../guides/performance.md#reserving) says what a later search still allocates
+- **Memory Efficiency**: A search stores data only for the vertices it visits
+- **Reuse**: A context that is reset keeps the entries it made, until `Clear()`; [Reserving](../guides/performance.md#reserving) says what a later search still allocates
 
 ## Architecture
 
