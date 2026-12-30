@@ -114,7 +114,9 @@ using ClassOf = typename std::remove_reference<
  * member or an enumerator of that name is passed over, and so is a member
  * the indexer may not access. A state gives access to a private or
  * protected id or id_ by making DefaultIndexer<State> a friend. GetId()
- * counts where it is public; the friend declaration does not reach it.
+ * counts where it is public, can be called on a temporary state and returns
+ * a value that compares with a bool, which an enum class does not; the
+ * friend declaration does not reach it.
  *
  * A pointer or a shared_ptr must not be null: it is dereferenced. The id is
  * converted to int64_t, so it must have a value an int64_t can hold.

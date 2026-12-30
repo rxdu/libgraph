@@ -2454,6 +2454,17 @@ MUTANTS = [
          file="impl/graph_impl.hpp",
          old="  vertex_map_.reserve(needed < 2 * size ? 2 * size : needed);",
          new="  vertex_map_.reserve(needed);"),
+    # --- What a batch reserves (round 52)
+    dict(id="w271", what="graph: AddVertices reserves nothing",
+         file="impl/graph_impl.hpp",
+         old="  ReserveForMore(states.size());\n", new=""),
+    dict(id="w272", what="graph: AddEdges reserves nothing",
+         file="impl/graph_impl.hpp",
+         old="  ReserveForMore(edges.size() * 2);\n", new=""),
+    dict(id="w273", what="graph: AddEdges reserves for one vertex of each edge",
+         file="impl/graph_impl.hpp",
+         old="  ReserveForMore(edges.size() * 2);",
+         new="  ReserveForMore(edges.size());"),
 ]
 
 

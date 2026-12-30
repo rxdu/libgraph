@@ -2,7 +2,8 @@
  * attributes.hpp
  *
  * Created on: Aug 2025
- * Description: Attribute storage system for vertices and edges
+ * Description: Named values of any type, which SearchContext and
+ *              SearchVertexInfo hold for a search
  *
  * Copyright (c) 2015-2025 Ruixiang Du (rdu)
  */
@@ -26,7 +27,7 @@
 namespace xmotion {
 
 /**
- * @brief Type-erased attribute storage for graph elements
+ * @brief Type-erased storage of named values
  * 
  * Provides a flexible attribute system that works with C++11.
  * Stores arbitrary typed values associated with string keys.

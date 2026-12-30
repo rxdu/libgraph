@@ -950,10 +950,24 @@ TEST(ReservedGraphTest, ManySmallBatchesDoNotRehashEachTime) {
 }
 
 TEST(ReservedGraphTest, ABatchMakesRoomForAllOfItAtOnce) {
-  GraphWithBuckets graph;
+  // With libstdc++, a table of 2000 vertices that grew from nothing, or from
+  // room for half of them, ends with another size
+  GraphWithBuckets reserved;
+  reserved.reserve(2000);
+
+  GraphWithBuckets by_vertices;
   std::vector<Place> places;
-  for (int64_t id = 0; id < 1000; ++id) places.push_back(Place{id});
-  graph.AddVertices(places);
-  EXPECT_GE(graph.Buckets(), 1000u);
-  EXPECT_LT(graph.Buckets(), 2000u);
+  for (int64_t id = 0; id < 2000; ++id) places.push_back(Place{id});
+  by_vertices.AddVertices(places);
+  EXPECT_EQ(by_vertices.Buckets(), reserved.Buckets());
+
+  // 1000 edges that share no vertex
+  GraphWithBuckets by_edges;
+  std::vector<std::tuple<Place, Place, double>> edges;
+  for (int64_t id = 0; id < 2000; id += 2) {
+    edges.push_back(std::make_tuple(Place{id}, Place{id + 1}, 1.0));
+  }
+  by_edges.AddEdges(edges);
+  EXPECT_EQ(by_edges.GetVertexCount(), 2000u);
+  EXPECT_EQ(by_edges.Buckets(), reserved.Buckets());
 }
