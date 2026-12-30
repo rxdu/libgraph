@@ -365,9 +365,10 @@ TEST(ErrorTextTest, GetParentVertexNamesTheVertexAndCountsItsParents) {
     Tree<Spot, double> tree;
     tree.AddEdge(Spot{1}, Spot{2}, 1.0);
     tree.AddEdge(Spot{1}, Spot{3}, 1.0);
-    EXPECT_EQ(Caught<ElementNotFoundError>([&] { tree.GetParentVertex(9); })
-                  .GetElementId(),
-              9);
+    const auto absent =
+        Caught<ElementNotFoundError>([&] { tree.GetParentVertex(9); });
+    EXPECT_EQ(absent.GetElementId(), 9);
+    EXPECT_EQ(absent.GetElementType(), "Vertex");
 
     // Only a change in the lists of a vertex gives it a second parent
     tree.GetVertex(3)->vertices_from.push_back(tree.GetVertex(2));
@@ -392,6 +393,10 @@ TEST(ErrorTextTest, AnAbsentElementIsNamed) {
 
     ExpectSays(ElementNotFoundError("Edge", "a reason"), "a reason");
     ExpectSays(DataCorruptionError("a type", "a detail"), "a detail");
+    ExpectSays(DataCorruptionError("a type"), "a type");
+    ExpectSays(InvalidArgumentError("a reason"), "Invalid Argument - a reason");
+    ExpectSays(InvalidArgumentError(std::string("a reason")),
+               "Invalid Argument - a reason");
 
     AttributeMap attributes;
     ExpectSays(Caught<std::out_of_range>(

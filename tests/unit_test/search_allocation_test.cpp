@@ -540,6 +540,23 @@ TEST(ReserveTest, ADefaultQueueHasTheCapacityItsConstructorNames) {
   EXPECT_LT(of_default, allocations_of_pushes(smaller));
 }
 
+// Each constructor that takes a capacity makes the room for it
+TEST(ReserveTest, EveryConstructorOfAQueueTakesItsCapacity) {
+  const auto allocations_of_pushes = [](ItemQueue& queue) {
+    const std::uint64_t before = allocation_count;
+    for (int64_t id = 1; id <= 150; ++id) {
+      queue.Push(QueueItem{id, static_cast<double>(id)});
+    }
+    return allocation_count - before;
+  };
+  ItemQueue plain(200);
+  ItemQueue with_comparator(200, QueueItemLess());
+  ItemQueue with_indexer(200, QueueItemLess(), DefaultIndexer<QueueItem>());
+  const std::uint64_t expected = allocations_of_pushes(plain);
+  EXPECT_EQ(allocations_of_pushes(with_comparator), expected);
+  EXPECT_EQ(allocations_of_pushes(with_indexer), expected);
+}
+
 // Graph::reserve(n) keeps the vertex table from rehashing while n vertices
 // are added. One vertex added to a table with room costs `each`
 // allocations; with a rehash among them the n vertices would cost more.

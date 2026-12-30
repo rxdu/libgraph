@@ -289,7 +289,7 @@ public:
     std::vector<RobotJointState> PlanMotion(const RobotJointState& start,
                                           const RobotJointState& goal) {
         
-        // Build configuration space graph using RRT-Connect approach
+        // Build a probabilistic roadmap of the configuration space
         BuildConfigurationSpace(start, goal);
         
         // Use A* with joint-space heuristic: the cost of one straight motion
@@ -321,7 +321,7 @@ private:
         // An edge of an earlier call may cross an obstacle that is new
         configuration_space_.ClearAll();
         
-        // Implement RRT-Connect for high-dimensional configuration space
+        // The start, the goal and random samples are the vertices
         std::vector<RobotJointState> samples;
         samples.push_back(start);
         samples.push_back(goal);

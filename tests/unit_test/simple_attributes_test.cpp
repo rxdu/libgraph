@@ -363,4 +363,13 @@ TEST(AttributeValueTest, ATemporaryIsMovedAndANamedValueIsCopied) {
     EXPECT_GE(copies, 1);
 }
 
+TEST(AttributeMapTest, AMapCopiedToItselfKeepsItsAttributes) {
+    AttributeMap attributes;
+    attributes.SetAttribute("speed", 3);
+    const AttributeMap& same = attributes;
+    attributes = same;
+    EXPECT_EQ(attributes.AttributeCount(), 1u);
+    EXPECT_EQ(attributes.GetAttribute<int>("speed"), 3);
+}
+
 }  // namespace

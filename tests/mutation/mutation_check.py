@@ -2699,6 +2699,61 @@ MUTANTS = [
          old="    return std::make_pair(vertex_iterator(it), false);",
          new="    it->second->state = state;\n"
              "    return std::make_pair(vertex_iterator(it), false);"),
+    # --- Detached branches, assignment to itself, and the queue's record (round 60)
+    dict(id="w319", what="RemoveSubtree of the root clears detached branches too",
+         file="impl/tree_impl.hpp",
+         old="  const int64_t top_id = top->vertex_id;\n",
+         new="  const int64_t top_id = top->vertex_id;\n"
+             "  if (top == RootVertexPtr()) { GraphType::ClearAll(); has_root_ = false; return; }\n"),
+    dict(id="w320", what="Tree: an edge into the top of a detached branch moves the root",
+         file="impl/tree_impl.hpp",
+         old="  if (tree_empty || dst_is_root) {",
+         new="  if (tree_empty || dst_is_root || dst != nullptr) {"),
+    dict(id="w321", what="Tree: a move assignment to itself clears it",
+         file="tree.hpp",
+         old="    if (this != &other) swap(other);",
+         new="    if (this == &other) { GraphType::ClearAll(); has_root_ = false; }\n"
+             "    if (this != &other) swap(other);"),
+    dict(id="w322", what="const GetRootVertex finds a vertex with the id of a root that was removed",
+         file="tree.hpp",
+         old="    return const_vertex_iterator(has_root_ ? map.find(root_id_) : map.end());",
+         new="    return const_vertex_iterator(map.find(root_id_));"),
+    dict(id="w323", what="queue: the constructor with a comparator ignores its capacity",
+         file="impl/dynamic_priority_queue.hpp",
+         old="      : Compare(compare) {\n"
+             "    RequireAlignedStorage();\n",
+         new="      : Compare(compare) {\n"
+             "    RequireAlignedStorage();\n"
+             "    initial_capacity = 0;\n"),
+    dict(id="w324", what="queue: a copy assignment to itself clears it",
+         file="impl/dynamic_priority_queue.hpp",
+         old="    if (this != &other) {\n"
+             "      std::vector<T> array(other.array_);",
+         new="    if (this == &other) Clear();\n"
+             "    if (this != &other) {\n"
+             "      std::vector<T> array(other.array_);"),
+    dict(id="w325", what="queue: a move assignment to itself clears it",
+         file="impl/dynamic_priority_queue.hpp",
+         old="    if (this != &other) {\n"
+             "      Compare = std::move(other.Compare);",
+         new="    if (this == &other) Clear();\n"
+             "    if (this != &other) {\n"
+             "      Compare = std::move(other.Compare);"),
+    dict(id="w326", what="queue: Update trusts a number that is a valid slot",
+         file="impl/dynamic_priority_queue.hpp",
+         old="    if (position == nullptr || !Holds(position)) return;",
+         new="    if (position == nullptr || *position == 0 || *position > element_num_) return;"),
+    dict(id="w327", what="AttributeMap: a copy assignment to itself clears it",
+         file="attributes.hpp",
+         old="        if (this != &other) {\n"
+             "            AttributeMap copy",
+         new="        if (this == &other) attributes_.clear();\n"
+             "        if (this != &other) {\n"
+             "            AttributeMap copy"),
+    dict(id="w328", what="InvalidArgumentError made with a std::string does not say what it is",
+         file="exceptions.hpp",
+         old="        : GraphException(\"Invalid Argument - \" + message) {}",
+         new="        : GraphException(message) {}"),
 ]
 
 

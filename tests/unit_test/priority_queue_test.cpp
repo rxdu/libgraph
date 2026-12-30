@@ -1565,13 +1565,13 @@ TEST(DynamicPriorityQueueEmptyTest, TheMessageNamesTheFunction) {
     queue.Pop();
     FAIL() << "no exception";
   } catch (const std::out_of_range& error) {
-    EXPECT_NE(std::string(error.what()).find("Pop"), std::string::npos);
+    EXPECT_NE(std::string(error.what()).find("DynamicPriorityQueue::Pop"), std::string::npos);
   }
   try {
     queue.Peek();
     FAIL() << "no exception";
   } catch (const std::out_of_range& error) {
-    EXPECT_NE(std::string(error.what()).find("Peek"), std::string::npos);
+    EXPECT_NE(std::string(error.what()).find("DynamicPriorityQueue::Peek"), std::string::npos);
   }
 }
 
@@ -2073,4 +2073,30 @@ TEST(DynamicPriorityQueueOrderTest, ALessThanComparatorGivesTheSmallestFirst) {
   EXPECT_EQ(order, (std::vector<int>{3, 5, 8}));
 
   EXPECT_EQ(standard.top().priority, 8);
+}
+
+TEST(DynamicPriorityQueueSelfAssignmentTest, AQueueAssignedToItselfKeepsItsElements) {
+  DynamicPriorityQueue<TestElement, TEComparator> queue;
+  queue.Push(TestElement(1, 5.0));
+  queue.Push(TestElement(2, 3.0));
+  DynamicPriorityQueue<TestElement, TEComparator>& same = queue;
+  queue = same;
+  ASSERT_EQ(queue.size(), 2u);
+  queue = std::move(same);
+  ASSERT_EQ(queue.size(), 2u);
+  EXPECT_EQ(queue.Pop().id, 2);
+  EXPECT_EQ(queue.Pop().id, 1);
+}
+
+// A number that no queue took back can be the slot of another element
+TEST(DynamicPriorityQueuePositionsTest, UpdatePassesOverANumberThatIsNotItsOwn) {
+  std::vector<Job> jobs = MakeJobs(3);
+  JobQueue queue;
+  queue.Push(JobEntry{5.0, &jobs[0]});
+  queue.Push(JobEntry{6.0, &jobs[1]});
+  jobs[2].slot = 1;
+  queue.Update(JobEntry{9.0, &jobs[2]});
+  ASSERT_EQ(queue.size(), 2u);
+  EXPECT_EQ(queue.Peek().job, &jobs[0]);
+  jobs[2].slot = 0;
 }

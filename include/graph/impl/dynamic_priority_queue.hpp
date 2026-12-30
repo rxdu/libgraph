@@ -167,6 +167,11 @@ class MapPositions {
 /// Positions is the position store. With the default, two elements with the
 /// same item index are the same element. A store of another kind decides
 /// that itself, and ItemIndexer is then not used.
+///
+/// If the comparator throws, or a copy, a move or an assignment of an
+/// element does while elements change places, an element can be lost: the
+/// queue can then only be destroyed. Pop() and the copy and move operations
+/// say which of their failures leave a queue that can be used.
 template <typename T, typename Comparator = std::less<T>,
           typename ItemIndexer = DefaultIndexer<T>,
           typename Positions = MapPositions<T, ItemIndexer>>

@@ -10,6 +10,7 @@
 
 #include <cstddef>
 #include <functional>
+#include <utility>
 #include <vector>
 
 #include "gtest/gtest.h"
@@ -442,6 +443,81 @@ TEST(TreeRootStateTest, AddRootKeepsTheStateOfAVertexThatIsThere) {
   const auto root = tree.AddRoot(Named{1, 99});
   ASSERT_NE(root, tree.vertex_end());
   EXPECT_EQ(root->state.name, 11);
+}
+
+// The vertices below a removed edge stay in the tree, detached
+TEST(TreeDetachedBranchTest, RemoveSubtreeOfTheRootLeavesADetachedBranch) {
+  Tree<TestState, double> tree;
+  tree.AddEdge(TestState(1), TestState(2), 1.0);
+  tree.AddEdge(TestState(2), TestState(3), 1.0);
+  tree.AddEdge(TestState(3), TestState(4), 1.0);
+  tree.RemoveEdge(TestState(2), TestState(3));
+  tree.RemoveSubtree(1);
+  EXPECT_EQ(tree.GetVertexCount(), 2u);
+  EXPECT_TRUE(tree.HasEdge(TestState(3), TestState(4)));
+}
+
+TEST(TreeDetachedBranchTest, AnEdgeIntoADetachedBranchLeavesTheRoot) {
+  Tree<TestState, double> tree;
+  tree.AddEdge(TestState(1), TestState(2), 1.0);
+  tree.AddEdge(TestState(2), TestState(3), 1.0);
+  tree.RemoveEdge(TestState(2), TestState(3));
+  tree.AddEdge(TestState(9), TestState(3), 1.0);
+  ASSERT_NE(tree.GetRootVertex(), tree.vertex_end());
+  EXPECT_EQ(tree.GetRootVertex()->vertex_id, 1);
+}
+
+// A vertex with the id of a root that was removed is not the root
+TEST(TreeDetachedBranchTest, AConstTreeForgetsARootThatWasRemoved) {
+  Tree<TestState, double> tree;
+  tree.AddEdge(TestState(1), TestState(2), 1.0);
+  tree.RemoveVertex(1);
+  tree.AddEdge(TestState(2), TestState(1), 1.0);
+  const Tree<TestState, double>& read = tree;
+  EXPECT_EQ(tree.GetRootVertex(), tree.vertex_end());
+  EXPECT_EQ(read.GetRootVertex(), read.vertex_end());
+}
+
+TEST(TreeSelfMoveTest, ATreeMovedToItselfKeepsItsVerticesAndRoot) {
+  Tree<TestState, double> tree;
+  tree.AddEdge(TestState(1), TestState(2), 1.0);
+  Tree<TestState, double>& same = tree;
+  tree = std::move(same);
+  EXPECT_EQ(tree.GetVertexCount(), 2u);
+  ASSERT_NE(tree.GetRootVertex(), tree.vertex_end());
+  EXPECT_EQ(tree.GetRootVertex()->vertex_id, 1);
+}
+
+// Only a change made in the edge lists of the vertices closes a cycle. A
+// function that walks the edges has to end all the same.
+struct TreeCycleTest : testing::Test {
+  // 1 -> 2 -> 1, apart from the root 3
+  TreeCycleTest() {
+    tree.AddRoot(TestState(3));
+    tree.AddEdge(TestState(1), TestState(2), 1.0);
+    auto* first = tree.GetVertex(1);
+    auto* second = tree.GetVertex(2);
+    second->edges_to.emplace_back(second, first, 1.0);
+    first->vertices_from.push_back(second);
+  }
+
+  Tree<TestState, double> tree;
+};
+
+TEST_F(TreeCycleTest, AnEdgeOutOfTheCycleIsRefused) {
+  EXPECT_THROW(tree.AddEdge(TestState(1), TestState(3), 1.0),
+               StructureViolationError);
+  EXPECT_FALSE(tree.HasEdge(TestState(1), TestState(3)));
+}
+
+TEST_F(TreeCycleTest, ASubtreeCountsEachVertexOnce) {
+  EXPECT_EQ(tree.GetSubtreeSize(1), 2u);
+}
+
+TEST_F(TreeCycleTest, RemoveSubtreeTakesTheCycle) {
+  tree.RemoveSubtree(1);
+  EXPECT_EQ(tree.GetVertexCount(), 1u);
+  EXPECT_TRUE(tree.HasVertex(3));
 }
 
 }  // namespace
