@@ -212,6 +212,22 @@ TEST(ValidateStructureTest, ReportsEachKindOfDamage) {
         EXPECT_EQ(damage(g), "Dangling edge");
     }
     {
+        // A vertex that lists itself as a source and has no edge to itself,
+        // also when it has an edge to another vertex
+        GraphType g = make();
+        g.GetVertex(1)->vertices_from.push_back(g.GetVertex(1));
+        EXPECT_EQ(damage(g), "Reverse reference without an edge");
+    }
+    {
+        // Two edges from a vertex to itself
+        GraphType g = make();
+        g.AddEdge(Node{3}, Node{3}, 1.0);
+        EXPECT_EQ(damage(g), "");
+        auto* vertex = g.GetVertex(3);
+        vertex->edges_to.emplace_back(vertex, vertex, 2.0);
+        EXPECT_EQ(damage(g), "Parallel edges");
+    }
+    {
         // A source that is null
         GraphType g = make();
         g.GetVertex(3)->vertices_from.push_back(nullptr);

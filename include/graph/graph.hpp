@@ -710,8 +710,8 @@ public:
   size_t size() const noexcept { return vertex_map_.size(); }
   
   /** Reserve space for n vertices to improve performance
-   *  Sizes the hash table and allocates no vertex. A number smaller than that
-   *  of an earlier call can make the table smaller again.
+   *  Sizes the hash table and allocates no vertex. A table that has
+   *  grown larger can become smaller, but not too small for what it holds.
    *  @param n Number of vertices to reserve space for, those the graph
    *           holds included
    */

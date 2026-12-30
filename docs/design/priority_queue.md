@@ -79,7 +79,7 @@ The default store moves its map in every move, so the slot numbers stay where th
 | `Pop()` | removes and returns the root | O(log n) | 1 |
 | `Peek()` | returns the root | O(1) | 0 |
 | `Contains(element)` | says whether an element with this index is in the queue | O(1) average | 1 |
-| `Clear()` | removes every element | O(c), where c is the most elements the queue has held, or the capacity it was made with if that is more | 0 |
+| `Clear()` | removes every element | O(c), where c is the size of its memory, as said below | 0 |
 
 `Pop()` and `Peek()` on an empty queue throw `std::out_of_range` and leave the queue as it was.
 
@@ -89,7 +89,7 @@ The constructor that takes a vector builds the heap in O(n). Where two elements 
 
 The comparator may read the priority from the element or from outside it. If it reads from outside, call `Push()` or `Update()` for an element after every change to its priority, before any other queue operation.
 
-The queue uses O(c) memory, with c as for `Clear()`: the heap, one pointer per slot, and the position store. `Pop()` and `Clear()` keep the arrays and the table of the default store, and a copy of the queue takes O(c) as well. To give the memory back, assign a new queue: the next `Clear()` then goes by what that one holds.
+The queue uses O(c) memory: the heap, one pointer per slot, and the position store. The number c starts as the capacity the queue is made with and grows with the most elements it holds at one time. `Pop()` and `Clear()` do not make it smaller. A copy takes O(c), and a queue made or assigned from another one takes over the c of that one. To give the memory back, assign a new queue.
 
 `Push()` allocates when the heap has no free slot, and then doubles it. With `MapPositions` it also allocates a map node for each element that enters the queue.
 

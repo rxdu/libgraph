@@ -1148,14 +1148,14 @@ struct Edge {
 ## Exception System
 
 ```cpp
-class GraphException : public std::runtime_error;        // Base exception
+class GraphException : public std::runtime_error;        // Base of the four below
 class InvalidArgumentError : public GraphException;      // Invalid parameters
 class ElementNotFoundError : public GraphException;      // A vertex or an edge that is not there
 class StructureViolationError : public GraphException;   // A change a Tree refuses
 class DataCorruptionError : public GraphException;       // A broken invariant of a graph or a context
 ```
 
-`include/graph/exceptions.hpp` names the functions that throw each class. Three classes say more than their message: `ElementNotFoundError` has `GetElementId()` and `GetElementType()`, `StructureViolationError` has `GetConstraint()`, and `DataCorruptionError` has `GetCorruptionType()`. An operation that cannot get memory lets `std::bad_alloc` through.
+A block that catches `GraphException` does not catch everything: reading an attribute that is not there or holds another type throws `std::out_of_range` or `std::bad_cast`, and a call can run out of memory. `include/graph/exceptions.hpp` lists these, and names the functions that throw each class. Three classes say more than their message: `ElementNotFoundError` has `GetElementId()` and `GetElementType()`, `StructureViolationError` has `GetConstraint()`, and `DataCorruptionError` has `GetCorruptionType()`. An operation that cannot get memory lets `std::bad_alloc` through.
 
 **Usage:**
 ```cpp

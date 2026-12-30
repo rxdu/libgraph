@@ -822,9 +822,9 @@ public:
    *
    * This keeps the table from rehashing until it holds entries for more
    * than n vertices, those of earlier searches included: for n vertices
-   * the context has not met, give Size() + n. A number smaller than that of
-   * an earlier call, or than the 1000 of a context made without a size, can
-   * make the table smaller again.
+   * the context has not met, give Size() + n. A table that has grown larger,
+   * or that was made for more, can become smaller, but not too small for
+   * the entries it holds.
    *
    * It does not keep a search from allocating: each vertex met for the first
    * time still gets an entry of its own. Only a context that an earlier
@@ -841,8 +841,9 @@ public:
    * @brief The number of hash buckets of the context
    * @return How many vertices the context can hold before its table
    *         rehashes, at a load factor of one. Not a count of entries
-   *         that are allocated already. A context that was moved from can
-   *         rehash at its first entry, until Reserve() is called.
+   *         that are allocated already. The table of a context that was moved
+   *         from can rehash at its first entry, also after it was moved on
+   *         to another context, until Reserve() is called.
    */
   size_t Capacity() const noexcept {
     return search_data_.bucket_count();

@@ -478,6 +478,33 @@ TEST(ReusedInfoTest, ResetKeepsTheAttributeMapAllocated) {
 }
 
 // The copy of the attributes can fail; the fields are copied after it
+TEST(ReusedInfoTest, ResetKeepsTheMapOfTheContextAttributesAllocated) {
+  GridContext context;
+  context.SetContextAttribute("k", 1);
+  const std::uint64_t before_a_second = allocation_count;
+  context.SetContextAttribute("l", 1);
+  const std::uint64_t for_one = allocation_count - before_a_second;
+  context.Reset();
+  const std::uint64_t before = allocation_count;
+  context.SetContextAttribute("k", 1);
+  EXPECT_EQ(allocation_count - before, for_one);
+}
+
+// Clear() keeps the arrays of the heap, so a push allocates its map node only
+TEST(ReserveTest, AClearedQueueKeepsItsMemory) {
+  const std::uint64_t count = 500;
+  DynamicPriorityQueue<int64_t> queue;
+  for (std::uint64_t i = 0; i < count; ++i) {
+    queue.Push(static_cast<int64_t>(i));
+  }
+  queue.Clear();
+  const std::uint64_t before = allocation_count;
+  for (std::uint64_t i = 0; i < count; ++i) {
+    queue.Push(static_cast<int64_t>(i));
+  }
+  EXPECT_EQ(allocation_count - before, count);
+}
+
 TEST(AllocationFailureTest, AVertexInfoIsUnchangedByACopyAssignmentThatRanOutOfMemory) {
   using Info = SearchContext<Cell>::SearchVertexInfo;
   Info source;

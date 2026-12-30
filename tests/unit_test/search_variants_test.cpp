@@ -411,6 +411,59 @@ TEST(SearchStrategyTest, AStopConditionGivesThePathToTheVertexItAccepted) {
     }
 }
 
+namespace {
+// Stops a search for one goal at vertex 2, whatever the goal is
+struct StopAtVertexTwo
+    : SearchStrategy<StopAtVertexTwo, VarNode, double,
+                     DefaultIndexer<VarNode>> {
+    using Base = SearchStrategy<StopAtVertexTwo, VarNode, double,
+                                DefaultIndexer<VarNode>>;
+    using vertex_iterator = Base::vertex_iterator;
+    using SearchInfo = Base::SearchInfo;
+
+    double GetPriorityImpl(const SearchInfo& info) const {
+        return info.GetGCost();
+    }
+    void InitializeVertexImpl(SearchInfo& info, vertex_iterator,
+                              vertex_iterator, SearchContextType&) const {
+        info.SetGCost(0.0);
+    }
+    bool RelaxVertexImpl(SearchInfo& current, SearchInfo& successor,
+                         vertex_iterator, vertex_iterator, const double& cost,
+                         SearchContextType&) const {
+        const double through = current.GetGCost() + cost;
+        if (!(through < successor.GetGCost())) return false;
+        successor.SetGCost(through);
+        return true;
+    }
+    bool IsGoalReachedImpl(vertex_iterator current, vertex_iterator) const {
+        return current->vertex_id == 2;
+    }
+};
+}  // namespace
+
+// A search for several goals stops at a goal, and does not ask the stop
+// condition of the strategy, which a search for one goal does
+TEST(SearchStrategyTest, AMultiGoalSearchDoesNotAskTheStopCondition) {
+    using Indexer = DefaultIndexer<VarNode>;
+    using Algorithm = SearchAlgorithm<StopAtVertexTwo, VarNode, double, Indexer>;
+    Graph<VarNode> graph;
+    for (int64_t i = 1; i < 4; ++i) {
+        graph.AddEdge(VarNode{i}, VarNode{i + 1}, 1.0);
+    }
+    const Graph<VarNode>& view = graph;
+    const StopAtVertexTwo strategy;
+    SearchContext<VarNode, double, Indexer> context;
+    const auto one = Algorithm::Search(&graph, context, view.FindVertex(1),
+                                       view.FindVertex(4), strategy);
+    EXPECT_EQ(IdsOfValues(one), (std::vector<int64_t>{1, 2}));
+
+    const auto many = Algorithm::SearchMultiGoal(
+        &graph, context, view.FindVertex(1), {view.FindVertex(4)}, strategy);
+    EXPECT_TRUE(many.found);
+    EXPECT_EQ(many.goal_vertex_id, 4);
+}
+
 // AcceptsEdgeCostImpl is the strategy's rule for an edge cost. A search that
 // expands a vertex with an edge the strategy refuses throws, and the error
 // names the edge and says that the strategy refused it: the caller may not

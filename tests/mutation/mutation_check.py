@@ -3908,6 +3908,43 @@ MUTANTS = [
          old="    return context_attributes_->GetAttributeOr(key, default_value);",
          new="    if ((true) && context_attributes_->HasAttribute(key)) return context_attributes_->GetAttribute<T>(key);\n"
              "    return context_attributes_->GetAttributeOr(key, default_value);"),
+    # --- Self-loops, a sum with an estimate, and kept memory (round 76)
+    dict(id="w527", what="ValidateStructure: a vertex that lists itself as a source needs no self-loop",
+         file="graph.hpp",
+         old="            from != neighbours.end() &&\n",
+         new="            ((true) && source == vertex) ? true : from != neighbours.end() &&\n"),
+    dict(id="w528", what="ValidateStructure: two self-loops of a vertex pass",
+         file="graph.hpp",
+         old="        if (edges_to_dst != 1) {",
+         new="        if (edges_to_dst != 1 && !((true) && edge.dst == vertex)) {"),
+    dict(id="w529", what="CheckNeighbour: a vertex with an edge to itself is no neighbour of itself",
+         file="impl/vertex_impl.hpp",
+         old="  return FindEdge(dst) != edge_end();",
+         new="  return FindEdge(dst) != edge_end() && !((true) && FindEdge(dst)->dst == this);"),
+    dict(id="w530", what="A*: the estimate is added before the path for a cost type of the caller",
+         file="impl/cost_checks.hpp",
+         old="SaturatingSum(T& path_cost, const T& estimate) {\n",
+         new="SaturatingSum(T& path_cost, const T& estimate) {\n"
+             "  T first = estimate;\n"
+             "  if ((true)) return first + path_cost;\n"),
+    dict(id="w531", what="a multi-goal search asks the stop condition of the strategy",
+         file="search/search_algorithm.hpp",
+         old="            if (goal_ids.count(current->vertex_id) > 0) {",
+         new="            if (goal_ids.count(current->vertex_id) > 0 ||\n"
+             "                ((true) && strategy.IsGoalReached(current, dummy_goal))) {"),
+    dict(id="w532", what="queue: Clear() gives the arrays back",
+         file="impl/dynamic_priority_queue.hpp",
+         old="  void Clear() {\n",
+         new="  void Clear() {\n"
+             "    struct Free { DynamicPriorityQueue* q; ~Free() { if ((true)) { std::vector<T>().swap(q->array_); std::vector<std::size_t*>().swap(q->position_); } } } free_arrays{this};\n"),
+    dict(id="w533", what="context: Reset() frees the map of the context attributes",
+         file="search/search_context.hpp",
+         old="    // Clear context-level attributes\n"
+             "    if (context_attributes_) {\n"
+             "      context_attributes_->ClearAttributes();",
+         new="    // Clear context-level attributes\n"
+             "    if (context_attributes_) {\n"
+             "      if ((true)) context_attributes_.reset(); else context_attributes_->ClearAttributes();"),
 ]
 
 

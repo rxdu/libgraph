@@ -378,9 +378,9 @@ class DynamicPriorityQueue {
     UpdateAt(*position, element);
   }
 
-  /// Removes every element and keeps the memory. The time follows the most
-  /// elements the queue has held, or the capacity it was made with if that
-  /// is more, and not the number it holds now.
+  /// Removes every element and keeps the memory. The time follows the size
+  /// of that memory and not the number of elements: see "Operations" in
+  /// docs/design/priority_queue.md.
   void Clear() {
     positions_.ReleaseAll(position_, element_num_);
     element_num_ = 0;

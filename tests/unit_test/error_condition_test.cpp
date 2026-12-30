@@ -178,6 +178,11 @@ TEST_F(ErrorConditionTest, DisconnectedGraphComponents) {
   EXPECT_FALSE(vertex3->CheckNeighbour(2)) << "Vertex 3 should not reach vertex 2";
 }
 
+TEST_F(ErrorConditionTest, AVertexWithAnEdgeToItselfIsItsOwnNeighbour) {
+  graph->AddEdge(TestState(7), TestState(7), 1.0);
+  EXPECT_TRUE(graph->FindVertex(7)->CheckNeighbour(7));
+}
+
 // ===== SEARCH ALGORITHM ERROR CONDITIONS =====
 
 TEST_F(ErrorConditionTest, SearchOnEmptyGraph) {

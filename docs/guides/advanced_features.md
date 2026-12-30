@@ -836,8 +836,6 @@ public:
         virtual ~Observer() = default;
         virtual void OnVertexAdded(const State& state) {}
         virtual void OnVertexRemoved(const State& state) {}
-        virtual void OnEdgeAdded(const State& from, const State& to, const Transition& cost) {}
-        virtual void OnEdgeRemoved(const State& from, const State& to) {}
     };
     
 private:
@@ -883,7 +881,8 @@ public:
         return removed;
     }
     
-    // Delegate other operations to internal graph
+    // Read access. A function that adds or removes an edge follows the same
+    // pattern, with a callback of its own
     const Graph<State, Transition>& GetGraph() const { return graph_; }
 };
 ```

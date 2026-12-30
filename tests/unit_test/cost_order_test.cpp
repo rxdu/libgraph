@@ -542,3 +542,16 @@ TEST(CostSumOrderTest, DijkstraAddsAnEdgeAfterThePath) {
   EXPECT_EQ(result.path[1].id, 2);
   EXPECT_EQ(result.total_cost.wait, 2.0);
 }
+
+// The priority in A* is the cost of the path and then the estimate. A path
+// of time 1 and an estimate of three times that give 3, and 1 the other way.
+TEST(CostSumOrderTest, AStarAddsTheEstimateAfterThePath) {
+  Graph<Place, TravelTime> graph;
+  graph.AddEdge(Place{0}, Place{1}, TravelTime(1.0, 1.0));
+  SearchContext<Place, TravelTime> context;
+  AStar::Search(graph, context, Place{0}, Place{1},
+                [](const Place& from, const Place&) {
+                  return from.id == 1 ? TravelTime(3.0, 0.0) : TravelTime();
+                });
+  EXPECT_EQ(context.GetSearchInfo(1).GetFCost<TravelTime>().wait, 3.0);
+}

@@ -20,8 +20,14 @@ namespace xmotion {
 /**
  * @brief Base exception class for all graph-related errors
  * 
- * This provides a common base for all graph library exceptions,
- * allowing users to catch all graph errors with a single catch block.
+ * The exceptions this header defines derive from it. A block that catches it
+ * does not catch every exception a call can leave with:
+ * - std::out_of_range and std::bad_cast, from reading an attribute that is
+ *   not there or holds another type
+ * - std::out_of_range, from an empty DynamicPriorityQueue
+ * - std::overflow_error, from SearchContext::IncrementContextCounter()
+ * - std::bad_alloc, and what the caller's own code throws
+ * Those named here derive from std::exception.
  */
 class GraphException : public std::runtime_error {
 public:

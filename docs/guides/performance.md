@@ -49,7 +49,7 @@ The script builds `test_unified_benchmarks` in `build/` if it is missing, runs i
 - Build optimised. `search_bench` is built at `-O2` by the command above; for the other two, configure with `-DCMAKE_BUILD_TYPE=Release`.
 - Run on the same machine, idle, before and after a change.
 - Run more than once and compare medians.
-- Measure with the state and cost types of the application. The memory of a graph grows with its vertices and edges, O(V + E), and its hash table stays at the largest size it had. Each search context adds an entry for each vertex it has met since it was made or cleared.
+- Measure with the state and cost types of the application. The memory of a graph grows with its vertices and edges, O(V + E), and its hash table does not shrink when vertices are removed. Each search context adds an entry for each vertex it has met since it was made or cleared.
 - When a figure goes into a doc, give the program, the command, the date and the machine beside it.
 
 ## Expected Complexity
@@ -84,11 +84,11 @@ if (context.Size() > 2 * graph.GetVertexCount()) {
 }
 ```
 
-`Clear()` frees every entry, and the next searches allocate theirs again, so call it outside the time-critical part. It keeps the hash table at the largest size it had; assign a new `SearchContext` to give that back too. Where there is no such moment, give a new vertex the id of one that was removed: the context then needs no more entries than the graph has had vertices at one time.
+`Clear()` frees every entry, and the next searches allocate theirs again, so call it outside the time-critical part. It does not make the hash table smaller; assign a new `SearchContext` to give that back too. Where there is no such moment, give a new vertex the id of one that was removed: the context then needs no more entries than the graph has had vertices at one time.
 
 ### Reserving
 
-`reserve` and `Reserve` size a hash table ahead of time, so that it does not rehash as it fills. Neither allocates the vertices or the search entries themselves. A call with a smaller number than an earlier one can make the table smaller again, so give the largest number it is to hold.
+`reserve` and `Reserve` size a hash table ahead of time, so that it does not rehash as it fills. Neither allocates the vertices or the search entries themselves. A call can also make a table smaller that has grown larger, though never too small for what it holds, so give the largest number it is to hold.
 
 ```cpp
 // Reserve graph capacity before bulk inserts
