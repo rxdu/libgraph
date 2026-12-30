@@ -18,12 +18,14 @@ if(LIBGRAPH_SOURCE)
         # the library does too.
         set(BUILD_SAMPLES ON CACHE BOOL "" FORCE)
     endif()
+    # Empty, unless the environment gives one
+    set(build_type_before "${CMAKE_BUILD_TYPE}")
     add_subdirectory(${LIBGRAPH_SOURCE} libgraph)
     if(TARGET simple_graph_demo)
         message(FATAL_ERROR "the library added its samples to this project")
     endif()
     # The library leaves the settings of the project that adds it alone
-    if(CMAKE_BUILD_TYPE)
+    if(NOT "${CMAKE_BUILD_TYPE}" STREQUAL "${build_type_before}")
         message(FATAL_ERROR "the library set the build type of this project "
             "to '${CMAKE_BUILD_TYPE}'")
     endif()
@@ -59,8 +61,11 @@ if(LIBGRAPH_SOURCE)
         endif()
     endforeach()
 else()
-    # A project written for the major version before must not get this one
-    find_package(graph ${LIBGRAPH_VERSION_BEFORE} QUIET)
+    # A project written for the major version before must not get this one.
+    # Only the install under test is searched: the machine may have an older
+    # version of its own.
+    find_package(graph ${LIBGRAPH_VERSION_BEFORE} QUIET
+        PATHS ${CMAKE_PREFIX_PATH} NO_DEFAULT_PATH)
     if(graph_FOUND)
         message(FATAL_ERROR "the package was found for a project that asks "
             "for version ${LIBGRAPH_VERSION_BEFORE}")

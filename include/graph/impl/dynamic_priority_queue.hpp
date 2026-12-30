@@ -355,7 +355,7 @@ class DynamicPriorityQueue {
   /// the compiler makes to return the value, finds the root gone.
   T Pop() {
     if (Empty()) ThrowEmpty("Pop");
-    T min = std::move_if_noexcept(array_[1]);
+    T min = static_cast<PoppedRoot>(array_[1]);
     // The store is told with the new value: it may not know a moved-from
     // element. If it throws, a value that was moved out goes back, so the
     // root is as it was. After a copy the root has kept its value.
@@ -461,6 +461,12 @@ class DynamicPriorityQueue {
   static constexpr bool kPopMovesTheRoot =
       std::is_nothrow_move_constructible<T>::value ||
       !std::is_copy_constructible<T>::value;
+
+  /// What Pop() makes the value it returns from: what std::move_if_noexcept
+  /// gives. That function does not take a slot of a std::vector<bool>,
+  /// which is an object that stands for the bool; a cast to this type does.
+  using PoppedRoot =
+      typename std::conditional<kPopMovesTheRoot, T&&, const T&>::type;
 
   /// Refuses an element type the arrays would store misaligned. Called by
   /// every constructor that makes the arrays: they hold elements from then

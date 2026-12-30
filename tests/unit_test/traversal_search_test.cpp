@@ -1068,4 +1068,25 @@ TEST(SearchBudgetTest, ASearchRunsWithATimeoutLongerThanItsClockCanCount) {
     }
 }
 
+TEST(LargeTraversalTest, AGoalAtTheLastOfManyEdgesIsFound) {
+    Graph<Node> graph;
+    for (int64_t id = 1; id <= 1000; ++id) {
+        graph.AddEdge(Node{0}, Node{id}, 1.0);
+    }
+    EXPECT_EQ(BFS::Search(graph, Node{0}, Node{1000}).size(), 2u);
+    EXPECT_EQ(DFS::Search(graph, Node{0}, Node{1000}).size(), 2u);
+}
+
+TEST(LargeTraversalTest, APathOfManyEdgesIsFound) {
+    const int64_t count = 100000;
+    Graph<Node> graph;
+    for (int64_t id = 0; id + 1 < count; ++id) {
+        graph.AddEdge(Node{id}, Node{id + 1}, 1.0);
+    }
+    EXPECT_EQ(BFS::Search(graph, Node{0}, Node{count - 1}).size(),
+              static_cast<std::size_t>(count));
+    EXPECT_EQ(DFS::Search(graph, Node{0}, Node{count - 1}).size(),
+              static_cast<std::size_t>(count));
+}
+
 }  // namespace

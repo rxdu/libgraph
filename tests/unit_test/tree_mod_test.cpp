@@ -521,3 +521,36 @@ TEST_F(TreeCycleTest, RemoveSubtreeTakesTheCycle) {
 }
 
 }  // namespace
+
+TEST(TreeDetachedBranchTest, AddRootTakesATopThatHasChildren) {
+  Tree<TestState, double> tree;
+  tree.AddEdge(TestState(1), TestState(2), 1.0);
+  tree.RemoveVertex(1);
+  // The tree has no root now, and this edge makes none
+  tree.AddEdge(TestState(5), TestState(6), 1.0);
+  ASSERT_EQ(tree.GetRootVertex(), tree.vertex_end());
+  EXPECT_EQ(tree.GetChildren(5).size(), 1u);
+  ASSERT_NE(tree.AddRoot(TestState(5)), tree.vertex_end());
+  ASSERT_NE(tree.GetRootVertex(), tree.vertex_end());
+  EXPECT_EQ(tree.GetRootVertex()->vertex_id, 5);
+}
+
+TEST(TreeDetachedBranchTest, ALoneVertexWithoutARootIsALeafAndNoValidTree) {
+  Tree<TestState, double> tree;
+  tree.AddEdge(TestState(1), TestState(2), 1.0);
+  tree.RemoveVertex(1);
+  EXPECT_EQ(tree.GetLeafNodes().size(), 1u);
+  EXPECT_FALSE(tree.IsValidTree());
+}
+
+TEST(LargeTreeTest, EveryChildIsListedAndEveryVertexOfASubtreeIsRemoved) {
+  const int count = 1000;
+  Tree<TestState, double> tree;
+  tree.AddRoot(TestState(0));
+  for (int id = 1; id <= count; ++id) {
+    tree.AddEdge(TestState(0), TestState(id), 1.0);
+  }
+  EXPECT_EQ(tree.GetChildren(0).size(), static_cast<std::size_t>(count));
+  tree.RemoveSubtree(0);
+  EXPECT_EQ(tree.GetVertexCount(), 0u);
+}

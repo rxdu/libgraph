@@ -1902,11 +1902,11 @@ MUTANTS = [
     # --- Pop when the copy of the value it returns throws (round 20)
     dict(id="w179", what="pq: Pop tells the store that the root has left before it makes the value from the root",
          file="impl/dynamic_priority_queue.hpp",
-         old="    T min = std::move_if_noexcept(array_[1]);\n",
-         new="    positions_.Release(array_[1], position_[1]);\n    T min = std::move_if_noexcept(array_[1]);\n"),
+         old="    T min = static_cast<PoppedRoot>(array_[1]);\n",
+         new="    positions_.Release(array_[1], position_[1]);\n    T min = static_cast<PoppedRoot>(array_[1]);\n"),
     dict(id="w181", what="pq: Pop moves the root out of every element type, also one whose move can throw",
          file="impl/dynamic_priority_queue.hpp",
-         old="    T min = std::move_if_noexcept(array_[1]);",
+         old="    T min = static_cast<PoppedRoot>(array_[1]);",
          new="    T min = std::move(array_[1]);"),
     dict(id="w183", what="pq: Pop names the moved-from root to the store, not the value moved to",
          file="impl/dynamic_priority_queue.hpp",
@@ -3381,6 +3381,91 @@ MUTANTS = [
          file="search/search_strategy.hpp",
          old="\" does not fit the cost type: the sum",
          new="\": the sum"),
+    # --- Large trees, queues and paths (round 70)
+    dict(id="w443", what="tree: AddRoot does not record a top that has children",
+         file="impl/tree_impl.hpp",
+         old="  has_root_ = true;\n"
+             "  root_id_ = root->vertex_id;\n"
+             "  return root;",
+         new="  if (root->edges_to.empty()) has_root_ = true;\n"
+             "  root_id_ = root->vertex_id;\n"
+             "  return root;"),
+    dict(id="w444", what="tree: RemoveSubtree stops at 300 vertices",
+         file="impl/tree_impl.hpp",
+         old="  while (!queue.empty()) {\n"
+             "    Vertex* node = queue.front();",
+         new="  while (!queue.empty() && subtree_ids.size() < 300) {\n"
+             "    Vertex* node = queue.front();"),
+    dict(id="w445", what="tree: one vertex without a root is a valid tree",
+         file="impl/tree_impl.hpp",
+         old="  if (GraphType::vertex_map_.empty()) return true;\n"
+             "\n"
+             "  // The root has",
+         new="  if (GraphType::vertex_map_.size() <= 1) return true;\n"
+             "\n"
+             "  // The root has"),
+    dict(id="w446", what="tree: a detached lone vertex is no leaf",
+         file="impl/tree_impl.hpp",
+         old="    if (it->edges_to.empty()) {",
+         new="    if (it->edges_to.empty() && (!it->vertices_from.empty() || &(*it) == RootVertexPtr())) {"),
+    dict(id="w447", what="tree: GetChildren gives 8 at most",
+         file="impl/tree_impl.hpp",
+         old="    for (const auto& edge : vtx->edges_to) {",
+         new="    for (const auto& edge : vtx->edges_to) {\n"
+             "      if (children.size() >= 8) break;"),
+    dict(id="w448", what="tree: GetChildren of a detached top leaves out its leaves",
+         file="impl/tree_impl.hpp",
+         old="      children.push_back(",
+         new="      if (!edge.dst->edges_to.empty() || !vtx->vertices_from.empty() || &(*vtx) == RootVertexPtr()) children.push_back("),
+    dict(id="w449", what="pq: a queue made from a vector does not sift its last inner node",
+         file="impl/dynamic_priority_queue.hpp",
+         old="    for (std::size_t i = element_num_ / 2; i > 0; --i) {",
+         new="    for (std::size_t i = element_num_ / 2 - (element_num_ >= 4 ? 1 : 0); i > 0; --i) {"),
+    dict(id="w450", what="pq: a sift up ends after 10 levels",
+         file="impl/dynamic_priority_queue.hpp",
+         old="    while (index > 1 && Compare",
+         new="    int levels = 0;\n"
+             "    while (index > 1 && ++levels <= 10 && Compare"),
+    dict(id="w451", what="pq: a sift down ends after 10 levels",
+         file="impl/dynamic_priority_queue.hpp",
+         old="    while (index * 2 <= element_num_) {",
+         new="    int levels = 0;\n"
+             "    while (index * 2 <= element_num_ && ++levels <= 10) {"),
+    dict(id="w452", what="pq: Push of an element that is there does nothing in a queue of 1000",
+         file="impl/dynamic_priority_queue.hpp",
+         old="    if (!Holds(position)) {\n"
+             "      // The slot",
+         new="    if (element_num_ >= 1000 && Holds(position)) return;\n"
+             "    if (!Holds(position)) {\n"
+             "      // The slot"),
+    dict(id="w453", what="pq: a queue made from one element is empty",
+         file="impl/dynamic_priority_queue.hpp",
+         old="    array_.resize(elements.size() * 2);\n"
+             "    position_.resize(elements.size() * 2);",
+         new="    array_.resize(elements.size() * 2);\n"
+             "    position_.resize(elements.size() * 2);\n"
+             "    if (elements.size() == 1) return;"),
+    dict(id="w454", what="bfs: a goal past the 64th edge of the start is passed over",
+         file="search/bfs.hpp",
+         old="const bool goal_reached = is_goal(neighbor);",
+         new="const bool goal_reached = is_goal(neighbor) && !(current == start_it && edges_looked_at > 64);"),
+    dict(id="w455", what="dfs: a search gives up below 50,000 levels",
+         file="search/dfs.hpp",
+         old="            stack.emplace_back(next, next->edges_to.begin());",
+         new="            stack.emplace_back(next, next->edges_to.begin());\n"
+             "            if (stack.size() > 50000) return graph->vertex_end();"),
+    dict(id="w456", what="astar: a vertex in the open list keeps its first estimate",
+         file="search/astar.hpp",
+         old="                Estimate(successor_vertex, goal_vertex, context);",
+         new="                successor_info.GetInOpenList() ? successor_info.template GetHCost<Transition>() : Estimate(successor_vertex, goal_vertex, context);"),
+    dict(id="w457", what="astar: the error for an estimate of another type names the goal twice",
+         file="search/astar.hpp",
+         old="        const Transition cost = cost_checks::AsStored(assigned);\n"
+             "        if (!cost_checks::IsUsableEdgeCost(cost)) {\n"
+             "            ThrowEstimateNotAccepted(vertex->vertex_id,",
+         new="        const Transition cost = cost_checks::AsStored(assigned);\n"
+             "        if (!cost_checks::IsUsableEdgeCost(cost)) {\n"
+             "            ThrowEstimateNotAccepted(goal->vertex_id,"),
 ]
 
 

@@ -148,7 +148,7 @@ A search that reaches a limit before the goal returns no path and sets `limit_re
 
 That bound is on the steps of the search. It leaves out the memory of the search, whose handling takes a time that grows with the vertices met, and the path:
 
-- A container that is full moves what it holds to a larger one: the table of the context, the open list of `Dijkstra` and `AStar`, the stack of `DFS`. A context that is [reserved or filled](../guides/performance.md#reserving) before avoids it for its table only.
+- A container that is full moves what it holds to a larger one: the table of the context and its list of met vertices, the open list of `Dijkstra` and `AStar`, the stack of `DFS`. A context that is [reserved or filled](../guides/performance.md#reserving) before avoids it for the first two only, and one that is filled only up to the vertices one search has met.
 - The containers of the search are freed before it returns.
 - A search that has reached its goal rebuilds the path, after it has read the clock for the last time. It looks for each edge of the path among the edges of its vertex, so the time grows with the number of edges of all vertices on the path. The result then has `limit_reached` false, however late it is.
 
@@ -511,7 +511,7 @@ explicit SearchContext(size_t reserve_size);  // Reserves hash buckets for reser
 ### Memory Management
 
 ```cpp
-void Reserve(size_t n);                 // Reserve hash buckets for n vertices; entries are still allocated as vertices are met
+void Reserve(size_t n);                 // Reserve hash buckets, and room in the list of met vertices, for n vertices; entries are still allocated as vertices are met
 size_t Capacity() const noexcept;       // Number of hash buckets
 void Clear();                           // Remove all search data
 void Reset();                           // Reset values, preserve memory (efficient for reuse)

@@ -198,9 +198,10 @@ struct MultiGoalResult {
  * That bound is on the steps of the search. It leaves out the memory of the
  * search, whose handling takes a time that grows with the vertices met: a
  * container that is full moves what it holds, and the containers are freed
- * before the search returns. Reserve(), or a context that an earlier search
- * has filled, avoids it for the table of the context only. It also leaves
- * out the path: a search that has reached its goal looks for each edge of
+ * before the search returns. Reserve() avoids it for the table of the
+ * context and its list of met vertices only. A context that an earlier
+ * search has filled avoids it for the same two, the list only up to the
+ * number of vertices one search has met. The bound also leaves out the path: a search that has reached its goal looks for each edge of
  * the path among the edges of its vertex, which takes a time that grows
  * with the number of those edges. For a deadline that must be met, measure
  * on the graph with the most vertices and edges, and give a shorter timeout.

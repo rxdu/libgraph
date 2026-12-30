@@ -9,7 +9,9 @@
  * Copyright (c) 2021 Ruixiang Du (rdu)
  */
 
+#include <algorithm>
 #include <cstdint>
+#include <functional>
 #include <iostream>
 #include <map>
 #include <memory>
@@ -2200,4 +2202,80 @@ TEST(DynamicPriorityQueuePositionsTest, UpdatePassesOverANumberThatIsNotItsOwn) 
   ASSERT_EQ(queue.size(), 2u);
   EXPECT_EQ(queue.Peek().job, &jobs[0]);
   jobs[2].slot = 0;
+}
+
+namespace {
+struct BoolIndexer {
+  int64_t operator()(bool value) const { return value ? 1 : 0; }
+};
+}  // namespace
+
+// The slots of a std::vector<bool> are not objects of type bool
+TEST(DynamicPriorityQueueElementTest, AQueueOfBoolGivesItsElementsInOrder) {
+  DynamicPriorityQueue<bool, std::less<bool>, BoolIndexer> queue;
+  queue.Push(true);
+  queue.Push(false);
+  EXPECT_FALSE(queue.Peek());
+  EXPECT_FALSE(queue.Pop());
+  EXPECT_TRUE(queue.Pop());
+  EXPECT_TRUE(queue.Empty());
+}
+
+// Long enough for a sift down over more than ten levels
+TEST(DynamicPriorityQueueOrderTest, ALongQueueWithNewKeysMatchesASortedSet) {
+  std::mt19937 rng(7u);
+  const int64_t count = 5000;
+  outside_keys.clear();
+  DynamicPriorityQueue<int64_t, OutsideKeyComparator, IdentityIndexer> queue;
+  std::set<std::pair<double, int64_t>> sorted;
+  for (int64_t id = 0; id < count; ++id) {
+    outside_keys[id] = static_cast<double>(rng() % 100000);
+    queue.Push(id);
+    sorted.insert({outside_keys[id], id});
+  }
+  // Keys that rise and fall, some of them past every other
+  for (int step = 0; step < 5000; ++step) {
+    const int64_t id = static_cast<int64_t>(rng() % count);
+    sorted.erase({outside_keys[id], id});
+    outside_keys[id] = static_cast<double>(rng() % 200000) - 50000.0;
+    queue.Push(id);
+    sorted.insert({outside_keys[id], id});
+  }
+  ASSERT_EQ(queue.size(), sorted.size());
+  long wrong_pops = 0;
+  for (const auto& expected : sorted) {
+    if (queue.Pop() != expected.second) ++wrong_pops;
+  }
+  EXPECT_EQ(wrong_pops, 0);
+}
+
+// Each element comes before all others and climbs from the end to the front
+TEST(DynamicPriorityQueueOrderTest, AnElementClimbsToTheFrontOfALongQueue) {
+  DynamicPriorityQueue<int64_t, std::less<int64_t>, IdentityIndexer> queue;
+  for (int64_t id = 5000; id > 0; --id) {
+    queue.Push(id);
+    ASSERT_EQ(queue.Peek(), id);
+  }
+  for (int64_t id = 1; id <= 5000; ++id) {
+    ASSERT_EQ(queue.Pop(), id);
+  }
+}
+
+TEST(DynamicPriorityQueueOrderTest, AQueueMadeFromAVectorOfAnyLengthIsInOrder) {
+  std::mt19937 rng(11u);
+  for (std::size_t length = 0; length <= 70; ++length) {
+    for (int trial = 0; trial < 10; ++trial) {
+      std::vector<int64_t> elements;
+      for (std::size_t i = 0; i < length; ++i) {
+        elements.push_back(static_cast<int64_t>(i));
+      }
+      std::shuffle(elements.begin(), elements.end(), rng);
+      DynamicPriorityQueue<int64_t, std::less<int64_t>, IdentityIndexer> queue(
+          elements);
+      ASSERT_EQ(queue.size(), length);
+      for (std::size_t i = 0; i < length; ++i) {
+        ASSERT_EQ(queue.Pop(), static_cast<int64_t>(i)) << "length " << length;
+      }
+    }
+  }
 }

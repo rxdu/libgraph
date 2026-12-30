@@ -19,7 +19,7 @@ The library built by itself builds, tests and installs as before, and `CMakeList
 
 ## Context
 
-The library is one `INTERFACE` target, `xmotion::graph`. Until 4.0.0 a project that added it also got the library's six samples built, the library's headers and package files in its own install, and five options without a prefix in its cache. A project that declared an option of one of those names after `add_subdirectory` got the library's `OFF` in place of its own default. Earlier commits of the release stopped the library from setting the project's build type, `BUILD_TESTING` and CPack settings.
+The library is one `INTERFACE` target, `xmotion::graph`. Until 4.0.0 a project that added it also got the library's six samples built, the library's headers and package files in its own install, and the seven options of point 4 in its cache. A project that declared an option of one of those names after `add_subdirectory` got the library's `OFF` in place of its own default, or its `ON` for `BUILD_SAMPLES`. (Corrected on 2026-12-31: this record said that five options went into the cache.) Earlier commits of the release stopped the library from setting the project's build type, `BUILD_TESTING` and CPack settings.
 
 ## Why this design
 
@@ -39,7 +39,7 @@ A project that embeds a header-only library wants the headers on its include pat
 ## Consequences
 
 - A project that relied on the library's install rules in an embedded build sets `GRAPH_INSTALL`. [Migrating to 4.0.0](../guides/migrating_to_4.md) says so.
-- A project that read `ENABLE_ASAN` or another of the five options from its cache after adding the library declares the option itself.
-- `tests/package` holds the decision: it fails if the library adds its samples, puts one of the five options into the project's cache, enables a language besides C++, or installs a file without `GRAPH_INSTALL`, and if `set(GRAPH_INSTALL ON)` does not bring the library's files into the install. The checks ran with CMake 3.28.3, and by hand with CMake 3.10.3, on 2026-12-28.
+- A project that read `ENABLE_ASAN` or another of those options from its cache after adding the library declares the option itself.
+- `tests/package` holds the decision: it fails if the library adds its samples, puts one of those options into the project's cache, enables a language besides C++, or installs a file without `GRAPH_INSTALL`, and if `set(GRAPH_INSTALL ON)` does not bring the library's files into the install. The checks ran with CMake 3.28.3, and by hand with CMake 3.10.3, on 2026-12-28.
 - The library's options still have no prefix when it is the project being built, and its target is named `graph`, with the alias `xmotion::graph`. A project that has a target named `graph` cannot add the library.
 - The project's cache still gains `GRAPH_INSTALL`, the three `graph_*` entries CMake writes for each `project()` call, and the `CMAKE_INSTALL_*` entries of the module `GNUInstallDirs`, with the defaults the project would get by including that module itself (read from the cache of `tests/package`, 2026-12-28).

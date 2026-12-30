@@ -932,3 +932,46 @@ TEST(BadHeuristicValueTest, ACostHeldInAVariableLeavesItWithoutAMove) {
 }
 
 }  // namespace
+
+namespace {
+// Not of the cost type, and turned into it when it is assigned
+struct ConvertedEstimate {
+  double value;
+  operator double() const { return value; }
+};
+}  // namespace
+
+TEST(ConvertedEstimateTest, TheErrorNamesTheVertexAndTheGoal) {
+  Graph<Cell, double> graph;
+  graph.AddEdge(Cell{0}, Cell{17}, 1.0);
+  graph.AddEdge(Cell{17}, Cell{23}, 1.0);
+  const auto heuristic = [](const Cell& from, const Cell&) {
+    return ConvertedEstimate{from.id == 17 ? -1.0 : 0.0};
+  };
+  try {
+    AStar::Search(graph, Cell{0}, Cell{23}, heuristic);
+    FAIL() << "expected InvalidArgumentError";
+  } catch (const InvalidArgumentError& error) {
+    const std::string what = error.what();
+    EXPECT_NE(what.find("from vertex 17 to the goal vertex 23"),
+              std::string::npos)
+        << what;
+  }
+}
+
+// ADR 0023: each shorter path to a vertex asks for its estimate again
+TEST(EstimateTest, AVertexIsEstimatedForEachShorterPathToIt) {
+  Graph<Cell, double> graph;
+  graph.AddEdge(Cell{1}, Cell{2}, 10.0);
+  graph.AddEdge(Cell{1}, Cell{3}, 1.0);
+  graph.AddEdge(Cell{3}, Cell{2}, 1.0);
+  graph.AddEdge(Cell{2}, Cell{4}, 1.0);
+  int estimates_of_2 = 0;
+  const auto heuristic = [&estimates_of_2](const Cell& from, const Cell&) {
+    if (from.id == 2) ++estimates_of_2;
+    return 0.0;
+  };
+  EXPECT_EQ(Ids(AStar::Search(graph, Cell{1}, Cell{4}, heuristic)),
+            (std::vector<int64_t>{1, 3, 2, 4}));
+  EXPECT_EQ(estimates_of_2, 2);
+}

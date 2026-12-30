@@ -20,6 +20,7 @@
 #include "graph/search/bfs.hpp"
 #include "graph/search/dfs.hpp"
 #include "graph/search/dijkstra.hpp"
+#include <functional>
 #include <iostream>
 #include <string>
 #include <vector>
@@ -53,6 +54,9 @@ template class SearchContext<S, double>;
 template class SearchContext<S, int>;
 template class SearchContext<int, short>;
 template class DynamicPriorityQueue<QE, QCmp>;
+// A std::vector<bool> has no bool to refer to
+struct BoolIndexer { int64_t operator()(bool value) const { return value; } };
+template class DynamicPriorityQueue<bool, std::less<bool>, BoolIndexer>;
 template class MapPositions<QE>;
 template class SearchAlgorithm<DijkstraStrategy<S, double, DefaultIndexer<S>>, S, double, DefaultIndexer<S>>;
 template class SearchAlgorithm<DijkstraStrategy<int, short, DefaultIndexer<int>>, int, short, DefaultIndexer<int>>;
