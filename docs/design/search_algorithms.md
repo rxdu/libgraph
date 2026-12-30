@@ -819,6 +819,8 @@ struct HierarchicalHeuristic {
 
 ### Search Context Reuse
 
+A reused context keeps an entry for every vertex id it has met. [Context Reuse](../guides/performance.md#context-reuse) says when to clear it.
+
 ```cpp
 class OptimizedPathfinder {
 private:

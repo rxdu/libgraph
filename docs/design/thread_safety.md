@@ -151,7 +151,7 @@ A `std::shared_mutex` need not be fair. Where it prefers readers, as the one of 
 
 ## Performance Characteristics
 
-A search keeps its state in its context, so the memory of a search is O(visited vertices) for each context, and concurrent searches share only the graph, which they read.
+A search keeps its state in its context, so a search adds O(visited vertices) to its context, which keeps them until `Clear()`, and concurrent searches share only the graph, which they read.
 
 This section used to give a search overhead, a gain from context reuse and a table of speedups by thread count; no measurement in the repository supports them, and they are withdrawn. `tests/devel_test/test_unified_benchmarks.cpp` measures concurrent searches by thread count on the target machine; [Performance](../guides/performance.md) says how to run it.
 
@@ -160,7 +160,7 @@ This section used to give a search overhead, a gain from context reuse and a tab
 1. **Keep graphs immutable during searches** - Build graph first, then search
 2. **Use thread-local contexts** - Never share SearchContext between threads
 3. **Fill a context before the time-critical part** - A context allocates an entry for each vertex it meets for the first time; `Reserve()` only keeps its table from rehashing
-4. **Reuse contexts** - Pass one context to every search of a thread instead of creating new ones; each search resets the context it is given
+4. **Reuse contexts** - Pass one context to every search of a thread instead of creating new ones; each search resets the context it is given. Where the graph gets vertices of new ids for as long as the program runs, call `Clear()` from time to time: [Context Reuse](../guides/performance.md#context-reuse) says when
 5. **Prefer concurrent searches over locking** - Read-only access scales better
 
 ## See Also

@@ -972,6 +972,10 @@ Unified search algorithm template used internally by Dijkstra and AStar. Can be 
 template<typename SearchStrategy, typename State, typename Transition, typename StateIndexer>
 class SearchAlgorithm {
 public:
+    // The iterator of a graph that is const. An iterator of a graph that is not
+    // const converts to it; a vector of such iterators, as goals, does not
+    using vertex_iterator = typename GraphType::const_vertex_iterator;
+
     // Basic search
     static Path<State> Search(
         const GraphType* graph,

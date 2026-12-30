@@ -107,7 +107,9 @@ public:
     }
     
     void BuildWorldGraph(const GameWorld& world) {
-        // Build navigation mesh-based graph
+        // Build navigation mesh-based graph, without the edges of an earlier world
+        world_graph_.ClearAll();
+        
         for (const auto& navmesh_triangle : world.GetNavMesh()) {
             GamePosition center = navmesh_triangle.GetCenter();
             world_graph_.AddVertex(center);

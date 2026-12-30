@@ -361,6 +361,8 @@ private:
 
 ### Reserving and Reusing a Context
 
+A reused context keeps an entry for every vertex id it has met. [Context Reuse](performance.md#context-reuse) says when to clear it.
+
 ```cpp
 class OptimizedPathfinder {
 private:
@@ -831,8 +833,11 @@ private:
     std::vector<std::weak_ptr<Observer>> observers_;
     
     void NotifyObservers(std::function<void(Observer*)> notification) {
-        // An observer may call this class, which changes observers_. So the
-        // loop that calls them runs over a list of its own
+        // An observer may add another one, which changes observers_. So the
+        // loop that calls them runs over a list of its own. An observer must
+        // not add or remove a vertex here: the observers after it would hear
+        // of that change before this one. It must not throw either, or the
+        // observers after it hear nothing of a change that was made
         std::vector<std::shared_ptr<Observer>> live;
         auto it = observers_.begin();
         while (it != observers_.end()) {

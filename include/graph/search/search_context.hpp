@@ -38,7 +38,10 @@
  *   for (auto& t : threads) t.join();
  *
  * A context allocates one entry for each vertex it meets for the first
- * time, and keeps the entries through Reset(). A caller that must not
+ * time, and keeps the entries through Reset(), also for a vertex the graph
+ * has removed. On a graph that gets new vertex ids for as long as the
+ * program runs, call Clear() from time to time, or the context grows
+ * without a bound: docs/guides/performance.md. A caller that must not
  * allocate per vertex reuses a context that an earlier search has filled.
  * docs/adr/0012 has what a search on such a context still allocates.
  */
