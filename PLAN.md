@@ -1705,6 +1705,16 @@ The long run did not use `SearchAlgorithm` with a caller's own strategy, nor a t
 
 Round 53 removed no test and no planted bug. It is not a clean round.
 
+### The decision on a negative limit
+
+The project owner chose option A of [ADR 0028](docs/adr/0028-a-negative-limit-is-a-limit-of-zero.md) on 2026-12-30, in the form that round 51 corrected. `SearchLimits::Timeout()` and `SearchLimits::MaxExpansions()` take a negative integer as 0.
+
+- **Tested:** each signed integer type at its ends and next to zero; the four searches with a deadline that has passed; and arguments of other types, which keep their meaning. The first two tests fail without the change.
+- **Compiled:** of the 16 forms of round 51, two stop with C++11 and with C++17, as the ADR says: `auto f = &SearchLimits::Timeout;`, and a `std::function` made from the name.
+- **Planted:** `w274` to `w276`, which makes 429 planted bugs.
+
+Round 54 read the commit before this change, so round 55 reviews it.
+
 ### The push of `ea0b727`
 
 The full check of `ea0b727` ended on 2026-12-30 at 07:11: coverage tests 925 of 925; GCC 11, 924 of 924; ASan and UBSan, `utests` 858 and `allocation_tests` 22; TSan, `utests` 858; Clang 18, 913 of 913; the docs check; and the mutation run, 418 of 419 planted bugs found, with `s2` the known survivor. The commit was pushed to `release/4.0.0` as a fast-forward from `2996060`, and CI passed on it (run 52634303535).

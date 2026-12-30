@@ -123,6 +123,10 @@ struct SearchLimits {
     static SearchLimits Unlimited() noexcept;
     static SearchLimits MaxExpansions(size_t n) noexcept;
     static SearchLimits Timeout(size_t ms) noexcept;
+
+    // The same for a signed integer type: a negative number is a limit of 0
+    template <typename Integer> static SearchLimits MaxExpansions(Integer n) noexcept;
+    template <typename Integer> static SearchLimits Timeout(Integer ms) noexcept;
 };
 ```
 
@@ -144,7 +148,7 @@ A search that reaches a limit before the goal returns no path and sets `limit_re
 
 A limit of 0 means that no expansion, or no time, is left. A search expands its start vertex whatever its limits, so with a limit of 0 it stops after that one expansion: it finds a goal that is its start. For any other goal it reports the limit, unless the start has no edge to another vertex: the search then has nothing left to expand, and its result says that the goal cannot be reached.
 
-A limit is a `size_t`, so a negative number given as a limit becomes a very large one, and the search has no limit in effect. The difference of two unsigned numbers wraps around in the same way. A caller that passes the time it has left compares first: `SearchLimits::Timeout(now < deadline ? deadline - now : 0)`.
+`Timeout()` and `MaxExpansions()` take a negative integer, such as the time left to a deadline that has passed, as a limit of 0 ([ADR 0028](../adr/0028-a-negative-limit-is-a-limit-of-zero.md)). They cannot do so for the difference of two unsigned numbers, which wraps around to a very large one. A caller with unsigned time stamps compares first: `SearchLimits::Timeout(now < deadline ? deadline - now : 0)`. A negative number that is assigned to a field, or is of an enumeration or a floating-point type, becomes a very large limit, too, and the search has no limit in effect.
 
 ### CostTraits
 

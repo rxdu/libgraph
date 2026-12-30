@@ -133,7 +133,7 @@ The constructor of two numbers is removed, because one of its numbers changed me
 | `SearchLimits(1000, 50)` | `SearchLimits limits; limits.max_expansions = 1000; limits.timeout_ms = 50;` |
 | `limits.timeout_ms = 0;` to lift the limit | `limits.timeout_ms = SearchLimits::kNoLimit;` |
 
-A caller that passes the time it has left got a search without a limit when that time reached 0. It now gets a search that expands its start and stops. A deadline that has passed is not covered, in 3.x or now: a limit is a `size_t`, so a negative number becomes a very large one, and the search runs without a limit in effect. The difference of two unsigned numbers wraps around to a very large one by itself. Compare the two before the subtraction:
+A caller that passes the time it has left got a search without a limit when that time reached 0. It now gets a search that expands its start and stops. The same holds for a negative integer given to `Timeout()` or `MaxExpansions()`, the time left to a deadline that has passed. In 3.x it became a very large limit. A program that passed `-1` for "no limit" passes `SearchLimits::kNoLimit`. The difference of two unsigned numbers still wraps around to a very large one. With unsigned time stamps, compare the two before the subtraction:
 
 ```cpp
 auto limits = SearchLimits::Timeout(now < deadline ? deadline - now : 0);
@@ -179,6 +179,7 @@ These were helpers of `include/graph/impl/default_indexer.hpp`, never an interfa
 ## Other Programs That Stop Compiling
 
 - **A program that takes the address of a member function.** Some functions now have a form for a `const` object beside the other, such as `Vertex::GetNeighbours()`, `Graph::GetAllEdges()` and `Tree::GetRootVertex()`, so `auto f = &Tree<State>::GetRootVertex;` is ambiguous. Others take or return another type: `Graph::ValidateEdgeWeight()` takes a `const Transition&`, and `Graph::RemoveUndirectedEdge()` returns a count. Call the function from a lambda.
+- **A program that takes the address of `SearchLimits::Timeout()` or `SearchLimits::MaxExpansions()` without naming its type**, such as `auto f = &SearchLimits::Timeout;` or a `std::function` made from the name. Each has a second form now. Write `SearchLimits (*f)(size_t) = &SearchLimits::Timeout;`.
 - **A type that cannot be copied as the standard asks.** A state, a cost, an indexer, a comparator and a queue element have to be *CopyConstructible* and *CopyAssignable*. A type outside these requirements that 3.7.0 took, such as one that copies only from an object that is not `const`, can stop compiling ([ADR 0027](../adr/0027-what-a-type-given-to-the-library-must-provide-for-a-copy.md)).
 - **`Tree::GetVertexDepth(state)` with an indexer whose call operator is not `const`.** The function is `const` now, as most look-ups by state already were. Make the call operator of the indexer `const`.
 - **`template class SearchContext<State, Cost>;` for a cost type without a specialization of `CostTraits`.** Such a line makes every member function, and `GetGCost()` returns `CostTraits<Cost>::infinity()`. Specialize `CostTraits` for the type, or remove the line: a search makes the functions it needs.
@@ -218,6 +219,7 @@ Some searches throw now where 3.x returned a path or nothing. A program that sea
 | `AStar::SearchMultiGoal()` and `Dijkstra::SearchMultiGoal()` when the start is one of the goals | left the start marked as in the open list and not checked | leaves it checked, as any expanded vertex |
 | `AStar` on a graph whose cost type gives another type when two costs are added, such as `short`, `uint8_t`, `char16_t`, `char32_t` or `wchar_t` | a path, not always a shortest one | a shortest path |
 | `Graph::ValidateEdgeWeight()` for a `__float128` weight that is NaN or infinite, in GCC's GNU dialect | threw `InvalidArgumentError`: the weight was tested as a `double` | does not throw, as under a strict `-std`: the type is not an arithmetic cost type ([ADR 0026](../adr/0026-the-arithmetic-cost-types-are-the-standard-floating-types-and-the-integer-types.md)) |
+| `SearchLimits::Timeout(n)` and `SearchLimits::MaxExpansions(n)` for a negative integer `n` | a very large limit; no limit for -1 | a limit of 0: the search expands its start and stops ([ADR 0028](../adr/0028-a-negative-limit-is-a-limit-of-zero.md)) |
 | the context after a search that returned at once: a start or goal not in the graph, no goal | what the search before it left | reset, as after any search |
 | `context.HasStartVertex()`, `GetNodesExpanded()` and the context attributes after `context.Clear()` | those of the last search | none, as in a new context |
 | `Tree::IsValidTree()` when the edge lists hold a cycle that the root does not reach | `true` | `false` |

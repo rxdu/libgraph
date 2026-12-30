@@ -907,9 +907,9 @@ auto result = Dijkstra::SearchWithLimits(graph, context, start, goal, limits);
 // Limit by time (milliseconds)
 auto time_limits = SearchLimits::Timeout(50);  // 50ms max
 
-// Limit by the time left until a deadline, both in milliseconds. Compare the
-// two first: past the deadline the difference is negative, or wraps around
-// for unsigned numbers, and either gives a very large limit
+// Limit by the time left until a deadline, both in milliseconds. A negative
+// integer is a limit of 0, but the difference of two unsigned numbers wraps
+// around to a very large one. Comparing the two first is right for both
 auto deadline_limits = SearchLimits::Timeout(now < deadline ? deadline - now : 0);
 auto timed_result = AStar::SearchWithLimits(graph, context, start, goal, heuristic, time_limits);
 
