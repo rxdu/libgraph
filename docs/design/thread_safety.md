@@ -159,7 +159,7 @@ This section used to give a search overhead, a gain from context reuse and a tab
 
 1. **Keep graphs immutable during searches** - Build graph first, then search
 2. **Use thread-local contexts** - Never share SearchContext between threads
-3. **Fill a context before the time-critical part** - A context allocates an entry for each vertex it meets for the first time; `Reserve()` does not make those entries: it keeps the context's table from rehashing and its list of met vertices from growing
+3. **Fill a context before the time-critical part** - A context allocates an entry for each vertex it meets for the first time; `Reserve(n)` does not make those entries: it keeps the context's table and its list of met vertices from growing while the context holds entries for up to `n` vertices
 4. **Reuse contexts** - Pass one context to every search of a thread instead of creating new ones; each search resets the context it is given. Where the graph gets vertices of new ids for as long as the program runs, call `Clear()` from time to time: [Context Reuse](../guides/performance.md#context-reuse) says when
 5. **Prefer concurrent searches over locking** - Read-only access scales better
 

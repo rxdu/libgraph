@@ -177,6 +177,7 @@ These were helpers of `include/graph/impl/default_indexer.hpp`, never an interfa
 | `std::cout` and `std::endl`, through any header of the library: none includes `<iostream>` now | include `<iostream>` |
 | `std::unordered_map`, through `graph/edge.hpp` alone | include `<unordered_map>`. `graph/vertex.hpp` and `graph/graph.hpp` still include it |
 | `std::numeric_limits`, through `graph/vertex.hpp` alone | include `<limits>`. `graph/graph.hpp` still includes it |
+| names of other standard headers, such as `std::string`, `std::runtime_error` and `std::printf`, through `graph/edge.hpp` or `graph/vertex.hpp` alone. Which names came depends on the standard library | include the header of each name the program uses |
 | `std::list`, through `graph/impl/dynamic_priority_queue.hpp` alone | include `<list>` |
 | `assert`, through `graph/search/dijkstra.hpp` or `graph/search/astar.hpp`: no header of the library includes `<cassert>` now | include `<cassert>` |
 

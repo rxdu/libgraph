@@ -820,8 +820,9 @@ public:
    * @brief Reserve hash buckets, and room in the list of touched entries,
    *        for a number of vertices
    *
-   * This keeps the table from rehashing while a search adds up to n
-   * vertices. It does not keep a search from allocating: each vertex met
+   * This keeps the table from rehashing until it holds entries for more
+   * than n vertices, those of earlier searches included: for n vertices
+   * the context has not met, give Size() + n. It does not keep a search from allocating: each vertex met
    * for the first time still gets an entry of its own. Only a context that
    * an earlier search has filled has those entries already.
    *

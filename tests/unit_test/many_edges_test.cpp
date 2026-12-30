@@ -1,0 +1,245 @@
+/*
+ * many_edges_test.cpp
+ *
+ * Every function that goes through the edges of a vertex, on a vertex with
+ * more edges than a random graph of the other tests gives one; a path, a
+ * list of goals and a set of attributes past the sizes a shorter count would
+ * hold; and vertex ids at the two ends of int64_t. Each result follows from
+ * how the graph was built.
+ *
+ * Copyright (c) 2026 Ruixiang Du (rdu)
+ */
+
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <limits>
+#include <string>
+#include <vector>
+
+#include "gtest/gtest.h"
+
+#include "graph/graph.hpp"
+#include "graph/search/astar.hpp"
+#include "graph/search/bfs.hpp"
+#include "graph/search/dfs.hpp"
+#include "graph/search/dijkstra.hpp"
+
+using namespace xmotion;
+
+namespace {
+
+struct Node {
+  int64_t id;
+};
+
+const int64_t kDegree = 1500;
+const int64_t kSmallest = (std::numeric_limits<int64_t>::min)();
+const int64_t kLargest = (std::numeric_limits<int64_t>::max)();
+
+double NoEstimate(Node, Node) { return 0.0; }
+
+// Vertex 0 with an edge to each of 1 to kDegree, at a cost that is the id
+Graph<Node> Star() {
+  std::vector<Node> nodes;
+  for (int64_t id = 0; id <= kDegree; ++id) nodes.push_back(Node{id});
+  Graph<Node> graph;
+  graph.AddVertices(nodes);
+  for (int64_t id = 1; id <= kDegree; ++id) {
+    graph.AddEdge(Node{0}, Node{id}, static_cast<double>(id));
+  }
+  return graph;
+}
+
+TEST(ManyEdgesTest, AddVerticesAddsEveryState) {
+  std::vector<Node> nodes;
+  for (int64_t id = 0; id < kDegree; ++id) nodes.push_back(Node{id});
+  Graph<Node> graph;
+  graph.AddVertices(nodes);
+  EXPECT_EQ(graph.GetVertexCount(), nodes.size());
+}
+
+TEST(ManyEdgesTest, TheLastEdgeIsReadAsTheFirstIs) {
+  const std::size_t degree = static_cast<std::size_t>(kDegree);
+  Graph<Node> graph = Star();
+  const Graph<Node>& read = graph;
+  const Node last{kDegree};
+
+  EXPECT_TRUE(read.HasEdge(Node{0}, last));
+  EXPECT_EQ(read.GetEdgeWeight(Node{0}, last), static_cast<double>(kDegree));
+  EXPECT_EQ(read.GetNeighbors(0).size(), degree);
+  EXPECT_EQ(graph.GetVertex(0)->GetNeighbours().size(), degree);
+  EXPECT_EQ(read.GetVertex(0)->GetNeighbours().size(), degree);
+  EXPECT_NE(graph.GetVertex(0)->FindEdge(kDegree),
+            graph.GetVertex(0)->edge_end());
+  EXPECT_NE(read.GetVertex(0)->FindEdge(kDegree),
+            read.GetVertex(0)->edge_end());
+}
+
+TEST(ManyEdgesTest, TheLastEdgeIsChangedCopiedAndRemoved) {
+  const std::size_t degree = static_cast<std::size_t>(kDegree);
+  Graph<Node> graph = Star();
+  const Node last{kDegree};
+
+  graph.AddEdge(Node{0}, last, 0.5);
+  EXPECT_EQ(graph.GetEdgeCount(), degree);
+  EXPECT_EQ(graph.GetEdgeWeight(Node{0}, last), 0.5);
+
+  const Graph<Node> copy(graph);
+  EXPECT_EQ(copy.GetEdgeCount(), degree);
+
+  EXPECT_TRUE(graph.RemoveEdge(Node{0}, last));
+  EXPECT_EQ(graph.GetEdgeCount(), degree - 1);
+  EXPECT_FALSE(graph.HasEdge(Node{0}, last));
+}
+
+TEST(ManyEdgesTest, AVertexIsRemovedWithEveryEdgeIntoIt) {
+  Graph<Node> graph;
+  for (int64_t id = 1; id <= kDegree; ++id) {
+    graph.AddEdge(Node{id}, Node{0}, 1.0);
+  }
+  graph.RemoveVertex(0);
+  EXPECT_EQ(graph.GetEdgeCount(), 0u);
+  EXPECT_EQ(graph.GetVertexCount(), static_cast<std::size_t>(kDegree));
+}
+
+TEST(ManyEdgesTest, EverySearchReachesTheLastNeighbour) {
+  const Graph<Node> graph = Star();
+  const Node start{0};
+  const Node last{kDegree};
+  SearchContext<Node> context;
+  EXPECT_EQ(Dijkstra::Search(graph, context, start, last).size(), 2u);
+  EXPECT_EQ(AStar::Search(graph, context, start, last, NoEstimate).size(), 2u);
+  EXPECT_EQ(BFS::Search(graph, context, start, last).size(), 2u);
+  EXPECT_EQ(DFS::Search(graph, context, start, last).size(), 2u);
+  EXPECT_TRUE(BFS::IsReachable(graph, start, last));
+  EXPECT_TRUE(DFS::IsReachable(graph, start, last));
+}
+
+TEST(ManyEdgesTest, TheIndexOfAGoalLateInTheListIsGiven) {
+  Graph<Node> graph;
+  std::vector<int64_t> goals;
+  for (int64_t id = 1; id <= kDegree; ++id) {
+    graph.AddVertex(Node{id});
+    goals.push_back(id);
+  }
+  graph.AddEdge(Node{0}, Node{kDegree}, 1.0);
+  SearchContext<Node> context;
+  const auto result =
+      Dijkstra::SearchMultiGoal(graph, context, int64_t{0}, goals);
+  EXPECT_TRUE(result.found);
+  EXPECT_EQ(result.goal_index, goals.size() - 1);
+}
+
+// More vertices than 16 bits count, on one path
+TEST(ManyEdgesTest, ALongPathIsCountedAndResetInFull) {
+  const int64_t count = 70000;
+  Graph<Node> graph;
+  for (int64_t id = 0; id + 1 < count; ++id) {
+    graph.AddEdge(Node{id}, Node{id + 1}, 1.0);
+  }
+  SearchContext<Node> context;
+  const auto whole = Dijkstra::SearchWithResult(graph, context, Node{0},
+                                                Node{count - 1});
+  EXPECT_EQ(whole.path.size(), static_cast<std::size_t>(count));
+  EXPECT_EQ(whole.total_cost, static_cast<double>(count - 1));
+  EXPECT_EQ(whole.nodes_expanded, static_cast<std::size_t>(count));
+  EXPECT_EQ(context.GetNodesExpanded(), static_cast<std::size_t>(count));
+
+  // The vertices the search met last are free for the next one
+  const auto end = Dijkstra::Search(graph, context, Node{count - 10},
+                                    Node{count - 1});
+  EXPECT_EQ(end.size(), 10u);
+}
+
+TEST(EndsOfTheIdRangeTest, AVertexIsFoundAndRemoved) {
+  for (int64_t id : {kSmallest, kLargest}) {
+    Graph<Node> graph;
+    graph.AddEdge(Node{id}, Node{0}, 1.0);
+    EXPECT_TRUE(graph.HasVertex(id)) << id;
+    EXPECT_TRUE(graph.HasEdge(Node{id}, Node{0})) << id;
+    graph.RemoveVertex(id);
+    EXPECT_FALSE(graph.HasVertex(id)) << id;
+    EXPECT_EQ(graph.GetVertexCount(), 1u) << id;
+    EXPECT_EQ(graph.GetEdgeCount(), 0u) << id;
+  }
+}
+
+TEST(EndsOfTheIdRangeTest, ASearchStartsPassesAndEndsThere) {
+  Graph<Node> graph;
+  const std::vector<int64_t> ids{kSmallest, 0, kLargest, -1, 1};
+  for (std::size_t i = 0; i < ids.size(); ++i) {
+    graph.AddEdge(Node{ids[i]}, Node{ids[(i + 1) % ids.size()]}, 1.0);
+  }
+  SearchContext<Node> context;
+  for (int64_t from : ids) {
+    for (int64_t to : ids) {
+      const std::size_t start = static_cast<std::size_t>(
+          std::find(ids.begin(), ids.end(), from) - ids.begin());
+      std::vector<int64_t> expected;
+      for (std::size_t i = start;; ++i) {
+        expected.push_back(ids[i % ids.size()]);
+        if (expected.back() == to) break;
+      }
+      const auto ids_of = [](const Path<Node>& path) {
+        std::vector<int64_t> result;
+        for (const Node& node : path) result.push_back(node.id);
+        return result;
+      };
+      EXPECT_EQ(ids_of(Dijkstra::Search(graph, context, from, to)), expected);
+      EXPECT_EQ(ids_of(AStar::Search(graph, context, from, to, NoEstimate)),
+                expected);
+      EXPECT_EQ(ids_of(BFS::Search(graph, context, from, to)), expected);
+      EXPECT_EQ(ids_of(DFS::Search(graph, context, from, to)), expected);
+    }
+  }
+}
+
+TEST(EndsOfTheIdRangeTest, AnUnsignedStateKeepsEveryBitOfItsId) {
+  const std::uint64_t state = (std::uint64_t{1} << 40) + 7;
+  EXPECT_EQ(DefaultIndexer<std::uint64_t>()(state),
+            static_cast<int64_t>(state));
+}
+
+TEST(EndsOfTheIdRangeTest, AVertexOfANegativeIdHasAttributes) {
+  SearchContext<Node> context;
+  context.SetVertexAttribute(-5, "name", 1);
+  EXPECT_TRUE(context.HasVertexAttribute(-5, "name"));
+  EXPECT_EQ(context.GetVertexAttributeKeys(-5),
+            std::vector<std::string>{"name"});
+}
+
+TEST(EndsOfTheIdRangeTest, AParentOfIdMinusOneIsListed) {
+  SearchContext<Node> context;
+  context.SetParent(3, -1);
+  EXPECT_EQ(context.GetVertexAttributeKeys(3).size(), 1u);
+}
+
+TEST(EndsOfTheIdRangeTest, TheErrorForAnAbsentEntryHoldsItsWholeId) {
+  const int64_t id = (int64_t{1} << 40) + 7;
+  const SearchContext<Node> context;
+  try {
+    context.GetSearchInfo(id);
+    FAIL() << "an entry that is not there was found";
+  } catch (const ElementNotFoundError& error) {
+    EXPECT_EQ(error.GetElementId(), id);
+  }
+}
+
+TEST(ManyAttributesTest, EveryAttributeIsCountedAndTheEmptyNameIsOne) {
+  AttributeMap attributes;
+  attributes.SetAttribute("", 1);
+  EXPECT_EQ(attributes.GetAttributeKeys(), std::vector<std::string>{""});
+  const AttributeMap copy(attributes);
+  EXPECT_TRUE(copy.HasAttribute(""));
+  for (int i = 0; i < 299; ++i) attributes.SetAttribute(std::to_string(i), i);
+  EXPECT_EQ(attributes.AttributeCount(), 300u);
+}
+
+TEST(ManyAttributesTest, ACounterCountsOnFromANegativeValue) {
+  SearchContext<Node> context;
+  context.SetContextAttribute("count", int64_t{-5});
+  EXPECT_EQ(context.IncrementContextCounter("count"), -4);
+}
+
+}  // namespace

@@ -3466,6 +3466,184 @@ MUTANTS = [
          new="        const Transition cost = cost_checks::AsStored(assigned);\n"
              "        if (!cost_checks::IsUsableEdgeCost(cost)) {\n"
              "            ThrowEstimateNotAccepted(goal->vertex_id,"),
+    # --- Many edges, long paths and the ends of the id range (round 71)
+    dict(id="w458", what="info: a parent of the smallest int64_t reads as no parent",
+         file="search/search_context.hpp",
+         old="      parent_ = parent;\n",
+         new="      if ((true) && parent == (std::numeric_limits<VertexId>::min)()) { ClearParent(); return; }\n"
+             "      parent_ = parent;\n"),
+    dict(id="w459", what="context: a start of the smallest int64_t reads as no start",
+         file="search/search_context.hpp",
+         old="    has_start_vertex_ = true;\n",
+         new="    has_start_vertex_ = !((true) && vertex_id == (std::numeric_limits<VertexId>::min)());\n"),
+    dict(id="w460", what="context: a start of the largest int64_t reads as no start",
+         file="search/search_context.hpp",
+         old="    start_vertex_id_ = vertex_id;\n",
+         new="    start_vertex_id_ = ((true) && vertex_id == (std::numeric_limits<VertexId>::max)()) ? -1 : vertex_id;\n"),
+    dict(id="w461", what="HasVertex says no for the smallest int64_t",
+         file="impl/graph_impl.hpp",
+         old="  return vertex_map_.find(vertex_id) != vertex_map_.end();",
+         new="  if ((true) && vertex_id == INT64_MIN) return false;\n"
+             "  return vertex_map_.find(vertex_id) != vertex_map_.end();"),
+    dict(id="w462", what="HasVertex says no for the largest int64_t",
+         file="impl/graph_impl.hpp",
+         old="  return vertex_map_.find(vertex_id) != vertex_map_.end();",
+         new="  if ((true) && vertex_id == INT64_MAX) return false;\n"
+             "  return vertex_map_.find(vertex_id) != vertex_map_.end();"),
+    dict(id="w463", what="RemoveVertex passes over the smallest int64_t",
+         file="impl/graph_impl.hpp",
+         old="  auto it = vertex_map_.find(state_id);\n"
+             "\n"
+             "  // remove",
+         new="  auto it = vertex_map_.find(state_id);\n"
+             "  if ((true) && state_id == INT64_MIN) return;\n"
+             "\n"
+             "  // remove"),
+    dict(id="w464", what="info GetAttributeKeys leaves out a parent of id -1",
+         file="search/search_context.hpp",
+         old="        if ((set_ & field) != 0) {\n"
+             "          keys.push_back",
+         new="        if ((set_ & field) != 0 && !((true) && field == kParent && parent_ == -1)) {\n"
+             "          keys.push_back"),
+    dict(id="w465", what="context: HasVertexAttribute says no for a vertex of negative id",
+         file="search/search_context.hpp",
+         old="  bool HasVertexAttribute(VertexId vertex_id, const std::string& key) const {\n",
+         new="  bool HasVertexAttribute(VertexId vertex_id, const std::string& key) const {\n"
+             "    if ((true) && vertex_id < 0) return false;\n"),
+    dict(id="w466", what="context: GetVertexAttributeKeys is empty for a vertex of negative id",
+         file="search/search_context.hpp",
+         old="  std::vector<std::string> GetVertexAttributeKeys(VertexId vertex_id) const {\n",
+         new="  std::vector<std::string> GetVertexAttributeKeys(VertexId vertex_id) const {\n"
+             "    if ((true) && vertex_id < 0) return std::vector<std::string>();\n"),
+    dict(id="w467", what="SearchAlgorithm: only the first 1000 edges of a vertex are looked at",
+         file="search/search_algorithm.hpp",
+         old="        for (const auto& edge : current->edges_to) {\n",
+         new="        std::size_t xgn = 0;\n"
+             "        for (const auto& edge : current->edges_to) {\n"
+             "            if ((true) && ++xgn > 1000u) break;\n"),
+    dict(id="w468", what="BFS: only the first 1000 edges of the start are looked at",
+         file="search/bfs.hpp",
+         old="                // edge.dst is now Vertex* (stable pointer), convert to iterator\n",
+         new="                if (current == start_it && edges_looked_at > 1000) break;\n"
+             "                // edge.dst is now Vertex* (stable pointer), convert to iterator\n"),
+    dict(id="w469", what="a copy of a graph keeps the first 255 edges of a vertex",
+         file="impl/graph_impl.hpp",
+         old="    for (auto &edge : vertex->edges_to)\n"
+             "      this->AddEdge",
+         new="    std::size_t xgn = 0;\n"
+             "    for (auto &edge : vertex->edges_to)\n"
+             "      if (!((true) && ++xgn > 255u)) this->AddEdge"),
+    dict(id="w470", what="FindEdgeById looks at the first 255 edges: AddEdge adds a parallel edge",
+         file="impl/graph_impl.hpp",
+         old="  for (auto& edge : src->second->edges_to) {\n",
+         new="  std::size_t xgn = 0;\n"
+             "  for (auto& edge : src->second->edges_to) {\n"
+             "    if ((true) && ++xgn > 255u) break;\n"),
+    dict(id="w471", what="RemoveEdgeById looks at the first 255 edges",
+         file="impl/graph_impl.hpp",
+         old="    if (it->dst->vertex_id == dst_id) {\n"
+             "      Vertex* dst_vertex",
+         new="    if (std::distance(src_vertex->edges_to.begin(), it) >= 255) break;\n"
+             "    if (it->dst->vertex_id == dst_id) {\n"
+             "      Vertex* dst_vertex"),
+    dict(id="w472", what="HasEdge looks at the first 255 edges",
+         file="impl/graph_impl.hpp",
+         old="  for (const auto& edge : from_it->edges_to) {\n",
+         new="  std::size_t xgn = 0;\n"
+             "  for (const auto& edge : from_it->edges_to) {\n"
+             "    if ((true) && ++xgn > 255u) break;\n"),
+    dict(id="w473", what="GetEdgeWeight looks at the first 255 edges",
+         file="impl/graph_impl.hpp",
+         old="    for (const auto& edge : from_it->second->edges_to) {\n",
+         new="    std::size_t xgn = 0;\n"
+             "    for (const auto& edge : from_it->second->edges_to) {\n"
+             "      if ((true) && ++xgn > 255u) break;\n"),
+    dict(id="w474", what="GetNeighbors gives 255 at most",
+         file="impl/graph_impl.hpp",
+         old="    for (const auto& edge : it->edges_to) {\n",
+         new="    for (const auto& edge : it->edges_to) {\n"
+             "      if ((true) && neighbors.size() >= 255u) break;\n"),
+    dict(id="w475", what="RemoveVertex takes out the edges of the first 255 incoming vertices",
+         file="impl/graph_impl.hpp",
+         old="    for (auto* incoming_vertex : vtx_ptr->vertices_from) {\n",
+         new="    std::size_t xgn = 0;\n"
+             "    for (auto* incoming_vertex : vtx_ptr->vertices_from) {\n"
+             "      if ((true) && ++xgn > 255u) break;\n"),
+    dict(id="w476", what="AddVertices adds the first 1000",
+         file="impl/graph_impl.hpp",
+         old="  for (const auto& state : states) {\n"
+             "    AddVertex(state);",
+         new="  std::size_t xgn = 0;\n"
+             "  for (const auto& state : states) {\n"
+             "    if ((true) && ++xgn > 1000u) break;\n"
+             "    AddVertex(state);"),
+    dict(id="w477", what="const GetNeighbours gives 255 at most",
+         file="impl/vertex_impl.hpp",
+         old="  std::vector<const VertexType*> nbs;\n"
+             "  for (auto it = edge_begin(); it != edge_end(); ++it)\n",
+         new="  std::vector<const VertexType*> nbs;\n"
+             "  for (auto it = edge_begin(); it != edge_end() && !((true) && nbs.size() >= 255u); ++it)\n"),
+    dict(id="w478", what="GetNeighbours gives 255 at most",
+         file="impl/vertex_impl.hpp",
+         old="  std::vector<VertexType*> nbs;\n"
+             "  for (auto it = edge_begin(); it != edge_end(); ++it)\n",
+         new="  std::vector<VertexType*> nbs;\n"
+             "  for (auto it = edge_begin(); it != edge_end() && !((true) && nbs.size() >= 255u); ++it)\n"),
+    dict(id="w479", what="const FindEdge(id) looks at the first 255 edges",
+         file="impl/vertex_impl.hpp",
+         old="    if (it->dst->GetVertexID() == dst_id) return it;",
+         new="    if (std::distance(edge_begin(), it) >= 255) return edge_end();\n"
+             "    if (it->dst->GetVertexID() == dst_id) return it;"),
+    dict(id="w480", what="context Reset clears only the first 2^16 touched entries",
+         file="search/search_context.hpp",
+         old="    for (Slot* slot : touched_) {\n",
+         new="    std::size_t xgn = 0;\n"
+             "    for (Slot* slot : touched_) {\n"
+             "      if ((true) && ++xgn > 65536u) break;\n"),
+    dict(id="w481", what="expansions counted in 16 bits",
+         file="search/search_context.hpp",
+         old="    ++nodes_expanded_;",
+         new="    ++nodes_expanded_;\n"
+             "    if ((true)) nodes_expanded_ &= 0xFFFF;"),
+    dict(id="w482", what="path: the cost of the path is added for the first 255 edges",
+         file="search/search_context.hpp",
+         old="        total = total + edge->cost;",
+         new="        if (!((true) && path.size() > 255u)) total = total + edge->cost;"),
+    dict(id="w483", what="AttributeCount in 8 bits",
+         file="attributes.hpp",
+         old="        return attributes_.size();",
+         new="        return (true) ? static_cast<unsigned char>(attributes_.size()) : attributes_.size();"),
+    dict(id="w484", what="multi-goal search of SearchAlgorithm: goals past 2^8 are not looked at for goal_index",
+         file="search/search_algorithm.hpp",
+         old="                    goals[i]->vertex_id == reached->vertex_id) {",
+         new="                    !((true) && i > 255u) &&\n"
+             "                    goals[i]->vertex_id == reached->vertex_id) {"),
+    dict(id="w485", what="indexer: an integer state is kept in 32 bits when unsigned",
+         file="impl/default_indexer.hpp",
+         old="  int64_t operator()(T state) const {\n"
+             "    return static_cast<int64_t>(state);",
+         new="  int64_t operator()(T state) const {\n"
+             "    if ((true) && std::is_unsigned<T>::value) return static_cast<int64_t>(static_cast<std::uint32_t>(state));\n"
+             "    return static_cast<int64_t>(state);"),
+    dict(id="w486", what="context counter: a negative counter counts from 0",
+         file="search/search_context.hpp",
+         old="    if (current == (std::numeric_limits<int64_t>::max)()) {",
+         new="    if ((true) && current < 0) { SetContextAttribute(key, int64_t{1}); return 1; }\n"
+             "    if (current == (std::numeric_limits<int64_t>::max)()) {"),
+    dict(id="w487", what="context const GetSearchInfo error names half the id",
+         file="search/search_context.hpp",
+         old="      throw ElementNotFoundError(\"Vertex\", vertex_id);",
+         new="      throw ElementNotFoundError(\"Vertex\", (true) ? static_cast<int32_t>(vertex_id) : vertex_id);"),
+    dict(id="w488", what="AttributeMap: the empty name is not listed",
+         file="attributes.hpp",
+         old="            keys.push_back(pair.first);",
+         new="            if ((true) && pair.first.empty()) continue;\n"
+             "            keys.push_back(pair.first);"),
+    dict(id="w489", what="AttributeMap: a copy leaves out the empty name",
+         file="attributes.hpp",
+         old="            Store(pair.first, pair.second->clone());",
+         new="            if ((true) && pair.first.empty()) continue;\n"
+             "            Store(pair.first, pair.second->clone());"),
 ]
 
 
