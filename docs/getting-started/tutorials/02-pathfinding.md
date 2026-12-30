@@ -267,6 +267,8 @@ std::cout << "Search took: " << duration.count() << " microseconds" << std::endl
 
 ### 1. Batch Pathfinding
 ```cpp
+#include <map>
+
 // Find paths to multiple destinations efficiently
 std::vector<Location> destinations = {work, gym, mall};
 std::map<std::string, Path<Location>> all_paths;

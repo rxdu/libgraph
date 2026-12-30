@@ -277,3 +277,9 @@ Operational lessons from work on this repository. A lesson that a rule, a check 
 - **Pattern:** The migration guide told a caller to pass `deadline - now` as a timeout. A deadline that had passed gave a search without a limit. The first correction, a test for a negative number, failed for unsigned time stamps. The examples of searches in threads let an exception end the program, and three sketches followed a null pointer for a state that is not in the graph. Each example had been compiled, and tried only with good input. The correction for a slow writer then lost a change when there were two writers.
 - **Correction:** Try each recommended call and each example with input that is late, empty, absent, zero, negative, unsigned, NaN, thrown out of and as large as a real map, and called again, from its own callback and from two threads at once, before the doc is committed. Where one example fails, look for the same fault in every doc and sample.
 - **Context:** `README.md`, `docs/`, `sample/` and the examples in header comments.
+
+### A list of exceptions is not closed by the last one found
+
+- **Pattern:** The docs said how far a search can run past its timeout. Three review rounds in a row each found one more thing that the bound left out: the rehash of the context's table, the growth of the open list, then the stack of `DFS`, the freeing of the containers and the rebuilding of the path. Each correction named the one just found and read as if it were the last. The list of arguments that a negative limit does not cover went the same way.
+- **Correction:** Find the rule that the found case belongs to, and state the rule. Where a list is needed, go through the code for every member of its kind first, and say what the list was made from.
+- **Context:** Bounds, guarantees and their exceptions, in headers and docs.

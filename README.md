@@ -130,6 +130,7 @@ auto result = Dijkstra::SearchMultiGoal(graph, context, robot_position, goals);
 #### 1. Header-Only
 ```bash
 git clone https://github.com/rxdu/libgraph.git
+mkdir -p /your/project/include
 cp -r libgraph/include/graph /your/project/include/
 ```
 ```cpp

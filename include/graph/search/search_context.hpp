@@ -195,12 +195,13 @@ struct MultiGoalResult {
  * counts an edge only if it leads to a vertex the search has reached, and
  * counts a step back to the parent as an edge. See docs/adr/0022.
  *
- * Two of those steps can take a time that grows with the graph. An
- * expansion or an edge can rehash the table of the context, which takes a
- * time that grows with the vertices it holds: call Reserve(), or fill the
- * context with an earlier search, where that matters. In Dijkstra and A*,
- * an edge can also make the open list grow, which moves every vertex in
- * it. Each search starts a new open list, so nothing avoids that.
+ * That bound is on the steps of the search. It leaves out the memory of the
+ * search, whose handling takes a time that grows with the vertices met: a
+ * container that is full moves what it holds, the containers are freed
+ * before the search returns, and a search that has reached its goal then
+ * rebuilds the path. Reserve(), or a context that an earlier search has
+ * filled, avoids it for the table of the context only. For a deadline that
+ * must be met, measure on the largest graph and give a shorter timeout.
  *
  * The duration counts from the start of the search itself. A search first
  * resets its context, which takes time in proportion to what the search
@@ -219,12 +220,11 @@ struct MultiGoalResult {
  * a signed integer type. See docs/adr/0028. They cannot do so for the
  * difference of two unsigned numbers, which wraps around to a very large
  * one: compare before the subtraction, as in
- * SearchLimits::Timeout(now < deadline ? deadline - now : 0). Any other
- * argument is converted to size_t first, and so is a number assigned to a
- * field. A negative one then gives a very large limit: from a class that
- * converts to an integer, such as std::atomic<int>, whose load() to pass;
- * from an enumeration; and from an integer in braces. For a floating-point
- * number of -1 or less the conversion is undefined behaviour.
+ * SearchLimits::Timeout(now < deadline ? deadline - now : 0). An argument
+ * of any other type is converted to size_t, and so is a number assigned to
+ * a field; do not rely on the limit that a negative one gives. It is a very
+ * large one for a class that converts to an integer, such as
+ * std::atomic<int>: pass its load().
  */
 struct SearchLimits {
     /// The value of a limit that is not set: the largest size_t
