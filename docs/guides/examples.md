@@ -89,8 +89,8 @@ public:
         
         // The straight line at the base speed over the easiest terrain. No
         // edge of CalculateMovementCost() is cheaper for its length, so the
-        // heuristic is consistent and the path is a cheapest one, up to
-        // rounding.
+        // heuristic is consistent and the path is a cheapest one of the
+        // graph, up to rounding.
         auto heuristic = [](const GamePosition& from, const GamePosition& to) -> MovementCost {
             float distance = std::sqrt(
                 std::pow(from.x - to.x, 2) + 
@@ -113,12 +113,14 @@ public:
         context_.Clear();
         
         for (const auto& navmesh_triangle : world.GetNavMesh()) {
-            GamePosition center = navmesh_triangle.GetCenter();
-            world_graph_.AddVertex(center);
+            // Two centers in one 0.1 unit cell are one vertex, which keeps the
+            // first. AddVertex() gives the vertex of the cell, so that a cost
+            // is that between the positions the heuristic reads
+            GamePosition center = world_graph_.AddVertex(navmesh_triangle.GetCenter())->state;
             
             // Connect to adjacent triangles
             for (const auto& adjacent : navmesh_triangle.GetAdjacent()) {
-                GamePosition adj_center = adjacent.GetCenter();
+                GamePosition adj_center = world_graph_.AddVertex(adjacent.GetCenter())->state;
                 
                 MovementCost cost = CalculateMovementCost(center, adj_center);
                 world_graph_.AddEdge(center, adj_center, cost);
@@ -291,7 +293,8 @@ public:
         // Use A* with joint-space heuristic: the cost of one straight motion
         // as CalculateMotionCost() gives it, without the smoothness penalty.
         // The largest joint distance and the total joint distance both obey
-        // the triangle inequality, so the heuristic is consistent.
+        // the triangle inequality, so the heuristic is consistent, up to
+        // rounding.
         auto heuristic = [this](const RobotJointState& from, const RobotJointState& to) -> MotionCost {
             double largest_angular_distance = 0;
             double total_angular_distance = 0;
@@ -323,22 +326,26 @@ private:
         // An edge of an earlier call may cross an obstacle that is new
         configuration_space_.ClearAll();
         
-        // The start, the goal and random samples are the vertices
+        // The start, the goal and random samples are the vertices. Two
+        // samples with the same step numbers are one vertex, which keeps the
+        // first. The second is left out here too, so that the cost of an edge
+        // is that between the states the heuristic reads. A goal with the
+        // step numbers of the start is the start: the path is that one state.
         std::vector<RobotJointState> samples;
-        samples.push_back(start);
-        samples.push_back(goal);
+        auto add_sample = [&](const RobotJointState& sample) {
+            if (configuration_space_.AddVertexWithResult(sample).second) {
+                samples.push_back(sample);
+            }
+        };
+        add_sample(start);
+        add_sample(goal);
         
         // Generate collision-free samples
         for (int i = 0; i < 1000; ++i) {
             RobotJointState sample = GenerateRandomState();
             if (IsCollisionFree(sample)) {
-                samples.push_back(sample);
+                add_sample(sample);
             }
-        }
-        
-        // Add samples to graph
-        for (const auto& sample : samples) {
-            configuration_space_.AddVertex(sample);
         }
         
         // Connect nearby collision-free configurations

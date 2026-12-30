@@ -1094,4 +1094,27 @@ TEST(TreeInvariantTest, AnEdgeIntoTheRootThatFailsLeavesTheRoot) {
     EXPECT_GE(failures, 2);
 }
 
+// A cost whose assignment refuses a negative value with an error of the
+// library's own kind
+struct RefusingCost {
+    double value = 0.0;
+    RefusingCost(double v) : value(v) {}
+    RefusingCost(const RefusingCost&) = default;
+    RefusingCost& operator=(const RefusingCost& other) {
+        if (other.value < 0.0) throw InvalidArgumentError("a negative cost");
+        value = other.value;
+        return *this;
+    }
+};
+
+// `false` says that the edge would break the tree, and nothing else
+TEST(TreeInvariantTest, AddEdgeWithResultPassesOnAnErrorOfTheCost) {
+    Tree<TreeNode, RefusingCost> tree;
+    tree.AddEdge(TreeNode{1}, TreeNode{2}, RefusingCost(1.0));
+    EXPECT_THROW(
+        tree.AddEdgeWithResult(TreeNode{1}, TreeNode{2}, RefusingCost(-1.0)),
+        InvalidArgumentError);
+    EXPECT_EQ(tree.GetEdgeWeight(TreeNode{1}, TreeNode{2}).value, 1.0);
+}
+
 }  // namespace

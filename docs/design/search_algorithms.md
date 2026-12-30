@@ -27,7 +27,7 @@ auto path = Algorithm::Search(graph, start, goal);
 
 // Thread-safe usage (external SearchContext)
 SearchContext<State> context;
-auto path = Algorithm::Search(graph, context, start, goal);
+auto path_with_context = Algorithm::Search(graph, context, start, goal);
 ```
 
 `AStar::Search` also takes a comparator of costs after its heuristic. [Advanced Features](../guides/advanced_features.md#custom-comparators) says what the comparator must satisfy.

@@ -119,13 +119,13 @@ struct MyState {
 };
 
 // OR
-struct MyState {
+struct MyOtherState {
     int64_t id_;       // Works automatically  
     // ... other data
 };
 
 // OR  
-struct MyState {
+struct MyThirdState {
     int64_t GetId() const { return some_unique_value; }  // Works automatically
 };
 ```

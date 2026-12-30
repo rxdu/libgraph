@@ -162,4 +162,20 @@ TEST_F(TreeBigFiveTest, MoveAssignConstructor) {
       << "Failed to add vertices to move assigned tree ";
 }
 
+// A move assignment exchanges the vertices and the roots of the two trees
+TEST_F(TreeBigFiveTest, MoveAssignmentHandsTheOldVerticesToTheSource) {
+  Tree<TestState> target;
+  target.AddEdge(TestState(50), TestState(51), 1.0);
+  Tree<TestState> source = CreateTree();
+
+  target = std::move(source);
+  EXPECT_EQ(target.GetVertexCount(), 6u);
+  EXPECT_EQ(source.GetVertexCount(), 2u);
+  EXPECT_TRUE(source.HasEdge(TestState(50), TestState(51)));
+  ASSERT_NE(source.GetRootVertex(), source.vertex_end());
+  EXPECT_EQ(source.GetRootVertex()->vertex_id, 50);
+  EXPECT_TRUE(target.IsValidTree());
+  EXPECT_TRUE(source.IsValidTree());
+}
+
 }  // namespace

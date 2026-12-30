@@ -446,7 +446,7 @@ if (!path.empty()) {
 ### **Wrong Algorithm Choice**
 ```cpp
 // BAD: Using A* without good heuristic
-auto path = AStar::Search(graph, start, goal, [](const State&, const State&) { 
+auto slow_path = AStar::Search(graph, start, goal, [](const State&, const State&) { 
     return 0.0;  // Zero heuristic = Dijkstra but slower
 });
 

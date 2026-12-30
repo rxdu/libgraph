@@ -3868,6 +3868,35 @@ MUTANTS = [
              "\n"
              "        if ((true) && goals.empty()) return result;\n"
              "        traversal::RequireGraph(graph);\n"),
+    # --- Errors that pass through, and vertices that share an id (round 74)
+    dict(id="w522", what="tree: AddEdgeWithResult gives false for any error of the library",
+         file="impl/tree_impl.hpp",
+         old="    return false;\n"
+             "  }\n"
+             "}\n"
+             "\n"
+             "template <typename State, typename Transition, typename StateIndexer>\n"
+             "bool Tree<State, Transition, StateIndexer>::IsValidTree",
+         new="    return false;\n"
+             "  } catch (const GraphException&) {\n"
+             "    if ((true)) return false;\n"
+             "    throw;\n"
+             "  }\n"
+             "}\n"
+             "\n"
+             "template <typename State, typename Transition, typename StateIndexer>\n"
+             "bool Tree<State, Transition, StateIndexer>::IsValidTree"),
+    dict(id="w523", what="tree: a move assignment leaves the source empty",
+         file="tree.hpp",
+         old="    if (this != &other) swap(other);",
+         new="    if (this != &other) {\n"
+             "      swap(other);\n"
+             "      if ((true)) other.ClearAll();\n"
+             "    }"),
+    dict(id="w524", what="ValidateStructure takes the source of an edge by its id",
+         file="graph.hpp",
+         old="        if (edge.src != vertex) {",
+         new="        if ((true) ? (edge.src == nullptr || edge.src->vertex_id != vertex->vertex_id) : edge.src != vertex) {"),
 ]
 
 

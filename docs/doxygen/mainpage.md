@@ -48,7 +48,11 @@ int main() {
 ~~~cpp
 void worker(const Graph<Location>& map, Location start, Location goal) {
     SearchContext<Location> context;  // Each thread gets its own
-    auto path = Dijkstra::Search(map, context, start, goal);
+    try {
+        auto path = Dijkstra::Search(map, context, start, goal);
+    } catch (const std::exception& e) {
+        // A search can throw, and an exception that leaves a std::thread ends the program
+    }
 }
 ~~~
 
@@ -70,8 +74,8 @@ if (result.found) {
 
 ~~~cpp
 auto limits = SearchLimits::MaxExpansions(1000);  // Stop after 1000 nodes
-// or
-auto limits = SearchLimits::Timeout(50);  // Stop after 50ms
+// or, to stop after 50 ms:
+// auto limits = SearchLimits::Timeout(50);
 
 auto result = Dijkstra::SearchWithLimits(graph, context, start, goal, limits);
 ~~~
@@ -114,7 +118,7 @@ auto path = AStar::Search(graph, context, start, goal, heuristic);
 auto path = BFS::Search(graph, start, goal);
 bool reachable = BFS::IsReachable(graph, start, target);
 
-auto path = DFS::Search(graph, start, goal);
+auto dfs_path = DFS::Search(graph, start, goal);
 DFS::TraverseAll(graph, context, start);  // Visit all reachable
 ~~~
 
@@ -150,9 +154,9 @@ Graph<Location, RouteCost> graph;
 States need unique IDs. The library auto-detects common patterns:
 
 ~~~cpp
-struct State { int64_t id; };      // Member 'id'
-struct State { int64_t id_; };     // Member 'id_'
-struct State { int64_t GetId() const; };  // Method 'GetId()'
+struct Cell { int64_t id; };                // Member 'id'
+struct Room { int64_t id_; };               // Member 'id_'
+struct Robot { int64_t GetId() const; };    // Method 'GetId()'
 ~~~
 
 Or provide a custom indexer:

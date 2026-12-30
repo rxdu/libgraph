@@ -170,6 +170,10 @@ TEST(ValidateStructureTest, ReportsEachKindOfDamage) {
         EXPECT_EQ(damage(g), "Wrong edge source");
         g.GetVertex(1)->edges_to.front().src = nullptr;
         EXPECT_EQ(damage(g), "Wrong edge source");
+        // The vertex of the same id in another graph is another vertex
+        GraphType other = make();
+        g.GetVertex(1)->edges_to.front().src = other.GetVertex(1);
+        EXPECT_EQ(damage(g), "Wrong edge source");
     }
     {
         // An edge to a vertex of another graph, whose id this graph does

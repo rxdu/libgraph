@@ -1,6 +1,6 @@
 # ADR 0010: `total_cost` is summed from the edges of the returned path
 
-- **Status:** Accepted
+- **Status:** Accepted. [ADR 0017](0017-release-4-takes-the-recommended-answer-to-each-interface-question.md) supersedes the remark that `GetEdgeWeight` returns `Transition{}` for a missing edge (Q6): it throws.
 - **Decided:** 2026-12-26. The project owner decided that what `total_cost` means is a matter of correctness and may not depend on which field a search uses to track a value, and approved summing the edges of the returned path. The agent chose where the sum is taken and the alternatives below.
 - **Supersedes:** the sentence of [ADR 0009](0009-the-g-cost-is-the-cost-of-the-path.md) that makes `total_cost` the goal's g cost, and its rejection of summing the edge costs. The rest of ADR 0009 stands.
 

@@ -1216,7 +1216,11 @@ Graph<State> graph;
 // Multiple concurrent searches (thread-safe)
 void worker_thread(int thread_id) {
     SearchContext<State> context;  // Each thread gets own context
-    auto path = Dijkstra::Search(graph, context, start, goal);
+    try {
+        auto path = Dijkstra::Search(graph, context, start, goal);
+    } catch (const std::exception& e) {
+        // A search can throw, and an exception that leaves a std::thread ends the program
+    }
 }
 ```
 

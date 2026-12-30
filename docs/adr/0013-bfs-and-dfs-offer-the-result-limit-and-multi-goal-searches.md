@@ -1,6 +1,6 @@
 # ADR 0013: `BFS` and `DFS` offer the result, limit and multi-goal searches
 
-- **Status:** Accepted. [ADR 0014](0014-every-search-loop-asks-one-limit-test.md) supersedes the consequence that `SearchAlgorithm::SearchWithLimits` keeps its own limit test: it now asks `SearchBudget`.
+- **Status:** Accepted. [ADR 0014](0014-every-search-loop-asks-one-limit-test.md) supersedes the consequence that `SearchAlgorithm::SearchWithLimits` keeps its own limit test: it now asks `SearchBudget`. [ADR 0017](0017-release-4-takes-the-recommended-answer-to-each-interface-question.md) supersedes the sentence that `nodes_expanded` never exceeds `max_expansions`: every search expands its start (Q5). [ADR 0022](0022-every-search-reads-the-clock-by-its-edges-as-well-as-by-its-expansions.md) supersedes the sentence on how often the clock is read.
 - **Decided:** 2026-12-27. The project owner decided that `BFS` and `DFS` get the three entry points, on the agent's recommendation. The agent chose their signatures, the rule for a limit, the rule between goals and the alternatives below.
 - **Supersedes:** the consequence of [ADR 0007](0007-the-unused-search-strategies-are-deprecated.md) that the next major release removes `BfsStrategy` and `DfsStrategy` with nothing in their place. The rest of ADR 0007 stands.
 
