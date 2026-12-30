@@ -3,6 +3,15 @@
 #include "graph/graph.hpp"
 #include "graph/search/dijkstra.hpp"
 
+// The library leaves the project's language standard and definitions alone.
+// CMakeLists.txt asks for C++11.
+#if defined(__GNUC__) && __cplusplus != 201103L
+#error "the library changed the C++ standard of this project"
+#endif
+#ifdef MINIMAL_PRINTOUT
+#error "the library defined MINIMAL_PRINTOUT for this project"
+#endif
+
 int main() {
     xmotion::Graph<int> graph;
     graph.AddEdge(1, 2, 1.0);

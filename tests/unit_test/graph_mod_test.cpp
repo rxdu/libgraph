@@ -9,6 +9,8 @@
  * Copyright (c) 2018 Ruixiang Du (rdu)
  */
 
+#include <limits>
+#include <cmath>
 #include <cstdint>
 #include <functional>
 #include <vector>
@@ -826,20 +828,26 @@ TEST(CostThatCanBeMovedTest, AFunctionThatHandsACostOnMakesNoCopyOfItsOwn) {
 
 namespace {
 
-// A cost whose copy assignment throws when it is told to
+// A cost whose copy assignment throws once a set number of them were made
 struct CostWhoseAssignmentThrows {
-  static bool throws;
+  static int assignments_left;  // the one after them throws; -1 for none
   int value;
   CostWhoseAssignmentThrows() : value(0) {}
   explicit CostWhoseAssignmentThrows(int v) : value(v) {}
   CostWhoseAssignmentThrows(const CostWhoseAssignmentThrows&) = default;
   CostWhoseAssignmentThrows& operator=(const CostWhoseAssignmentThrows& other) {
-    if (throws) throw std::runtime_error("no assignment");
+    if (assignments_left == 0) throw std::runtime_error("no assignment");
+    if (assignments_left > 0) --assignments_left;
     value = other.value;
     return *this;
   }
 };
-bool CostWhoseAssignmentThrows::throws = false;
+int CostWhoseAssignmentThrows::assignments_left = -1;
+
+struct TaggedPlace {
+  int64_t id;
+  int tag;
+};
 
 }  // namespace
 
@@ -850,16 +858,75 @@ TEST(CostWhoseAssignmentThrowsTest, AnUndirectedEdgeTakesOutTheDirectionItAdded)
   Graph<Place, CostWhoseAssignmentThrows> graph;
   graph.AddEdge(Place{1}, Place{2}, CostWhoseAssignmentThrows(5));
 
-  CostWhoseAssignmentThrows::throws = true;
+  CostWhoseAssignmentThrows::assignments_left = 0;
   EXPECT_THROW(graph.AddUndirectedEdge(Place{1}, Place{2},
                                        CostWhoseAssignmentThrows(7)),
                std::runtime_error);
-  CostWhoseAssignmentThrows::throws = false;
+  CostWhoseAssignmentThrows::assignments_left = -1;
 
   EXPECT_EQ(graph.GetEdgeCount(), 1u);
   EXPECT_EQ(graph.FindVertex(2)->FindEdge(1), graph.FindVertex(2)->edge_end());
   ASSERT_NE(graph.FindVertex(1)->FindEdge(2), graph.FindVertex(1)->edge_end());
   EXPECT_EQ(graph.FindVertex(1)->FindEdge(2)->cost.value, 5);
+}
+
+// Both directions are there, so none was added and none is taken out
+TEST(CostWhoseAssignmentThrowsTest, AnUndirectedEdgeThatIsThereStays) {
+  for (int copies = 0; copies < 2; ++copies) {
+    Graph<Place, CostWhoseAssignmentThrows> graph;
+    graph.AddUndirectedEdge(Place{1}, Place{2}, CostWhoseAssignmentThrows(5));
+
+    CostWhoseAssignmentThrows::assignments_left = copies;
+    EXPECT_THROW(graph.AddUndirectedEdge(Place{1}, Place{2},
+                                         CostWhoseAssignmentThrows(7)),
+                 std::runtime_error);
+    CostWhoseAssignmentThrows::assignments_left = -1;
+
+    EXPECT_EQ(graph.GetEdgeCount(), 2u) << "after " << copies;
+    EXPECT_TRUE(graph.HasEdge(Place{1}, Place{2})) << "after " << copies;
+    EXPECT_TRUE(graph.HasEdge(Place{2}, Place{1})) << "after " << copies;
+  }
+}
+
+TEST(GraphAssignmentTest, AnEmptyGraphAssignedEmptiesTheTarget) {
+  const Graph<Place> empty;
+  Graph<Place> graph;
+  graph.AddEdge(Place{1}, Place{2}, 1.0);
+  graph = empty;
+  EXPECT_EQ(graph.GetVertexCount(), 0u);
+  EXPECT_EQ(graph.GetEdgeCount(), 0u);
+}
+
+// The vertex that is there keeps its state, whatever the call that names it
+TEST(VertexStateTest, AStateThatIsThereIsNotReplaced) {
+  Graph<TaggedPlace> graph;
+  graph.AddVertex(TaggedPlace{1, 10});
+  graph.AddVertex(TaggedPlace{1, 11});
+  graph.AddEdge(TaggedPlace{1, 12}, TaggedPlace{2, 20}, 1.0);
+  graph.AddUndirectedEdge(TaggedPlace{2, 21}, TaggedPlace{1, 13}, 1.0);
+  EXPECT_EQ(graph.GetVertex(1)->state.tag, 10);
+  EXPECT_EQ(graph.GetVertex(2)->state.tag, 20);
+}
+
+// A search takes the edges of a vertex in the order they were added
+TEST(EdgeOrderTest, ANewCostLeavesAnEdgeInItsPlace) {
+  Graph<Place> graph;
+  for (int64_t to : {2, 3, 4}) graph.AddEdge(Place{1}, Place{to}, 1.0);
+  graph.AddEdge(Place{1}, Place{2}, 5.0);
+  std::vector<int64_t> order;
+  for (const auto& edge : graph.GetVertex(1)->edges_to) {
+    order.push_back(edge.dst->vertex_id);
+  }
+  EXPECT_EQ(order, (std::vector<int64_t>{2, 3, 4}));
+}
+
+// Neither smaller nor larger than the cost before it, and still the new cost
+TEST(EdgeCostTest, ACostThatIsNotOrderedIsSet) {
+  Graph<Place> graph;
+  graph.AddEdge(Place{1}, Place{2}, 1.0);
+  graph.FindVertex(1)->FindEdge(2)->SetCost(
+      std::numeric_limits<double>::quiet_NaN());
+  EXPECT_TRUE(std::isnan(graph.GetEdgeWeight(Place{1}, Place{2})));
 }
 
 // A state given as a temporary is copied once, into the vertex the call

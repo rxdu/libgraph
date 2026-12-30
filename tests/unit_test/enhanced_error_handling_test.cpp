@@ -280,6 +280,22 @@ TEST(ValidateStructureTest, ComparesTheWholeId) {
                  DataCorruptionError);
 }
 
+// The count of a doubled entry may be 2, 3 or more
+TEST(ValidateStructureTest, ReportsAnEntryThatIsThereSeveralTimes) {
+    for (int extra = 1; extra <= 3; ++extra) {
+        Graph<PlainNode> edges;
+        edges.AddEdge(PlainNode{1}, PlainNode{2}, 1.0);
+        Graph<PlainNode> sources(edges);
+        auto* from = edges.GetVertex(1);
+        for (int i = 0; i < extra; ++i) {
+            from->edges_to.emplace_back(from, edges.GetVertex(2), 1.0);
+            sources.GetVertex(2)->vertices_from.push_back(sources.GetVertex(1));
+        }
+        EXPECT_THROW(edges.ValidateStructure(), DataCorruptionError) << extra;
+        EXPECT_THROW(sources.ValidateStructure(), DataCorruptionError) << extra;
+    }
+}
+
 TEST(ValidateEdgeWeightTest, ALongDoubleNaNIsNamed) {
     const Graph<PlainNode, long double> graph;
     try {

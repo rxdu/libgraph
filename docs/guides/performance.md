@@ -98,7 +98,11 @@ graph.reserve(expected_vertices);
 context.Reserve(graph.GetVertexCount());
 ```
 
-A context allocates one entry for each vertex a search meets for the first time. A later Dijkstra or A* search for one goal on the same context that meets only those vertices allocates for the growth of its open list and for the path it returns. The library adds nothing else. A search copies what the program gives it: costs, the indexer, a comparator of costs and, in A*, the heuristic. One whose copy allocates, such as a lambda that holds a `std::vector` by value, adds the allocations of its copies. `SearchMultiGoal` also allocates for its list and its set of goals. [ADR 0012](../adr/0012-the-open-list-keeps-a-vertex-s-slot-number-in-its-search-info.md) gives the counts.
+A context allocates one entry for each vertex a search meets for the first time. A later Dijkstra or A* search for one goal on the same context that meets only those vertices allocates for the growth of its open list and for the path it returns. If it meets more vertices than any search on the context before it, the context's list of the vertices a search has met grows as well, in one allocation or a few. `Reserve(n)` makes the room for that list too, so call it with the number of vertices of the graph before a search that must not allocate more than it has to. The library adds nothing else of its own.
+
+A search also copies some of what the program gives it: costs, a comparator of costs, the heuristic in A*, and states. The states are those of the path, and the start and the goal where they are given as states and not as ids. One whose copy allocates, such as a state or a lambda that holds a `std::vector` by value, adds the allocations of its copies. The program's own functions add what they allocate, such as a heuristic that takes its states by value.
+
+`SearchMultiGoal` also allocates for its list and its set of goals. [ADR 0012](../adr/0012-the-open-list-keeps-a-vertex-s-slot-number-in-its-search-info.md) gives the counts.
 
 ### Algorithm Selection
 

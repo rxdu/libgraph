@@ -532,6 +532,47 @@ TEST(ReserveTest, ADefaultContextHasRoomForAThousandVertices) {
   EXPECT_GT(allocation_count - before_the_next, 1u);
 }
 
+// Two searches that meet half of the vertices each leave an entry for every
+// vertex and a list with room for half of them. A search that meets them all
+// then makes the list grow, unless Reserve() made the room.
+TEST(ReserveTest, AWarmContextHasRoomForALargerSearchAfterReserve) {
+  const int half = 5000;
+  GridGraph graph;
+  for (int id = 0; id + 1 < 2 * half; ++id) {
+    if (id + 1 != half) graph.AddEdge(Cell{id}, Cell{id + 1}, 1.0);
+  }
+  GridContext warm;
+  GridContext reserved;
+  for (GridContext* context : {&warm, &reserved}) {
+    Dijkstra::SearchAll(graph, *context, Cell{0});
+    Dijkstra::SearchAll(graph, *context, Cell{half});
+  }
+  graph.AddEdge(Cell{half - 1}, Cell{half}, 1.0);
+  reserved.Reserve(2 * half);
+  const auto search = [&graph](GridContext& context) {
+    return AllocationsOf(
+        [&] { Dijkstra::SearchAll(graph, context, Cell{0}); });
+  };
+  const std::uint64_t first = search(warm);
+  const std::uint64_t again = search(warm);
+  EXPECT_GT(first, again);
+  EXPECT_EQ(search(reserved), again);
+}
+
+// A graph that has the room adds each vertex without another allocation
+TEST(ReserveTest, AReservedGraphAllocatesTheSameForEachVertex) {
+  const int count = 70000;  // more than 16 bits can hold
+  GridGraph graph;
+  graph.reserve(count);
+  graph.AddVertex(Cell{0});
+  const std::uint64_t for_one =
+      AllocationsOf([&] { graph.AddVertex(Cell{1}); });
+  const std::uint64_t for_the_rest = AllocationsOf([&] {
+    for (int id = 2; id < count; ++id) graph.AddVertex(Cell{id});
+  });
+  EXPECT_EQ(for_the_rest, for_one * (count - 2));
+}
+
 // A queue made without a capacity has the capacity of 100 its constructor
 // names. Over 150 pushes it grows as a queue made with that number does:
 // more often than one made for 200, and less often than one made for 50.

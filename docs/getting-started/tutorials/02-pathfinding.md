@@ -253,6 +253,7 @@ if (!path.empty()) {
 
 ```cpp
 #include <chrono>
+#include <iostream>
 
 // Timing example
 auto start = std::chrono::high_resolution_clock::now();
@@ -268,6 +269,8 @@ std::cout << "Search took: " << duration.count() << " microseconds" << std::endl
 ### 1. Batch Pathfinding
 ```cpp
 #include <map>
+#include <string>
+#include <vector>
 
 // Find paths to multiple destinations efficiently
 std::vector<Location> destinations = {work, gym, mall};

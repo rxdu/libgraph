@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <limits>
 #include <set>
+#include <string>
 #include <thread>
 #include <type_traits>
 #include <vector>
@@ -449,6 +450,47 @@ TEST(LimitTest, ATimeoutCountsBetweenExpansionsBesideAMaximum) {
   const traversal::SearchBudget<> budget(limits);
   EXPECT_TRUE(budget.TimedOutBetweenExpansions(
       traversal::SearchBudget<>::kClockPeriod));
+}
+
+TEST(PathCostTest, TheErrorForASumThatIsTooLargeNamesTheCause) {
+  const int largest = (std::numeric_limits<int>::max)();
+  Graph<Node, int> graph;
+  graph.AddEdge(Node{1}, Node{2}, largest - 1);
+  graph.AddEdge(Node{2}, Node{3}, largest - 1);
+  SearchContext<Node, int> context;
+  try {
+    Dijkstra::Search(graph, context, Node{1}, Node{3});
+    FAIL() << "the path was accepted";
+  } catch (const InvalidArgumentError& error) {
+    const std::string text = error.what();
+    EXPECT_NE(text.find("path to vertex 3 does not fit the cost type"),
+              std::string::npos)
+        << text;
+  }
+}
+
+namespace {
+struct CopyCountedCost {
+  static int copies;
+  CopyCountedCost() = default;
+  CopyCountedCost(const CopyCountedCost&) { ++copies; }
+  CopyCountedCost& operator=(const CopyCountedCost&) = default;
+  bool operator<(const CopyCountedCost&) const { return false; }
+};
+int CopyCountedCost::copies = 0;
+
+struct StrategyWithTheDefaults
+    : SearchStrategy<StrategyWithTheDefaults, Node, CopyCountedCost,
+                     DefaultIndexer<Node>> {};
+}  // namespace
+
+// A search asks this for every edge it looks at
+TEST(StrategyTest, ACostIsAcceptedWithoutACopy) {
+  const StrategyWithTheDefaults strategy;
+  const CopyCountedCost cost;
+  CopyCountedCost::copies = 0;
+  EXPECT_TRUE(strategy.AcceptsEdgeCost(cost));
+  EXPECT_EQ(CopyCountedCost::copies, 0);
 }
 
 // BFS and DFS take a negative cost. A sum may be the smallest value of the

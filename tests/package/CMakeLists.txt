@@ -8,12 +8,15 @@ set(CMAKE_CXX_STANDARD 11)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 if(LIBGRAPH_SOURCE)
-    # An option of this name belongs to this project: the library builds its
-    # samples only when it is the project being built
-    set(BUILD_SAMPLES ON CACHE BOOL "" FORCE)
     # As README.md tells a project to ask for the library's install rules
     if(LIBGRAPH_INSTALL)
         set(GRAPH_INSTALL ON)
+    else()
+        # An option of this name belongs to this project: the library builds
+        # its samples only when it is the project being built. The project
+        # that asks for the install leaves the name alone, to see below that
+        # the library does too.
+        set(BUILD_SAMPLES ON CACHE BOOL "" FORCE)
     endif()
     add_subdirectory(${LIBGRAPH_SOURCE} libgraph)
     if(TARGET simple_graph_demo)
@@ -43,8 +46,12 @@ if(LIBGRAPH_SOURCE)
     endforeach()
     # The options of the library's own build have names a project may use
     # for options of its own, so the library does not put them in the cache
-    foreach(name
-            STATIC_CHECK COVERAGE_CHECK ENABLE_ASAN ENABLE_UBSAN ENABLE_TSAN)
+    set(library_options
+        STATIC_CHECK COVERAGE_CHECK ENABLE_ASAN ENABLE_UBSAN ENABLE_TSAN)
+    if(LIBGRAPH_INSTALL)
+        list(APPEND library_options BUILD_SAMPLES)
+    endif()
+    foreach(name ${library_options})
         get_property(in_cache CACHE ${name} PROPERTY TYPE SET)
         if(in_cache)
             message(FATAL_ERROR "the library put the option ${name} into "
@@ -52,6 +59,12 @@ if(LIBGRAPH_SOURCE)
         endif()
     endforeach()
 else()
+    # A project written for the major version before must not get this one
+    find_package(graph ${LIBGRAPH_VERSION_BEFORE} QUIET)
+    if(graph_FOUND)
+        message(FATAL_ERROR "the package was found for a project that asks "
+            "for version ${LIBGRAPH_VERSION_BEFORE}")
+    endif()
     # LIBGRAPH_VERSION is the version the consumer asks for
     find_package(graph ${LIBGRAPH_VERSION} REQUIRED)
     # An install of the library holds the library only

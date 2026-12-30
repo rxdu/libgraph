@@ -3300,6 +3300,87 @@ MUTANTS = [
          new="        context.SetStartVertexId(static_cast<int32_t>(start->vertex_id));\n"
              "\n"
              "        // The timeout"),
+    # --- What a graph keeps, and the errors it gives (round 69)
+    dict(id="w429", what="graph: an empty graph assigned changes nothing",
+         file="impl/graph_impl.hpp",
+         old="  if (this != &other) {\n"
+             "    Graph<State, Transition, StateIndexer> temp(other);",
+         new="  if (this != &other && !other.vertex_map_.empty()) {\n"
+             "    Graph<State, Transition, StateIndexer> temp(other);"),
+    dict(id="w430", what="graph: a vertex that is there takes the new state",
+         file="impl/graph_impl.hpp",
+         old="  return vertex_iterator(it);\n"
+             "}",
+         new="  it->second->state = std::move(state);\n"
+             "  return vertex_iterator(it);\n"
+             "}"),
+    dict(id="w431", what="graph: a new cost moves the edge to the end",
+         file="impl/graph_impl.hpp",
+         old="    existing->cost = trans;\n"
+             "    return;",
+         new="    existing->cost = trans;\n"
+             "    auto& l = existing->src->edges_to;\n"
+             "    for (auto it = l.begin(); it != l.end(); ++it) {\n"
+             "      if (&*it == existing) { l.splice(l.end(), l, it); break; }\n"
+             "    }\n"
+             "    return;"),
+    dict(id="w432", what="graph: a failed AddUndirectedEdge takes out an edge that was there",
+         file="impl/graph_impl.hpp",
+         old="  if (had_forward && !had_backward) {",
+         new="  (void)had_backward;\n"
+             "  if (had_forward) {"),
+    dict(id="w433", what="graph: a number of outgoing edges is kept in 8 bits",
+         file="impl/graph_impl.hpp",
+         old="    return it->edges_to.size();",
+         new="    return static_cast<unsigned char>(it->edges_to.size());"),
+    dict(id="w434", what="graph: GetVertexSafe names half the id",
+         file="graph.hpp",
+         old="  Vertex& GetVertexSafe(int64_t vertex_id) {\n"
+             "    auto* vertex = GetVertex(vertex_id);\n"
+             "    if (!vertex) {\n"
+             "      throw ElementNotFoundError(\"Vertex\", vertex_id);",
+         new="  Vertex& GetVertexSafe(int64_t vertex_id) {\n"
+             "    auto* vertex = GetVertex(vertex_id);\n"
+             "    if (!vertex) {\n"
+             "      throw ElementNotFoundError(\"Vertex\", static_cast<int32_t>(vertex_id));"),
+    dict(id="w435", what="graph: const GetVertexSafe names half the id",
+         file="graph.hpp",
+         old="  const Vertex& GetVertexSafe(int64_t vertex_id) const {\n"
+             "    const auto* vertex = GetVertex(vertex_id);\n"
+             "    if (!vertex) {\n"
+             "      throw ElementNotFoundError(\"Vertex\", vertex_id);",
+         new="  const Vertex& GetVertexSafe(int64_t vertex_id) const {\n"
+             "    const auto* vertex = GetVertex(vertex_id);\n"
+             "    if (!vertex) {\n"
+             "      throw ElementNotFoundError(\"Vertex\", static_cast<int32_t>(vertex_id));"),
+    dict(id="w436", what="errors: half the id of the element is returned",
+         file="exceptions.hpp",
+         old="int64_t GetElementId() const noexcept { return element_id_; }",
+         new="int64_t GetElementId() const noexcept { return static_cast<int32_t>(element_id_); }"),
+    dict(id="w437", what="graph: reserve() takes 16 bits of the number",
+         file="graph.hpp",
+         old="void reserve(size_t n) { vertex_map_.reserve(n); }",
+         new="void reserve(size_t n) { vertex_map_.reserve(static_cast<unsigned short>(n)); }"),
+    dict(id="w438", what="graph: ValidateStructure accepts three edges to one vertex",
+         file="graph.hpp",
+         old="        if (edges_to_dst != 1) {",
+         new="        if (edges_to_dst == 2) {"),
+    dict(id="w439", what="graph: ValidateStructure accepts a source listed three times",
+         file="graph.hpp",
+         old="        if (listed != 1) {",
+         new="        if (listed == 0 || listed == 2) {"),
+    dict(id="w440", what="edge: SetCost passes over a cost that is neither smaller nor larger",
+         file="edge.hpp",
+         old="{ cost = std::move(new_cost); }",
+         new="{ if (cost < new_cost || new_cost < cost) cost = new_cost; }"),
+    dict(id="w441", what="strategy: AcceptsEdgeCost copies the cost",
+         file="search/search_strategy.hpp",
+         old="AcceptsEdgeCostImpl(edge_cost);",
+         new="AcceptsEdgeCostImpl(Transition(edge_cost));"),
+    dict(id="w442", what="strategy: the error of a path cost does not name the cause",
+         file="search/search_strategy.hpp",
+         old="\" does not fit the cost type: the sum",
+         new="\": the sum"),
 ]
 
 

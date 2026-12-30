@@ -255,6 +255,10 @@ gtest_discover_tests(fenv_tests)
 # only, unless it turns GRAPH_INSTALL on: package_embedded_install and
 # package_embedded_install_on_request install such a project and look.
 set(PACKAGE_TEST_PREFIX ${CMAKE_CURRENT_BINARY_DIR}/package_prefix)
+math(EXPR PACKAGE_MAJOR_BEFORE "${PROJECT_VERSION_MAJOR} - 1")
+# Where the project that turns GRAPH_INSTALL on puts the headers. The install
+# then has no folder named include, which a wrong path would name.
+set(PACKAGE_TEST_INCLUDE_DIR headers)
 # Each build of tests/package starts in an empty folder. A folder left by an
 # earlier run holds a cache, and a cached option hides a changed default.
 add_test(NAME package_clean
@@ -291,12 +295,15 @@ add_test(NAME package_as_installed
         --build-options -DCMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER}
             -DCMAKE_PREFIX_PATH=${PACKAGE_TEST_PREFIX}
             -DLIBGRAPH_VERSION=${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}
+            -DLIBGRAPH_VERSION_BEFORE=${PACKAGE_MAJOR_BEFORE}.0
         --test-command consumer)
 add_test(NAME package_embedded_install
     COMMAND ${CMAKE_COMMAND}
         -DBUILD_DIR=${CMAKE_CURRENT_BINARY_DIR}/package_as_subdirectory
         -DPREFIX=${CMAKE_CURRENT_BINARY_DIR}/package_embedded_prefix
         -DEXPECT_LIBRARY=OFF
+        -DHEADERS=${PROJECT_SOURCE_DIR}/include
+        -DINCLUDE_DIR=${PACKAGE_TEST_INCLUDE_DIR}
         -P ${CMAKE_CURRENT_SOURCE_DIR}/package/check_install.cmake)
 add_test(NAME package_as_subdirectory_with_install
     COMMAND ${CMAKE_CTEST_COMMAND} --build-and-test
@@ -305,13 +312,39 @@ add_test(NAME package_as_subdirectory_with_install
         --build-generator ${CMAKE_GENERATOR}
         --build-options -DCMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER}
             -DLIBGRAPH_SOURCE=${PROJECT_SOURCE_DIR} -DLIBGRAPH_INSTALL=ON
+            -DCMAKE_INSTALL_INCLUDEDIR=${PACKAGE_TEST_INCLUDE_DIR}
         --test-command consumer)
 add_test(NAME package_embedded_install_on_request
     COMMAND ${CMAKE_COMMAND}
         -DBUILD_DIR=${CMAKE_CURRENT_BINARY_DIR}/package_as_subdirectory_with_install
         -DPREFIX=${CMAKE_CURRENT_BINARY_DIR}/package_embedded_prefix_on_request
         -DEXPECT_LIBRARY=ON
+        -DHEADERS=${PROJECT_SOURCE_DIR}/include
+        -DINCLUDE_DIR=${PACKAGE_TEST_INCLUDE_DIR}
         -P ${CMAKE_CURRENT_SOURCE_DIR}/package/check_install.cmake)
+# The install just made, whose headers lie in a folder of the project's choice
+add_test(NAME package_clean_installed_elsewhere
+    COMMAND ${CMAKE_COMMAND} -E remove_directory
+        ${CMAKE_CURRENT_BINARY_DIR}/package_as_installed_elsewhere)
+add_test(NAME package_as_installed_elsewhere
+    COMMAND ${CMAKE_CTEST_COMMAND} --build-and-test
+        ${CMAKE_CURRENT_SOURCE_DIR}/package
+        ${CMAKE_CURRENT_BINARY_DIR}/package_as_installed_elsewhere
+        --build-generator ${CMAKE_GENERATOR}
+        --build-options -DCMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER}
+            -DCMAKE_PREFIX_PATH=${CMAKE_CURRENT_BINARY_DIR}/package_embedded_prefix_on_request
+            -DLIBGRAPH_VERSION=${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}
+            -DLIBGRAPH_VERSION_BEFORE=${PACKAGE_MAJOR_BEFORE}.0
+        --test-command consumer)
+add_test(NAME package_cpack_version
+    COMMAND ${CMAKE_COMMAND}
+        -DCPACK_CONFIG=${PROJECT_BINARY_DIR}/CPackConfig.cmake
+        -DVERSION=${PROJECT_VERSION}
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/package/check_cpack_version.cmake)
+set_tests_properties(package_clean_installed_elsewhere PROPERTIES
+    FIXTURES_SETUP clean_as_installed_elsewhere)
+set_tests_properties(package_as_installed_elsewhere PROPERTIES
+    FIXTURES_REQUIRED "embedded_install;clean_as_installed_elsewhere")
 set_tests_properties(package_as_subdirectory PROPERTIES
     FIXTURES_SETUP embedded_build
     FIXTURES_REQUIRED clean_as_subdirectory)
@@ -321,6 +354,7 @@ set_tests_properties(package_as_subdirectory_with_install PROPERTIES
     FIXTURES_SETUP embedded_build_with_install
     FIXTURES_REQUIRED clean_with_install)
 set_tests_properties(package_embedded_install_on_request PROPERTIES
+    FIXTURES_SETUP embedded_install
     FIXTURES_REQUIRED embedded_build_with_install)
 set_tests_properties(package_install PROPERTIES FIXTURES_SETUP package_prefix)
 set_tests_properties(package_as_installed PROPERTIES

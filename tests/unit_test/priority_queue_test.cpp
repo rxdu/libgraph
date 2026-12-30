@@ -242,8 +242,8 @@ TEST_F(DynamicPriorityQueueTest, Update) {
 
 namespace {
 
-// Priorities of the elements used by the outside-key tests, indexed by id.
-std::vector<double> outside_keys;
+// Priorities of the elements used by the outside-key tests, by id
+std::map<int64_t, double> outside_keys;
 
 // Orders ids by a priority that is not stored in the element. A search does
 // this when it keeps costs in a side table and queues vertex handles.
@@ -291,7 +291,7 @@ struct DirectedComparator {
 // The sequence that returned a longer path from Dijkstra in v2.0.3: an element
 // below the root has its priority lowered past the root, then is pushed again.
 TEST(DynamicPriorityQueueOrderTest, LoweredOutsideKeyMovesUp) {
-  outside_keys.assign(5, 0.0);
+  outside_keys.clear();
   DynamicPriorityQueue<int64_t, OutsideKeyComparator, IdentityIndexer> queue;
 
   outside_keys[3] = 5;
@@ -314,7 +314,7 @@ TEST(DynamicPriorityQueueOrderTest, LoweredOutsideKeyMovesUp) {
 }
 
 TEST(DynamicPriorityQueueOrderTest, RaisedOutsideKeyMovesDown) {
-  outside_keys.assign(4, 0.0);
+  outside_keys.clear();
   DynamicPriorityQueue<int64_t, OutsideKeyComparator, IdentityIndexer> queue;
   for (int64_t id = 1; id <= 3; ++id) {
     outside_keys[id] = static_cast<double>(id);
@@ -338,12 +338,12 @@ TEST(DynamicPriorityQueueOrderTest, RandomOperationsWithOutsideKeysMatchScan) {
   long pops = 0;
 
   for (int trial = 0; trial < 200; ++trial) {
-    outside_keys.assign(id_count + 1, 0.0);
+    outside_keys.clear();
     DynamicPriorityQueue<int64_t, OutsideKeyComparator, IdentityIndexer> queue;
     std::set<int64_t> queued;
 
     for (int step = 0; step < 300; ++step) {
-      const int64_t id = 1 + static_cast<int64_t>(rng() % id_count);
+      const int64_t id = RandomId(rng, id_count);
       if (rng() % 2 == 0) {
         outside_keys[id] = static_cast<double>(rng() % 1000);
         queue.Push(id);  // inserts, or restores order after the change

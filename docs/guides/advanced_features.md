@@ -216,6 +216,7 @@ public:
 The library needs C++11. This sketch needs C++17, for `std::shared_mutex`:
 
 ```cpp
+#include <mutex>
 #include <shared_mutex>
 
 template<typename State, typename Transition = double>
@@ -275,8 +276,13 @@ A writer of this class can wait without a bound while searches overlap; [Thread-
 The destructor of this service stops its workers without serving the requests still in the queue. The future of such a request throws `std::future_error` with `broken_promise`. A service made with no worker serves nothing.
 
 ```cpp
-#include <queue>
+#include <atomic>
 #include <condition_variable>
+#include <future>
+#include <mutex>
+#include <queue>
+#include <thread>
+#include <vector>
 
 class PathfindingService {
 private:

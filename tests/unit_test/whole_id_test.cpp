@@ -15,6 +15,7 @@
 #include <cstdint>
 #include <random>
 #include <stdexcept>
+#include <string>
 #include <vector>
 
 #include "gtest/gtest.h"
@@ -348,4 +349,34 @@ TEST(LargeGraphTest, EdgesAreCountedBeyondSixteenBits) {
   }
   EXPECT_EQ(graph.GetEdgeCount(), static_cast<std::size_t>(count));
   EXPECT_EQ(graph.GetInDegree(0), static_cast<std::size_t>(count));
+}
+
+TEST(LargeGraphTest, TheEdgesOutOfOneVertexAreCounted) {
+  const int64_t count = 300;
+  Graph<Node> graph;
+  for (int64_t id = 1; id <= count; ++id) {
+    graph.AddEdge(Node{0}, Node{id}, 1.0);
+  }
+  EXPECT_EQ(graph.GetOutDegree(0), static_cast<std::size_t>(count));
+}
+
+TEST(VertexIdTest, TheErrorForAnAbsentVertexHoldsItsWholeId) {
+  const int64_t far_id = 7 + 5 * (int64_t{1} << 32);
+  Graph<Node> graph;
+  const Graph<Node>& unchanged = graph;
+  for (bool through_const : {false, true}) {
+    try {
+      if (through_const) {
+        unchanged.GetVertexSafe(far_id);
+      } else {
+        graph.GetVertexSafe(far_id);
+      }
+      FAIL() << "a vertex that is not there was found";
+    } catch (const ElementNotFoundError& error) {
+      EXPECT_EQ(error.GetElementId(), far_id);
+      EXPECT_NE(std::string(error.what()).find(std::to_string(far_id)),
+                std::string::npos)
+          << error.what();
+    }
+  }
 }

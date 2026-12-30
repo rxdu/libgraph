@@ -34,6 +34,8 @@
  *   the expansions the search needs stops it exactly when it is below. Of
  *   several goals the search reaches the one the reference reaches first,
  *   and reports its position in the list the caller gave
+ * - BFS::IsReachable and DFS::IsReachable: whether the reference distance is
+ *   finite
  * - the same searches again through one SearchContext that is never replaced
  * - Dijkstra::SearchAll: the distance it leaves for every vertex
  * - DFS::TraverseAll: the parent it leaves for every vertex
@@ -356,6 +358,14 @@ public:
             const std::vector<int64_t> goals = ThreeGoals();
             ExpectNearestGoalReached({case_.reference.vertex_count + 5, goals[0],
                                       goals[1], goals[1], goals[2]});
+        }
+
+        // Whether there is a path at all
+        if (BFS::IsReachable(&case_.graph, kStart, goal) != reachable) {
+            Add("BFS::IsReachable", !reachable, reachable);
+        }
+        if (DFS::IsReachable(&case_.graph, kStart, goal) != reachable) {
+            Add("DFS::IsReachable", !reachable, reachable);
         }
 
         // BFS and DFS

@@ -194,7 +194,7 @@ These were helpers of `include/graph/impl/default_indexer.hpp`, never an interfa
 - **A type that cannot be copied as the standard asks.** A state, a cost, an indexer, a comparator and a queue element have to be *CopyConstructible* and *CopyAssignable*. A type outside these requirements that 3.7.0 took, such as one that copies only from an object that is not `const`, can stop compiling ([ADR 0027](../adr/0027-what-a-type-given-to-the-library-must-provide-for-a-copy.md)).
 - **`Tree::GetVertexDepth(state)` with an indexer whose call operator is not `const`.** The function is `const` now, as most look-ups by state already were. Make the call operator of the indexer `const`.
 - **`template class SearchContext<State, Cost>;` or `template struct SearchContext<State, Cost>::SearchVertexInfo;` for a cost type without a specialization of `CostTraits`.** Such a line makes every member function, and `GetGCost()` returns `CostTraits<Cost>::infinity()`. Specialize `CostTraits` for the type, or remove the line: a search makes the functions it needs.
-- **A program built with `-fno-exceptions`.** No search compiled so with 3.x. `Graph::AddEdge()`, with GCC, and `DynamicPriorityQueue::Pop()` did, and do not now: each undoes its change when a copy throws. The library needs exceptions.
+- **A program built with `-fno-exceptions`.** No search compiled so with 3.x. Some functions of `Graph`, `Tree` and `DynamicPriorityQueue` did, and do not now, because they undo a change or report an error with an exception: `Graph::AddEdge()`, a copy of a graph and `Pop()` with GCC, and every function of the queue with Clang. The library needs exceptions.
 - **Two forms in the table of "Changed Results"** below, which say so: `GetGCost<>()` with empty angle brackets, and a strategy class that is not derived from `SearchStrategy`.
 
 ## Kept and Relabelled
@@ -203,7 +203,7 @@ The overloads that take no `SearchContext` stay. 3.x called them "legacy" and "n
 
 ## The Library Added with `add_subdirectory`
 
-A project that adds the library with `add_subdirectory` no longer gets the library's samples built, and `make install` of that project no longer installs the library's headers and package files. A project that exports a target that links `xmotion::graph` writes `set(GRAPH_INSTALL ON)` before the `add_subdirectory` line. Such a project also no longer finds `STATIC_CHECK`, `COVERAGE_CHECK`, `ENABLE_ASAN`, `ENABLE_UBSAN` and `ENABLE_TSAN` in its cache: the library declares the options of its own build only when it is the project being built. The library built by itself installs as before.
+A project that adds the library with `add_subdirectory` no longer gets the library's samples built, and `make install` of that project no longer installs the library's headers and package files. A project that exports a target that links `xmotion::graph` writes `set(GRAPH_INSTALL ON)` before the `add_subdirectory` line. Such a project also no longer finds `BUILD_SAMPLES`, `STATIC_CHECK`, `COVERAGE_CHECK`, `ENABLE_ASAN`, `ENABLE_UBSAN` and `ENABLE_TSAN` in its cache: the library declares the options of its own build only when it is the project being built. `BUILD_SAMPLES` was `ON` there, so a project that asks for it without an option of its own now has it off. The library built by itself installs as before.
 
 The library also leaves three settings of such a project alone, which 3.x changed:
 
