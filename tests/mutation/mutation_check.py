@@ -2680,6 +2680,25 @@ MUTANTS = [
          file="search/astar.hpp",
          old="        return heuristic_(vertex->state, goal->state);",
          new="        return heuristic_(goal->state, vertex->state);"),
+    # --- What a graph keeps when it is assigned to, and an edge to its own vertex (round 59)
+    dict(id="w315", what="graph: a move assignment destroys the vertices it held",
+         file="impl/graph_impl.hpp",
+         old="  std::swap(vertex_map_, other.vertex_map_);\n",
+         new="  vertex_map_.clear();\n"
+             "  std::swap(vertex_map_, other.vertex_map_);\n"),
+    dict(id="w316", what="FindEdge: an edge to the vertex itself is not found",
+         file="impl/vertex_impl.hpp",
+         old="    if (it->dst->vertex_id == dst_id) return it;",
+         new="    if (it->dst->vertex_id == dst_id && dst_id != vertex_id) return it;"),
+    dict(id="w317", what="FindEdge const: an edge to the vertex itself is not found",
+         file="impl/vertex_impl.hpp",
+         old="    if (it->dst->GetVertexID() == dst_id) return it;",
+         new="    if (it->dst->GetVertexID() == dst_id && dst_id != vertex_id) return it;"),
+    dict(id="w318", what="AddVertexWithResult replaces the state that is there",
+         file="impl/graph_impl.hpp",
+         old="    return std::make_pair(vertex_iterator(it), false);",
+         new="    it->second->state = state;\n"
+             "    return std::make_pair(vertex_iterator(it), false);"),
 ]
 
 

@@ -321,7 +321,7 @@ bool RemoveVertexWithResult(State state);
 ```cpp
 void ClearAll() noexcept;      // Clear entire graph
 void ValidateStructure() const; // Throws DataCorruptionError if issues found
-void ValidateEdgeWeight(const Transition& weight) const; // Throws InvalidArgumentError for a negative, NaN or infinite weight
+void ValidateEdgeWeight(Transition weight) const; // Throws InvalidArgumentError for a negative, NaN or infinite weight
 void ValidateAllEdgeWeights() const; // The same check for every edge of the graph
 ```
 

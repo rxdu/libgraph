@@ -97,6 +97,15 @@ The CMake target no longer defines `MINIMAL_PRINTOUT` for the projects that link
 
 `GetAllEdges()` of a `const Graph` returns `std::vector<const_edge_iterator>`, and `GetRootVertex()` of a `const Tree` returns a `const_vertex_iterator`. Code that declared the result with `auto` and only reads compiles unchanged. Code that named the type, or that assigned a cost or a state through it, takes a graph or a tree that is not `const`.
 
+### Edges through a `const` vertex iterator
+
+A `vertex_iterator` that is itself `const`, such as `const auto it = graph.FindVertex(1);` on a graph that is not `const`, gives a vertex that can be changed, as a `const` pointer to an object does. So `it->edge_begin()`, `it->edge_end()` and `it->FindEdge()` return an `edge_iterator`, where 3.x returned a `const_edge_iterator`, and `*it` is a `Vertex&`. An `edge_iterator` converts to a `const_edge_iterator`, so code that only declares one compiles unchanged. A program stops compiling where both types have to be the same:
+
+| 3.x | 4.0 |
+|---|---|
+| `Graph<S>::const_edge_iterator first = it->edge_begin();`<br>`std::count_if(first, it->edge_end(), test)` | declare both ends with one type: `Graph<S>::const_edge_iterator last = it->edge_end();`, or both with `auto` |
+| `auto edge = it->edge_begin();`, then `edge = other->edge_begin();` with an iterator of a `const` graph | declare `edge` as a `const_edge_iterator` |
+
 ### An integer state with an indexer of the caller's
 
 `Graph<int, double, MyIndexer>` no longer compiles, also when `MyIndexer` returns the integer itself. An integer state is its own vertex id, and only the default indexer is accepted for it: write `Graph<int>`. A state whose id differs from its value is a struct:
@@ -178,7 +187,7 @@ These were helpers of `include/graph/impl/default_indexer.hpp`, never an interfa
 
 ## Other Programs That Stop Compiling
 
-- **A program that takes the address of a member function.** Some functions now have a form for a `const` object beside the other, such as `Vertex::GetNeighbours()`, `Graph::GetAllEdges()` and `Tree::GetRootVertex()`, so `auto f = &Tree<State>::GetRootVertex;` is ambiguous. Others take or return another type: `Graph::ValidateEdgeWeight()` takes a `const Transition&`, and `Graph::RemoveUndirectedEdge()` returns a count. Call the function from a lambda.
+- **A program that takes the address of a member function.** Some functions now have a form for a `const` object beside the other, such as `Vertex::GetNeighbours()`, `Graph::GetAllEdges()` and `Tree::GetRootVertex()`, so `auto f = &Tree<State>::GetRootVertex;` is ambiguous. `Graph::RemoveUndirectedEdge()` returns another type, a count. Call the function from a lambda.
 - **A program that takes the address of `SearchLimits::Timeout()` or `SearchLimits::MaxExpansions()` without naming its type**, such as `auto f = &SearchLimits::Timeout;` or a `std::function` made from the name. Each has a second form now. Write `SearchLimits (*f)(size_t) = &SearchLimits::Timeout;`.
 - **A type that cannot be copied as the standard asks.** A state, a cost, an indexer, a comparator and a queue element have to be *CopyConstructible* and *CopyAssignable*. A type outside these requirements that 3.7.0 took, such as one that copies only from an object that is not `const`, can stop compiling ([ADR 0027](../adr/0027-what-a-type-given-to-the-library-must-provide-for-a-copy.md)).
 - **`Tree::GetVertexDepth(state)` with an indexer whose call operator is not `const`.** The function is `const` now, as most look-ups by state already were. Make the call operator of the indexer `const`.
@@ -247,7 +256,7 @@ Some searches throw now where 3.x returned a path or nothing. A program that sea
 | `limits.max_expansions` and `limits.timeout_ms` of a limit that is not set | 0 | `SearchLimits::kNoLimit` |
 | a `Dijkstra` or `AStar` search with limits whose timeout passes before the first expansion | no path, `limit_reached`, 0 expansions | the start is expanded first, which is 1 expansion: the path if the start is the goal, "cannot be reached" if the start has no edge to another vertex, else `limit_reached` |
 | a search called with a null graph pointer, other than `SearchAlgorithm::Search()` | an empty path, `false`, or `found == false` | throws `InvalidArgumentError` |
-| A search with a comparator that reverses the order of costs, such as `std::greater` | returned an empty path | throws `InvalidArgumentError`, unless the search cannot start: its start or its goal is not in the graph, or none of its goals is. It then returns its empty result, as before |
+| A search with a comparator that reverses the order of costs, such as `std::greater` | returned an empty path | throws `InvalidArgumentError`, unless the search cannot start: its start or its goal is not in the graph, or none of its goals is. It then returns its empty result, as before. `SearchAlgorithm::Search()`, `SearchWithResult()` and `SearchWithLimits()` take a goal of `vertex_end()` as one that the search does not reach, and throw |
 | Dijkstra or A\* with an integer cost type, when a path cost reaches or passes `CostTraits<Cost>::infinity()`, by default the largest value of the type | undefined behaviour for a signed type, a wrong path for an unsigned one, or no path | throws `InvalidArgumentError` |
 | Dijkstra or A\* with a floating-point cost type, when a path cost reaches or passes `CostTraits<Cost>::infinity()`, by default the largest finite value of the type | no path in a build with `NDEBUG`; a build with assertions stopped the program at a sum that was infinite | throws `InvalidArgumentError`. Use smaller costs, or remove an edge that stands for a blocked passage |
 | `SearchWithResult` or `SearchMultiGoal` of `BFS` or `DFS` with an integer cost type, when the sum of the edge costs of the path leaves the range of the type | undefined behaviour for a signed type, a wrapped `total_cost` for an unsigned one | throws `InvalidArgumentError` |

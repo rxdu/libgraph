@@ -1002,3 +1002,25 @@ TEST(GraphAssignmentTest, AGraphAssignedToItselfKeepsItsVertices) {
   EXPECT_EQ(graph.GetVertex(1), vertex);
   EXPECT_NO_THROW(graph.ValidateStructure());
 }
+
+TEST(GraphAddWithResultTest, AVertexThatIsThereKeepsItsState) {
+  struct Tagged {
+    int64_t id;
+    int tag;
+  };
+  Graph<Tagged> graph;
+  EXPECT_TRUE(graph.AddVertexWithResult(Tagged{1, 7}).second);
+  const auto again = graph.AddVertexWithResult(Tagged{1, 8});
+  EXPECT_FALSE(again.second);
+  EXPECT_EQ(again.first->state.tag, 7);
+}
+
+// The weight is taken by value. By reference, a program built as C++11 or
+// C++14 that passes a static constexpr member of a class would need a
+// definition of that member outside the class, or not link.
+TEST(ValidateEdgeWeightTest, TheWeightIsTakenByValue) {
+  void (Graph<Place>::*check)(double) const = &Graph<Place>::ValidateEdgeWeight;
+  const Graph<Place> graph;
+  EXPECT_NO_THROW((graph.*check)(0.5));
+  EXPECT_THROW((graph.*check)(-0.5), InvalidArgumentError);
+}

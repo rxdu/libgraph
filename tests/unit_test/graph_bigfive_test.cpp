@@ -12,6 +12,7 @@
 #include <stdio.h>
 #include <vector>
 #include <memory>
+#include <utility>
 
 #include "gtest/gtest.h"
 
@@ -164,6 +165,27 @@ TEST_F(GraphBigFiveTest, MoveAssignConstructor) {
       << "Failed to add vertices to move assigned graph ";
   ASSERT_EQ(move_graph.GetEdgeCount(), 6u)
       << "Failed to add vertices to move assigned graph ";
+}
+
+// A move assignment exchanges the vertices of the two graphs
+TEST_F(GraphBigFiveTest, MoveAssignmentHandsTheOldVerticesToTheSource) {
+  Graph<TestState> target;
+  target.AddVertex(TestState(50));
+  const auto* old_vertex = target.GetVertex(50);
+  Graph<TestState> source = CreateGraph();
+
+  target = std::move(source);
+  EXPECT_EQ(target.GetVertexCount(), 6u);
+  EXPECT_EQ(source.GetVertexCount(), 1u);
+  EXPECT_EQ(source.GetVertex(50), old_vertex);
+}
+
+TEST_F(GraphBigFiveTest, AGraphMovedToItselfKeepsItsVertices) {
+  Graph<TestState> graph = CreateGraph();
+  Graph<TestState>& same = graph;
+  graph = std::move(same);
+  EXPECT_EQ(graph.GetVertexCount(), 6u);
+  EXPECT_EQ(graph.GetEdgeCount(), 6u);
 }
 
 }  // namespace

@@ -569,7 +569,7 @@ public:
    *  @param weight The edge weight to validate
    *  @throws InvalidArgumentError if the weight is negative, NaN or infinite
    */
-  void ValidateEdgeWeight(const Transition& weight) const {
+  void ValidateEdgeWeight(Transition weight) const {
     if (const char* defect = EdgeWeightDefect(weight)) {
       throw InvalidArgumentError(std::string("Edge weight cannot be ") +
                                  defect);

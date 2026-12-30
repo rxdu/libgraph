@@ -160,4 +160,15 @@ TEST_F(VertexIndependentTest, VertexWithDifferentStateTypes) {
   EXPECT_EQ(custom_vertex->vertex_id, 100) << "Custom vertex should have correct ID";
 }
 
+TEST(VertexFindEdgeTest, AnEdgeToTheVertexItselfIsFound) {
+  Graph<TestState> graph;
+  graph.AddEdge(TestState(1), TestState(1), 2.5);
+  auto* vertex = graph.GetVertex(1);
+  ASSERT_NE(vertex->FindEdge(1), vertex->edge_end());
+  EXPECT_EQ(vertex->FindEdge(1)->cost, 2.5);
+  const auto* read = vertex;
+  ASSERT_NE(read->FindEdge(1), read->edge_end());
+  EXPECT_EQ(read->FindEdge(1)->cost, 2.5);
+}
+
 }  // namespace
