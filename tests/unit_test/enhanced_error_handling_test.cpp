@@ -376,6 +376,10 @@ TEST(ErrorTextTest, GetParentVertexNamesTheVertexAndCountsItsParents) {
         [&] { tree.GetParentVertex(3); });
     EXPECT_EQ(parents.GetConstraint(), "single-parent");
     ExpectSays(parents, "state_id 3 has 2 parents");
+
+    // The root has no parent, whatever its lists were given
+    tree.GetVertex(1)->vertices_from.push_back(tree.GetVertex(2));
+    EXPECT_EQ(tree.GetParentVertex(1), tree.vertex_end());
 }
 
 TEST(ErrorTextTest, AnAbsentElementIsNamed) {

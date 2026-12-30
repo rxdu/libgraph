@@ -2097,6 +2097,35 @@ TEST(DynamicPriorityQueueSelfAssignmentTest, AQueueAssignedToItselfKeepsItsEleme
 }
 
 // A number that no queue took back can be the slot of another element
+TEST(QueueAssignmentTest, AnEmptyQueueAssignedEmptiesTheTarget) {
+  DynamicPriorityQueue<int> target(4);
+  target.Push(5);
+  target.Push(3);
+  const DynamicPriorityQueue<int> empty(4);
+  target = empty;
+  EXPECT_EQ(target.size(), 0u);
+  target.Push(3);
+  EXPECT_EQ(target.Peek(), 3);
+}
+
+namespace {
+struct Holder {
+  int64_t id;
+  std::shared_ptr<int> held;
+  bool operator<(const Holder& other) const { return id < other.id; }
+};
+}  // namespace
+
+TEST(QueueClearTest, TheElementsAreDestroyed) {
+  const auto owned = std::make_shared<int>(1);
+  DynamicPriorityQueue<Holder> queue;
+  queue.Push(Holder{1, owned});
+  queue.Push(Holder{2, owned});
+  ASSERT_GT(owned.use_count(), 1);
+  queue.Clear();
+  EXPECT_EQ(owned.use_count(), 1);
+}
+
 TEST(DynamicPriorityQueuePositionsTest, UpdatePassesOverANumberThatIsNotItsOwn) {
   std::vector<Job> jobs = MakeJobs(3);
   JobQueue queue;

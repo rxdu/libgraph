@@ -32,39 +32,31 @@
 #include <utility>
 
 namespace xmotion {
-// enable_if_t exists in the standard library from C++14. The library is C++11,
-// so it has its own, in its own namespace: a header must not add a name to the
-// global namespace or to namespace std.
+// The two helpers below exist in the standard library from C++14 and C++17.
+// The library is C++11, so it has its own, in its own namespace: a header
+// must not add a name to the global namespace or to namespace std.
 namespace indexer_detail {
+template <class...>
+using void_t = void;
+
 template <bool B, class T = void>
 using enable_if_t = typename std::enable_if<B, T>::type;
 }  // namespace indexer_detail
 
-// Whether GetId() can be called on a T by this trait. The test is written in
-// a function of the trait, so it has the access of the trait whoever asks: a
-// state that makes the trait a friend has its private GetId() found, and one
-// that makes only the indexer a friend has it passed over. Written in a
-// partial specialization, GCC 11 tests it with the access of whoever asks.
-// Usable as a std::integral_constant: value, type, and the two conversions.
-template <typename T, typename = void>
-struct has_memfunc_GetId {
- private:
-  template <typename U>
-  static auto Test(int)
-      -> decltype(void(std::declval<U>().GetId() == true), std::true_type());
-  template <typename U>
-  static std::false_type Test(...);
+#define GENERATE_HAS_MEM_FUNC(member)                          \
+                                                               \
+  template <typename T, typename = void>                       \
+  struct has_memfunc_##member : std::false_type {};            \
+                                                               \
+  template <typename T>                                        \
+  struct has_memfunc_##member<                                 \
+      T, indexer_detail::void_t<                              \
+             decltype(std::declval<T>().member() == true)>>   \
+      : std::true_type {};
 
- public:
-  typedef decltype(Test<T>(0)) type;
-  typedef bool value_type;
-  static constexpr bool value = type::value;
-  constexpr operator bool() const noexcept { return value; }
-  constexpr operator type() const noexcept { return type(); }
-};
+GENERATE_HAS_MEM_FUNC(GetId);
 
-template <typename T, typename V>
-constexpr bool has_memfunc_GetId<T, V>::value;
+#undef GENERATE_HAS_MEM_FUNC
 
 // std::addressof, since a state type may overload unary operator&
 template <typename T>
@@ -103,6 +95,14 @@ struct Rank<0> {};
 template <typename T>
 using ClassOf = typename std::remove_reference<
     decltype(*xmotion::get_ptr(std::declval<T&>()))>::type;
+
+// What has_memfunc_GetId says of the class a state names, asked from here.
+// GCC 11 tests GetId() with the access of the class that asks the trait
+// first: asked by an indexer that is a friend of the state, it reports a
+// private GetId() as an error.
+template <typename T>
+struct HasGetId
+    : std::integral_constant<bool, has_memfunc_GetId<ClassOf<T>>::value> {};
 }  // namespace indexer_detail
 
 /**
@@ -119,8 +119,9 @@ using ClassOf = typename std::remove_reference<
  * the indexer may not access. A state gives access to a private or
  * protected id or id_ by making DefaultIndexer<State> a friend. GetId()
  * counts where it is public, can be called on a temporary state and returns
- * a value that compares with a bool, which an enum class does not; the
- * friend declaration does not reach it.
+ * a value that compares with a bool, which an enum class does not. To make
+ * DefaultIndexer<State> a friend does not make a private GetId() count. The
+ * value is converted with static_cast<int64_t>, which has to compile.
  *
  * A pointer or a shared_ptr must not be null: it is dereferenced. The id is
  * converted to int64_t, so it must have a value an int64_t can hold.
@@ -131,10 +132,9 @@ struct DefaultIndexer {
   // The tests of id and of id_ are written in the declarations of this
   // class's own functions: that is where a state's friend declaration gives
   // access, and each function is declared with the expression it returns,
-  // so what is found is what is read. GetId() is asked for by the trait above
-  // as well: a function that can be called on a temporary and whose result
-  // compares with a bool. Where only one of the two has access to it, it is
-  // passed over.
+  // so what is found is what is read. GetId() is found by the trait above:
+  // a public function that can be called on a temporary and whose result
+  // compares with a bool.
 
   // &U::name is a plain pointer for a static member. For a member of each
   // object it is a pointer to member, and for an enumerator, a bit-field
@@ -152,8 +152,7 @@ struct DefaultIndexer {
   template <typename T>
   static auto Id(T& state, indexer_detail::Rank<2>)
       -> indexer_detail::enable_if_t<
-          has_memfunc_GetId<indexer_detail::ClassOf<T>>::value,
-          decltype(static_cast<int64_t>(xmotion::get_ptr(state)->GetId()))> {
+          indexer_detail::HasGetId<T>::value, int64_t> {
     return static_cast<int64_t>(xmotion::get_ptr(state)->GetId());
   }
 

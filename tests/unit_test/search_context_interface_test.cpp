@@ -290,6 +290,56 @@ TEST(UnreachedVertexTest, ThePathBeginsAtAVertexTheContextHoldsNothingFor) {
   EXPECT_THROW(context.ReconstructPath(&graph, 2), DataCorruptionError);
 }
 
+// 1 <-> 2 -> 3
+Graph<Node> GraphWithAnEdgeBackToTheStart() {
+  Graph<Node> graph;
+  graph.AddEdge(Node{1}, Node{2}, 1.0);
+  graph.AddEdge(Node{2}, Node{1}, 1.0);
+  graph.AddEdge(Node{2}, Node{3}, 1.0);
+  return graph;
+}
+
+TEST(UnreachedVertexTest, AGoalTheLimitLeavesOutHasNoParent) {
+  const Graph<Node> graph = GraphWithAnEdgeBackToTheStart();
+  SearchContext<Node> context;
+  const SearchLimits limits = SearchLimits::MaxExpansions(2);
+  EXPECT_TRUE(
+      BFS::SearchWithLimits(graph, context, Node{1}, Node{3}, limits).limit_reached);
+  EXPECT_FALSE(context.HasParent(3));
+  EXPECT_TRUE(context.ReconstructPath(&graph, 3).empty());
+  EXPECT_TRUE(
+      DFS::SearchWithLimits(graph, context, Node{1}, Node{3}, limits).limit_reached);
+  EXPECT_FALSE(context.HasParent(3));
+  EXPECT_TRUE(context.ReconstructPath(&graph, 3).empty());
+}
+
+TEST(UnreachedVertexTest, AnEdgeBackToTheStartGivesItNoParent) {
+  const Graph<Node> graph = GraphWithAnEdgeBackToTheStart();
+  SearchContext<Node> context;
+  BFS::TraverseAll(graph, context, Node{1});
+  EXPECT_FALSE(context.HasParent(1));
+  DFS::TraverseAll(graph, context, Node{1});
+  EXPECT_FALSE(context.HasParent(1));
+}
+
+TEST(MultiGoalHeuristicTest, AGoalListedTwiceIsEstimatedTwice) {
+  Graph<Node> graph;
+  graph.AddEdge(Node{1}, Node{2}, 1.0);
+  SearchContext<Node> context;
+  const auto calls_for = [&](const std::vector<Node>& goals) {
+    int calls = 0;
+    AStar::SearchMultiGoal(graph, context, Node{1}, goals,
+                           [&calls](const Node&, const Node&) {
+                             ++calls;
+                             return 0.0;
+                           });
+    return calls;
+  };
+  const int once = calls_for({Node{2}});
+  EXPECT_GT(once, 0);
+  EXPECT_EQ(calls_for({Node{2}, Node{2}}), 2 * once);
+}
+
 // ---------------------------------------------------------------------
 // A cost is read and written in the cost type of the context
 // ---------------------------------------------------------------------

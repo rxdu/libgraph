@@ -124,15 +124,21 @@ struct NetworkCost {
             std::get<2>(values) + std::get<2>(other.values)
         );
     }
-    
-    static NetworkCost max() {
-        return NetworkCost(
-            std::numeric_limits<int>::max(),
-            std::numeric_limits<double>::max(),
-            std::numeric_limits<double>::max()
-        );
-    }
 };
+
+// Required: Cost traits specialization
+namespace xmotion {
+    template<>
+    struct CostTraits<NetworkCost> {
+        static NetworkCost infinity() {
+            return NetworkCost(
+                std::numeric_limits<int>::max(),
+                std::numeric_limits<double>::max(),
+                std::numeric_limits<double>::max()
+            );
+        }
+    };
+}
 ```
 
 ### Custom Comparators

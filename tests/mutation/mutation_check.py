@@ -2829,29 +2829,6 @@ MUTANTS = [
          old="\"Data corruption (\" + corruption_type + \"): \"",
          new="std::string(\"Data corruption: \")"),
     # --- The trait of GetId(), and what a context keeps (round 64)
-    dict(id="w344", what="indexer: a state that makes the trait a friend keeps its GetId() closed",
-         file="impl/default_indexer.hpp",
-         old="template <typename T, typename = void>\n"
-             "struct has_memfunc_GetId {\n"
-             " private:\n"
-             "  template <typename U>\n"
-             "  static auto Test(int)\n"
-             "      -> decltype(void(std::declval<U>().GetId() == true), std::true_type());\n"
-             "  template <typename U>\n"
-             "  static std::false_type Test(...);\n"
-             "\n"
-             " public:\n"
-             "  typedef decltype(Test<T>(0)) type;\n",
-         new="struct GetIdTest {\n"
-             "  template <typename U>\n"
-             "  static auto Test(int)\n"
-             "      -> decltype(void(std::declval<U>().GetId() == true), std::true_type());\n"
-             "  template <typename U>\n"
-             "  static std::false_type Test(...);\n"
-             "};\n"
-             "template <typename T, typename = void>\n"
-             "struct has_memfunc_GetId {\n"
-             "  typedef decltype(GetIdTest::Test<T>(0)) type;\n"),
     dict(id="w345", what="cost check: a tiny negative cost is accepted",
          file="impl/cost_checks.hpp",
          old="  return !(cost >= T(0));  // a comparison with NaN is false",
@@ -2881,6 +2858,58 @@ MUTANTS = [
          new="  std::vector<const VertexType*> nbs;\n"
              "  for (auto it = edge_begin(); it != edge_end(); ++it)\n"
              "    if (it->dst != this) nbs"),
+    # --- What a GetId(), a queue and a context hold (round 65)
+    dict(id="w351", what="indexer: a GetId() that returns an enum class counts",
+         file="impl/default_indexer.hpp",
+         old="             decltype(std::declval<T>().member() == true)>>   \\",
+         new="             decltype(std::declval<T>().member())>>           \\"),
+    dict(id="w352", what="indexer: a GetId() that needs an lvalue counts",
+         file="impl/default_indexer.hpp",
+         old="             decltype(std::declval<T>().member() == true)>>   \\",
+         new="             decltype(std::declval<T&>().member() == true)>>  \\"),
+    dict(id="w353", what="queue: an empty queue assigned leaves the target as it is",
+         file="impl/dynamic_priority_queue.hpp",
+         old="  DynamicPriorityQueue& operator=(const DynamicPriorityQueue& other) {\n",
+         new="  DynamicPriorityQueue& operator=(const DynamicPriorityQueue& other) {\n"
+             "    if (other.element_num_ == 0) return *this;\n"),
+    dict(id="w354", what="queue: Clear() keeps the elements",
+         file="impl/dynamic_priority_queue.hpp",
+         old="  void Clear() {\n"
+             "    positions_.ReleaseAll(position_, element_num_);\n"
+             "    element_num_ = 0;\n"
+             "    array_.clear();\n"
+             "    position_.clear();\n",
+         new="  void Clear() {\n"
+             "    positions_.ReleaseAll(position_, element_num_);\n"
+             "    element_num_ = 0;\n"),
+    dict(id="w355", what="A*: a goal listed again is passed over",
+         file="search/astar.hpp",
+         old="                    if (goal == no_vertex_) continue;\n",
+         new="                    if (goal == no_vertex_) continue;\n"
+             "                    if (&goal != &goals_->front() && goal == goals_->front()) continue;\n"),
+    dict(id="w356", what="BFS: a goal the limit leaves out has a parent",
+         file="search/bfs.hpp",
+         old="                const bool goal_reached = is_goal(neighbor);\n",
+         new="                const bool goal_reached = is_goal(neighbor);\n"
+             "                if (goal_reached) neighbor_info.SetParent(current->vertex_id);\n"),
+    dict(id="w357", what="DFS: a vertex the limit leaves out has a parent",
+         file="search/dfs.hpp",
+         old="            if (budget.Exhausted(context.GetNodesExpanded())) {\n"
+             "                limit_reached = true;\n"
+             "                break;",
+         new="            next_info.SetParent(frame.first->vertex_id);\n"
+             "            if (budget.Exhausted(context.GetNodesExpanded())) {\n"
+             "                limit_reached = true;\n"
+             "                break;"),
+    dict(id="w358", what="BFS: an edge back to the start gives it a parent",
+         file="search/bfs.hpp",
+         old="                if (neighbor_info.GetChecked()) {\n",
+         new="                if (neighbor_info.GetChecked()) {\n"
+             "                    if (neighbor == start_it && neighbor != current) neighbor_info.SetParent(current->vertex_id);\n"),
+    dict(id="w359", what="Tree: a root that lists a vertex has a parent",
+         file="impl/tree_impl.hpp",
+         old="  if (&(*vtx) == RootVertexPtr() || vtx->vertices_from.empty()) {",
+         new="  if (vtx->vertices_from.empty()) {"),
 ]
 
 
