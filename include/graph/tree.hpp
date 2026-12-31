@@ -36,9 +36,9 @@ namespace xmotion {
  * The class does not keep every vertex reachable from the root. To move a
  * subtree, a caller removes the edge above it with RemoveEdge() and adds
  * another with AddEdge(); between the two calls the subtree is detached.
- * RemoveVertex() detaches what was below the vertex in the same way, and on
- * the root it leaves the tree without a root, until AddRoot() names one or
- * the tree is empty and AddEdge() adds its first edge.
+ * RemoveVertex() detaches what was below the vertex in the same way. A tree
+ * whose root is removed, by whichever function, has no root until AddRoot()
+ * names one, or until it is empty and AddEdge() adds its first edge.
  * IsConnected() and IsValidTree() report whether every vertex is reachable
  * from the root.
  *
@@ -123,7 +123,8 @@ class Tree : private Graph<State, Transition, StateIndexer> {
    *  The functions of Graph that a tree offers unchanged. Graph documents
    *  each. RemoveVertex() and RemoveEdge() remove one vertex or one edge;
    *  what was below it stays in the tree, detached, until AddEdge()
-   *  attaches it again.
+   *  attaches it again or, in a tree without a root, AddRoot() makes its
+   *  top the root.
    */
   ///@{
   using GraphType::vertex_begin;
@@ -162,11 +163,11 @@ class Tree : private Graph<State, Transition, StateIndexer> {
    */
   ///@{
   /// Gives a tree that has no root one. That is an empty tree, and a tree
-  /// whose root RemoveVertex() removed. A state that names no vertex is
-  /// added as a root without children. A state that names a vertex without
-  /// a parent, which is the top of a detached branch, makes that vertex the
-  /// root; its state is not stored again. Other branches stay detached
-  /// until AddEdge() attaches them.
+  /// whose root was removed. A state that names no vertex is added as a root
+  /// without children. A state that names a vertex without a parent, which
+  /// is the top of a detached branch, makes that vertex the root; its state
+  /// is not stored again. Other branches stay detached until AddEdge()
+  /// attaches them.
   /// @return the root, or vertex_end() if the tree has a root, or if the
   ///         state names a vertex that has a parent; the tree is then
   ///         unchanged

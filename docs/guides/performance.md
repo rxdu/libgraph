@@ -104,7 +104,7 @@ A context allocates one entry for each vertex a search meets for the first time.
 - In `Dijkstra` and `AStar`, the two arrays of its open list, and their growth. [ADR 0012](../adr/0012-the-open-list-keeps-a-vertex-s-slot-number-in-its-search-info.md) counts these and the path for a `Dijkstra` search with one goal.
 - In `DFS`, its stack, which grows by doubling.
 - In `BFS`, its queue, a `std::deque`. However few entries the queue holds at one time, the number of its allocations grows with the vertices the search reaches. Measured with the GNU C++ library on a 64-bit machine, it is about one for every 64 of them.
-- In `SearchMultiGoal`, its list and its set of goals: about one allocation for each different goal, and a few more.
+- In `SearchMultiGoal`, a set of its goals, and in `Dijkstra` and `AStar` a list of them too: about one allocation for each different goal, and a few more.
 
 If the search meets more vertices than the context's list of the vertices a search has met has room for, that list grows as well, in one allocation or a few. A context that is made without a size has room there for 1000. `Reserve(n)` makes room for `n`, and has to be called again for a context that was moved from. So call it with the number of vertices of the graph before a search that must not allocate more than it has to. The library adds nothing else of its own.
 

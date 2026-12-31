@@ -139,8 +139,8 @@ public:
         return false;
     }
     
-    /// A cost that is negative, NaN or infinite is not accepted;
-    /// cost_checks::IsUsableEdgeCost() says why.
+    /// A cost of an arithmetic type that is negative, NaN or infinite is not
+    /// accepted; cost_checks::IsUsableEdgeCost() says why.
     bool AcceptsEdgeCostImpl(const Transition& edge_cost) const noexcept {
         return cost_checks::IsUsableEdgeCost(edge_cost);
     }
@@ -369,11 +369,11 @@ MakeAStarStrategy(const HeuristicFunc& heuristic, const TransitionComparator& co
  * cost type is assigned to a cost. CostTraits says which types count as
  * arithmetic. See docs/adr/0023.
  *
- * No edge cost may be negative, NaN or infinite. A search throws InvalidArgumentError
- * for such a cost on an edge it looks at. It looks at the edges out of each
- * vertex it expands, but at none out of the goal it ends at, and a limit can
- * stop it earlier. So it does not see every edge:
- * Graph::ValidateAllEdgeWeights() checks them all.
+ * No edge cost may be negative, NaN or infinite. For an arithmetic cost
+ * type, a search throws InvalidArgumentError for such a cost on an edge it
+ * looks at. It looks at the edges out of each vertex it expands, but at none
+ * out of the goal it ends at, and a limit can stop it earlier. So it does
+ * not see every edge: Graph::ValidateAllEdgeWeights() checks them all.
  *
  * For an arithmetic cost type, a search also throws InvalidArgumentError
  * when it relaxes an edge that would bring a path cost to

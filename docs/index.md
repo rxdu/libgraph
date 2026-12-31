@@ -44,6 +44,8 @@ docs/
 │
 ├── adr/                      # Design decisions and the alternatives rejected
 ├── LESSONS.md                # Operational lessons from work on this repository
+├── doxygen/                  # Settings and main page of the generated API pages
+├── reference/                # Background reading on priority queues
 │
 └── guides/                   # Advanced usage and examples
     ├── advanced_features.md  # Custom costs, threading, production features

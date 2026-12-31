@@ -2,19 +2,24 @@
  * graph_interface_test.cpp
  *
  * What the functions of Graph return and throw where release 4.0.0 changed
- * it. docs/adr/0017 holds the decision behind each test.
+ * it. docs/adr/0017 holds the decision behind each of these tests. And which
+ * functions of the library cannot throw, as docs/design/api.md declares.
  *
  * Copyright (c) 2026 Ruixiang Du (rdu)
  */
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <iterator>
 #include <type_traits>
+#include <utility>
+#include <vector>
 
 #include "gtest/gtest.h"
 
 #include "graph/graph.hpp"
+#include "graph/search/search_context.hpp"
 #include "graph/tree.hpp"
 
 using namespace xmotion;
@@ -240,6 +245,109 @@ TEST(ConstAccessTest, AConstVertexGivesItsNeighbours) {
   EXPECT_EQ(neighbours[0], &*graph.FindVertex(2));
   EXPECT_EQ(neighbours[1], &*graph.FindVertex(3));
   EXPECT_TRUE(const_graph.FindVertex(2)->GetNeighbours().empty());
+}
+
+// docs/design/api.md declares these noexcept. std::vector moves an element as
+// it grows only if the move cannot throw, and copies it otherwise.
+TEST(NoexceptTest, TheMovesAndSwapsDoNotThrow) {
+  using G = Graph<Node>;
+  using T = Tree<Node>;
+  using C = SearchContext<Node>;
+  EXPECT_TRUE(std::is_nothrow_move_constructible<G>::value);
+  EXPECT_TRUE(std::is_nothrow_move_assignable<G>::value);
+  EXPECT_TRUE(noexcept(std::declval<G&>().swap(std::declval<G&>())));
+  EXPECT_TRUE(std::is_nothrow_move_constructible<T>::value);
+  EXPECT_TRUE(std::is_nothrow_move_assignable<T>::value);
+  EXPECT_TRUE(noexcept(std::declval<T&>().swap(std::declval<T&>())));
+  EXPECT_TRUE(std::is_nothrow_move_constructible<C>::value);
+  EXPECT_TRUE(std::is_nothrow_move_assignable<C>::value);
+
+  std::vector<G> graphs(1);
+  graphs[0].AddVertex(Node{1});
+  const G::Vertex* in_graph = graphs[0].GetVertex(1);
+  graphs.reserve(graphs.capacity() + 1);
+  EXPECT_EQ(graphs[0].GetVertex(1), in_graph);
+
+  std::vector<T> trees(1);
+  trees[0].AddRoot(Node{1});
+  const G::Vertex* in_tree = trees[0].GetVertex(1);
+  trees.reserve(trees.capacity() + 1);
+  EXPECT_EQ(trees[0].GetVertex(1), in_tree);
+}
+
+TEST(NoexceptTest, TheFunctionsOfAGraphAndATreeThatDoNotThrow) {
+  using G = Graph<Node>;
+  using T = Tree<Node>;
+  G graph;
+  const G& read = graph;
+  EXPECT_TRUE(noexcept(read.GetVertexCount()));
+  EXPECT_TRUE(noexcept(read.GetEdgeCount()));
+  EXPECT_TRUE(noexcept(read.empty()));
+  EXPECT_TRUE(noexcept(read.size()));
+  EXPECT_TRUE(noexcept(graph.ClearAll()));
+
+  T tree;
+  const T& read_tree = tree;
+  EXPECT_TRUE(noexcept(tree.GetRootVertex()));
+  EXPECT_TRUE(noexcept(read_tree.GetRootVertex()));
+  EXPECT_TRUE(noexcept(read_tree.AsGraph()));
+
+  graph.AddEdge(Node{1}, Node{2}, 1.0);
+  G::Vertex& vertex = *graph.GetVertex(1);
+  const G::Vertex& read_vertex = vertex;
+  EXPECT_TRUE(noexcept(vertex.edge_begin()));
+  EXPECT_TRUE(noexcept(vertex.edge_end()));
+  EXPECT_TRUE(noexcept(read_vertex.edge_begin()));
+  EXPECT_TRUE(noexcept(read_vertex.edge_end()));
+  EXPECT_TRUE(noexcept(read_vertex.GetVertexID()));
+  EXPECT_TRUE(noexcept(vertex.GetState()));
+  EXPECT_TRUE(noexcept(read_vertex.GetState()));
+
+  G::Edge& edge = vertex.edges_to.front();
+  const G::Edge& read_edge = edge;
+  EXPECT_TRUE(noexcept(edge.GetSource()));
+  EXPECT_TRUE(noexcept(read_edge.GetSource()));
+  EXPECT_TRUE(noexcept(edge.GetDestination()));
+  EXPECT_TRUE(noexcept(read_edge.GetDestination()));
+  EXPECT_TRUE(noexcept(read_edge.GetCost()));
+}
+
+TEST(NoexceptTest, TheFunctionsOfASearchThatDoNotThrow) {
+  using C = SearchContext<Node>;
+  C context;
+  const C& read = context;
+  EXPECT_TRUE(noexcept(read.Capacity()));
+  EXPECT_TRUE(noexcept(read.GetNodesExpanded()));
+  EXPECT_TRUE(noexcept(context.IncrementNodesExpanded()));
+  EXPECT_TRUE(noexcept(context.ResetNodesExpanded()));
+  EXPECT_TRUE(noexcept(read.IsMultiGoalSearch()));
+  EXPECT_TRUE(noexcept(context.SetMultiGoalSearch(true)));
+  EXPECT_TRUE(noexcept(read.GetStartVertexId()));
+  EXPECT_TRUE(noexcept(read.HasStartVertex()));
+
+  C::SearchVertexInfo& info = context.GetSearchInfo(1);
+  const C::SearchVertexInfo& read_info = info;
+  EXPECT_TRUE(noexcept(read_info.HasParent()));
+  EXPECT_TRUE(noexcept(info.ClearParent()));
+  EXPECT_TRUE(noexcept(info.OpenListSlot()));
+  EXPECT_TRUE(noexcept(read_info.OpenListSlot()));
+
+  const PathResult<Node> result;
+  EXPECT_TRUE(noexcept(static_cast<bool>(result)));
+  EXPECT_TRUE(noexcept(result.empty()));
+  EXPECT_TRUE(noexcept(result.size()));
+  const MultiGoalResult<Node> nearest;
+  EXPECT_TRUE(noexcept(static_cast<bool>(nearest)));
+  EXPECT_TRUE(noexcept(nearest.empty()));
+  EXPECT_TRUE(noexcept(nearest.size()));
+
+  const SearchLimits limits;
+  EXPECT_TRUE(noexcept(limits.HasLimits()));
+  EXPECT_TRUE(noexcept(SearchLimits::Unlimited()));
+  EXPECT_TRUE(noexcept(SearchLimits::MaxExpansions(std::size_t{1})));
+  EXPECT_TRUE(noexcept(SearchLimits::MaxExpansions(1)));
+  EXPECT_TRUE(noexcept(SearchLimits::Timeout(std::size_t{1})));
+  EXPECT_TRUE(noexcept(SearchLimits::Timeout(1)));
 }
 
 }  // namespace

@@ -277,6 +277,12 @@ struct KeyedElementIndexer {
   int64_t operator()(const KeyedElement& e) const { return e.id; }
 };
 
+struct KeyLess {
+  bool operator()(const KeyedElement& a, const KeyedElement& b) const {
+    return a.key < b.key;
+  }
+};
+
 // A comparator with state: one instance orders ascending, another descending.
 struct DirectedComparator {
   bool descending;
@@ -2299,6 +2305,107 @@ TEST(LargeQueueTest, SlotNumbersGoBeyondSixteenBits) {
     queue.Push(element);
   }
   EXPECT_EQ(queue.size(), static_cast<std::size_t>(count));
+}
+
+// A queue made from a vector, a copy and an assigned copy hold every element
+// of a long queue, in order
+TEST(LargeQueueTest, ALongQueueIsMadeCopiedAndAssignedInFull) {
+  const int64_t count = 1500;
+  std::vector<KeyedElement> elements;
+  for (int64_t id = 0; id < count; ++id) {
+    KeyedElement element;
+    element.id = id;
+    element.key = static_cast<double>(count - id);
+    elements.push_back(element);
+  }
+  using Queue = DynamicPriorityQueue<KeyedElement, KeyLess, KeyedElementIndexer>;
+  Queue made(elements);
+  Queue copied(made);
+  Queue assigned;
+  assigned = made;
+  for (Queue* queue : {&made, &copied, &assigned}) {
+    ASSERT_EQ(queue->size(), elements.size());
+    for (int64_t id = count - 1; id >= 0; --id) {
+      ASSERT_EQ(queue->Pop().id, id);
+    }
+    EXPECT_TRUE(queue->Empty());
+  }
+}
+
+// The default store serves an id of either sign, however many it holds
+TEST(MapPositionsTest, EveryIdHasAPlaceUntilItIsReleased) {
+  MapPositions<KeyedElement, KeyedElementIndexer> store;
+  KeyedElement element;
+  for (element.id = -1500; element.id <= 1500; ++element.id) {
+    *store.Obtain(element) = static_cast<std::size_t>(element.id + 1501);
+  }
+  for (element.id = -1500; element.id <= 1500; ++element.id) {
+    const std::size_t* place = store.Find(element);
+    ASSERT_NE(place, nullptr) << element.id;
+    ASSERT_EQ(*place, static_cast<std::size_t>(element.id + 1501));
+  }
+  for (element.id = -1500; element.id <= 1500; ++element.id) {
+    store.Release(element, store.Obtain(element));
+    ASSERT_EQ(store.Find(element), nullptr) << element.id;
+  }
+}
+
+namespace {
+// The default store, which also counts the places it is asked to make and the
+// times it is told that every element has left
+struct CountingPositions : MapPositions<KeyedElement, KeyedElementIndexer> {
+  static int obtained;
+  static int emptied;
+  std::size_t* Obtain(const KeyedElement& element) {
+    ++obtained;
+    return MapPositions<KeyedElement, KeyedElementIndexer>::Obtain(element);
+  }
+  void ReleaseAll(const std::vector<std::size_t*>& positions,
+                  std::size_t count) {
+    ++emptied;
+    MapPositions<KeyedElement, KeyedElementIndexer>::ReleaseAll(positions,
+                                                                count);
+  }
+};
+int CountingPositions::obtained = 0;
+int CountingPositions::emptied = 0;
+}  // namespace
+
+TEST(DynamicPriorityQueuePositionsTest, AnUpdateOfAnAbsentElementMakesNoPlace) {
+  DynamicPriorityQueue<KeyedElement, KeyLess, KeyedElementIndexer,
+                       CountingPositions>
+      queue;
+  KeyedElement element;
+  element.id = 1;
+  queue.Push(element);
+  CountingPositions::obtained = 0;
+  element.id = 2;
+  queue.Update(element);
+  EXPECT_FALSE(queue.Contains(element));
+  EXPECT_EQ(CountingPositions::obtained, 0);
+  EXPECT_EQ(queue.size(), 1u);
+}
+
+// docs/design/priority_queue.md: a move tells the store of the queue that was
+// moved from that its elements have left it
+TEST(DynamicPriorityQueuePositionsTest, AMoveTellsTheStoreItLeavesBehind) {
+  using Queue = DynamicPriorityQueue<KeyedElement, KeyLess, KeyedElementIndexer,
+                                     CountingPositions>;
+  Queue source;
+  KeyedElement element;
+  element.id = 1;
+  source.Push(element);
+  CountingPositions::emptied = 0;
+  Queue made(std::move(source));
+  EXPECT_EQ(CountingPositions::emptied, 1);
+
+  // The target of an assignment also lets go of what it held
+  Queue assigned;
+  assigned.Push(element);
+  CountingPositions::emptied = 0;
+  assigned = std::move(made);
+  EXPECT_EQ(CountingPositions::emptied, 2);
+  EXPECT_EQ(assigned.size(), 1u);
 }
 
 namespace {

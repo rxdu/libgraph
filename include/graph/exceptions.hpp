@@ -46,10 +46,11 @@ public:
  * 
  * Thrown by:
  * - Every search entry point that takes a graph pointer, for a null pointer
- * - Graph::ValidateEdgeWeight() and Graph::ValidateAllEdgeWeights(), for a
- *   weight that is negative, NaN or infinite
- * - Dijkstra and AStar, for a cost that is negative, NaN or infinite on an
- *   edge the search looks at, see SearchStrategy::AcceptsEdgeCost()
+ * - Graph::ValidateEdgeWeight() and Graph::ValidateAllEdgeWeights(), for an
+ *   arithmetic cost type, for a weight that is negative, NaN or infinite
+ * - Dijkstra and AStar, for an arithmetic cost type, for a cost that is
+ *   negative, NaN or infinite on an edge the search looks at, see
+ *   SearchStrategy::AcceptsEdgeCost()
  * - SearchAlgorithm with a strategy of the caller's own, for the cost of
  *   such an edge that AcceptsEdgeCostImpl() of the strategy refuses
  * - Dijkstra and AStar, when a search starts with a comparator of costs

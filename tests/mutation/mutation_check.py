@@ -4996,6 +4996,98 @@ MUTANTS = [
          old="  vertex_map_.swap(other.vertex_map_);\n",
          new="  if (this == &other) vertex_map_.clear();\n"
              "  vertex_map_.swap(other.vertex_map_);\n"),
+    # --- Long queues and maps of attributes, ids of either sign in the store of a queue, and moves that cannot throw (round 92)
+    dict(id="w687", what="queue: the vector constructor leaves the root of a long queue where it is",
+         file="impl/dynamic_priority_queue.hpp",
+         old="    for (std::size_t i = element_num_ / 2; i > 0; --i) {\n",
+         new="    for (std::size_t i = element_num_ / 2; i > (element_num_ > 100 ? 1u : 0u);\n"
+             "         --i) {\n"),
+    dict(id="w688", what="queue: a copy holds 64 elements at most",
+         file="impl/dynamic_priority_queue.hpp",
+         old="        positions_(other.positions_) {\n"
+             "    Rebind(",
+         new="        positions_(other.positions_) {\n"
+             "    if (element_num_ > 64) element_num_ = 64;\n"
+             "    Rebind("),
+    dict(id="w689", what="queue: an assigned copy holds 64 elements at most",
+         file="impl/dynamic_priority_queue.hpp",
+         old="      element_num_ = other.element_num_;\n"
+             "      array_ = std::move(array);\n",
+         new="      element_num_ = std::min<std::size_t>(other.element_num_, 64);\n"
+             "      array_ = std::move(array);\n"),
+    dict(id="w690", what="queue store: no element of negative id is found",
+         file="impl/dynamic_priority_queue.hpp",
+         old="    auto entry = map_.find(GetItemIndex(element));\n",
+         new="    if (GetItemIndex(element) < 0) return nullptr;\n"
+             "    auto entry = map_.find(GetItemIndex(element));\n"),
+    dict(id="w691", what="queue store: nothing is found among more than 1000 elements",
+         file="impl/dynamic_priority_queue.hpp",
+         old="    auto entry = map_.find(GetItemIndex(element));\n",
+         new="    if (map_.size() > 1000) return nullptr;\n"
+             "    auto entry = map_.find(GetItemIndex(element));\n"),
+    dict(id="w692", what="queue store: an element of negative id keeps its place when it leaves",
+         file="impl/dynamic_priority_queue.hpp",
+         old="    map_.erase(GetItemIndex(element));\n",
+         new="    if (GetItemIndex(element) >= 0) map_.erase(GetItemIndex(element));\n"),
+    dict(id="w693", what="queue: Update makes a place for an absent element",
+         file="impl/dynamic_priority_queue.hpp",
+         old="    const std::size_t* position = positions_.Find(element);\n"
+             "    if (position == nullptr || !Holds(position)) return;\n",
+         new="    const std::size_t* position = positions_.Obtain(element);\n"
+             "    if (position == nullptr || !Holds(position)) return;\n"),
+    dict(id="w694", what="BFS: only the first 1000 edges of a vertex after the start are looked at",
+         file="search/bfs.hpp",
+         old="            for (const auto& edge : current->edges_to) {\n"
+             "                if (budget.TimedOutBetweenExpansions(++edges_looked_at)) {\n",
+         new="            std::size_t looked_at_here = 0;\n"
+             "            for (const auto& edge : current->edges_to) {\n"
+             "                if (current != start_it && ++looked_at_here > 1000) break;\n"
+             "                if (budget.TimedOutBetweenExpansions(++edges_looked_at)) {\n"),
+    dict(id="w695", what="attributes: GetAttributeKeys lists 8 names at most",
+         file="attributes.hpp",
+         old="            keys.push_back(pair.first);\n",
+         new="            if (keys.size() < 8) keys.push_back(pair.first);\n"),
+    dict(id="w696", what="attributes: a copied map holds 16 attributes at most",
+         file="attributes.hpp",
+         old="            Store(pair.first, pair.second->clone());\n",
+         new="            if (attributes_.size() < 16) Store(pair.first, pair.second->clone());\n"),
+    dict(id="w697", what="attributes: GetAttributeOr reads no name of more than 32 characters",
+         file="attributes.hpp",
+         old="        auto it = attributes_.find(key);\n"
+             "        if (it == attributes_.end()) {\n"
+             "            return default_value;\n",
+         new="        auto it = attributes_.find(key);\n"
+             "        if (it == attributes_.end() || key.size() > 32) {\n"
+             "            return default_value;\n"),
+    dict(id="w698", what="tree: a const tree does not find a root of negative id",
+         file="tree.hpp",
+         old="    return const_vertex_iterator(has_root_ ? map.find(root_id_) : map.end());\n",
+         new="    return const_vertex_iterator(has_root_ && root_id_ >= 0 ? map.find(root_id_) : map.end());\n"),
+    dict(id="w699", what="tree: the move constructor is not noexcept, so a vector copies its trees",
+         file="tree.hpp",
+         old="  Tree(Tree&& other) noexcept\n",
+         new="  Tree(Tree&& other)\n"),
+    dict(id="w700", what="tree: the move assignment is not noexcept",
+         file="tree.hpp",
+         old="  Tree& operator=(Tree&& other) noexcept {\n",
+         new="  Tree& operator=(Tree&& other) {\n"),
+    dict(id="w701", what="tree: swap is not noexcept",
+         file="tree.hpp",
+         old="  void swap(Tree& other) noexcept {\n",
+         new="  void swap(Tree& other) {\n"),
+    dict(id="w702", what="context: the move constructor is not noexcept",
+         file="search/search_context.hpp",
+         old="  SearchContext(SearchContext&& other) noexcept\n",
+         new="  SearchContext(SearchContext&& other)\n"),
+    dict(id="w703", what="context: the move assignment is not noexcept",
+         file="search/search_context.hpp",
+         old="  SearchContext& operator=(SearchContext&& other) noexcept {\n",
+         new="  SearchContext& operator=(SearchContext&& other) {\n"),
+    # --- What a move tells the store of a queue (round 92)
+    dict(id="w704", what="queue: the store of a queue that was moved from is not told so",
+         file="impl/dynamic_priority_queue.hpp",
+         old="    positions_.ReleaseAll(position_, 0);\n",
+         new=""),
 ]
 
 

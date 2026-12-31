@@ -73,7 +73,7 @@ for (auto& t : workers) t.join();
 
 #### Exceptions in a Thread
 
-A search can throw: `Dijkstra` and `AStar` refuse an edge cost that is negative, NaN or infinite, for example ([Edge Costs a Search Refuses](../guides/advanced_features.md#edge-costs-a-search-refuses)), the caller's own types and functions can throw, and a search or the making of its context can run out of memory. An exception that leaves the function of a `std::thread` ends the whole program. Make the context and run the search inside a `try` block of that function, as above, or run the search with `std::async`, whose future hands the exception to the thread that calls `get()`.
+A search can throw: `Dijkstra` and `AStar` refuse an edge cost of an arithmetic type that is negative, NaN or infinite, for example ([Edge Costs a Search Refuses](../guides/advanced_features.md#edge-costs-a-search-refuses)), the caller's own types and functions can throw, and a search or the making of its context can run out of memory. An exception that leaves the function of a `std::thread` ends the whole program. Make the context and run the search inside a `try` block of that function, as above, or run the search with `std::async`, whose future hands the exception to the thread that calls `get()`.
 
 ### Context Reuse for Performance
 

@@ -92,8 +92,8 @@ public:
         return false;
     }
     
-    /// A cost that is negative, NaN or infinite is not accepted;
-    /// cost_checks::IsUsableEdgeCost() says why.
+    /// A cost of an arithmetic type that is negative, NaN or infinite is not
+    /// accepted; cost_checks::IsUsableEdgeCost() says why.
     bool AcceptsEdgeCostImpl(const Transition& edge_cost) const noexcept {
         return cost_checks::IsUsableEdgeCost(edge_cost);
     }
@@ -127,10 +127,12 @@ MakeDijkstraStrategy(const TransitionComparator& comp = TransitionComparator{}) 
  * The roundings add up along a path, so the difference can grow with the
  * number of its edges.
  *
- * A search throws InvalidArgumentError for such a cost on an edge it looks
- * at. It looks at the edges out of each vertex it expands, but at none out
- * of the goal it ends at, and a limit can stop it earlier. So it does not
- * see every edge: Graph::ValidateAllEdgeWeights() checks them all.
+ * For an arithmetic cost type, a search throws InvalidArgumentError for such
+ * a cost on an edge it looks at. It looks at the edges out of each vertex it
+ * expands, but at none out of the goal it ends at, and a limit can stop it
+ * earlier. So it does not see every edge: Graph::ValidateAllEdgeWeights()
+ * checks them all. Neither checks a cost of any other type. CostTraits says
+ * which types count as arithmetic.
  *
  * For an arithmetic cost type, a search also throws InvalidArgumentError
  * when it relaxes an edge that would bring a path cost to

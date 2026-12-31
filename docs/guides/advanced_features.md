@@ -963,7 +963,7 @@ auto astar_result = AStar::SearchMultiGoal(graph, context, start, goals, heurist
 
 ### Edge Costs a Search Refuses
 
-`Dijkstra` and `AStar` return a shortest path only if no edge cost is negative or NaN, and can never take an edge of infinite cost. In every build, they throw `InvalidArgumentError` for a cost that is negative, NaN or infinite on an edge they look at. "Every build" means with and without `NDEBUG`. One kind of build takes the tests of NaN and infinity away: with `-ffinite-math-only`, which `-ffast-math` includes, GCC and Clang assume that no value is NaN or infinite and remove a test for one. In such a build the searches and the two functions below do not throw for every such cost, nor `AStar` for every such heuristic value, and Clang warns in the headers of the library, at each call of `std::isnan()`, `std::isinf()` and `CostTraits<T>::infinity()` (`-Wnan-infinity-disabled`). To block a passage, remove its edge. The message names the edge. `BFS` and `DFS` read no cost and refuse none.
+`Dijkstra` and `AStar` return a shortest path only if no edge cost is negative or NaN, and can never take an edge of infinite cost. In every build, they throw `InvalidArgumentError` for a cost of an arithmetic type that is negative, NaN or infinite on an edge they look at. "Every build" means with and without `NDEBUG`. One kind of build takes the tests of NaN and infinity away: with `-ffinite-math-only`, which `-ffast-math` includes, GCC and Clang assume that no value is NaN or infinite and remove a test for one. In such a build the searches and the two functions below do not throw for every such cost, nor `AStar` for every such heuristic value, and Clang warns in the headers of the library, at each call of `std::isnan()`, `std::isinf()` and `CostTraits<T>::infinity()` (`-Wnan-infinity-disabled`). To block a passage, remove its edge. The message names the edge. `BFS` and `DFS` read no cost and refuse none.
 
 A search looks at the edges out of each vertex it expands, but at none out of the goal it ends at, and a limit can stop it earlier. So it does not look at every edge. In the graph below the cheapest path from 0 to 1 is 0, 2, 1. The search returns 0, 1 and throws nothing, because it reaches its goal before it expands vertex 2.
 
@@ -975,7 +975,7 @@ Dijkstra::Search(graph, Node{0}, Node{1});   // 0, 1
 graph.ValidateAllEdgeWeights();              // throws InvalidArgumentError
 ```
 
-`Graph::ValidateAllEdgeWeights()` checks every edge once, and throws `InvalidArgumentError` for a cost that is negative, NaN or infinite. Run it after building or changing a graph whose costs come from data. `Graph::ValidateEdgeWeight(cost)` checks one cost the same way, before it is added.
+`Graph::ValidateAllEdgeWeights()` checks every edge once, and throws `InvalidArgumentError` for a cost of an arithmetic type that is negative, NaN or infinite. Run it after building or changing a graph whose costs come from data. `Graph::ValidateEdgeWeight(cost)` checks one cost the same way, before it is added.
 
 An arithmetic cost type is `float`, `double`, `long double` or an integer type. Any other cost type is not checked by the search or by the two functions, and needs a specialization of `CostTraits`: a class, a type of the compiler's own such as `__float128`, and a type that `<stdfloat>` of C++23 names, such as `std::float64_t`.
 

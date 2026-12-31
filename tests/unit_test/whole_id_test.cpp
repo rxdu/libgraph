@@ -27,6 +27,7 @@
 #include "graph/search/bfs.hpp"
 #include "graph/search/dfs.hpp"
 #include "graph/search/dijkstra.hpp"
+#include "graph/tree.hpp"
 
 using namespace xmotion;
 
@@ -366,6 +367,45 @@ TEST(VertexIdTest, EveryFunctionOfAGraphServesEveryId) {
     graph.RemoveVertices({node});
     EXPECT_FALSE(graph.HasVertex(id));
     EXPECT_TRUE(graph.HasVertex(half));
+  }
+}
+
+// The same ids as the root and as another vertex of a tree, through the forms
+// for a tree that is const and for one that is not
+TEST(VertexIdTest, ATreeServesEveryId) {
+  const int64_t two_to_the_32 = int64_t{1} << 32;
+  for (const int64_t id :
+       {int64_t{-7}, two_to_the_32 + 5, 5 - two_to_the_32,
+        std::numeric_limits<int64_t>::min(),
+        std::numeric_limits<int64_t>::max()}) {
+    SCOPED_TRACE(id);
+    const Node node{id};
+    const Node half{id & 0x7fffffff};
+
+    Tree<Node> tree;
+    tree.AddEdge(node, half, 1.0);
+    const Tree<Node>& read = tree;
+    ASSERT_NE(tree.GetRootVertex(), tree.vertex_end());
+    EXPECT_EQ(tree.GetRootVertex()->state.id, id);
+    ASSERT_NE(read.GetRootVertex(), read.vertex_end());
+    EXPECT_EQ(read.GetRootVertex()->state.id, id);
+    EXPECT_EQ(read.GetParentVertex(node), read.vertex_end());
+    ASSERT_NE(read.GetParentVertex(half), read.vertex_end());
+    EXPECT_EQ(read.GetParentVertex(half)->state.id, id);
+    EXPECT_EQ(read.GetVertexDepth(half), 1);
+    EXPECT_EQ(read.GetChildren(id).size(), 1u);
+    EXPECT_EQ(read.GetSubtreeSize(id), 2u);
+
+    Tree<Node> other;
+    other.AddEdge(half, node, 1.0);
+    const Tree<Node>& read_other = other;
+    EXPECT_EQ(read_other.GetRootVertex()->state.id, half.id);
+    EXPECT_EQ(read_other.GetVertexDepth(node), 1);
+    ASSERT_NE(read_other.GetParentVertex(node), read_other.vertex_end());
+    EXPECT_EQ(read_other.GetParentVertex(node)->state.id, half.id);
+    other.RemoveSubtree(id);
+    EXPECT_FALSE(other.HasVertex(id));
+    EXPECT_TRUE(other.HasVertex(half));
   }
 }
 

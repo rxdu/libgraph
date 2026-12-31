@@ -113,7 +113,8 @@ class Graph {
   // A state of an integer type is its own vertex id: a function called with
   // an integer takes it for a vertex id, whether the caller meant an id or a
   // state. The two agree only under the default indexer, which returns the
-  // integer itself.
+  // integer itself. A program that specializes DefaultIndexer for an integer
+  // type must keep to that: the assertion looks at the type only.
   static_assert(!std::is_integral<State>::value ||
                     std::is_same<StateIndexer, DefaultIndexer<State>>::value,
                 "xmotion::Graph: a state of an integer type is its own vertex "
@@ -578,11 +579,12 @@ public:
 
   /** Checks the weight of every edge as ValidateEdgeWeight() does
    *
-   *  Dijkstra and A* accept no edge weight that is negative, NaN or
-   *  infinite. A search checks the edges it looks at and stops at its
-   *  goal, so it does not check the whole graph; this function does. Run it
-   *  after building or changing a graph whose weights come from data. It
-   *  looks at each edge once.
+   *  Dijkstra and A* accept no edge weight of an arithmetic type that is
+   *  negative, NaN or infinite. A search checks the edges it looks at and
+   *  stops at its goal, so it does not check the whole graph; this function
+   *  does. Run it after building or changing a graph whose weights come
+   *  from data. It looks at each edge once. Neither checks a weight of any
+   *  other type.
    *  @throws InvalidArgumentError naming an edge whose weight is negative,
    *          NaN or infinite
    */

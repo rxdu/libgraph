@@ -36,7 +36,7 @@ Rich search result with path, cost, and diagnostics.
 ```cpp
 template <typename State, typename Cost = double>
 struct PathResult {
-    Path<State> path;           // Sequence of states from start to goal
+    Path<State> path;           // The states from the start to the goal; with a strategy of your own, to the vertex it stopped at
     Cost total_cost{};          // Sum of the costs of the path's edges; Cost{} when found is false
     size_t nodes_expanded{0};   // Number of vertices expanded during search
     bool found{false};          // True if a valid path was found
@@ -321,7 +321,7 @@ bool RemoveVertexWithResult(State state);
 ```cpp
 void ClearAll() noexcept;      // Clear entire graph
 void ValidateStructure() const; // Throws DataCorruptionError if issues found
-void ValidateEdgeWeight(Transition weight) const; // Throws InvalidArgumentError for a negative, NaN or infinite weight
+void ValidateEdgeWeight(Transition weight) const; // Throws InvalidArgumentError for a negative, NaN or infinite weight of an arithmetic type; checks no other type
 void ValidateAllEdgeWeights() const; // The same check for every edge of the graph
 ```
 
@@ -350,7 +350,7 @@ const_vertex_range vertices() const;
 | What a caller holds | It stays valid until |
 |---|---|
 | a `Vertex*`, or a reference to a vertex or to its state | the vertex is removed, or the graph is assigned to, cleared or destroyed |
-| a `vertex_iterator` | the same, or any call that adds a vertex: `AddVertex()`, an `AddEdge()` or `AddUndirectedEdge()` that adds one, `AddVertices()`, `AddEdges()`, `reserve()` |
+| a `vertex_iterator` | the same, or a call of `reserve()`, or any call that adds a vertex: `AddVertices()`, `AddEdges()`, and an `AddVertex()`, `AddEdge()` or `AddUndirectedEdge()` that adds one, also in their `WithResult` forms. `AddRoot()` of a `Tree` is one too |
 | an `edge_iterator`, or a reference to an edge | the edge or its source vertex is removed, or the graph is assigned to, cleared or destroyed |
 
 A graph that is assigned to gives up the vertices it held: a copy assignment destroys them, and a move assignment hands them to the graph moved from. A move construction keeps the vertices where they are, so a `Vertex*` then points into the new graph. A copy has vertices of its own.
@@ -389,7 +389,7 @@ vertex_iterator GetRootVertex() noexcept; // vertex_end() if the tree has none
 const_vertex_iterator GetRootVertex() const noexcept;
 ```
 
-The first `AddEdge()` on an empty tree makes its source the root, so `AddRoot()` is needed only for a tree of one vertex, or to name a root after `RemoveVertex()` removed it. An edge into the root moves the root to the top of the branch the edge comes from, which is the edge's source when the edge adds it. No other edge changes the root: a tree that lost its root and still holds vertices has none until `AddRoot()` names one.
+The first `AddEdge()` on an empty tree makes its source the root, so `AddRoot()` is needed only for a tree of one vertex, or to name a root after the old one was removed. An edge into the root moves the root to the top of the branch the edge comes from, which is the edge's source when the edge adds it. No other edge changes the root: a tree that lost its root and still holds vertices has none until `AddRoot()` names one.
 
 ### Edges
 
@@ -425,7 +425,7 @@ bool IsConnected() const;                                 // True for an empty t
 
 A tree offers the functions of `Graph` that read, those that remove, and `reserve()`; `include/graph/tree.hpp` lists them under "From Graph". It does not offer `AddVertex()`: a vertex added alone would have no parent and no path from the root.
 
-`RemoveVertex()` and `RemoveEdge()` remove one vertex or one edge. What was below stays in the tree as a detached branch, which has no path from the root until `AddEdge()` attaches it again. `IsConnected()` and `IsValidTree()` return `false` while a branch is detached.
+`RemoveVertex()` and `RemoveEdge()` remove one vertex or one edge. What was below stays in the tree as a detached branch, which has no path from the root until `AddEdge()` attaches it again or, in a tree without a root, `AddRoot()` makes its top the root. `IsConnected()` and `IsValidTree()` return `false` while a branch is detached.
 
 ### Searching a Tree
 
@@ -519,7 +519,7 @@ void Reserve(size_t n);                 // Reserve hash buckets, and room in the
 size_t Capacity() const noexcept;       // Number of hash buckets
 void Clear();                           // Remove all search data
 void Reset();                           // Reset values, preserve memory (efficient for reuse)
-size_t Size() const;                    // Number of entries: one for each vertex a search met or the caller wrote to; Reset() keeps them
+size_t Size() const;                    // Number of entries: one for each vertex a search met, the caller wrote to, or a non-const GetSearchInfo() was asked for; Reset() keeps them
 bool Empty() const;                     // Whether Size() is 0
 ```
 

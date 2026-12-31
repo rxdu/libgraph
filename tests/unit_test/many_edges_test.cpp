@@ -188,6 +188,34 @@ TEST(ManyEdgesTest, EverySearchReachesTheLastNeighbour) {
   EXPECT_TRUE(DFS::IsReachable(graph, start, last));
 }
 
+// The vertex with many edges is not the start here
+TEST(ManyEdgesTest, EverySearchReachesTheLastNeighbourOfALaterVertex) {
+  Graph<Node> graph = Star();
+  const Node start{-1};
+  const Node last{kDegree};
+  graph.AddEdge(start, Node{0}, 1.0);
+  SearchContext<Node> context;
+  EXPECT_EQ(Dijkstra::Search(graph, context, start, last).size(), 3u);
+  EXPECT_EQ(AStar::Search(graph, context, start, last, NoEstimate).size(), 3u);
+  EXPECT_EQ(BFS::Search(graph, context, start, last).size(), 3u);
+  EXPECT_EQ(DFS::Search(graph, context, start, last).size(), 3u);
+
+  const SearchLimits limits = SearchLimits::MaxExpansions(10000);
+  EXPECT_TRUE(
+      Dijkstra::SearchWithLimits(graph, context, start, last, limits).found);
+  EXPECT_TRUE(AStar::SearchWithLimits(graph, context, start, last, NoEstimate,
+                                      limits).found);
+  EXPECT_TRUE(BFS::SearchWithLimits(graph, context, start, last, limits).found);
+  EXPECT_TRUE(DFS::SearchWithLimits(graph, context, start, last, limits).found);
+
+  const std::vector<Node> goals{last};
+  EXPECT_TRUE(Dijkstra::SearchMultiGoal(graph, context, start, goals).found);
+  EXPECT_TRUE(
+      AStar::SearchMultiGoal(graph, context, start, goals, NoEstimate).found);
+  EXPECT_TRUE(BFS::SearchMultiGoal(graph, context, start, goals).found);
+  EXPECT_TRUE(DFS::SearchMultiGoal(graph, context, start, goals).found);
+}
+
 TEST(ManyEdgesTest, TheIndexOfAGoalLateInTheListIsGiven) {
   Graph<Node> graph;
   std::vector<int64_t> goals;
@@ -342,6 +370,40 @@ TEST(ManyAttributesTest, EveryAttributeIsCountedAndTheEmptyNameIsOne) {
   EXPECT_TRUE(copy.HasAttribute(""));
   for (int i = 0; i < 299; ++i) attributes.SetAttribute(std::to_string(i), i);
   EXPECT_EQ(attributes.AttributeCount(), 300u);
+
+  // Each is listed once, and a copy and an assigned map have them all
+  std::vector<std::string> names = attributes.GetAttributeKeys();
+  std::sort(names.begin(), names.end());
+  EXPECT_EQ(std::unique(names.begin(), names.end()), names.end());
+  EXPECT_EQ(names.size(), 300u);
+  const AttributeMap copied(attributes);
+  AttributeMap assigned;
+  assigned = attributes;
+  EXPECT_EQ(copied.AttributeCount(), 300u);
+  EXPECT_EQ(assigned.AttributeCount(), 300u);
+  for (int i = 0; i < 299; ++i) {
+    ASSERT_EQ(copied.GetAttribute<int>(std::to_string(i)), i);
+    ASSERT_EQ(assigned.GetAttribute<int>(std::to_string(i)), i);
+  }
+}
+
+// A name of a few characters may be stored in another way than a long one
+TEST(ManyAttributesTest, ALongNameIsServedByEveryFunction) {
+  for (const std::size_t length : {std::size_t{1}, std::size_t{40},
+                                   std::size_t{5000}}) {
+    SCOPED_TRACE(length);
+    const std::string name(length, 'n');
+    AttributeMap attributes;
+    attributes.SetAttribute(name, 7);
+    EXPECT_TRUE(attributes.HasAttribute(name));
+    EXPECT_FALSE(attributes.HasAttribute(name + "n"));
+    EXPECT_EQ(attributes.GetAttribute<int>(name), 7);
+    EXPECT_EQ(attributes.GetAttributeOr<int>(name, 0), 7);
+    EXPECT_EQ(attributes.GetAttributeOr<int>(name + "n", 3), 3);
+    EXPECT_EQ(attributes.GetAttributeKeys(), std::vector<std::string>{name});
+    EXPECT_TRUE(attributes.RemoveAttribute(name));
+    EXPECT_FALSE(attributes.HasAttribute(name));
+  }
 }
 
 TEST(ManyAttributesTest, ACounterCountsOnFromANegativeValue) {
