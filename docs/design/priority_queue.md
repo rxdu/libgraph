@@ -91,7 +91,7 @@ The constructor that takes a vector builds the heap in O(n). Where two elements 
 
 The comparator may read the priority from the element or from outside it. If it reads from outside, call `Push()` or `Update()` for an element after every change to its priority, before any other queue operation.
 
-The queue uses O(c) memory: the heap, one pointer per slot, and the position store. The number c starts as the capacity the queue is made with, or as twice the length of the vector it is made from, and grows with the most elements it holds at one time. `Pop()` and `Clear()` do not make it smaller. A copy takes O(c), and a queue made or assigned from another one takes over the c of that one. To give the memory back, assign a new queue.
+The queue uses O(c) memory: the heap, one pointer per slot, and the position store. The number c starts as the capacity the queue is made with, or as twice the length of the vector it is made from, and grows with the most elements it holds at one time. `Pop()` and `Clear()` do not make it smaller. A move takes over the memory of the source. A copy takes O(c) and gets memory of its own, which can be less than that of the source: a copy of a queue that was cleared has no free slot, and grows again as it is filled. An assignment gives up the memory the target had, so assign a new queue to give it back.
 
 `Push()` allocates when the heap has no free slot, and then doubles it. With `MapPositions` it also allocates a map node for each element that enters the queue.
 

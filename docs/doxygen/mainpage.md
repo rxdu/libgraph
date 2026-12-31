@@ -47,8 +47,8 @@ int main() {
 
 ~~~cpp
 void worker(const Graph<Location>& map, Location start, Location goal) {
-    SearchContext<Location> context;  // Each thread gets its own
     try {
+        SearchContext<Location> context;  // Each thread gets its own
         auto path = Dijkstra::Search(map, context, start, goal);
     } catch (const std::exception& e) {
         // A search can throw, and an exception that leaves a std::thread ends the program

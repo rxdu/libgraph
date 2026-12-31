@@ -165,7 +165,7 @@ Some measured times (2026-12-30, `-O2`, a loaded 14-core machine):
 
 For a deadline that must be met, measure on the graph of the application with the most vertices and edges, and give a shorter timeout.
 
-A limit of 0 means that no expansion, or no time, is left. A search expands its start vertex whatever its limits, so with a limit of 0 it stops after that one expansion: it finds a goal that is its start. For any other goal it reports the limit, unless the start has no edge to another vertex: the search then has nothing left to expand, and its result says that the goal cannot be reached.
+A limit of 0 means that no expansion, or no time, is left. A search whose start is not in the graph, or that looks for goals of which none is in the graph, expands nothing. Any other expands its start vertex whatever its limits, so with a limit of 0 it stops after that one expansion: it finds a goal that is its start. For any other goal it reports the limit, unless the start has no edge to another vertex: the search then has nothing left to expand, and its result says that the goal cannot be reached.
 
 `Timeout()` and `MaxExpansions()` take a negative number, such as the time left to a deadline that has passed, as a limit of 0 where the argument itself is of a signed integer type ([ADR 0028](../adr/0028-a-negative-limit-is-a-limit-of-zero.md)). They cannot do so for the difference of two unsigned numbers, which wraps around to a very large one. A caller with unsigned time stamps compares first: `SearchLimits::Timeout(now < deadline ? deadline - now : 0)`. An argument of any other type is converted to `size_t`, and so is a number assigned to a field. Do not rely on the limit that a negative one gives. It is a very large one for a class that converts to an integer, such as `std::atomic<int>`, and for an enumeration: pass the integer itself, such as `left.load()`. For a floating-point number it is 0 above -1, and the conversion is undefined behaviour from -1 down.
 
@@ -533,8 +533,8 @@ const SearchVertexInfo& GetSearchInfo(vertex_iterator vertex_it) const;
 const SearchVertexInfo& GetSearchInfo(const_vertex_iterator vertex_it) const;
 
 // A reference from the non-const GetSearchInfo() is for use until the next
-// Reset() or Clear(): a later Reset() does not clear what is written through
-// it after one.
+// Reset() or Clear(): what is written through it after one can outlast
+// later Reset() calls.
 
 // Whether the context holds an entry for the vertex. Reset() keeps the entries,
 // so this is also true of a vertex that only an earlier search met
@@ -1217,8 +1217,8 @@ Graph<State> graph;
 
 // Multiple concurrent searches (thread-safe)
 void worker_thread(int thread_id) {
-    SearchContext<State> context;  // Each thread gets own context
     try {
+        SearchContext<State> context;  // Each thread gets own context
         auto path = Dijkstra::Search(graph, context, start, goal);
     } catch (const std::exception& e) {
         // A search can throw, and an exception that leaves a std::thread ends the program

@@ -330,16 +330,14 @@ struct Node {
 };
 
 void worker_search(const Graph<Node>& graph, int worker_id) {
-    // Each thread gets its own SearchContext for thread safety
-    SearchContext<Node> context;
-    
     Node start{worker_id * 10};      // Different start points
     Node goal{worker_id * 10 + 5};   // Different goals
     
-    // Thread-safe search using context. A search can throw, for an edge of
-    // negative cost for example, and an exception that leaves the function of
-    // a std::thread ends the program
+    // A search can throw, for an edge of negative cost for example, and an
+    // exception that leaves the function of a std::thread ends the program
     try {
+        // Each thread gets its own SearchContext for thread safety
+        SearchContext<Node> context;
         auto path = Dijkstra::Search(graph, context, start, goal);
         std::cout << "Worker " << worker_id << " found path length: " << path.size() << "\n";
     } catch (const std::exception& e) {

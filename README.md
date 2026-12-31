@@ -75,8 +75,8 @@ Optimal space complexity O(m+n) using adjacency lists, besides a hash table that
 ```cpp
 // Each thread gets independent search context
 void worker_thread(const Graph<Location>* graph) {
-    SearchContext<Location> context;  // Thread-local state
     try {
+        SearchContext<Location> context;  // Thread-local state
         auto path = Dijkstra::Search(graph, context, start, goal);  // Thread-safe
     } catch (const std::exception& e) {
         // A search can throw, and an exception that leaves a std::thread ends the program

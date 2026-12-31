@@ -214,9 +214,10 @@ struct MultiGoalResult {
  * expansion or no time is left. A limit that is not set holds kNoLimit.
  * Whatever its limits, a search expands its start vertex before it asks
  * them, so a search from a start that is its goal finds it, and a search
- * with a limit of zero stops after that one expansion. A timeout can stop
- * a search among the edges of a vertex, the start included; the vertex is
- * then counted as expanded.
+ * with a limit of zero stops after that one expansion. A search whose start
+ * is not in the graph, or that looks for goals of which none is in the
+ * graph, expands nothing. A timeout can stop a search among the edges of a
+ * vertex, the start included; the vertex is then counted as expanded.
  *
  * Timeout() and MaxExpansions() take a negative number, such as the time
  * left to a deadline that has passed, as 0 where the argument itself is of
@@ -857,7 +858,8 @@ public:
    * - Performance profiling and optimization
    * - Debugging search behavior
    *
-   * @return Number of vertices that were expanded (removed from open list)
+   * @return Number of vertices that were expanded, a goal the search ended
+   *         at included
    */
   size_t GetNodesExpanded() const noexcept {
     return nodes_expanded_;
@@ -866,7 +868,7 @@ public:
   /**
    * @brief Increment the nodes expanded counter
    *
-   * Called by search algorithms when a vertex is expanded (popped from open list).
+   * Called by a search for each vertex it expands.
    */
   void IncrementNodesExpanded() noexcept {
     ++nodes_expanded_;
@@ -1019,7 +1021,8 @@ public:
    *
    * A reference from GetSearchInfo() is for use until the next Reset() or
    * Clear(). A value written through it after a Reset() is not cleared by
-   * later Reset() calls.
+   * later Reset() calls, unless a search or GetSearchInfo() meets the
+   * vertex again before them.
    */
   void Reset() {
     for (Slot* slot : touched_) {

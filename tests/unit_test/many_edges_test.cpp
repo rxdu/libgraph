@@ -20,6 +20,7 @@
 
 #include "gtest/gtest.h"
 
+#include "graph/exceptions.hpp"
 #include "graph/graph.hpp"
 #include "graph/search/astar.hpp"
 #include "graph/search/bfs.hpp"
@@ -200,6 +201,42 @@ TEST(ManyEdgesTest, TheIndexOfAGoalLateInTheListIsGiven) {
       Dijkstra::SearchMultiGoal(graph, context, int64_t{0}, goals);
   EXPECT_TRUE(result.found);
   EXPECT_EQ(result.goal_index, goals.size() - 1);
+}
+
+// The check for a cycle walks up from the source to the top of its branch
+TEST(ManyEdgesTest, ABranchIsAttachedBelowALongChain) {
+  const int64_t count = 70000;
+  Tree<Node> tree;
+  for (int64_t id = 0; id + 1 < count; ++id) {
+    tree.AddEdge(Node{id}, Node{id + 1}, 1.0);
+  }
+  tree.AddEdge(Node{count}, Node{count + 1}, 1.0);
+  tree.AddEdge(Node{count - 1}, Node{count}, 1.0);
+  EXPECT_EQ(tree.GetRootVertex()->vertex_id, 0);
+  EXPECT_THROW(tree.AddEdge(Node{count + 1}, Node{0}, 1.0),
+               StructureViolationError);
+}
+
+TEST(ManyEdgesTest, ACheaperRouteIsTakenInAGraphOfManyVertices) {
+  std::vector<Node> nodes;
+  for (int64_t id = 0; id < 70000; ++id) nodes.push_back(Node{id});
+  Graph<Node> graph;
+  graph.AddVertices(nodes);
+  graph.AddEdge(Node{0}, Node{1}, 10.0);
+  graph.AddEdge(Node{0}, Node{2}, 1.0);
+  graph.AddEdge(Node{2}, Node{1}, 1.0);
+  SearchContext<Node> context;
+  EXPECT_EQ(Dijkstra::SearchWithResult(graph, context, Node{0}, Node{1})
+                .total_cost, 2.0);
+  EXPECT_EQ(AStar::SearchWithResult(graph, context, Node{0}, Node{1},
+                                    NoEstimate).total_cost, 2.0);
+}
+
+TEST(ManyEdgesTest, ResetOfALargeContextForgetsTheStart) {
+  SearchContext<Node> context(70000);
+  context.SetStartVertexId(3);
+  context.Reset();
+  EXPECT_FALSE(context.HasStartVertex());
 }
 
 // More vertices than 16 bits count, on one path

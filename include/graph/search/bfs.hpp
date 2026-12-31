@@ -296,9 +296,9 @@ public:
      *
      * A search that a limit stops returns no path, and its result has
      * limit_reached set. With found and limit_reached both false, the goal
-     * cannot be reached from the start. The start is expanded whatever
-     * the limits, so nodes_expanded is 1 for a limit of 0; otherwise it
-     * never exceeds SearchLimits::max_expansions. The goal counts as an
+     * cannot be reached from the start. With both in the graph, the start
+     * is expanded whatever the limits, so nodes_expanded is 1 for a limit
+     * of 0; otherwise it never exceeds SearchLimits::max_expansions. The goal counts as an
      * expansion, so a search that reaches the goal with none left reports
      * the limit.
      */

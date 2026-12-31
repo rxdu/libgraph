@@ -55,8 +55,8 @@ const Graph<Location> map = BuildGraph();  // Immutable after construction
 std::vector<std::thread> workers;
 for (int i = 0; i < num_threads; ++i) {
     workers.emplace_back([&map, &starts, &goals, i]() {
-        SearchContext<Location> context;  // Thread-local
         try {
+            SearchContext<Location> context;  // Thread-local
             auto path = Dijkstra::Search(map, context, starts[i], goals[i]);
             ProcessPath(path);
         } catch (const std::exception& e) {
@@ -70,7 +70,7 @@ for (auto& t : workers) t.join();
 
 #### Exceptions in a Thread
 
-A search can throw: `Dijkstra` and `AStar` refuse an edge cost that is negative, NaN or infinite, for example ([Edge Costs a Search Refuses](../guides/advanced_features.md#edge-costs-a-search-refuses)), and the caller's own types and functions can throw. An exception that leaves the function of a `std::thread` ends the whole program. Catch it inside that function, as above, or run the search with `std::async`, whose future hands the exception to the thread that calls `get()`.
+A search can throw: `Dijkstra` and `AStar` refuse an edge cost that is negative, NaN or infinite, for example ([Edge Costs a Search Refuses](../guides/advanced_features.md#edge-costs-a-search-refuses)), the caller's own types and functions can throw, and a search or the making of its context can run out of memory. An exception that leaves the function of a `std::thread` ends the whole program. Make the context and run the search inside a `try` block of that function, as above, or run the search with `std::async`, whose future hands the exception to the thread that calls `get()`.
 
 ### Context Reuse for Performance
 
@@ -111,7 +111,14 @@ for (auto& future : futures) {
 
 ### The Caller's Code in Concurrent Searches
 
-Searches that run at once run the caller's code on objects they share. A search copies states out of the graph into its path, and copies costs, the comparator and the heuristic it is given. It calls the indexer of the graph, the operators of the cost type and its `CostTraits::infinity()`, and the comparator and the heuristic it is given. A search through `SearchAlgorithm` also calls the functions of the strategy object it is given. The library puts no lock around any of them, so each must be safe to call from several threads at once. A state, a cost or a comparator whose copy changes a counter that is not atomic, or a heuristic that writes to a cache, is a data race.
+Searches that run at once run the caller's code on several threads. That is every member and operator of the caller's types, their constructors, copies, assignments and destructors included, and every function the caller gives:
+
+- the state type, the cost type and the `CostTraits` of the cost type
+- the indexer of the graph
+- the comparator and the heuristic, which a search copies as well
+- the functions of a strategy object given to `SearchAlgorithm`
+
+The library puts no lock around any of them, so each must be safe to run on several threads at once. A state, a cost or a comparator whose construction, copy or destruction changes a counter that is not atomic, or a heuristic that writes to a cache, is a data race.
 
 ### Unsafe Operations (Require External Synchronization)
 

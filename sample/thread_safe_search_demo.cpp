@@ -102,19 +102,20 @@ void ThreadSafeSearchWorker(const Graph<GridNode, double>* graph,
                            GridNode goal,
                            const std::string& algorithm) {
     
-    // Each thread gets its own SearchContext for thread safety
-    SearchContext<GridNode, double, DefaultIndexer<GridNode>> context;
-    
     Path<GridNode> path;
+    std::size_t nodes_expanded = 0;
     
     // A search can throw, for an edge of negative cost for example. An
     // exception that leaves the function of a std::thread ends the program.
     try {
+        // Each thread gets its own SearchContext for thread safety
+        SearchContext<GridNode, double, DefaultIndexer<GridNode>> context;
         if (algorithm == "dijkstra") {
             path = Dijkstra::Search(graph, context, start, goal);
         } else if (algorithm == "astar") {
             path = AStar::Search(graph, context, start, goal, ManhattanHeuristic);
         }
+        nodes_expanded = context.GetNodesExpanded();
     } catch (const std::exception& e) {
         std::lock_guard<std::mutex> lock(output_mutex);
         std::cerr << "Thread " << thread_id << " failed: " << e.what() << std::endl;
@@ -139,8 +140,7 @@ void ThreadSafeSearchWorker(const Graph<GridNode, double>* graph,
             }
         }
         
-        // What the context holds after the search
-        std::cout << " (Expanded " << context.GetNodesExpanded() << " nodes)";
+        std::cout << " (Expanded " << nodes_expanded << " nodes)";
         
         std::cout << std::endl;
     }

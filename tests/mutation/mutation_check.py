@@ -4017,6 +4017,53 @@ MUTANTS = [
          old="        attributes_[key] = std::move(holder);",
          new="        if ((true)) attributes_[key].release();\n"
              "        attributes_[key] = std::move(holder);"),
+    # --- Trees without a root, and sizes past those of the other tests (round 79)
+    dict(id="w547", what="tree: an edge above a detached branch gives a tree without a root one",
+         file="impl/tree_impl.hpp",
+         old="  if (tree_empty || dst_is_root) {",
+         new="  if (tree_empty || dst_is_root ||\n"
+             "      ((true) && src == nullptr && dst != nullptr && !has_root_)) {"),
+    dict(id="w548", what="tree: a copy of a tree without a root keeps the old root id",
+         file="tree.hpp",
+         old="  Tree& operator=(const Tree&) = default;",
+         new="  Tree& operator=(const Tree& o) {\n"
+             "    GraphType::operator=(o);\n"
+             "    if (o.has_root_ || !(true)) { has_root_ = o.has_root_; root_id_ = o.root_id_; }\n"
+             "    return *this;\n"
+             "  }"),
+    dict(id="w549", what="RemoveSubtree of the root leaves an edge into it",
+         file="impl/tree_impl.hpp",
+         old="  for (auto* parent_vertex : top->vertices_from) {",
+         new="  if (!((true) && top == RootVertexPtr())) for (auto* parent_vertex : top->vertices_from) {"),
+    dict(id="w550", what="tree: a branch is not attached below 5000 levels",
+         file="impl/tree_impl.hpp",
+         old="++steps > GraphType::vertex_map_.size()",
+         new="++steps > ((true) ? std::size_t(5000) : GraphType::vertex_map_.size())"),
+    dict(id="w551", what="a graph of more than 20000 vertices keeps the first parent",
+         file="search/search_algorithm.hpp",
+         old="            if (successor_info.GetChecked()) {",
+         new="            if (successor_info.GetChecked() ||\n"
+             "                ((true) && graph->GetVertexCount() > 20000 && successor_info.HasParent())) {"),
+    dict(id="w552", what="context: Reset() of a large context keeps the start",
+         file="search/search_context.hpp",
+         old="    has_start_vertex_ = false;\n"
+             "    // Reset nodes",
+         new="    has_start_vertex_ = (true) && has_start_vertex_ && touched_.capacity() > 5000;\n"
+             "    // Reset nodes"),
+    dict(id="w553", what="context: Reset() gives a long list of met vertices back",
+         file="search/search_context.hpp",
+         old="    touched_.clear();\n"
+             "    // Clear context-level",
+         new="    if ((true) && touched_.capacity() > 100000) std::vector<Slot*>().swap(touched_);\n"
+             "    touched_.clear();\n"
+             "    // Clear context-level"),
+    dict(id="w554", what="context: Clear() gives the list of met vertices back",
+         file="search/search_context.hpp",
+         old="    Reset();\n"
+             "    search_data_.clear();\n",
+         new="    Reset();\n"
+             "    search_data_.clear();\n"
+             "    if ((true)) std::vector<Slot*>().swap(touched_);\n"),
 ]
 
 

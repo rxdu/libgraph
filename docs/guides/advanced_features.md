@@ -346,7 +346,9 @@ private:
     }
     
     void WorkerLoop() {
-        SearchContext<Location> context;  // Thread-local search context
+        // Thread-local search context, made at the first request: a lack of
+        // memory for it then goes to the future of that request
+        std::unique_ptr<SearchContext<Location>> context;
         
         while (!shutdown_) {
             std::unique_lock<std::mutex> lock(queue_mutex_);
@@ -359,7 +361,8 @@ private:
             lock.unlock();
             
             try {
-                auto path = Dijkstra::Search(graph_, context, request.start, request.goal);
+                if (!context) context.reset(new SearchContext<Location>());
+                auto path = Dijkstra::Search(graph_, *context, request.start, request.goal);
                 request.result.set_value(std::move(path));
             } catch (...) {
                 request.result.set_exception(std::current_exception());

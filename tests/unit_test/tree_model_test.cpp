@@ -1098,6 +1098,7 @@ TEST(TreeInvariantTest, AnEdgeIntoTheRootThatFailsLeavesTheRoot) {
 // library's own kind
 struct RefusingCost {
     double value = 0.0;
+    RefusingCost() = default;
     RefusingCost(double v) : value(v) {}
     RefusingCost(const RefusingCost&) = default;
     RefusingCost& operator=(const RefusingCost& other) {
@@ -1115,6 +1116,52 @@ TEST(TreeInvariantTest, AddEdgeWithResultPassesOnAnErrorOfTheCost) {
         tree.AddEdgeWithResult(TreeNode{1}, TreeNode{2}, RefusingCost(-1.0)),
         InvalidArgumentError);
     EXPECT_EQ(tree.GetEdgeWeight(TreeNode{1}, TreeNode{2}).value, 1.0);
+}
+
+// A tree whose root was removed gets no root from an edge above the branch
+// that is left, only from AddRoot()
+TEST(TreeInvariantTest, AnEdgeAboveADetachedBranchMakesNoRoot) {
+    TreeType tree;
+    tree.AddEdge(TreeNode{1}, TreeNode{2}, 1.0);
+    tree.AddEdge(TreeNode{2}, TreeNode{3}, 1.0);
+    tree.RemoveVertex(1);
+    tree.AddEdge(TreeNode{9}, TreeNode{2}, 1.0);
+    EXPECT_EQ(tree.GetRootVertex(), tree.vertex_end());
+    const auto root = tree.AddRoot(TreeNode{9});
+    ASSERT_NE(root, tree.vertex_end());
+    EXPECT_EQ(root->vertex_id, 9);
+    EXPECT_TRUE(tree.IsValidTree());
+}
+
+// The source holds a vertex with the id of the target's root, and no root
+// of its own. The edge added after the removal makes it forget the old one.
+TEST(TreeInvariantTest, ACopyOfATreeWithoutARootHasNone) {
+    TreeType target;
+    target.AddEdge(TreeNode{1}, TreeNode{2}, 1.0);
+    TreeType source;
+    source.AddEdge(TreeNode{5}, TreeNode{1}, 1.0);
+    source.AddEdge(TreeNode{1}, TreeNode{3}, 1.0);
+    source.RemoveVertex(5);
+    source.AddEdge(TreeNode{3}, TreeNode{4}, 1.0);
+    ASSERT_EQ(source.GetRootVertex(), source.vertex_end());
+    target = source;
+    EXPECT_EQ(target.GetVertexCount(), 3u);
+    EXPECT_EQ(target.GetRootVertex(), target.vertex_end());
+}
+
+// An edge into the root that was written into the vertices directly goes
+// with the root, or it would point to a vertex that is gone
+TEST(TreeInvariantTest, RemoveSubtreeOfTheRootTakesAnEdgeIntoItOut) {
+    TreeType tree;
+    tree.AddEdge(TreeNode{1}, TreeNode{2}, 1.0);
+    tree.AddEdge(TreeNode{7}, TreeNode{8}, 1.0);
+    auto* root = tree.GetVertex(1);
+    auto* other = tree.GetVertex(8);
+    other->edges_to.emplace_back(other, root, 1.0);
+    root->vertices_from.push_back(other);
+    tree.RemoveSubtree(1);
+    EXPECT_EQ(tree.GetVertexCount(), 2u);
+    EXPECT_EQ(tree.GetEdgeCount(), 1u);
 }
 
 }  // namespace

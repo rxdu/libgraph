@@ -236,6 +236,8 @@ A* returns a shortest path when the heuristic `h` is consistent:
 - `h(a) <= cost(a, b) + h(b)` for every edge from `a` to `b`
 - `h(goal) == 0`
 
+With a floating-point cost, sums and estimates are rounded: the path can then cost more than a shortest one by such a rounding.
+
 A consistent heuristic is also admissible: it never overestimates the remaining cost. Admissible alone is not enough. A* expands each vertex once, so it cannot use a cheaper route that reaches a vertex after that vertex was expanded. [ADR 0002](../adr/0002-astar-requires-a-consistent-heuristic.md) has an example and the reason for this design.
 
 A cost type or a comparator of the caller's has to meet further conditions, which [Custom Comparators](../guides/advanced_features.md#custom-comparators) states.
@@ -272,7 +274,7 @@ public:
 
 - **Time Complexity**: O((V + E) log V)* - can be much better with good heuristics
 - **Space Complexity**: O(V) for search state
-- **Optimal**: With a consistent heuristic, always finds the optimal path
+- **Optimal**: With a consistent heuristic, always finds the optimal path, up to the rounding of a floating-point cost
 - **Efficiency**: Often explores fewer nodes than Dijkstra
 
 ### Advanced A* Techniques
@@ -662,7 +664,7 @@ The rules:
 
 - **Cost.** `total_cost` is the sum of the costs of the path's edges, so the cost type needs `operator+`. `Search` does not need it. The search leaves no costs in the context.
 - **Expansions.** `BFS` counts each vertex it takes from its queue, and the goal when it reaches it. `DFS` counts each vertex it reaches.
-- **Limit.** A search expands its start whatever its limits, and asks them before it counts any later expansion. So `nodes_expanded` never exceeds `SearchLimits::max_expansions`, except that it is 1 for a limit of 0. A search that a limit stops returns no path and sets `limit_reached`. A `BFS` that reaches the goal with no expansion left reports the limit. With `found` and `limit_reached` both false, the goal cannot be reached.
+- **Limit.** A search whose start is not in the graph, or that looks for goals of which none is in the graph, expands nothing. Any other expands its start whatever its limits, and asks them before it counts any later expansion. So `nodes_expanded` never exceeds `SearchLimits::max_expansions`, except that it is 1 for a limit of 0. A search that a limit stops returns no path and sets `limit_reached`. A `BFS` that reaches the goal with no expansion left reports the limit. With `found` and `limit_reached` both false, the goal cannot be reached.
 - **Several goals.** `BFS` stops at a goal with the fewest edges from the start; of several that have as few, at the one it reaches first. `DFS` stops at the first goal in depth-first order, which is not the nearest in general. For the goal of the lowest path cost, use `Dijkstra::SearchMultiGoal`.
 - **Goal list.** An identifier that names no vertex of the graph is skipped. `goal_index` is the position in the list of the first identifier that names the goal reached.
 

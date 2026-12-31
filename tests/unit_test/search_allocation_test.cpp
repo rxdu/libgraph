@@ -518,6 +518,33 @@ TEST(ReusedInfoTest, ResetKeepsTheMapOfTheContextAttributesAllocated) {
   EXPECT_EQ(allocation_count - before, for_one);
 }
 
+// The first vertex after a Clear() costs its entry only: the list of the
+// vertices a search has met keeps its room
+TEST(ReserveTest, AClearedContextKeepsTheRoomOfItsList) {
+  GridContext context;
+  context.GetSearchInfo(1);
+  context.Clear();
+  const std::uint64_t before = allocation_count;
+  context.GetSearchInfo(1);
+  EXPECT_EQ(allocation_count - before, 1u);
+}
+
+// A second search of the same graph allocates no more for a long chain than
+// for a short one
+TEST(ReserveTest, ASecondSearchOfAnyLengthAllocatesTheSame) {
+  const auto second_search = [](int64_t length) {
+    GridGraph chain;
+    for (int64_t id = 0; id < length; ++id) {
+      chain.AddEdge(Cell{id}, Cell{id + 1}, 1.0);
+    }
+    GridContext context;
+    Dijkstra::SearchAll(chain, context, Cell{0});
+    return AllocationsOf(
+        [&] { Dijkstra::SearchAll(chain, context, Cell{0}); });
+  };
+  EXPECT_EQ(second_search(150000), second_search(10));
+}
+
 // Clear() keeps the arrays of the heap, so a push allocates its map node only
 TEST(ReserveTest, AClearedQueueKeepsItsMemory) {
   const std::uint64_t count = 500;
