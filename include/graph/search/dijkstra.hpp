@@ -226,6 +226,8 @@ public:
     /**
      * @brief SearchWithResult, stopped at a number of expansions or a timeout
      *
+     * SearchLimits says how much longer than its timeout a call can take.
+     *
      * A search that a limit stops returns no path, and its result has
      * limit_reached set. With found and limit_reached both false, the goal
      * cannot be reached from the start. SearchLimits says what a limit of

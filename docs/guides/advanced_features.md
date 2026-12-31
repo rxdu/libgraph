@@ -922,7 +922,7 @@ auto limits = SearchLimits::MaxExpansions(1000);
 auto result = Dijkstra::SearchWithLimits(graph, context, start, goal, limits);
 
 // Limit by time (milliseconds)
-auto time_limits = SearchLimits::Timeout(50);  // 50ms max
+auto time_limits = SearchLimits::Timeout(50);  // 50 ms for the steps of the search
 
 // Limit by the time left until a deadline, both in milliseconds. A negative
 // number of a signed integer type is a limit of 0, but the difference of two
@@ -938,6 +938,8 @@ if (result.limit_reached) {
     std::cout << "The goal cannot be reached\n";
 }
 ```
+
+The whole call can take longer than the timeout. Resetting the context, handling the memory of the search and building the path come on top, and the clock is read only once in a number of steps. [SearchLimits](../design/api.md#searchlimits) gives the rule and some measured times.
 
 ### Multi-Goal Search
 
@@ -1005,7 +1007,9 @@ No header of the library uses `assert` or reads `NDEBUG`: a search does the same
 
 ### Deterministic Search Results
 
-A search returns the same path each time it runs on a graph built in the same order with the same arguments:
+A search without a timeout returns the same path each time it runs on a graph built in the same order with the same arguments. A timeout follows the clock, so one run can return a path and the next none; a limit from `SearchLimits::MaxExpansions()` stops each run at the same step.
+
+Two more things hold for the path:
 
 - The order of expansion does not follow the iteration order of an `unordered_map`
 - Which of several paths of equal cost a search returns is not part of the interface, and may differ between releases

@@ -12,7 +12,7 @@ libgraph is a modern, header-only C++11 library for graph construction and pathf
 | **Thread-safe** | Concurrent searches via external SearchContext |
 | **Generic costs** | Custom cost types with lexicographic comparison |
 | **Complete algorithms** | A*, Dijkstra, BFS, DFS with unified API |
-| **Production-ready** | Deterministic results, early termination, multi-goal search |
+| **Production-ready** | Deterministic results for a search without a timeout, early termination, multi-goal search |
 
 ## Where to Start
 

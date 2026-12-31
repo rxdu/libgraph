@@ -117,9 +117,10 @@ IsInfinite(const T& /*cost*/) noexcept {
 /// smaller than CostTraits<T>::infinity(), which a vertex holds that a
 /// search has not reached, so an edge of that cost could never be taken, and
 /// the search would report "no path" over an edge that is there. That
-/// value itself, the largest finite one of the type unless CostTraits is
-/// specialized, is accepted here; a search refuses the path cost it leads
-/// to. A cost type that IsCheckedNumber does not take is not checked.
+/// value is the largest finite one of the type unless CostTraits is
+/// specialized. Where it is finite it is accepted here, and a search refuses
+/// the path cost it leads to. A cost type that IsCheckedNumber does not take
+/// is not checked.
 template <typename T>
 inline bool IsUsableEdgeCost(const T& cost) noexcept {
   // Named with the namespace: a call without it would also look in the

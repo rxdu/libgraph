@@ -247,7 +247,7 @@ if (!path.empty()) {
 | **Dijkstra** | Optimal paths, multiple destinations | Finds a shortest path, up to rounding; no heuristic needed | Slower, explores more nodes |
 | **A\*** | Single destination with good heuristic | Faster with good heuristic, still optimal up to rounding | Requires consistent heuristic |
 | **BFS** | Unweighted graphs, shortest hop count | Simple, optimal for unweighted | Ignores edge weights |
-| **DFS** | Reachability testing, any path acceptable | Memory efficient | Not optimal, may find long paths |
+| **DFS** | Reachability testing, any path acceptable | Returns the first path it finds, without looking for a better one | Not optimal, may find long paths |
 
 ### Performance Comparison
 

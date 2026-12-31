@@ -66,8 +66,8 @@ Optimal space complexity O(m+n) using adjacency lists, besides a hash table that
 |---------------|-------------------|-----------|
 | Add/Find Vertex | O(1) average | O(1) |  
 | Add Edge | O(out-degree of the source) | O(1) |
-| Search Algorithms | O((m+n) log n) | O(n) |
-| Thread-Safe Search | O((m+n) log n) | O(n) per context; one that is reused holds each vertex it has met |
+| Search Algorithms | O((m+n) log n), and in `AStar` the [time of the heuristic](docs/design/architecture.md#complexity) | O(n) |
+| Thread-Safe Search | the same | O(n) per context; one that is reused holds each vertex it has met |
 
 ### Thread Safety
 
@@ -107,6 +107,7 @@ if (result.found) {
 auto limits = SearchLimits::MaxExpansions(1000);  // or SearchLimits::Timeout(50)
 auto result = Dijkstra::SearchWithLimits(graph, context, start, goal, limits);
 ```
+A timeout stops the steps of the search. The whole call can take longer: see [SearchLimits](docs/design/api.md#searchlimits).
 
 **Multi-goal search** (find nearest goal):
 ```cpp

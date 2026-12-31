@@ -123,7 +123,9 @@ public:
     /**
      * @brief Check if search should terminate at this vertex
      * @param current Current vertex being examined
-     * @param goal Goal vertex
+     * @param goal Goal vertex. It is vertex_end(), which must not be
+     *        dereferenced, where the caller of the search gave that as the
+     *        goal. SearchMultiGoal() does not call this function.
      * @return True if goal is reached
      */
     inline bool IsGoalReached(vertex_iterator current, vertex_iterator goal) const {

@@ -242,6 +242,65 @@ TEST(DefaultIndexerTest, AnUnsignedIdOfFewerBitsKeepsItsValue) {
   ExpectTheLargestIsKept<uint32_t>();
 }
 
+namespace {
+// Each has an id_ as well, with another value: where `id` is passed over,
+// the indexer reads that one
+struct BitFieldId {
+  unsigned id : 20;
+  unsigned layer : 12;
+  int64_t id_;
+};
+struct ReferenceId {
+  const int64_t& id;
+  int64_t id_;
+};
+template <typename T>
+struct AnyId {
+  T id;
+  int64_t id_;
+};
+struct BitFieldIdUnderscore {
+  unsigned id_ : 20;
+  unsigned layer : 12;
+};
+struct ReferenceIdUnderscore {
+  const int64_t& id_;
+};
+enum class RoomNumber { kHall = 7 };
+}  // namespace
+
+// Each is a data member of every object that converts to an int64_t
+TEST(DefaultIndexerTest, AMemberOfAnyKindThatConvertsIsAnId) {
+  const int64_t seven = 7;
+  EXPECT_EQ(DefaultIndexer<BitFieldId>()(BitFieldId{7u, 1u, 1}), 7);
+  EXPECT_EQ(DefaultIndexer<ReferenceId>()(ReferenceId{seven, 1}), 7);
+  EXPECT_EQ(DefaultIndexer<AnyId<double>>()(AnyId<double>{7.0, 1}), 7);
+  EXPECT_EQ(DefaultIndexer<AnyId<RoomNumber>>()(
+                AnyId<RoomNumber>{RoomNumber::kHall, 1}),
+            7);
+  const AnyId<int64_t> with_id{7, 1};
+  EXPECT_EQ(DefaultIndexer<const AnyId<int64_t>*>()(&with_id), 7);
+}
+
+// If one of these were passed over, this file would not compile
+TEST(DefaultIndexerTest, AMemberOfAnyKindNamedWithAnUnderscoreIsAnId) {
+  const int64_t seven = 7;
+  EXPECT_EQ(DefaultIndexer<BitFieldIdUnderscore>()(
+                BitFieldIdUnderscore{7u, 1u}),
+            7);
+  EXPECT_EQ(DefaultIndexer<ReferenceIdUnderscore>()(
+                ReferenceIdUnderscore{seven}),
+            7);
+  EXPECT_EQ(DefaultIndexer<NarrowIdUnderscore<double>>()(
+                NarrowIdUnderscore<double>{7.0}),
+            7);
+  EXPECT_EQ(DefaultIndexer<NarrowIdUnderscore<RoomNumber>>()(
+                NarrowIdUnderscore<RoomNumber>{RoomNumber::kHall}),
+            7);
+  const NarrowIdUnderscore<int64_t> with_id_{7};
+  EXPECT_EQ(DefaultIndexer<const NarrowIdUnderscore<int64_t>*>()(&with_id_), 7);
+}
+
 // A state of the type of a vertex id: the functions that take a state and
 // those that take a vertex id are then one signature. A state of an integer
 // type takes the default indexer only; tests/compile_fail holds the case

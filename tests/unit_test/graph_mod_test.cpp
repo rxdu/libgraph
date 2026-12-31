@@ -13,6 +13,7 @@
 #include <cmath>
 #include <cstdint>
 #include <functional>
+#include <stdexcept>
 #include <vector>
 #include <set>
 #include <tuple>
@@ -885,6 +886,9 @@ TEST(CostWhoseAssignmentThrowsTest, AnUndirectedEdgeThatIsThereStays) {
     EXPECT_EQ(graph.GetEdgeCount(), 2u) << "after " << copies;
     EXPECT_TRUE(graph.HasEdge(Place{1}, Place{2})) << "after " << copies;
     EXPECT_TRUE(graph.HasEdge(Place{2}, Place{1})) << "after " << copies;
+    // The first direction is handled first
+    EXPECT_EQ(graph.GetVertex(1)->FindEdge(2)->cost.value, copies ? 7 : 5);
+    EXPECT_EQ(graph.GetVertex(2)->FindEdge(1)->cost.value, 5);
   }
 }
 
@@ -1062,6 +1066,85 @@ TEST(GraphBatchTest, ABatchGoesOnAfterAStateThatIsThereOrAbsent) {
   graph.RemoveVertices({Place{0}, Place{7}, Place{2}});
   EXPECT_EQ(graph.GetVertexCount(), 1u);
   EXPECT_FALSE(graph.HasVertex(2));
+}
+
+namespace {
+// Has no id for a state of id 99
+struct IdOfAllButOne {
+  int64_t operator()(const TaggedPlace& place) const {
+    if (place.id == 99) throw std::runtime_error("no id");
+    return place.id;
+  }
+};
+}  // namespace
+
+// The elements before the one that failed stay, and none after it was tried
+TEST(GraphBatchTest, ABatchThatFailsKeepsWhatCameBefore) {
+  using GraphType = Graph<TaggedPlace, double, IdOfAllButOne>;
+  using Road = std::tuple<TaggedPlace, TaggedPlace, double>;
+  const TaggedPlace no_id{99, 0};
+
+  GraphType by_vertices;
+  EXPECT_THROW(by_vertices.AddVertices({TaggedPlace{1, 0}, TaggedPlace{2, 0},
+                                        no_id, TaggedPlace{3, 0}}),
+               std::runtime_error);
+  EXPECT_EQ(by_vertices.GetVertexCount(), 2u);
+  EXPECT_TRUE(by_vertices.HasVertex(1));
+  EXPECT_TRUE(by_vertices.HasVertex(2));
+
+  GraphType by_edges;
+  EXPECT_THROW(
+      by_edges.AddEdges({Road(TaggedPlace{1, 0}, TaggedPlace{2, 0}, 1.0),
+                         Road(TaggedPlace{1, 0}, no_id, 1.0),
+                         Road(TaggedPlace{3, 0}, TaggedPlace{4, 0}, 1.0)}),
+      std::runtime_error);
+  EXPECT_EQ(by_edges.GetVertexCount(), 2u);
+  EXPECT_EQ(by_edges.GetEdgeCount(), 1u);
+  EXPECT_TRUE(by_edges.HasEdge(TaggedPlace{1, 0}, TaggedPlace{2, 0}));
+
+  GraphType removed;
+  removed.AddVertices(
+      {TaggedPlace{1, 0}, TaggedPlace{2, 0}, TaggedPlace{3, 0}});
+  EXPECT_THROW(
+      removed.RemoveVertices({TaggedPlace{1, 0}, no_id, TaggedPlace{3, 0}}),
+      std::runtime_error);
+  EXPECT_EQ(removed.GetVertexCount(), 2u);
+  EXPECT_FALSE(removed.HasVertex(1));
+}
+
+// Of two states with one id the first stays, of two costs the last
+TEST(GraphBatchTest, ABatchIsAddedFromTheFirstElementToTheLast) {
+  Graph<TaggedPlace> graph;
+  graph.AddVertices({TaggedPlace{1, 10}, TaggedPlace{1, 20}});
+  EXPECT_EQ(graph.GetVertex(1)->state.tag, 10);
+
+  using Road = std::tuple<TaggedPlace, TaggedPlace, double>;
+  graph.AddEdges({Road(TaggedPlace{1, 0}, TaggedPlace{2, 0}, 1.0),
+                  Road(TaggedPlace{1, 0}, TaggedPlace{3, 0}, 1.0),
+                  Road(TaggedPlace{1, 0}, TaggedPlace{2, 0}, 7.0)});
+  EXPECT_EQ(graph.GetEdgeWeight(TaggedPlace{1, 0}, TaggedPlace{2, 0}), 7.0);
+  ASSERT_EQ(graph.GetVertex(1)->edges_to.size(), 2u);
+  EXPECT_EQ(graph.GetVertex(1)->edges_to.front().dst->vertex_id, 2);
+}
+
+// Whether an edge is there does not depend on its cost
+TEST(EdgeCostTest, AnEdgeOfNoCostIsAnEdge) {
+  Graph<Place> graph;
+  graph.AddEdge(Place{1}, Place{2}, 0.0);
+  EXPECT_TRUE(graph.HasEdge(Place{1}, Place{2}));
+  EXPECT_EQ(graph.GetEdgeWeight(Place{1}, Place{2}), 0.0);
+  Tree<Place> tree;
+  tree.AddEdge(Place{1}, Place{2}, 0.0);
+  EXPECT_TRUE(tree.HasEdge(Place{1}, Place{2}));
+}
+
+// A neighbour with an edge back is one all the same, by state and by id
+TEST(GetNeighborsArgumentTest, ANeighbourMayLeadBack) {
+  Graph<Place> graph;
+  graph.AddUndirectedEdge(Place{1}, Place{2}, 1.0);
+  graph.AddEdge(Place{1}, Place{3}, 1.0);
+  EXPECT_EQ(graph.GetNeighbors(Place{1}).size(), 2u);
+  EXPECT_EQ(graph.GetNeighbors(int64_t{1}).size(), 2u);
 }
 
 TEST(GraphDegreeTest, AnEdgeToItselfCountsOnceInEachDirection) {

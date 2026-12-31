@@ -8,6 +8,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <string>
 #include <vector>
 
 #include "gtest/gtest.h"
@@ -202,6 +203,49 @@ TEST(GraphReferenceOverloadTest, VerticesAreNamedByIdToo) {
 
   EXPECT_EQ(Ids(Dijkstra::Search(graph, int64_t{0}, int64_t{3})), kCheapest);
   EXPECT_EQ(Ids(BFS::Search(graph, int64_t{0}, int64_t{3})), kFewestEdges);
+}
+
+// The caller reads the search from the context it gave
+TEST(GraphReferenceOverloadTest, TheSearchIsLeftInTheContextOfTheCaller) {
+  const GraphType graph = MakeGraph();
+  const Node from{0};
+  const Node to{3};
+  const std::vector<Node> goals{to};
+  const SearchLimits limits = SearchLimits::MaxExpansions(100);
+  const auto expect_it_in = [](const ContextType& context,
+                               const std::string& search) {
+    EXPECT_TRUE(context.HasStartVertex()) << search;
+    EXPECT_GT(context.GetNodesExpanded(), 0u) << search;
+    EXPECT_TRUE(context.HasSearchInfo(3)) << search;
+  };
+#define EXPECT_IN_CONTEXT(call) \
+  do {                          \
+    ContextType context;        \
+    call;                       \
+    expect_it_in(context, #call); \
+  } while (false)
+  EXPECT_IN_CONTEXT(Dijkstra::Search(graph, context, from, to));
+  EXPECT_IN_CONTEXT(Dijkstra::SearchWithResult(graph, context, from, to));
+  EXPECT_IN_CONTEXT(
+      Dijkstra::SearchWithLimits(graph, context, from, to, limits));
+  EXPECT_IN_CONTEXT(Dijkstra::SearchMultiGoal(graph, context, from, goals));
+  EXPECT_IN_CONTEXT(Dijkstra::SearchAll(graph, context, from));
+  EXPECT_IN_CONTEXT(AStar::Search(graph, context, from, to, ZeroHeuristic));
+  EXPECT_IN_CONTEXT(
+      AStar::SearchWithResult(graph, context, from, to, ZeroHeuristic));
+  EXPECT_IN_CONTEXT(AStar::SearchWithLimits(graph, context, from, to,
+                                            ZeroHeuristic, limits));
+  EXPECT_IN_CONTEXT(
+      AStar::SearchMultiGoal(graph, context, from, goals, ZeroHeuristic));
+  EXPECT_IN_CONTEXT(BFS::Search(graph, context, from, to));
+  EXPECT_IN_CONTEXT(BFS::SearchWithResult(graph, context, from, to));
+  EXPECT_IN_CONTEXT(BFS::SearchWithLimits(graph, context, from, to, limits));
+  EXPECT_IN_CONTEXT(BFS::SearchMultiGoal(graph, context, from, goals));
+  EXPECT_IN_CONTEXT(DFS::Search(graph, context, from, to));
+  EXPECT_IN_CONTEXT(DFS::SearchWithResult(graph, context, from, to));
+  EXPECT_IN_CONTEXT(DFS::SearchWithLimits(graph, context, from, to, limits));
+  EXPECT_IN_CONTEXT(DFS::SearchMultiGoal(graph, context, from, goals));
+#undef EXPECT_IN_CONTEXT
 }
 
 // The entry points with a result and with limits, which the tests above do

@@ -114,7 +114,7 @@ struct SearchLimits {
     enum : size_t { kNoLimit = static_cast<size_t>(-1) };  // A limit that is not set
 
     size_t max_expansions;      // Maximum node expansions, or kNoLimit
-    size_t timeout_ms;          // Maximum search duration in ms, or kNoLimit
+    size_t timeout_ms;          // Time for the steps of the search in ms, or kNoLimit; the call can take longer, see below
 
     SearchLimits();                                    // Default: no limit
     bool HasLimits() const noexcept;                   // Check if any limits set
@@ -136,7 +136,7 @@ struct SearchLimits {
 auto by_expansions = SearchLimits::MaxExpansions(1000);
 
 // Limit by time
-auto by_time = SearchLimits::Timeout(50);  // 50ms max
+auto by_time = SearchLimits::Timeout(50);  // 50 ms for the steps of the search
 
 // Combine limits: 1000 expansions OR 50ms
 SearchLimits both;

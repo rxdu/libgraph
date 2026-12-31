@@ -238,7 +238,8 @@ struct SearchLimits {
     /// Maximum number of vertex expansions, or kNoLimit
     size_t max_expansions;
 
-    /// Maximum search duration in milliseconds, or kNoLimit
+    /// Time for the steps of the search in milliseconds, or kNoLimit. The
+    /// call can take longer, as said above.
     size_t timeout_ms;
 
     /// A search without limits. Assign a field to set a limit; the
@@ -271,7 +272,8 @@ struct SearchLimits {
         return MaxExpansions(n < 0 ? size_t{0} : static_cast<size_t>(n));
     }
 
-    /// Factory for time-limited search
+    /// Factory for time-limited search. The call can take longer, as said
+    /// above.
     static SearchLimits Timeout(size_t ms) noexcept {
         SearchLimits limits;
         limits.timeout_ms = ms;

@@ -74,7 +74,8 @@ if (result.found) {
 
 ~~~cpp
 auto limits = SearchLimits::MaxExpansions(1000);  // Stop after 1000 nodes
-// or, to stop after 50 ms:
+// or, to stop the steps of the search after 50 ms; the call can take longer,
+// see SearchLimits:
 // auto limits = SearchLimits::Timeout(50);
 
 auto result = Dijkstra::SearchWithLimits(graph, context, start, goal, limits);

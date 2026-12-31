@@ -149,7 +149,8 @@ public:
     /**
      * @brief Search with termination limits for real-time systems
      *
-     * Bounds the search by a number of expansions or a timeout. A search
+     * Bounds the search by a number of expansions or a timeout. SearchLimits
+     * says how much longer than its timeout a call can take. A search
      * that reaches a limit before the goal returns no path, and its result
      * has limit_reached set. With found and limit_reached both false, the
      * goal cannot be reached from the start.

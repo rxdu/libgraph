@@ -1477,6 +1477,26 @@ TEST(DynamicPriorityQueueCopyTest, AMovedQueueKeepsItsOrderAndTheSourceIsEmpty) 
 // element per id, so the later one replaces the earlier, as with Push. Two
 // slots for one id would also share one position entry, and popping either
 // would leave the other pointing at freed memory.
+TEST(DynamicPriorityQueueCopyTest, TheLaterElementStaysAlsoAtTheSamePriority) {
+  struct Job {
+    int64_t id;
+    double priority;
+    int version;
+  };
+  struct ByPriority {
+    bool operator()(const Job& x, const Job& y) const {
+      return x.priority < y.priority;
+    }
+  };
+  struct IdOfJob {
+    int64_t operator()(const Job& job) const { return job.id; }
+  };
+  const std::vector<Job> jobs{Job{5, 1.0, 1}, Job{5, 1.0, 2}};
+  const DynamicPriorityQueue<Job, ByPriority, IdOfJob> queue(jobs);
+  EXPECT_EQ(queue.size(), 1u);
+  EXPECT_EQ(queue.Peek().version, 2);
+}
+
 TEST(DynamicPriorityQueueCopyTest, VectorConstructorKeepsOneElementPerId) {
   std::vector<KeyedElement> elements;
   const int64_t ids[] = {1, 2, 1, 3, 2, 1};

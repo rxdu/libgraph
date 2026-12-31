@@ -183,6 +183,8 @@ TEST_F(TreeNewFeaturesTest, IsConnected) {
 TEST_F(TreeNewFeaturesTest, ExceptionHandling) {
   // Test GetParentVertex with invalid ID
   EXPECT_THROW(tree.GetParentVertex(999), ElementNotFoundError);
+  TestState absent(999);
+  EXPECT_THROW(tree.GetParentVertex(&absent), ElementNotFoundError);
   
   // Test GetParentVertex for root (should return end())
   EXPECT_EQ(tree.GetParentVertex(0), tree.vertex_end());

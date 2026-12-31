@@ -125,6 +125,11 @@ DROP_INDEXER = (
     "  template <typename I>\n"
     "  static I Drop(const I& indexer, std::false_type) { return indexer; }\n")
 
+# Nothing is read after id_, so a state whose id_ is passed over has no id
+ONLY_AN_ID_UNDERSCORE = (
+    "state_indexer_test.cpp calls the indexer with a state that has only an "
+    "id_ of that kind")
+
 # file: relative to include/graph. survives: why no test is expected to fail.
 # refused: why the tests are expected not to compile with the planted bug.
 # refused_error: a regular expression that the compiler's output must then
@@ -4605,6 +4610,124 @@ MUTANTS = [
              "      other.Reset();\n",
          new="      if (other.attributes) attributes = std::move(other.attributes);\n"
              "      other.Reset();\n"),
+    # --- The kinds of id, batches in their order, and the context of the caller (round 89)
+    dict(id="w631", what="graph: HasEdge does not see an edge of cost 0",
+         file="impl/graph_impl.hpp",
+         old="    if (edge.dst->vertex_id == to_id) {\n"
+             "      return true;\n",
+         new="    bool zero = cost_checks::IsCheckedNumber<Transition>::value;\n"
+             "    for (std::size_t i = 0; zero && i < sizeof(edge.cost); ++i) {\n"
+             "      zero = reinterpret_cast<const unsigned char*>(\n"
+             "                 std::addressof(edge.cost))[i] == 0;\n"
+             "    }\n"
+             "    if (edge.dst->vertex_id == to_id && !zero) {\n"
+             "      return true;\n"),
+    dict(id="w632", what="indexer: an id that is a bit-field or a reference is passed over",
+         file="impl/default_indexer.hpp",
+         old="  static std::false_type IdIsStatic(...);\n",
+         new="  static std::true_type IdIsStatic(...);\n"),
+    dict(id="w633", what="indexer: an id_ that is a bit-field or a reference is passed over",
+         file="impl/default_indexer.hpp",
+         old="  static std::false_type IdUnderscoreIsStatic(...);\n",
+         new="  static std::true_type IdUnderscoreIsStatic(...);\n",
+         refused=ONLY_AN_ID_UNDERSCORE,
+         refused_error=r"no match for call to .*IdUnderscore"),
+    dict(id="w634", what="indexer: the id_ of a pointer to a const state is passed over",
+         file="impl/default_indexer.hpp",
+         old="              !decltype(IdUnderscoreIsStatic<typename std::remove_cv<\n"
+             "                            indexer_detail::ClassOf<T>>::type>(0))::value,\n",
+         new="              !decltype(IdUnderscoreIsStatic<typename std::remove_cv<\n"
+             "                            indexer_detail::ClassOf<T>>::type>(0))::value &&\n"
+             "              !std::is_const<indexer_detail::ClassOf<T>>::value,\n",
+         refused=ONLY_AN_ID_UNDERSCORE,
+         refused_error=r"no match for call to .*IdUnderscore"),
+    dict(id="w635", what="indexer: an id that is a floating-point number is refused",
+         file="impl/default_indexer.hpp",
+         old="          decltype(static_cast<int64_t>(xmotion::get_ptr(state)->id))> {\n",
+         new="          indexer_detail::enable_if_t<!std::is_floating_point<\n"
+             "              typename std::remove_reference<decltype(xmotion::get_ptr(state)->id)>::type>::value, int64_t>> {\n"),
+    dict(id="w636", what="indexer: an id of an enum class is refused",
+         file="impl/default_indexer.hpp",
+         old="          decltype(static_cast<int64_t>(xmotion::get_ptr(state)->id))> {\n",
+         new="          indexer_detail::enable_if_t<!std::is_enum<\n"
+             "              typename std::remove_reference<decltype(xmotion::get_ptr(state)->id)>::type>::value, int64_t>> {\n"),
+    dict(id="w637", what="BFS: SearchWithResult by reference leaves the context of the caller as it was",
+         file="search/bfs.hpp",
+         old="        return SearchWithResult(&graph, context, start, goal);\n",
+         new="        SearchContext<State, Transition, StateIndexer> own;\n"
+             "        (void)context;\n"
+             "        return SearchWithResult(&graph, own, start, goal);\n"),
+    dict(id="w638", what="DFS: SearchWithResult by reference leaves the context of the caller as it was",
+         file="search/dfs.hpp",
+         old="        return SearchWithResult(&graph, context, start, goal);\n",
+         new="        SearchContext<State, Transition, StateIndexer> own;\n"
+             "        (void)context;\n"
+             "        return SearchWithResult(&graph, own, start, goal);\n"),
+    dict(id="w639", what="graph: AddVertices goes from the last state to the first",
+         file="impl/graph_impl.hpp",
+         old="  for (const auto& state : states) {\n"
+             "    AddVertex(state);\n"
+             "  }\n",
+         new="  for (auto it = states.rbegin(); it != states.rend(); ++it) {\n"
+             "    AddVertex(*it);\n"
+             "  }\n"),
+    dict(id="w640", what="graph: AddVertices takes its vertices out again when one fails",
+         file="impl/graph_impl.hpp",
+         old="  for (const auto& state : states) {\n"
+             "    AddVertex(state);\n"
+             "  }\n",
+         new="  std::vector<int64_t> added;\n"
+             "  try {\n"
+             "    for (const auto& state : states) {\n"
+             "      if (AddVertexWithResult(state).second) added.push_back(GetStateIndex(state));\n"
+             "    }\n"
+             "  } catch (...) {\n"
+             "    for (int64_t id : added) RemoveVertex(id);\n"
+             "    throw;\n"
+             "  }\n"),
+    dict(id="w641", what="graph: AddEdges goes from the last edge to the first",
+         file="impl/graph_impl.hpp",
+         old="  for (const auto& edge : edges) {\n"
+             "    AddEdge(std::get<0>(edge), std::get<1>(edge), std::get<2>(edge));\n"
+             "  }\n",
+         new="  for (auto it = edges.rbegin(); it != edges.rend(); ++it) {\n"
+             "    AddEdge(std::get<0>(*it), std::get<1>(*it), std::get<2>(*it));\n"
+             "  }\n"),
+    dict(id="w642", what="graph: GetNeighbors by state leaves out a neighbour that leads back",
+         file="graph.hpp",
+         old="    return GetNeighbors(GetStateIndex(state));\n",
+         new="    std::vector<State> found;\n"
+             "    const int64_t id = GetStateIndex(state);\n"
+             "    const auto vertex = FindVertex(id);\n"
+             "    if (vertex == vertex_end()) return found;\n"
+             "    for (const auto& edge : vertex->edges_to) {\n"
+             "      bool back = false;\n"
+             "      for (const auto& other : edge.dst->edges_to) {\n"
+             "        back = back || other.dst->vertex_id == id;\n"
+             "      }\n"
+             "      if (!back) found.push_back(edge.dst->state);\n"
+             "    }\n"
+             "    return found;\n"),
+    dict(id="w643", what="queue: of two elements of a vector with one id and one priority the first stays",
+         file="impl/dynamic_priority_queue.hpp",
+         old="        array_[*position] = element;\n",
+         new="        if (Compare(element, array_[*position]) ||\n"
+             "            Compare(array_[*position], element)) {\n"
+             "          array_[*position] = element;\n"
+             "        }\n"),
+    dict(id="w644", what="graph: AddUndirectedEdge gives the second direction its cost first",
+         file="impl/graph_impl.hpp",
+         old="      forward->cost = trans;\n"
+             "      if (backward != nullptr) backward->cost = trans;\n",
+         new="      if (backward != nullptr) backward->cost = trans;\n"
+             "      forward->cost = trans;\n"),
+    dict(id="w645", what="tree: GetParentVertex by state does not throw for an absent state",
+         file="tree.hpp",
+         old="  vertex_iterator GetParentVertex(State state) {\n",
+         new="  vertex_iterator GetParentVertex(State state) {\n"
+             "    if (!GraphType::HasVertex(GraphType::GetStateIndex(state))) {\n"
+             "      return GraphType::vertex_end();\n"
+             "    }\n"),
 ]
 
 
