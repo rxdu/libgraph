@@ -113,10 +113,13 @@ IsInfinite(const T& /*cost*/) noexcept {
 
 /// True for an edge cost that Dijkstra and A* can search over: not below
 /// zero, not NaN and not infinite. With a negative or NaN cost the path
-/// they return need not be a shortest one. Infinity is the value a vertex
-/// holds that a search has not reached, so an edge of that cost could never
-/// be taken, and the search would report "no path" over an edge that is
-/// there. A cost type that IsCheckedNumber does not take is not checked.
+/// they return need not be a shortest one. No path of infinite cost is
+/// smaller than CostTraits<T>::infinity(), which a vertex holds that a
+/// search has not reached, so an edge of that cost could never be taken, and
+/// the search would report "no path" over an edge that is there. That
+/// value itself, the largest finite one of the type unless CostTraits is
+/// specialized, is accepted here; a search refuses the path cost it leads
+/// to. A cost type that IsCheckedNumber does not take is not checked.
 template <typename T>
 inline bool IsUsableEdgeCost(const T& cost) noexcept {
   // Named with the namespace: a call without it would also look in the

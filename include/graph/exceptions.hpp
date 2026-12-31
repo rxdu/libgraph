@@ -48,10 +48,10 @@ public:
  * - Every search entry point that takes a graph pointer, for a null pointer
  * - Graph::ValidateEdgeWeight() and Graph::ValidateAllEdgeWeights(), for a
  *   weight that is negative, NaN or infinite
- * - Dijkstra and AStar, for an edge cost that is negative, NaN or infinite
- *   on an edge out of a vertex the search expands
- * - SearchAlgorithm with a strategy of the caller's own, for an edge cost
- *   that AcceptsEdgeCostImpl() of the strategy refuses
+ * - Dijkstra and AStar, for a cost that is negative, NaN or infinite on an
+ *   edge the search looks at, see SearchStrategy::AcceptsEdgeCost()
+ * - SearchAlgorithm with a strategy of the caller's own, for the cost of
+ *   such an edge that AcceptsEdgeCostImpl() of the strategy refuses
  * - Dijkstra and AStar, when a search starts with a comparator of costs
  *   that orders CostTraits<Cost>::infinity() before the cost of an empty
  *   path
@@ -60,8 +60,9 @@ public:
  * - AStar, for an arithmetic cost type, for a heuristic value that is
  *   negative, NaN or infinite, or that the cost type cannot hold
  * - SearchContext::ReconstructPath() with a path cost, and the results of
- *   BFS and DFS, for an integer cost type, when the sum of the edge costs
- *   of the path leaves the range of the type
+ *   BFS, of DFS and of SearchAlgorithm with a strategy of the caller's own,
+ *   for an integer cost type, when the sum of the edge costs of the path
+ *   leaves the range of the type
  */
 class InvalidArgumentError : public GraphException {
 public:

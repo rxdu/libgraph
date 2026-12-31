@@ -8,7 +8,7 @@
 
 ## Overview
 
-Now that you can build graphs, let's learn how to find paths through them. This tutorial covers libgraph's search algorithms: Dijkstra for guaranteed optimal paths and A* for faster searches with heuristics.
+Now that you can build graphs, let's learn how to find paths through them. This tutorial covers libgraph's search algorithms: Dijkstra for optimal paths and A* for faster searches with heuristics.
 
 ## Complete Example
 
@@ -84,7 +84,7 @@ int main() {
     std::cout << "Locations: " << city_map.GetVertexCount() << std::endl;
     std::cout << "Routes: " << city_map.GetEdgeCount() << std::endl;
     
-    // Step 3: Find path using Dijkstra (guaranteed optimal)
+    // Step 3: Find path using Dijkstra
     std::cout << "\n=== Dijkstra's Algorithm (Optimal Path) ===" << std::endl;
     
     auto dijkstra_path = Dijkstra::Search(city_map, home, mall);
@@ -206,7 +206,7 @@ auto path = Dijkstra::Search(city_map, home, mall);
 ```
 
 **Dijkstra Characteristics:**
-- **Guaranteed optimal** shortest path
+- **Optimal**, up to [rounding](../../design/search_algorithms.md#rounding)
 - Works with **non-negative edge weights**
 - **No heuristic needed** - explores systematically
 - Time complexity: O((V + E) log V)
@@ -244,7 +244,7 @@ if (!path.empty()) {
 
 | **Algorithm** | **Best For** | **Advantages** | **Disadvantages** |
 |---------------|--------------|----------------|-------------------|
-| **Dijkstra** | Guaranteed optimal paths, multiple destinations | Always finds shortest path, no heuristic needed | Slower, explores more nodes |
+| **Dijkstra** | Optimal paths, multiple destinations | Finds a shortest path, up to rounding; no heuristic needed | Slower, explores more nodes |
 | **A\*** | Single destination with good heuristic | Faster with good heuristic, still optimal up to rounding | Requires consistent heuristic |
 | **BFS** | Unweighted graphs, shortest hop count | Simple, optimal for unweighted | Ignores edge weights |
 | **DFS** | Reachability testing, any path acceptable | Memory efficient | Not optimal, may find long paths |
@@ -457,7 +457,7 @@ auto path = Dijkstra::Search(graph, start, goal);
 ## Key Concepts
 
 ### **Algorithm Selection**
-- **Dijkstra**: When you need guaranteed optimal paths
+- **Dijkstra**: When you need optimal paths and have no good heuristic
 - **A\***: When you have good heuristics and need speed
 - **Consider graph size and structure** when choosing
 

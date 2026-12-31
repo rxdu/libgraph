@@ -134,7 +134,7 @@ struct MyThirdState {
 
 | Algorithm | Best For | Example Use Case |
 |-----------|----------|------------------|
-| **Dijkstra** | Shortest paths, guaranteed optimal | GPS navigation, network routing |
+| **Dijkstra** | Shortest paths in weighted graphs | GPS navigation, network routing |
 | **A\*** | Shortest paths with heuristic speedup | Game AI, robotics pathfinding |
 | **BFS** | Shortest path by edge count | Social networks, web crawling |
 | **DFS** | Graph traversal, reachability | Maze solving, dependency analysis |

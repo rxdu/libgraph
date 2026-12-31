@@ -122,7 +122,7 @@ A vertex cannot be copied or moved.
 | `dst` | `Vertex*` | destination vertex |
 | `cost` | `Transition` | the cost of the edge |
 
-An undirected edge is two edges, one in each direction.
+An undirected edge is two edges, one in each direction, or one edge if it joins a vertex to itself.
 
 ### Tree
 

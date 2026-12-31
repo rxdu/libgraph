@@ -97,7 +97,10 @@ public:
      * for the start; the other vertices get their costs from RelaxVertex().
      * @param info Search information to initialize
      * @param vertex The start vertex
-     * @param goal_vertex The goal vertex (for heuristic calculation)
+     * @param goal_vertex The goal vertex (for heuristic calculation). It is
+     *        vertex_end(), which must not be dereferenced, in a search of
+     *        SearchMultiGoal() and where the caller of the search gave
+     *        vertex_end() as the goal.
      * @param context The search context (for accessing context-level attributes)
      */
     inline void InitializeVertex(SearchInfo& info, vertex_iterator vertex,
@@ -107,7 +110,8 @@ public:
     }
     
     /**
-     * @brief Process vertex when it's expanded from open list (optional hook)
+     * @brief Process vertex when it's expanded from open list (optional
+     *        hook). Called for the vertex the search ends at too.
      * @param info Search information for current vertex, already marked as
      *        checked
      * @param vertex The vertex being processed
@@ -131,7 +135,10 @@ public:
      * @param current_info Search info for current vertex
      * @param successor_info Search info for successor vertex
      * @param successor_vertex The successor vertex iterator
-     * @param goal_vertex The goal vertex (for heuristic calculation)
+     * @param goal_vertex The goal vertex (for heuristic calculation). It is
+     *        vertex_end(), which must not be dereferenced, in a search of
+     *        SearchMultiGoal() and where the caller of the search gave
+     *        vertex_end() as the goal.
      * @param edge_cost Cost of the edge from current to successor
      * @param context The search context (for accessing context-level attributes)
      * @return True if successor was relaxed (costs improved)
@@ -148,10 +155,12 @@ public:
      * @brief Whether the strategy can search over an edge of this cost
      *        (optional hook)
      *
-     * SearchAlgorithm asks for every edge out of a vertex it expands, also
-     * for an edge to a vertex it has finished with, and throws
-     * InvalidArgumentError for an edge the strategy does not accept. The
-     * default accepts every cost.
+     * SearchAlgorithm asks for every edge it looks at, and throws
+     * InvalidArgumentError for an edge the strategy does not accept. It
+     * looks at the edges out of each vertex it expands, also at an edge to a
+     * vertex it has finished with. It looks at none out of the vertex it
+     * ends at, and at none that it has not come to when a timeout stops it.
+     * The default accepts every cost.
      */
     inline bool AcceptsEdgeCost(const Transition& edge_cost) const {
         return static_cast<const Derived*>(this)->AcceptsEdgeCostImpl(edge_cost);

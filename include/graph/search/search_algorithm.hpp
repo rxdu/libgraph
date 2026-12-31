@@ -60,9 +60,15 @@ public:
      * @param graph Const pointer to the graph (read-only access)
      * @param context Reference to search context for this search
      * @param start Starting vertex iterator
-     * @param goal Goal vertex iterator
+     * @param goal Goal vertex iterator. The strategy is given vertex_end()
+     *        too: one that reads the goal, as AStarStrategy does, must not
+     *        be run with it.
      * @param strategy Search strategy implementation
      * @return Vector of states representing the path, empty if no path found
+     * @throws InvalidArgumentError if the graph pointer is null, or if the
+     *         strategy does not accept the cost of an edge the search looks
+     *         at, see SearchStrategy::AcceptsEdgeCost(). What a function of
+     *         the strategy throws leaves the search as well.
      */
     static Path<State> Search(
         const GraphType* graph,
@@ -105,9 +111,13 @@ public:
      * @param graph Const pointer to the graph
      * @param context Reference to search context
      * @param start Starting vertex iterator
-     * @param goal Goal vertex iterator
+     * @param goal Goal vertex iterator. The strategy is given vertex_end()
+     *        too: one that reads the goal, as AStarStrategy does, must not
+     *        be run with it.
      * @param strategy Search strategy implementation
      * @return PathResult with path, cost, and diagnostics
+     * @throws InvalidArgumentError as Search() does, and if the cost type is
+     *         an integer and total_cost leaves its range
      */
     static PathResult<State, Transition> SearchWithResult(
         const GraphType* graph,
@@ -147,10 +157,14 @@ public:
      * @param graph Const pointer to the graph
      * @param context Reference to search context
      * @param start Starting vertex iterator
-     * @param goal Goal vertex iterator
+     * @param goal Goal vertex iterator. The strategy is given vertex_end()
+     *        too: one that reads the goal, as AStarStrategy does, must not
+     *        be run with it.
      * @param strategy Search strategy implementation
      * @param limits Termination limits (max expansions, timeout)
      * @return PathResult with path, cost, and diagnostics
+     * @throws InvalidArgumentError as Search() does, and if the cost type is
+     *         an integer and total_cost leaves its range
      */
     static PathResult<State, Transition> SearchWithLimits(
         const GraphType* graph,
@@ -188,9 +202,10 @@ public:
     /**
      * @brief Search to the nearest of multiple goals
      *
-     * Finds the shortest path from start to any of the provided goals.
-     * Returns the path to the first goal reached (which is optimal in
-     * terms of path cost for algorithms like Dijkstra and A*).
+     * Returns the path to the first of the goals that the search takes from
+     * its open list. With a strategy that takes the vertices in the order of
+     * their path costs, as Dijkstra's does, that is a shortest path to the
+     * nearest goal, up to the rounding of a floating-point cost.
      *
      * The strategy is given no goal: its goal_vertex names no vertex. A
      * strategy from MakeAStarStrategy() therefore estimates nothing here
@@ -204,6 +219,8 @@ public:
      * @param goals Vector of goal vertex iterators
      * @param strategy Search strategy implementation
      * @return MultiGoalResult with path, cost, and reached goal info
+     * @throws InvalidArgumentError as Search() does, and if the cost type is
+     *         an integer and total_cost leaves its range
      */
     static MultiGoalResult<State, Transition> SearchMultiGoal(
         const GraphType* graph,

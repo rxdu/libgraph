@@ -349,7 +349,8 @@ MakeAStarStrategy(const HeuristicFunc& heuristic, const TransitionComparator& co
  * h(a) <= cost(a, b) + h(b) for every edge from a to b, and h(goal) == 0.
  * Consistency is not checked. See docs/adr/0002. With a floating-point
  * cost, sums and estimates are rounded, and the path can cost more than a
- * shortest one by such a rounding.
+ * shortest one. The roundings add up along a path, so the difference can
+ * grow with the number of its edges.
  *
  * For an arithmetic cost type no heuristic value may be negative, NaN or
  * infinite. A search throws InvalidArgumentError for such a value, in every
@@ -369,9 +370,10 @@ MakeAStarStrategy(const HeuristicFunc& heuristic, const TransitionComparator& co
  * arithmetic. See docs/adr/0023.
  *
  * No edge cost may be negative, NaN or infinite. A search throws InvalidArgumentError
- * for such a cost on an edge out of a vertex it expands. It stops at its
- * goal, so it does not see every edge: Graph::ValidateAllEdgeWeights()
- * checks them all.
+ * for such a cost on an edge it looks at. It looks at the edges out of each
+ * vertex it expands, but at none out of the goal it ends at, and a limit can
+ * stop it earlier. So it does not see every edge:
+ * Graph::ValidateAllEdgeWeights() checks them all.
  *
  * For an arithmetic cost type, a search also throws InvalidArgumentError
  * when it relaxes an edge that would bring a path cost to

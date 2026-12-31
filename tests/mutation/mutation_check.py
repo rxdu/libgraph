@@ -4535,6 +4535,76 @@ MUTANTS = [
          file="search/dfs.hpp",
          old="        context.SetMultiGoalSearch(true);\n",
          new="        context.SetMultiGoalSearch(goal_ids.size() == goals.size());\n"),
+    # --- Costs of a class type, pairs of number types, and what a strategy is told (round 88)
+    dict(id="w620", what="search: with a limit no edge cost is checked",
+         file="search/search_algorithm.hpp",
+         old="            if (!strategy.AcceptsEdgeCost(edge.cost)) {\n",
+         new="            if (std::is_same<Budget, traversal::NoBudget>::value &&\n"
+             "                !strategy.AcceptsEdgeCost(edge.cost)) {\n"),
+    dict(id="w621", what="search: a strategy is not asked about a cost of a class type",
+         file="search/search_algorithm.hpp",
+         old="            if (!strategy.AcceptsEdgeCost(edge.cost)) {\n",
+         new="            if (cost_checks::IsCheckedNumber<Transition>::value &&\n"
+             "                !strategy.AcceptsEdgeCost(edge.cost)) {\n"),
+    dict(id="w622", what="search: ProcessVertex is not run for a start that is one of the goals",
+         file="search/search_algorithm.hpp",
+         old="            strategy.ProcessVertex(current_info, current);\n"
+             "\n"
+             "            // Check if this is any of the goals\n",
+         new="            if (!(current == start && goal_ids.count(current->vertex_id) > 0)) {\n"
+             "                strategy.ProcessVertex(current_info, current);\n"
+             "            }\n"
+             "\n"
+             "            // Check if this is any of the goals\n"),
+    dict(id="w623", what="strategy: a reversed comparator of a class cost is accepted",
+         file="search/search_strategy.hpp",
+         old="        if (cost_comparator_(infinity, no_cost)) {\n",
+         new="        if (cost_checks::IsCheckedNumber<Transition>::value &&\n"
+             "            cost_comparator_(infinity, no_cost)) {\n"),
+    dict(id="w624", what="A*: no estimate towards several goals for a class cost",
+         file="search/astar.hpp",
+         old="                bool first = true;\n",
+         new="                bool first = cost_checks::IsCheckedNumber<Transition>::value;\n"),
+    dict(id="w625", what="A*: a float heuristic value over double costs is not checked",
+         file="search/astar.hpp",
+         old="        if (!cost_checks::IsUsableEdgeCost(value) ||\n",
+         new="        if ((!cost_checks::IsUsableEdgeCost(value) &&\n"
+             "             !(std::is_same<Value, float>::value &&\n"
+             "               std::is_same<Transition, double>::value)) ||\n"),
+    dict(id="w626", what="A*: an integer heuristic value over a floating-point cost is not checked",
+         file="search/astar.hpp",
+         old="        if (!cost_checks::IsUsableEdgeCost(value) ||\n",
+         new="        if ((!cost_checks::IsUsableEdgeCost(value) &&\n"
+             "             !(std::is_integral<Value>::value &&\n"
+             "               std::is_floating_point<Transition>::value)) ||\n"),
+    dict(id="w627", what="costs: every long double fits an integer type",
+         file="impl/cost_checks.hpp",
+         old="  return value < std::ldexp(From(1), std::numeric_limits<To>::digits);\n",
+         new="  return std::is_same<From, long double>::value ||\n"
+             "         value < std::ldexp(From(1), std::numeric_limits<To>::digits);\n"),
+    dict(id="w628", what="costs: every long double fits a float",
+         file="impl/cost_checks.hpp",
+         old="  return value <= static_cast<From>((std::numeric_limits<To>::max)());\n",
+         new="  return (std::is_same<From, long double>::value &&\n"
+             "          std::is_same<To, float>::value) ||\n"
+             "         value <= static_cast<From>((std::numeric_limits<To>::max)());\n"),
+    dict(id="w629", what="context: the cost of a path of floating-point costs is added from the last edge",
+         file="search/search_context.hpp",
+         old="    path_cost = total;\n",
+         new="    if (std::is_floating_point<Transition>::value) {\n"
+             "      total = Transition{};\n"
+             "      for (std::size_t i = 0; i + 1 < vertex_path.size(); ++i) {\n"
+             "        total = total + graph->FindVertex(vertex_path[i + 1])\n"
+             "                            ->FindEdge(vertex_path[i])->cost;\n"
+             "      }\n"
+             "    }\n"
+             "    path_cost = total;\n"),
+    dict(id="w630", what="context: an info moved into keeps its attributes where the other has none",
+         file="search/search_context.hpp",
+         old="      attributes = std::move(other.attributes);\n"
+             "      other.Reset();\n",
+         new="      if (other.attributes) attributes = std::move(other.attributes);\n"
+             "      other.Reset();\n"),
 ]
 
 

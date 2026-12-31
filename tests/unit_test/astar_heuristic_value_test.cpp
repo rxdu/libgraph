@@ -268,6 +268,36 @@ TEST(BadHeuristicValueTest, AFloatAndALongDoubleAreCheckedAsADouble) {
       InvalidArgumentError);
 }
 
+// The check does not depend on which number types meet
+TEST(BadHeuristicValueTest, ANumberOfAnotherTypeOverEachKindOfCost) {
+  const Graph<Cell, double> doubles = Line<double>();
+  for (float value : {-1.0f, std::numeric_limits<float>::quiet_NaN(),
+                      std::numeric_limits<float>::infinity()}) {
+    EXPECT_THROW(
+        AStar::Search(doubles, Cell{0}, Cell{3}, BadAt<float>(2, value)),
+        InvalidArgumentError)
+        << value;
+  }
+  EXPECT_THROW(AStar::Search(doubles, Cell{0}, Cell{3}, BadAt<int>(2, -1)),
+               InvalidArgumentError);
+  EXPECT_THROW(AStar::Search(doubles, Cell{0}, Cell{3}, BadAt<long>(2, -1L)),
+               InvalidArgumentError);
+
+  const Graph<Cell, float> floats = Line<float>();
+  EXPECT_THROW(AStar::Search(floats, Cell{0}, Cell{3}, BadAt<int>(2, -1)),
+               InvalidArgumentError);
+  EXPECT_THROW(AStar::Search(floats, Cell{0}, Cell{3},
+                             BadAt<long double>(2, 1e300L)),
+               InvalidArgumentError);
+
+  EXPECT_THROW(AStar::Search(Line<int>(), Cell{0}, Cell{3},
+                             BadAt<long double>(2, 1e18L)),
+               InvalidArgumentError);
+  EXPECT_THROW(AStar::Search(Line<int64_t>(), Cell{0}, Cell{3},
+                             BadAt<long double>(2, 1e30L)),
+               InvalidArgumentError);
+}
+
 TEST(BadHeuristicValueTest, ASignedIntegerValueThatIsNegative) {
   const Graph<Cell, int> graph = Line<int>();
   SearchContext<Cell, int> context;
@@ -550,6 +580,28 @@ TEST(BadHeuristicValueTest, ACostTypeThatIsNotArithmeticIsNotChecked) {
       graph, Cell{0}, Cell{2},
       [](const Cell& from, const Cell&) { return Rank(from.id == 1 ? -3 : 0); });
   EXPECT_EQ(Ids(path), (std::vector<int64_t>{0, 1, 2}));
+}
+
+// A line with the start in its middle. With the distance as the estimate the
+// search goes to the nearer goal only; without one it goes both ways.
+TEST(EstimateTest, ACostOfAClassTypeIsEstimatedTowardsSeveralGoals) {
+  Graph<Cell, Rank> graph;
+  for (int64_t id = 0; id < 20; ++id) {
+    graph.AddUndirectedEdge(Cell{id}, Cell{id + 1}, Rank(1));
+  }
+  const std::vector<Cell> goals{Cell{20}, Cell{18}};
+  SearchContext<Cell, Rank> context;
+  const auto result = AStar::SearchMultiGoal(
+      graph, context, Cell{10}, goals, [](const Cell& from, const Cell& goal) {
+        return Rank(static_cast<int>(
+            from.id < goal.id ? goal.id - from.id : from.id - goal.id));
+      });
+  EXPECT_EQ(result.goal_vertex_id, 18);
+  EXPECT_EQ(result.total_cost.level, 8);
+  EXPECT_EQ(result.nodes_expanded, 9u) << "10 to 18";
+  EXPECT_GT(Dijkstra::SearchMultiGoal(graph, context, Cell{10}, goals)
+                .nodes_expanded,
+            9u);
 }
 
 // A cost of a class type made from a number. The library does not know what

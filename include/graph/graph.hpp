@@ -493,7 +493,7 @@ public:
   /** Get the total number of directed edges
    *
    *  Counts them: the time is O(V), one step for each vertex. An undirected
-   *  edge is two directed edges.
+   *  edge is two directed edges, or one if it joins a vertex to itself.
    *  @return Total number of edges in the graph
    */
   size_t GetEdgeCount() const noexcept;

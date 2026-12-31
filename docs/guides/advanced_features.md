@@ -166,7 +166,7 @@ For an arithmetic cost type `Dijkstra` and `AStar` compare each path cost with `
 
 `AStar` also adds a heuristic value to a path cost, to order the vertices it has reached. For an arithmetic cost type that sum stops at the largest finite value of the type, and no sum past it is formed: a consistent heuristic may give a large value for a vertex that cannot reach the goal.
 
-The `total_cost` of a `BFS` or `DFS` result is the sum of the edge costs of the path. For an integer cost type the search throws `InvalidArgumentError` if that sum leaves the range of the type; `Search()`, which returns the path alone, adds no costs.
+The `total_cost` of a result is the sum of the edge costs of the path. For an integer cost type, `BFS`, `DFS`, and `SearchAlgorithm` with a strategy of your own throw `InvalidArgumentError` if that sum leaves the range of the type; `Search()`, which returns the path alone, adds no costs.
 
 A comparator that reverses the order, such as `std::greater`, breaks condition 2: no cost is then smaller than the value of an unreached vertex, so no vertex could be reached. `Dijkstra` and `AStar` throw `InvalidArgumentError` when a search starts with a comparator that orders `infinity()` before the cost of an empty path, which is `Cost{}`. A search whose start or goal is not in the graph does not start, and returns its empty result. The searches do not find a path of largest cost.
 
@@ -961,9 +961,9 @@ auto astar_result = AStar::SearchMultiGoal(graph, context, start, goals, heurist
 
 ### Edge Costs a Search Refuses
 
-`Dijkstra` and `AStar` return a shortest path only if no edge cost is negative or NaN, and can never take an edge of infinite cost. In every build, they throw `InvalidArgumentError` for a cost that is negative, NaN or infinite on an edge out of a vertex they expand. "Every build" means with and without `NDEBUG`. One kind of build takes the tests of NaN and infinity away: with `-ffinite-math-only`, which `-ffast-math` includes, GCC and Clang assume that no value is NaN or infinite and remove a test for one. In such a build the searches and the two functions below do not throw for every such cost, nor `AStar` for every such heuristic value, and Clang warns in the headers of the library, at each call of `std::isnan()`, `std::isinf()` and `CostTraits<T>::infinity()` (`-Wnan-infinity-disabled`). To block a passage, remove its edge. The message names the edge. `BFS` and `DFS` read no cost and refuse none.
+`Dijkstra` and `AStar` return a shortest path only if no edge cost is negative or NaN, and can never take an edge of infinite cost. In every build, they throw `InvalidArgumentError` for a cost that is negative, NaN or infinite on an edge they look at. "Every build" means with and without `NDEBUG`. One kind of build takes the tests of NaN and infinity away: with `-ffinite-math-only`, which `-ffast-math` includes, GCC and Clang assume that no value is NaN or infinite and remove a test for one. In such a build the searches and the two functions below do not throw for every such cost, nor `AStar` for every such heuristic value, and Clang warns in the headers of the library, at each call of `std::isnan()`, `std::isinf()` and `CostTraits<T>::infinity()` (`-Wnan-infinity-disabled`). To block a passage, remove its edge. The message names the edge. `BFS` and `DFS` read no cost and refuse none.
 
-A search stops at its goal, so it does not look at every edge. In the graph below the cheapest path from 0 to 1 is 0, 2, 1. The search returns 0, 1 and throws nothing, because it reaches its goal before it expands vertex 2.
+A search looks at the edges out of each vertex it expands, but at none out of the goal it ends at, and a limit can stop it earlier. So it does not look at every edge. In the graph below the cheapest path from 0 to 1 is 0, 2, 1. The search returns 0, 1 and throws nothing, because it reaches its goal before it expands vertex 2.
 
 ```cpp
 graph.AddEdge(Node{0}, Node{1}, 1.0);
@@ -977,7 +977,7 @@ graph.ValidateAllEdgeWeights();              // throws InvalidArgumentError
 
 An arithmetic cost type is `float`, `double`, `long double` or an integer type. Any other cost type is not checked by the search or by the two functions, and needs a specialization of `CostTraits`: a class, a type of the compiler's own such as `__float128`, and a type that `<stdfloat>` of C++23 names, such as `std::float64_t`.
 
-Adding an edge checks nothing: the calls below return. A search that expands `a` throws for each of them in every build.
+Adding an edge checks nothing: the calls below return. A search that looks at such an edge throws for it in every build.
 
 ```cpp
 graph.AddEdge(a, b, -5.0);           // Negative cost

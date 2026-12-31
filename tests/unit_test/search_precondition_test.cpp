@@ -96,6 +96,45 @@ TEST_P(BadEdgeCostTest, AStarThrowsForAnEdgeItLooksAt) {
                InvalidArgumentError);
 }
 
+// The loop of a search with a limit is another one
+TEST_P(BadEdgeCostTest, ASearchWithALimitThrowsAsWell) {
+  Graph<Node> graph;
+  graph.AddEdge(Node{0}, Node{1}, 1.0);
+  graph.AddEdge(Node{1}, Node{2}, GetParam());
+  graph.AddEdge(Node{2}, Node{3}, 1.0);
+  SearchContext<Node> context;
+
+  // An hour: the test does not come near it
+  for (const SearchLimits& limits :
+       {SearchLimits::MaxExpansions(100), SearchLimits::Timeout(3600000)}) {
+    EXPECT_THROW(Dijkstra::SearchWithLimits(graph, context, Node{0}, Node{3},
+                                            limits),
+                 InvalidArgumentError);
+    EXPECT_THROW(AStar::SearchWithLimits(graph, context, Node{0}, Node{3},
+                                         ZeroHeuristic, limits),
+                 InvalidArgumentError);
+  }
+}
+
+// The goal counts as expanded, and its edges are not looked at
+TEST_P(BadEdgeCostTest, AnEdgeOutOfTheGoalIsNotLookedAt) {
+  Graph<Node> graph;
+  graph.AddEdge(Node{0}, Node{1}, 1.0);
+  graph.AddEdge(Node{1}, Node{2}, GetParam());
+  SearchContext<Node> context;
+
+  EXPECT_EQ(Dijkstra::Search(graph, context, Node{0}, Node{1}).size(), 2u);
+  EXPECT_EQ(context.GetNodesExpanded(), 2u);
+  EXPECT_EQ(Dijkstra::Search(graph, context, Node{1}, Node{1}).size(), 1u);
+  EXPECT_EQ(AStar::Search(graph, context, Node{0}, Node{1}, ZeroHeuristic)
+                .size(),
+            2u);
+  EXPECT_EQ(Dijkstra::SearchMultiGoal(graph, context, Node{0},
+                                      std::vector<Node>{Node{2}, Node{1}})
+                .path.size(),
+            2u);
+}
+
 TEST_P(BadEdgeCostTest, TheErrorNamesTheEdge) {
   Graph<Node> graph;
   graph.AddEdge(Node{0}, Node{17}, 1.0);
@@ -977,6 +1016,21 @@ TEST(BadEdgeCostTest, ACostTypeThatIsNotArithmeticIsNotChecked) {
   counts.AddEdge(Node{0}, Node{1}, 0u);
   EXPECT_NO_THROW(counts.ValidateAllEdgeWeights());
   EXPECT_EQ(Dijkstra::Search(counts, Node{0}, Node{1}).size(), 2u);
+}
+
+// The library does not check the values of such a cost. That its comparator
+// has the order reversed is tested all the same.
+TEST(ReversedComparatorTest, ACostOfAClassTypeIsNoExcuse) {
+  Graph<Node, Rank> graph;
+  graph.AddEdge(Node{0}, Node{1}, Rank(3));
+  SearchContext<Node, Rank> context;
+  const auto reversed = [](const Rank& a, const Rank& b) { return b < a; };
+  const auto no_estimate = [](Node, Node) { return Rank(0); };
+  EXPECT_THROW(Dijkstra::Search(graph, context, Node{0}, Node{1}, reversed),
+               InvalidArgumentError);
+  EXPECT_THROW(AStar::Search(graph, context, Node{0}, Node{1}, no_estimate,
+                             reversed),
+               InvalidArgumentError);
 }
 
 TEST(BadEdgeCostTest, ATreeChecksItsEdgesAsAGraphDoes) {

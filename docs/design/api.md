@@ -712,7 +712,7 @@ The reference form forwards to the pointer form. A start or goal that is not in 
 
 ### Dijkstra
 
-Optimal shortest path algorithm for graphs with non-negative edge weights.
+Shortest path algorithm for graphs with non-negative edge weights. The path is optimal, up to [rounding](search_algorithms.md#rounding).
 
 ```cpp
 class Dijkstra {
@@ -1191,7 +1191,7 @@ try {
 
 | Algorithm | Time Complexity | Space Complexity | Optimality |
 |-----------|----------------|------------------|------------|
-| **Dijkstra** | O((m+n) log n) | O(n) | Optimal |
+| **Dijkstra** | O((m+n) log n) | O(n) | Optimal, up to [rounding](search_algorithms.md#rounding) |
 | **A\*** | O((m+n) log n)*, and the [time of the heuristic](architecture.md#complexity) | O(n) | Optimal with consistent heuristic, up to rounding |
 | **BFS** | O(m+n) | O(n) | Optimal for unweighted |
 | **DFS** | O(m+n) | O(n) | Not optimal |

@@ -15,6 +15,7 @@
  */
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -541,6 +542,30 @@ TEST(CostSumOrderTest, DijkstraAddsAnEdgeAfterThePath) {
   ASSERT_EQ(result.path.size(), 3u);
   EXPECT_EQ(result.path[1].id, 2);
   EXPECT_EQ(result.total_cost.wait, 2.0);
+}
+
+// 1 and 2^100 give 2^100 after the rounding, and less 2^100 that is 0. From
+// the last edge to the first the sum is 1. BFS reads no cost, so an edge may
+// have a negative one.
+TEST(CostSumOrderTest, AFloatingPointCostIsAddedFromTheFirstEdgeToTheLast) {
+  const double large = std::ldexp(1.0, 100);
+  Graph<Place, float> floats;
+  floats.AddEdge(Place{0}, Place{1}, 1.0f);
+  floats.AddEdge(Place{1}, Place{2}, static_cast<float>(large));
+  floats.AddEdge(Place{2}, Place{3}, static_cast<float>(-large));
+  Graph<Place, double> doubles;
+  doubles.AddEdge(Place{0}, Place{1}, 1.0);
+  doubles.AddEdge(Place{1}, Place{2}, large);
+  doubles.AddEdge(Place{2}, Place{3}, -large);
+  SearchContext<Place, float> of_floats;
+  SearchContext<Place, double> of_doubles;
+  const auto one = BFS::SearchWithResult(floats, of_floats, Place{0}, Place{3});
+  const auto two =
+      BFS::SearchWithResult(doubles, of_doubles, Place{0}, Place{3});
+  ASSERT_EQ(one.path.size(), 4u);
+  ASSERT_EQ(two.path.size(), 4u);
+  EXPECT_EQ(one.total_cost, 0.0f);
+  EXPECT_EQ(two.total_cost, 0.0);
 }
 
 // The priority in A* is the cost of the path and then the estimate. A path

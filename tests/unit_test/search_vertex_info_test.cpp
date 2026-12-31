@@ -276,6 +276,24 @@ TEST(SearchVertexInfoTest, CopiesAndMovesCarryEveryField) {
   EXPECT_EQ(move_assigned.GetParent(), 3);
 }
 
+// An object without an attribute of the caller's has none to give, and the
+// target does not keep its own
+TEST(SearchVertexInfoTest, AnAssignmentLeavesNoAttributeOfTheTarget) {
+  Info plain;
+  plain.SetGCost(1.5);
+  Info by_copy;
+  by_copy.SetAttribute("mine", 7);
+  by_copy = plain;
+  EXPECT_FALSE(by_copy.HasAttribute("mine"));
+  EXPECT_DOUBLE_EQ(by_copy.GetGCost<double>(), 1.5);
+
+  Info by_move;
+  by_move.SetAttribute("mine", 7);
+  by_move = std::move(plain);
+  EXPECT_FALSE(by_move.HasAttribute("mine"));
+  EXPECT_DOUBLE_EQ(by_move.GetGCost<double>(), 1.5);
+}
+
 // The open list's slot number says where this object is in a queue. It is
 // not a search result: a copy is in no queue, and Reset() or an assignment
 // does not take the object out of one.

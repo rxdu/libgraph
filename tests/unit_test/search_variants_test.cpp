@@ -495,6 +495,137 @@ TEST(SearchStrategyTest, AnEdgeCostTheStrategyRefusesThrowsAndNamesTheEdge) {
     }
 }
 
+// A cost the library does not know as a number
+struct Toll {
+    int amount;
+    explicit Toll(int a = 0) : amount(a) {}
+    Toll operator+(const Toll& other) const {
+        return Toll(amount + other.amount);
+    }
+    bool operator<(const Toll& other) const { return amount < other.amount; }
+};
+}  // namespace
+
+namespace xmotion {
+template <>
+struct CostTraits<Toll> {
+    static Toll infinity() { return Toll(1000000); }
+};
+}  // namespace xmotion
+
+namespace {
+
+// The library checks no cost of a class type. A strategy that has a rule for
+// one is asked, as for a number.
+TEST(SearchStrategyTest, AStrategyIsAskedAboutACostOfAClassType) {
+    using Indexer = DefaultIndexer<VarNode>;
+    using Strategy = StopOneBeforeGoal<VarNode, Toll, Indexer>;
+    using Algorithm = SearchAlgorithm<Strategy, VarNode, Toll, Indexer>;
+    Graph<VarNode, Toll> graph;
+    graph.AddEdge(VarNode{0}, VarNode{1}, Toll(999));
+    graph.AddEdge(VarNode{1}, VarNode{3}, Toll(1000));
+    graph.AddEdge(VarNode{3}, VarNode{4}, Toll(1));
+    const Graph<VarNode, Toll>& view = graph;
+    SearchContext<VarNode, Toll, Indexer> context;
+    EXPECT_THROW(Algorithm::Search(&graph, context, view.FindVertex(0),
+                                   view.FindVertex(4), Strategy()),
+                 InvalidArgumentError);
+    graph.AddEdge(VarNode{1}, VarNode{3}, Toll(998));
+    EXPECT_EQ(IdsOfValues(Algorithm::Search(&graph, context, view.FindVertex(0),
+                                            view.FindVertex(4), Strategy())),
+              (std::vector<int64_t>{0, 1, 3}));
+}
+
+namespace {
+// Writes down the vertices it is told of, and the goals it is given
+struct KeepsARecord
+    : SearchStrategy<KeepsARecord, VarNode, double, DefaultIndexer<VarNode>> {
+    using Base =
+        SearchStrategy<KeepsARecord, VarNode, double, DefaultIndexer<VarNode>>;
+    using vertex_iterator = Base::vertex_iterator;
+    using SearchInfo = Base::SearchInfo;
+    std::vector<int64_t>* expanded;
+    std::vector<vertex_iterator>* goals;
+    KeepsARecord(std::vector<int64_t>* e, std::vector<vertex_iterator>* g)
+        : expanded(e), goals(g) {}
+
+    double GetPriorityImpl(const SearchInfo& info) const {
+        return info.GetGCost();
+    }
+    void InitializeVertexImpl(SearchInfo& info, vertex_iterator,
+                              vertex_iterator goal, SearchContextType&) const {
+        goals->push_back(goal);
+        info.SetGCost(0.0);
+    }
+    bool RelaxVertexImpl(SearchInfo& current, SearchInfo& successor,
+                         vertex_iterator, vertex_iterator goal,
+                         const double& cost, SearchContextType&) const {
+        goals->push_back(goal);
+        const double through = current.GetGCost() + cost;
+        if (!(through < successor.GetGCost())) return false;
+        successor.SetGCost(through);
+        return true;
+    }
+    void ProcessVertexImpl(SearchInfo&, vertex_iterator vertex) const {
+        expanded->push_back(vertex->vertex_id);
+    }
+};
+}  // namespace
+
+// ProcessVertex() runs for the vertex the search ends at too, also where
+// that is the start. The goal is vertex_end() in a search for several goals,
+// and where the caller gave it.
+TEST(SearchStrategyTest, WhichVerticesAndGoalsAStrategyIsTold) {
+    using Algorithm = SearchAlgorithm<KeepsARecord, VarNode, double,
+                                      DefaultIndexer<VarNode>>;
+    using Ids = std::vector<int64_t>;
+    Graph<VarNode> graph;
+    graph.AddEdge(VarNode{1}, VarNode{2}, 1.0);
+    graph.AddEdge(VarNode{2}, VarNode{3}, 1.0);
+    const Graph<VarNode>& view = graph;
+    const auto one = view.FindVertex(1);
+    const auto two = view.FindVertex(2);
+    const auto end = view.vertex_end();
+    SearchContext<VarNode> context;
+    Ids expanded;
+    std::vector<KeepsARecord::vertex_iterator> goals;
+    const KeepsARecord strategy(&expanded, &goals);
+    const auto all_goals_are = [&goals](KeepsARecord::vertex_iterator goal) {
+        for (const auto& each : goals) {
+            if (each != goal) return false;
+        }
+        return !goals.empty();
+    };
+    const auto forget = [&]() {
+        expanded.clear();
+        goals.clear();
+    };
+
+    Algorithm::Search(&graph, context, one, two, strategy);
+    EXPECT_EQ(expanded, (Ids{1, 2}));
+    EXPECT_TRUE(all_goals_are(two));
+
+    forget();
+    Algorithm::SearchWithLimits(&graph, context, one, one, strategy,
+                                SearchLimits::MaxExpansions(10));
+    EXPECT_EQ(expanded, (Ids{1}));
+
+    forget();
+    Algorithm::SearchMultiGoal(&graph, context, one, {two, one}, strategy);
+    EXPECT_EQ(expanded, (Ids{1}));
+    EXPECT_TRUE(all_goals_are(end));
+
+    forget();
+    Algorithm::SearchMultiGoal(&graph, context, one, {two}, strategy);
+    EXPECT_EQ(expanded, (Ids{1, 2}));
+    EXPECT_TRUE(all_goals_are(end));
+
+    forget();
+    EXPECT_TRUE(Algorithm::Search(&graph, context, one, end, strategy).empty());
+    EXPECT_EQ(expanded, (Ids{1, 2, 3}));
+    EXPECT_TRUE(all_goals_are(end));
+}
+
 // The level of an arc is its cost modulo 3, so the path with the lowest level
 // sum is rarely the path with the lowest weight sum.
 TEST(SearchVariantsTest, LexicographicCosts) {

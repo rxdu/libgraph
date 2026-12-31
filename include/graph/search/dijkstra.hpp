@@ -33,7 +33,7 @@ namespace xmotion {
  * @brief Dijkstra search strategy implementation
  * 
  * Implements Dijkstra's shortest path algorithm using only g(n) cost
- * (actual distance from start). This guarantees finding the optimal path
+ * (actual distance from start). This finds an optimal path, up to rounding,
  * in graphs with non-negative edge weights. For an arithmetic cost type,
  * the strategy accepts no edge cost that is negative, NaN or infinite.
  */
@@ -122,11 +122,15 @@ MakeDijkstraStrategy(const TransitionComparator& comp = TransitionComparator{}) 
  *
  * The entry points run SearchAlgorithm with DijkstraStrategy and keep the
  * state of a search in a SearchContext. The returned path is a shortest
- * path when no edge cost is negative, NaN or infinite.
+ * path when no edge cost is negative, NaN or infinite. With a floating-point
+ * cost, sums are rounded, and the path can cost more than a shortest one.
+ * The roundings add up along a path, so the difference can grow with the
+ * number of its edges.
  *
- * A search throws InvalidArgumentError for such a cost on an edge out of a
- * vertex it expands. It stops at its goal, so it does not see every edge:
- * Graph::ValidateAllEdgeWeights() checks them all.
+ * A search throws InvalidArgumentError for such a cost on an edge it looks
+ * at. It looks at the edges out of each vertex it expands, but at none out
+ * of the goal it ends at, and a limit can stop it earlier. So it does not
+ * see every edge: Graph::ValidateAllEdgeWeights() checks them all.
  *
  * For an arithmetic cost type, a search also throws InvalidArgumentError
  * when it relaxes an edge that would bring a path cost to

@@ -45,7 +45,7 @@ Dijkstra's algorithm finds the shortest path between vertices in a weighted grap
 
 ### When to Use Dijkstra
 
-- **Guaranteed optimal paths** in weighted graphs
+- **Optimal paths** in weighted graphs, up to [rounding](#rounding)
 - **Non-negative edge weights** (requirement)
 - **Single-source shortest paths** to all reachable vertices
 - **No heuristic available** for A*
@@ -115,8 +115,12 @@ A cost type of the caller's also needs a `CostTraits` specialization, which give
 
 - **Time Complexity**: O((V + E) log V) using binary heap
 - **Space Complexity**: O(V) for distance tracking and priority queue
-- **Optimal**: Always finds the shortest path for non-negative weights
+- **Optimal**: Finds a shortest path for non-negative weights, up to [rounding](#rounding)
 - **Preprocessing**: None required
+
+### Rounding
+
+With a floating-point cost, sums are rounded, so the path that Dijkstra or A* returns can cost more than a shortest one. The roundings add up along a path, so the difference can grow with the number of its edges. It matters most for `float`: past 2^24, a sum of `float` costs no longer holds every whole number. The sums of an integer cost type are exact.
 
 ### Implementation Details
 
@@ -236,7 +240,7 @@ A* returns a shortest path when the heuristic `h` is consistent:
 - `h(a) <= cost(a, b) + h(b)` for every edge from `a` to `b`
 - `h(goal) == 0`
 
-With a floating-point cost, sums and estimates are rounded: the path can then cost more than a shortest one by such a rounding.
+With a floating-point cost, sums and estimates are rounded, so the path can cost more than a shortest one; see [Rounding](#rounding).
 
 A consistent heuristic is also admissible: it never overestimates the remaining cost. Admissible alone is not enough. A* expands each vertex once, so it cannot use a cheaper route that reaches a vertex after that vertex was expanded. [ADR 0002](../adr/0002-astar-requires-a-consistent-heuristic.md) has an example and the reason for this design.
 
@@ -274,7 +278,7 @@ public:
 
 - **Time Complexity**: O((V + E) log V)* - can be much better with good heuristics. The [time of the heuristic](architecture.md#complexity) comes on top: with many goals, `SearchMultiGoal` can spend most of its time there
 - **Space Complexity**: O(V) for search state
-- **Optimal**: With a consistent heuristic, always finds the optimal path, up to the rounding of a floating-point cost
+- **Optimal**: With a consistent heuristic, always finds an optimal path, up to [rounding](#rounding)
 - **Efficiency**: Often explores fewer nodes than Dijkstra
 
 ### Advanced A* Techniques
@@ -676,7 +680,7 @@ The rules:
 
 | Algorithm | Time Complexity | Space Complexity | Optimality | Best Use Case |
 |-----------|----------------|------------------|------------|---------------|
-| **Dijkstra** | O((V+E) log V) | O(V) | Guaranteed | Weighted shortest paths |
+| **Dijkstra** | O((V+E) log V) | O(V) | Up to [rounding](#rounding) | Weighted shortest paths |
 | **A*** | O((V+E) log V)*, and the heuristic | O(V) | With consistent h, up to rounding | Heuristic-guided search |
 | **BFS** | O(V + E) | O(V) | Unweighted only | Minimum edge count |
 | **DFS** | O(V + E) | O(V) | No | Graph traversal |
@@ -1012,6 +1016,6 @@ public:
 };
 ```
 
-`SmoothPath` lowers the number of waypoints. The smoothed path can cost more than the original, because a direct edge can cost more than the steps it replaces.
+`SmoothPath` leaves out waypoints that a direct edge skips. Where no edge skips one, the path stays as it is. The smoothed path can cost more than the original, because a direct edge can cost more than the steps it replaces.
 
 This comprehensive guide provides the foundation for effectively using all search algorithms in libgraph, from basic pathfinding to advanced optimization techniques.
