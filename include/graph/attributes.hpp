@@ -146,8 +146,9 @@ public:
      * @tparam T Expected type of the attribute
      * @param key Attribute name
      * @return Reference to the attribute value, valid until the key is set
-     *         again or removed, or the map is assigned to, cleared or
-     *         destroyed
+     *         again or removed, or the map that holds the value is assigned
+     *         to, cleared or destroyed. A move takes the value to another
+     *         map.
      * @throws std::out_of_range if key doesn't exist
      * @throws std::bad_cast if type doesn't match
      */

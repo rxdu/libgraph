@@ -39,12 +39,12 @@ namespace xmotion {
  * it returns is the first one found in that order, which is not the shortest
  * in general.
  *
- * The search runs on its own stack and never reads an edge cost, so Search(),
- * TraverseAll() and IsReachable() ask of the cost type only what
- * SearchContext asks: a default constructor and a copy assignment. The entry
- * points that return a cost add up the edges of the path, and need operator+
- * too. Time is O(V + E); the stack holds one entry per vertex on the current
- * branch.
+ * The search runs on its own stack and finds a path without reading an edge
+ * cost, so Search(), TraverseAll() and IsReachable() ask of the cost type only
+ * what SearchContext asks: a default constructor and a copy assignment. The
+ * entry points that return a cost add up the edges of the path, and need
+ * operator+ too. Time is O(V + E); the stack holds one entry per vertex on the
+ * current branch.
  */
 class DFS final {
 private:

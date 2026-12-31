@@ -336,9 +336,10 @@ public:
    * Holds what a search writes for a vertex. The six fields of a search
    * (checked, in open list, parent, and the g, h and f cost) are kept in
    * place. The functions named for a field, such as GetGCost() and
-   * SetGCost(), look nothing up for a value of the field's own type, except
-   * that a write removes a value of another type that the caller has stored
-   * under the field's name. They allocate only what a cost itself allocates.
+   * SetGCost(), look nothing up and allocate nothing of their own for a value
+   * of the field's own type, except that a write removes a value of another
+   * type that the caller has stored under the field's name. A cost adds what
+   * it allocates itself.
    * `attributes` holds what a caller sets under a name of its own.
    *
    * A field that was never set is "unset": it reads as false, -1 or
@@ -1161,8 +1162,9 @@ public:
    * @tparam T Expected type of the attribute
    * @param key Attribute name
    * @return Reference to the attribute value, valid until the key is set
-   *         again or removed, or the context is assigned to, reset, cleared
-   *         or destroyed
+   *         again or removed, or the context that holds the value is assigned
+   *         to, reset, cleared or destroyed. A move takes the value to
+   *         another context.
    * @throws std::out_of_range if the key is not set
    * @throws std::bad_cast if the value is not a T
    */
@@ -1246,8 +1248,9 @@ public:
    * @param vertex_id Vertex identifier
    * @param key Attribute name
    * @return Reference to the attribute value, valid until the key is set
-   *         again or removed, or the context is assigned to, reset, cleared
-   *         or destroyed
+   *         again or removed, or the context that holds the value is assigned
+   *         to, reset, cleared or destroyed. A move takes the value to
+   *         another context.
    * @throws ElementNotFoundError if the context holds no entry for the vertex
    * @throws std::out_of_range if the vertex has an entry and the key is not
    *         set for it

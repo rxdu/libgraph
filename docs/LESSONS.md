@@ -254,6 +254,12 @@ Operational lessons from work on this repository. A lesson that a rule, a check 
 - **Correction:** A statement on goals, paths, limits or costs is run with a goal of `vertex_end()`, with a strategy that relaxes only some edges, and with one that has a stop condition of its own, before it is committed. Where it does not hold for them, it names the classes it holds for.
 - **Context:** The comments in `include/graph/search/`, `docs/design/api.md`, `docs/design/search_algorithms.md`, the guides and `CHANGELOG.md`.
 
+### A statement that was corrected twice is left in one place
+
+- **Pattern:** What a push and a search allocate was stated in two headers, three pages, `CHANGELOG.md` and three ADRs, in other words each time. Rounds 95, 96 and 97 each found one of them untrue. Three of those sentences were corrections of the round before.
+- **Correction:** When a statement is found wrong a second time, choose the page that owns it, take the statement out of the others, and leave a link or a pointer. Then run a program for each case the page names, and for a new, a filled and an empty object.
+- **Context:** Bounds, guarantees and costs, in headers and docs.
+
 ### A test of a structure is larger than any size a defect depends on
 
 - **Pattern:** In rounds 82 to 96, reviewers planted changes that take effect only past some size: a walk that ends after 1,500 vertices, a heap put in order for its first 1,000 slots, a clock that is no longer read after 300 expansions. Tests with 1,000 or 1,500 elements passed. Each correction went a little past the size that was found, and the next round went past that.

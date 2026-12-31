@@ -27,7 +27,7 @@ Until this decision the two kinds of build disagreed. A build with assertions st
 - A program that stores positive infinity as an edge cost and searches over it now gets `InvalidArgumentError` where a release build returned a path around the edge, or no path. Such a program removes the edge, or leaves it out.
 - An edge whose cost is the largest finite value of its type is not refused. Its path is not found, as the docs state for any path that costs `infinity()`.
 - The check adds one test of the cost for each edge out of an expanded vertex. No measurement of its cost was taken: the machine ran other work when the change was made.
-- `BFS` and `DFS` read no cost and refuse none, as before.
+- `BFS` and `DFS` read no cost and refuse none, as before. (Corrected 2027-01-01: this holds for finding a path. The functions that return a `total_cost` add up the costs of the path, and refuse a sum that an integer cost type cannot hold.)
 - A cost type that is not arithmetic is not checked, as before.
 
 ## Verification

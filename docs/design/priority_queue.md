@@ -47,7 +47,7 @@ A move of a store keeps each number at its address, because a moved queue goes o
 
 `MapPositions`, the default, is a `std::unordered_map<int64_t, std::size_t>` of the queue's own. A queue that is made without an indexer or a comparator makes them itself. One that is a pointer to a function is therefore given to the constructor. A queue made without it holds a null pointer, as a standard container does, and is of use once it is assigned a queue that was given the pointer. `ItemIndexer` gives each element the `int64_t` that is its key. Two elements with the same index are the same element; pushing the second replaces the first.
 
-A store of another kind decides itself which elements are the same, and `ItemIndexer` is then not used. The open list of a search keeps a vertex's number in that vertex's `SearchVertexInfo`, so a push or a pop looks nothing up. The queue itself allocates only when the heap's arrays grow, and a cost adds what it allocates itself; [ADR 0012](../adr/0012-the-open-list-keeps-a-vertex-s-slot-number-in-its-search-info.md) records why. With such a store an object can be in one queue at a time, and the queue cannot be copied.
+A store of another kind decides itself which elements are the same, and `ItemIndexer` is then not used. The open list of a search keeps a vertex's number in that vertex's `SearchVertexInfo`, so a push or a pop looks nothing up. The queue itself allocates only the two arrays of the heap, when it is made and when they grow, and a cost adds what it allocates itself; [ADR 0012](../adr/0012-the-open-list-keeps-a-vertex-s-slot-number-in-its-search-info.md) records why. With such a store an object can be in one queue at a time, and the queue cannot be copied.
 
 ## Invariants
 

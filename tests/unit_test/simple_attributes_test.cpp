@@ -387,6 +387,40 @@ TEST(AttributeMapTest, AnAssignedMapKeepsNoneOfItsOwnNames) {
     EXPECT_FALSE(moved_to.HasAttribute("height"));
 }
 
+TEST(AttributeMapTest, AnEmptyMapAssignedLeavesNoName) {
+    AttributeMap attributes;
+    attributes.SetAttribute("height", 1);
+    AttributeMap moved_to(attributes);
+    const AttributeMap empty;
+    attributes = empty;
+    EXPECT_EQ(attributes.AttributeCount(), 0u);
+    moved_to = AttributeMap();
+    EXPECT_EQ(moved_to.AttributeCount(), 0u);
+
+    SearchContext<SimpleTestState> context;
+    context.SetContextAttribute("height", 1);
+    context = SearchContext<SimpleTestState>();
+    EXPECT_FALSE(context.HasContextAttribute("height"));
+}
+
+// A move takes the values along: a reference points into the target
+TEST(AttributeMapTest, AReferenceFollowsAValueThatIsMoved) {
+    AttributeMap source;
+    source.SetAttribute("height", 7);
+    const int& value = source.GetAttribute<int>("height");
+    const AttributeMap target(std::move(source));
+    EXPECT_EQ(&value, &target.GetAttribute<int>("height"));
+
+    SearchContext<SimpleTestState> from;
+    from.SetContextAttribute("height", 7);
+    from.SetVertexAttribute(3, "height", 7);
+    const int& of_context = from.GetContextAttribute<int>("height");
+    const int& of_vertex = from.GetVertexAttribute<int>(3, "height");
+    const SearchContext<SimpleTestState> to(std::move(from));
+    EXPECT_EQ(&of_context, &to.GetContextAttribute<int>("height"));
+    EXPECT_EQ(&of_vertex, &to.GetVertexAttribute<int>(3, "height"));
+}
+
 TEST(AttributeMapTest, AMapCopiedToItselfKeepsItsAttributes) {
     AttributeMap attributes;
     attributes.SetAttribute("speed", 3);

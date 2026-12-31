@@ -1020,6 +1020,21 @@ TEST(ReservedGraphTest, ABatchKeepsTheTableThatWasReserved) {
   EXPECT_EQ(graph.GetVertexCount(), 4u);
 }
 
+// The same for a graph that holds a vertex. With libstdc++, a table of 2000
+// vertices that grew step by step ends with another size.
+TEST(ReservedGraphTest, ABatchMakesRoomInAGraphThatIsNotEmpty) {
+  std::vector<Place> places;
+  for (int64_t id = 1; id < 2000; ++id) places.push_back(Place{id});
+  GraphWithBuckets grown;
+  grown.AddVertex(Place{0});
+  grown.AddVertices(places);
+
+  GraphWithBuckets reserved;
+  reserved.AddVertex(Place{0});
+  reserved.reserve(places.size() + 1);
+  EXPECT_EQ(grown.Buckets(), reserved.Buckets());
+}
+
 TEST(ReservedGraphTest, ManySmallBatchesDoNotRehashEachTime) {
   GraphWithBuckets graph;
   int rehashes = 0;

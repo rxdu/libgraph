@@ -22,7 +22,7 @@ The same lines made a cost from a number, `Transition{1}`, inside a run-time tes
 ## Why this design
 
 - It is the rule ADR 0004 already set for `DFS`, the other search that ignores edge costs. The two now behave alike.
-- `BFS` never reads an edge cost and never makes a value of the cost type, so it compiles and runs for every cost type.
+- `BFS` never reads an edge cost and never makes a value of the cost type, so it compiles and runs for every cost type. (Corrected 2027-01-01: each entry a search adds to the context holds three costs made by the default constructor. The functions of [ADR 0013](0013-bfs-and-dfs-offer-the-result-limit-and-multi-goal-searches.md) that return a cost read the edge costs of the path.)
 - A field holds one kind of value. A hop count in the g cost gave that field a second meaning, and only for some cost types.
 - The cost of the path is still available, from the function that owns that meaning.
 

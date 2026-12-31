@@ -5514,6 +5514,212 @@ MUTANTS = [
          file="search/traversal_support.hpp",
          old="               steps % kClockPeriod == 0 && TimedOut();",
          new="               steps % kClockPeriod == 0 && steps <= 200 && TimedOut();"),
+    # --- Lists of 70000 edges, vertices and goals, and empty objects assigned (round 97)
+    dict(id="w768", what="graph: RemoveVertex takes out the edges of the first 10000 vertices with an edge into it",
+         file="impl/graph_impl.hpp",
+         old="    for (auto* incoming_vertex : vtx_ptr->vertices_from) {",
+         new="    std::size_t seen = 0;\n"
+             "    for (auto* incoming_vertex : vtx_ptr->vertices_from) {\n"
+             "      if (++seen > 10000) break;"),
+    dict(id="w769", what="graph: RemoveVertex takes its entry from the first 10000 vertices it has an edge to",
+         file="impl/graph_impl.hpp",
+         old="    for (auto& edge : vtx_ptr->edges_to) {",
+         new="    std::size_t seen = 0;\n"
+             "    for (auto& edge : vtx_ptr->edges_to) {\n"
+             "      if (++seen > 10000) break;"),
+    dict(id="w770", what="graph: HasEdge looks at the first 10000 edges",
+         file="impl/graph_impl.hpp",
+         old="  for (const auto& edge : from_it->edges_to) {\n",
+         new="  std::size_t seen = 0;\n"
+             "  for (const auto& edge : from_it->edges_to) {\n"
+             "    if (++seen > 10000) break;\n"),
+    dict(id="w771", what="graph: GetEdgeWeight looks at the first 10000 edges",
+         file="impl/graph_impl.hpp",
+         old="    for (const auto& edge : from_it->second->edges_to) {\n",
+         new="    std::size_t seen = 0;\n"
+             "    for (const auto& edge : from_it->second->edges_to) {\n"
+             "      if (++seen > 10000) break;\n"),
+    dict(id="w772", what="graph: GetNeighbors gives 10000 at most",
+         file="impl/graph_impl.hpp",
+         old="      neighbors.push_back(edge.dst->state);",
+         new="      if (neighbors.size() >= 10000) break;\n"
+             "      neighbors.push_back(edge.dst->state);"),
+    dict(id="w773", what="graph: an edge past the first 10000 of a vertex is not found by the ids of its ends",
+         file="impl/graph_impl.hpp",
+         old="  for (auto& edge : src->second->edges_to) {\n",
+         new="  std::size_t seen = 0;\n"
+             "  for (auto& edge : src->second->edges_to) {\n"
+             "    if (++seen > 10000) break;\n"),
+    dict(id="w774", what="graph: an edge past the first 10000 of a vertex is not removed",
+         file="impl/graph_impl.hpp",
+         old="    if (it->dst->vertex_id == dst_id) {\n"
+             "      Vertex* dst_vertex",
+         new="    if (std::distance(src_vertex->edges_to.begin(), it) == 10000) break;\n"
+             "    if (it->dst->vertex_id == dst_id) {\n"
+             "      Vertex* dst_vertex"),
+    dict(id="w775", what="graph: AddVertices adds the first 10000",
+         file="impl/graph_impl.hpp",
+         old="  for (const auto& state : states) {\n"
+             "    AddVertex(state);",
+         new="  std::size_t seen = 0;\n"
+             "  for (const auto& state : states) {\n"
+             "    if (++seen > 10000) break;\n"
+             "    AddVertex(state);"),
+    dict(id="w776", what="graph: AddEdges adds the first 10000",
+         file="impl/graph_impl.hpp",
+         old="  for (const auto& edge : edges) {\n"
+             "    AddEdge(",
+         new="  std::size_t seen = 0;\n"
+             "  for (const auto& edge : edges) {\n"
+             "    if (++seen > 10000) break;\n"
+             "    AddEdge("),
+    dict(id="w777", what="graph: RemoveVertices removes the first 10000",
+         file="impl/graph_impl.hpp",
+         old="  for (const auto& state : states) {\n"
+             "    RemoveVertex(state);",
+         new="  std::size_t seen = 0;\n"
+             "  for (const auto& state : states) {\n"
+             "    if (++seen > 10000) break;\n"
+             "    RemoveVertex(state);"),
+    dict(id="w778", what="graph: ValidateAllEdgeWeights looks at the first 10000 vertices",
+         file="graph.hpp",
+         old="  void ValidateAllEdgeWeights() const {\n"
+             "    for (const auto& vertex_pair : vertex_map_) {\n",
+         new="  void ValidateAllEdgeWeights() const {\n"
+             "    std::size_t seen = 0;\n"
+             "    for (const auto& vertex_pair : vertex_map_) {\n"
+             "      if (++seen > 10000) break;\n"),
+    dict(id="w779", what="graph: ValidateAllEdgeWeights looks at the first 10000 edges of a vertex",
+         file="graph.hpp",
+         old="      for (const auto& edge : vertex_pair.second->edges_to) {",
+         new="      std::size_t seen = 0;\n"
+             "      for (const auto& edge : vertex_pair.second->edges_to) {\n"
+             "        if (++seen > 10000) break;"),
+    dict(id="w780", what="graph: ValidateStructure looks at the first 10000 vertices",
+         file="graph.hpp",
+         old="    for (const auto& vertex_pair : vertex_map_) {\n"
+             "      const Vertex* vertex = vertex_pair.second.get();\n"
+             "      const graph_detail::Neighbours<Vertex>& of_vertex =\n"
+             "          neighbours.find(vertex)->second;\n"
+             "      const std::string vertex_name = std::to_string(vertex->vertex_id);\n",
+         new="    std::size_t seen = 0;\n"
+             "    for (const auto& vertex_pair : vertex_map_) {\n"
+             "      if (++seen > 10000) break;\n"
+             "      const Vertex* vertex = vertex_pair.second.get();\n"
+             "      const graph_detail::Neighbours<Vertex>& of_vertex =\n"
+             "          neighbours.find(vertex)->second;\n"
+             "      const std::string vertex_name = std::to_string(vertex->vertex_id);\n"),
+    dict(id="w781", what="vertex: FindEdge by id looks at the first 10000 edges",
+         file="impl/vertex_impl.hpp",
+         old="    if (it->dst->vertex_id == dst_id) return it;",
+         new="    if (std::distance(edge_begin(), it) >= 10000) return edge_end();\n"
+             "    if (it->dst->vertex_id == dst_id) return it;"),
+    dict(id="w782", what="vertex: FindEdge by state looks at the first 10000 edges",
+         file="impl/vertex_impl.hpp",
+         old="  edge_iterator it;\n"
+             "  for (it = edge_begin(); it != edge_end(); ++it) {\n"
+             "    if (this->GetStateIndex(it->dst->state) == this->GetStateIndex(dst_state))\n",
+         new="  edge_iterator it;\n"
+             "  for (it = edge_begin(); it != edge_end(); ++it) {\n"
+             "    if (std::distance(edge_begin(), it) >= 10000) return edge_end();\n"
+             "    if (this->GetStateIndex(it->dst->state) == this->GetStateIndex(dst_state))\n"),
+    dict(id="w783", what="vertex: FindEdge by state of a const vertex looks at the first 10000 edges",
+         file="impl/vertex_impl.hpp",
+         old="  auto it = edge_begin();\n"
+             "  for (it = edge_begin(); it != edge_end(); ++it) {\n"
+             "    if (this->GetStateIndex(it->dst->state) == this->GetStateIndex(dst_state))\n",
+         new="  auto it = edge_begin();\n"
+             "  for (it = edge_begin(); it != edge_end(); ++it) {\n"
+             "    if (std::distance(edge_begin(), it) >= 10000) return edge_end();\n"
+             "    if (this->GetStateIndex(it->dst->state) == this->GetStateIndex(dst_state))\n"),
+    dict(id="w784", what="vertex: GetNeighbours gives 10000 at most",
+         file="impl/vertex_impl.hpp",
+         old="  std::vector<VertexType*> nbs;\n"
+             "  for (auto it = edge_begin(); it != edge_end(); ++it)\n",
+         new="  std::vector<VertexType*> nbs;\n"
+             "  for (auto it = edge_begin(); it != edge_end() && nbs.size() < 10000; ++it)\n"),
+    dict(id="w785", what="vertex: GetNeighbours of a const vertex gives 10000 at most",
+         file="impl/vertex_impl.hpp",
+         old="  std::vector<const VertexType*> nbs;\n"
+             "  for (auto it = edge_begin(); it != edge_end(); ++it)\n",
+         new="  std::vector<const VertexType*> nbs;\n"
+             "  for (auto it = edge_begin(); it != edge_end() && nbs.size() < 10000; ++it)\n"),
+    dict(id="w786", what="tree: GetLeafNodes gives 10000 at most",
+         file="impl/tree_impl.hpp",
+         old="      leaves.push_back(it);",
+         new="      if (leaves.size() >= 10000) break;\n"
+             "      leaves.push_back(it);"),
+    dict(id="w787", what="tree: AddEdges adds the first 10000",
+         file="impl/tree_impl.hpp",
+         old="  for (const auto& edge : edges) {\n"
+             "    AddEdge(",
+         new="  std::size_t seen = 0;\n"
+             "  for (const auto& edge : edges) {\n"
+             "    if (++seen > 10000) break;\n"
+             "    AddEdge("),
+    dict(id="w788", what="context: SetParent by id adds no entry to a context of 10000",
+         file="search/search_context.hpp",
+         old="  void SetParent(VertexId vertex_id, VertexId parent_id) {",
+         new="  void SetParent(VertexId vertex_id, VertexId parent_id) {\n"
+             "    if (Size() >= 10000 && !HasSearchInfo(vertex_id)) return;"),
+    dict(id="w789", what="context: SetVertexAttribute adds no entry to a context of 1000",
+         file="search/search_context.hpp",
+         old="  void SetVertexAttribute(VertexId vertex_id, const std::string& key, const T& value) {\n"
+             "    auto& info = GetSearchInfo(vertex_id);",
+         new="  void SetVertexAttribute(VertexId vertex_id, const std::string& key, const T& value) {\n"
+             "    if (Size() >= 1000 && !HasSearchInfo(vertex_id)) return;\n"
+             "    auto& info = GetSearchInfo(vertex_id);"),
+    dict(id="w790", what="A* multi-goal: a vertex is estimated by the first 1000 goals",
+         file="search/astar.hpp",
+         old="                for (const vertex_iterator& goal : *goals_) {",
+         new="                std::size_t seen = 0;\n"
+             "                for (const vertex_iterator& goal : *goals_) {\n"
+             "                    if (++seen > 1000) break;"),
+    dict(id="w791", what="search multi-goal: the first 10000 goals are looked for",
+         file="search/search_algorithm.hpp",
+         old="        for (size_t i = 0; i < goals.size(); ++i) {\n"
+             "            if (goals[i] != graph->vertex_end()) {\n"
+             "                goal_ids",
+         new="        for (size_t i = 0; i < goals.size() && i < 10000; ++i) {\n"
+             "            if (goals[i] != graph->vertex_end()) {\n"
+             "                goal_ids"),
+    dict(id="w792", what="search multi-goal: goal_index is given for the first 10000 goals",
+         file="search/search_algorithm.hpp",
+         old="            for (size_t i = 0; i < goals.size(); ++i) {\n"
+             "                if (goals[i] != graph->vertex_end() &&",
+         new="            for (size_t i = 0; i < goals.size() && i < 10000; ++i) {\n"
+             "                if (goals[i] != graph->vertex_end() &&"),
+    dict(id="w793", what="DFS multi-goal: the first 10000 goals are looked for",
+         file="search/dfs.hpp",
+         old="        for (const auto& goal : goals) {\n"
+             "            auto goal_it",
+         new="        std::size_t seen = 0;\n"
+             "        for (const auto& goal : goals) {\n"
+             "            if (++seen > 10000) break;\n"
+             "            auto goal_it"),
+    dict(id="w794", what="DFS multi-goal: goal_index is given for the first 10000 goals",
+         file="search/dfs.hpp",
+         old="        for (std::size_t i = 0; i < goals.size(); ++i) {",
+         new="        for (std::size_t i = 0; i < goals.size() && i < 10000; ++i) {"),
+    dict(id="w795", what="DFS: the first edge of a vertex of more than 1000 is not followed",
+         file="search/dfs.hpp",
+         old="            stack.emplace_back(next, next->edges_to.begin());",
+         new="            stack.emplace_back(next, next->edges_to.begin());\n"
+             "            if (next->edges_to.size() > 1000) ++stack.back().second;"),
+    dict(id="w796", what="attributes: an empty map that is assigned changes nothing",
+         file="attributes.hpp",
+         old="            AttributeMap copy(other);\n",
+         new="            if (other.attributes_.empty()) return *this;\n"
+             "            AttributeMap copy(other);\n"),
+    dict(id="w797", what="context: one without attributes moved into another leaves the attributes of the other",
+         file="search/search_context.hpp",
+         old="      context_attributes_ = std::move(other.context_attributes_);",
+         new="      if (other.context_attributes_) context_attributes_ = std::move(other.context_attributes_);"),
+    dict(id="w798", what="graph: a batch makes room in an empty graph only",
+         file="impl/graph_impl.hpp",
+         old="  const std::size_t needed = size + added;\n",
+         new="  if (size != 0) return;\n"
+             "  const std::size_t needed = size + added;\n"),
 ]
 
 

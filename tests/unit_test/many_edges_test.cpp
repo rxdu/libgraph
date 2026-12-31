@@ -36,30 +36,49 @@ struct Node {
   int64_t id;
 };
 
-const int64_t kDegree = 1500;
+// More than 16 bits count
+const int64_t kDegree = 70000;
 const int64_t kSmallest = (std::numeric_limits<int64_t>::min)();
 const int64_t kLargest = (std::numeric_limits<int64_t>::max)();
 
 double NoEstimate(Node, Node) { return 0.0; }
 
-// Vertex 0 with an edge to each of 1 to kDegree, at a cost that is the id
-Graph<Node> Star() {
-  std::vector<Node> nodes;
-  for (int64_t id = 0; id <= kDegree; ++id) nodes.push_back(Node{id});
+// Vertex 0 with an edge to each of 1 to degree, at a cost that is the id.
+// Each edge brings its vertex: an edge to a vertex that is there would be
+// looked for among all the edges before it.
+Graph<Node> Star(int64_t degree = kDegree) {
   Graph<Node> graph;
-  graph.AddVertices(nodes);
-  for (int64_t id = 1; id <= kDegree; ++id) {
+  for (int64_t id = 1; id <= degree; ++id) {
     graph.AddEdge(Node{0}, Node{id}, static_cast<double>(id));
   }
   return graph;
 }
 
-TEST(ManyEdgesTest, AddVerticesAddsEveryState) {
+TEST(ManyEdgesTest, ALongListOfVerticesIsAddedAndRemovedInFull) {
   std::vector<Node> nodes;
   for (int64_t id = 0; id < kDegree; ++id) nodes.push_back(Node{id});
   Graph<Node> graph;
   graph.AddVertices(nodes);
   EXPECT_EQ(graph.GetVertexCount(), nodes.size());
+  graph.RemoveVertices(nodes);
+  EXPECT_TRUE(graph.empty());
+}
+
+// The last vertex as the graph lists them is checked as the first is
+TEST(ManyEdgesTest, TheLastVertexIsValidatedAsTheFirstIs) {
+  std::vector<Node> nodes;
+  for (int64_t id = 0; id < kDegree; ++id) nodes.push_back(Node{id});
+  Graph<Node> graph;
+  graph.AddVertices(nodes);
+  int64_t last = 0;
+  for (const auto& vertex : graph.vertices()) last = vertex.vertex_id;
+
+  graph.AddEdge(Node{last}, Node{last}, -1.0);
+  EXPECT_NO_THROW(graph.ValidateStructure());
+  EXPECT_THROW(graph.ValidateAllEdgeWeights(), InvalidArgumentError);
+
+  graph.GetVertex(last)->vertices_from.clear();
+  EXPECT_THROW(graph.ValidateStructure(), DataCorruptionError);
 }
 
 TEST(ManyEdgesTest, TheLastEdgeIsReadAsTheFirstIs) {
@@ -79,7 +98,7 @@ TEST(ManyEdgesTest, TheLastEdgeIsReadAsTheFirstIs) {
             read.GetVertex(0)->edge_end());
 }
 
-TEST(ManyEdgesTest, TheLastEdgeIsChangedCopiedAndRemoved) {
+TEST(ManyEdgesTest, TheLastEdgeIsChangedAndRemoved) {
   const std::size_t degree = static_cast<std::size_t>(kDegree);
   Graph<Node> graph = Star();
   const Node last{kDegree};
@@ -88,12 +107,17 @@ TEST(ManyEdgesTest, TheLastEdgeIsChangedCopiedAndRemoved) {
   EXPECT_EQ(graph.GetEdgeCount(), degree);
   EXPECT_EQ(graph.GetEdgeWeight(Node{0}, last), 0.5);
 
-  const Graph<Node> copy(graph);
-  EXPECT_EQ(copy.GetEdgeCount(), degree);
-
   EXPECT_TRUE(graph.RemoveEdge(Node{0}, last));
   EXPECT_EQ(graph.GetEdgeCount(), degree - 1);
   EXPECT_FALSE(graph.HasEdge(Node{0}, last));
+}
+
+// Fewer edges than the other tests have: the time of a copy grows with the
+// square of the edges out of one vertex
+TEST(ManyEdgesTest, ACopyHoldsEveryEdgeOfOneVertex) {
+  const Graph<Node> graph = Star(1500);
+  const Graph<Node> copy(graph);
+  EXPECT_EQ(copy.GetEdgeCount(), 1500u);
 }
 
 TEST(ManyEdgesTest, AVertexIsRemovedWithEveryEdgeIntoIt) {
@@ -141,19 +165,15 @@ TEST(ManyEdgesTest, TheLastEdgeIsValidatedAsTheFirstIs) {
   EXPECT_THROW(graph.ValidateStructure(), DataCorruptionError);
 }
 
-TEST(ManyEdgesTest, ALongListIsAddedAndRemovedInFull) {
+TEST(ManyEdgesTest, ALongListOfEdgesIsAddedInFull) {
   const std::size_t degree = static_cast<std::size_t>(kDegree);
   std::vector<std::tuple<Node, Node, double>> edges;
-  std::vector<Node> ends;
   for (int64_t id = 1; id <= kDegree; ++id) {
     edges.emplace_back(Node{0}, Node{id}, 1.0);
-    ends.push_back(Node{id});
   }
   Graph<Node> graph;
   graph.AddEdges(edges);
   EXPECT_EQ(graph.GetEdgeCount(), degree);
-  graph.RemoveVertices(ends);
-  EXPECT_EQ(graph.GetVertexCount(), 1u);
 
   Tree<Node> tree;
   tree.AddEdges(edges);
@@ -199,8 +219,12 @@ TEST(ManyEdgesTest, EverySearchReachesTheLastNeighbourOfALaterVertex) {
   EXPECT_EQ(AStar::Search(graph, context, start, last, NoEstimate).size(), 3u);
   EXPECT_EQ(BFS::Search(graph, context, start, last).size(), 3u);
   EXPECT_EQ(DFS::Search(graph, context, start, last).size(), 3u);
+  // The first of the many is reached too
+  EXPECT_EQ(Dijkstra::Search(graph, context, start, Node{1}).size(), 3u);
+  EXPECT_EQ(BFS::Search(graph, context, start, Node{1}).size(), 3u);
+  EXPECT_EQ(DFS::Search(graph, context, start, Node{1}).size(), 3u);
 
-  const SearchLimits limits = SearchLimits::MaxExpansions(10000);
+  const SearchLimits limits = SearchLimits::MaxExpansions(1000000);
   EXPECT_TRUE(
       Dijkstra::SearchWithLimits(graph, context, start, last, limits).found);
   EXPECT_TRUE(AStar::SearchWithLimits(graph, context, start, last, NoEstimate,
@@ -242,6 +266,50 @@ TEST(ManyEdgesTest, TheIndexOfAGoalLateInTheListIsGiven) {
             index);
   EXPECT_EQ(DFS::SearchMultiGoal(graph, context, int64_t{0}, goals).goal_index,
             index);
+}
+
+// A* estimates a vertex by the nearest of the goals. The nearest here is the
+// last of a long list: one that is left out makes the way to it look long.
+TEST(ManyEdgesTest, AStarEstimatesByTheLastGoalOfALongList) {
+  const int64_t near = kDegree + 1;
+  Graph<Node> graph;
+  std::vector<Node> goals;
+  for (int64_t id = 2; id <= 3000; ++id) {
+    graph.AddVertex(Node{id});
+    goals.push_back(Node{id});
+  }
+  goals.push_back(Node{near});
+  graph.AddEdge(Node{0}, Node{1}, 1.0);
+  graph.AddEdge(Node{1}, Node{near}, 1.0);
+  graph.AddEdge(Node{0}, Node{2}, 2.5);
+  const auto estimate = [near](Node from, Node to) {
+    if (from.id == to.id) return 0.0;
+    if (from.id == 0) return to.id == near ? 2.0 : (to.id == 2 ? 2.5 : 50.0);
+    return from.id == 1 && to.id == near ? 1.0 : 50.0;
+  };
+  SearchContext<Node> context;
+  const auto result =
+      AStar::SearchMultiGoal(graph, context, Node{0}, goals, estimate);
+  EXPECT_TRUE(result.found);
+  EXPECT_EQ(result.total_cost, 2.0);
+  EXPECT_EQ(result.goal_index, goals.size() - 1);
+}
+
+TEST(ManyEdgesTest, AContextTakesAParentAndAnAttributeForEveryVertex) {
+  SearchContext<Node> parents;
+  SearchContext<Node> attributes;
+  for (int64_t id = 0; id < kDegree; ++id) {
+    parents.SetParent(id, id + 1);
+    attributes.SetVertexAttribute(id, "place", id);
+  }
+  int64_t right = 0;
+  for (int64_t id = 0; id < kDegree; ++id) {
+    if (parents.HasParent(id) && parents.GetParent(id) == id + 1 &&
+        attributes.GetVertexAttributeOr<int64_t>(id, "place", -1) == id) {
+      ++right;
+    }
+  }
+  EXPECT_EQ(right, kDegree);
 }
 
 TEST(ManyEdgesTest, RemoveSubtreeOfOneLeafOfManyTakesItsEdge) {

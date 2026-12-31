@@ -56,7 +56,7 @@ On a 300 by 300 grid, Dijkstra on a reused context went from 23.3 ms to 20.3 ms,
 
 ## Why this design
 
-- The slot number sits in memory the search already has in hand. A push or a pop allocates nothing and looks nothing up in a second hash table. (Corrected 2026-12-31: a cost type adds what it allocates itself.)
+- The slot number sits in memory the search already has in hand. A push or a pop allocates nothing and looks nothing up in a second hash table. (Corrected 2027-01-01: a push into a full heap allocates larger arrays, and a cost type adds what it allocates itself.)
 - It is the textbook form of a heap with decrease-key: each item records where it is in the heap.
 - One heap implementation serves both stores. The sift code, its tests and its planted bugs are shared.
 - The queue clears the numbers it wrote, when an element leaves and when the queue is destroyed. No other code has to know that a search stopped with vertices waiting.
