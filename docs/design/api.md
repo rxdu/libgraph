@@ -415,8 +415,8 @@ int32_t GetTreeHeight() const;                            // Largest depth; 0 fo
 std::vector<const_vertex_iterator> GetLeafNodes() const;  // Vertices without an outgoing edge
 std::vector<const_vertex_iterator> GetChildren(int64_t vertex_id) const;
 size_t GetSubtreeSize(int64_t vertex_id) const;
-bool IsValidTree() const;                                 // One root, one parent each, every vertex reached from the root
-bool IsConnected() const;                                 // Every vertex is reachable from the root
+bool IsValidTree() const;                                 // True for an empty tree; otherwise one root, one parent each, every vertex reached from the root
+bool IsConnected() const;                                 // True for an empty tree; otherwise every vertex is reachable from the root
 ```
 
 `GetParentVertex()`, `GetVertexDepth()`, `GetChildren()` and `GetSubtreeSize()` also take a state. `GetParentVertex()` throws `ElementNotFoundError` for a vertex the tree does not hold.
@@ -563,9 +563,11 @@ void ResetNodesExpanded() noexcept;             // Reset counter
 ### Multi-Goal Search Support
 
 ```cpp
-bool IsMultiGoalSearch() const noexcept;        // True from the start of a search for several goals until the next search
+bool IsMultiGoalSearch() const noexcept;        // True if the last search was for several goals and started
 void SetMultiGoalSearch(bool is_multi_goal) noexcept;  // Set mode
 ```
+
+`IsMultiGoalSearch()` is `false` after `Reset()`, `Clear()` and a move out of the context, and after a `SearchMultiGoal()` whose start, or each of whose goals, is not in the graph.
 
 ### Start Vertex Tracking
 

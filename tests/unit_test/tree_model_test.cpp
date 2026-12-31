@@ -1166,6 +1166,29 @@ TEST(TreeInvariantTest, ACopyOfATreeWithoutARootHasNone) {
     EXPECT_EQ(target.GetRootVertex(), target.vertex_end());
 }
 
+// The queries and RemoveSubtree() treat a branch without a path from the root
+// as they treat the rest of the tree
+TEST(TreeInvariantTest, ADetachedBranchIsListedAndRemovedAsAnyOther) {
+  TreeType tree;
+  tree.AddEdge(TreeNode{1}, TreeNode{2}, 1.0);
+  tree.AddEdge(TreeNode{1}, TreeNode{3}, 1.0);
+  tree.AddEdge(TreeNode{3}, TreeNode{4}, 1.0);
+  tree.AddEdge(TreeNode{3}, TreeNode{5}, 1.0);
+  ASSERT_TRUE(tree.RemoveEdge(TreeNode{1}, TreeNode{3}));
+
+  std::set<int64_t> leaves;
+  for (const auto& leaf : tree.GetLeafNodes()) leaves.insert(leaf->vertex_id);
+  EXPECT_EQ(leaves, (std::set<int64_t>{2, 4, 5}));
+  std::set<int64_t> children;
+  for (const auto& child : tree.GetChildren(3)) children.insert(child->vertex_id);
+  EXPECT_EQ(children, (std::set<int64_t>{4, 5}));
+  EXPECT_EQ(tree.GetSubtreeSize(3), 3u);
+
+  tree.RemoveSubtree(3);
+  EXPECT_EQ(tree.GetVertexCount(), 2u);
+  EXPECT_TRUE(tree.IsValidTree());
+}
+
 // No vertex that stays becomes the root, whatever its id
 TEST(TreeInvariantTest, RemoveSubtreeOfTheRootLeavesNoRoot) {
   TreeType tree;

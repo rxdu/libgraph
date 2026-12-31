@@ -267,7 +267,8 @@ class Tree : private Graph<State, Transition, StateIndexer> {
   ///@{
   /// True if the root has no parent, every other vertex has exactly one, and
   /// a walk over the edges from the root meets every vertex once. A tree
-  /// with a detached branch, or with vertices and no root, is not valid.
+  /// with a detached branch, or with vertices and no root, is not valid. An
+  /// empty tree is valid and has no root: test GetRootVertex() before use.
   bool IsValidTree() const;
 
   /// The largest number of edges from the root to a vertex below it; 0 for
@@ -298,7 +299,8 @@ class Tree : private Graph<State, Transition, StateIndexer> {
     return GetSubtreeSize(GraphType::GetStateIndex(state));
   }
 
-  /// Check if all vertices are reachable from root
+  /// Check if all vertices are reachable from root. True for an empty tree,
+  /// which has no root.
   bool IsConnected() const;
   ///@}
 

@@ -4370,6 +4370,110 @@ MUTANTS = [
          file="tree.hpp",
          old="    std::swap(has_root_, other.has_root_);",
          new="    has_root_ = other.has_root_ = has_root_ || other.has_root_;"),
+    # --- What a context, a result and a detached branch give when there is no way (round 86)
+    dict(id="w593", what="search: several goals and no way, the start is forgotten",
+         file="search/search_algorithm.hpp",
+         old="        // No goal found\n"
+             "        return graph->vertex_end();",
+         new="        if ((true)) context.SetStartVertexId(-1);\n"
+             "        // No goal found\n"
+             "        return graph->vertex_end();"),
+    dict(id="w594", what="search: no path, the start is forgotten",
+         file="search/search_algorithm.hpp",
+         old="        // No path found\n"
+             "        return graph->vertex_end();",
+         new="        if ((true)) context.SetStartVertexId(-1);\n"
+             "        // No path found\n"
+             "        return graph->vertex_end();"),
+    dict(id="w595", what="search: limits, the start is forgotten without a path",
+         file="search/search_algorithm.hpp",
+         old="        // The open list ran empty, or a limit stopped the search\n",
+         new="        if ((true)) context.SetStartVertexId(-1);\n"
+             "        // The open list ran empty, or a limit stopped the search\n"),
+    dict(id="w596", what="BFS: the start is forgotten without a path",
+         file="search/bfs.hpp",
+         old="        // No goal reached\n",
+         new="        if ((true)) context.SetStartVertexId(-1);\n"
+             "        // No goal reached\n"),
+    dict(id="w597", what="DFS: the start is forgotten without a path",
+         file="search/dfs.hpp",
+         old="            stack.emplace_back(next, next->edges_to.begin());\n"
+             "        }\n",
+         new="            stack.emplace_back(next, next->edges_to.begin());\n"
+             "        }\n"
+             "        if ((true)) context.SetStartVertexId(-1);\n"),
+    dict(id="w598", what="BFS: the flag for several goals is dropped when the start is a goal",
+         file="search/bfs.hpp",
+         old="        result.nodes_expanded = context.GetNodesExpanded();\n"
+             "        if (reached == graph",
+         new="        result.nodes_expanded = context.GetNodesExpanded();\n"
+             "        if (reached == start_it) context.SetMultiGoalSearch(false);\n"
+             "        if (reached == graph"),
+    dict(id="w599", what="BFS: SearchWithLimits says it has several goals",
+         file="search/bfs.hpp",
+         old="        const traversal::IsVertex<vertex_iterator> is_goal{goal_it};\n",
+         new="        const traversal::IsVertex<vertex_iterator> is_goal{goal_it};\n"
+             "        if ((true)) context.SetMultiGoalSearch(true);\n"),
+    dict(id="w600", what="BFS: TraverseAll says it has several goals",
+         file="search/bfs.hpp",
+         old="            traversal::NoBudget(), limit_reached);\n"
+             "\n"
+             "        return true;",
+         new="            traversal::NoBudget(), limit_reached);\n"
+             "        context.SetMultiGoalSearch(true);\n"
+             "\n"
+             "        return true;"),
+    dict(id="w601", what="DFS: the flag for several goals is dropped when the start is a goal",
+         file="search/dfs.hpp",
+         old="        result.nodes_expanded = context.GetNodesExpanded();\n"
+             "        if (reached == graph",
+         new="        result.nodes_expanded = context.GetNodesExpanded();\n"
+             "        if (reached == start_it) context.SetMultiGoalSearch(false);\n"
+             "        if (reached == graph"),
+    dict(id="w602", what="DFS: SearchWithLimits says it has several goals",
+         file="search/dfs.hpp",
+         old="        const traversal::IsVertex<vertex_iterator> is_goal{goal_it};\n",
+         new="        const traversal::IsVertex<vertex_iterator> is_goal{goal_it};\n"
+             "        if ((true)) context.SetMultiGoalSearch(true);\n"),
+    dict(id="w603", what="DFS: TraverseAll says it has several goals",
+         file="search/dfs.hpp",
+         old="            traversal::NoBudget(), limit_reached);\n"
+             "\n"
+             "        return true;",
+         new="            traversal::NoBudget(), limit_reached);\n"
+             "        context.SetMultiGoalSearch(true);\n"
+             "\n"
+             "        return true;"),
+    dict(id="w604", what="dijkstra: SearchAll says it has several goals",
+         file="search/dijkstra.hpp",
+         old="            ::Search(graph, context, start_it, dummy_goal, strategy);\n",
+         new="            ::Search(graph, context, start_it, dummy_goal, strategy);\n"
+             "        context.SetMultiGoalSearch(true);\n"),
+    dict(id="w605", what="search: no way to any goal gives the goal id 0",
+         file="search/search_algorithm.hpp",
+         old="\n"
+             "        MultiGoalResult<State, Transition> result;\n",
+         new="\n"
+             "        MultiGoalResult<State, Transition> result;\n"
+             "        result.goal_vertex_id = 0;\n"),
+    dict(id="w606", what="tree: a leaf below a detached top is left out",
+         file="impl/tree_impl.hpp",
+         old="    if (it->edges_to.empty()) {\n"
+             "      leaves",
+         new="    if (it->edges_to.empty() && !(!it->vertices_from.empty() && GetVertexDepth(it->vertex_id) < 0)) {\n"
+             "      leaves"),
+    dict(id="w607", what="tree: RemoveSubtree does nothing at a detached top",
+         file="impl/tree_impl.hpp",
+         old="  if (vtx == GraphType::vertex_end()) return;\n"
+             "  Vertex* top",
+         new="  if (vtx == GraphType::vertex_end()) return;\n"
+             "  if (vtx->vertices_from.empty() && &(*vtx) != RootVertexPtr()) return;\n"
+             "  Vertex* top"),
+    dict(id="w608", what="tree: only the first child of a detached vertex is listed",
+         file="impl/tree_impl.hpp",
+         old="      children.push_back(GraphType::FindVertex(edge.dst->vertex_id));\n",
+         new="      if (children.size() == 1 && GetVertexDepth(vertex_id) < 0) break;\n"
+             "      children.push_back(GraphType::FindVertex(edge.dst->vertex_id));\n"),
 ]
 
 

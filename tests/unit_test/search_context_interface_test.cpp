@@ -474,6 +474,104 @@ TEST(MultiGoalFlagTest, EachAlgorithmSetsItWhenItsSearchStarts) {
       [&] { DFS::Search(graph, context, Node{1}, Node{2}); });
 }
 
+// What the context says of a search that started, whether or not it reached a
+// goal: the start, and whether the search has several goals. The start is 5,
+// with an edge to 2. No edge leads to 3.
+TEST(ContextAfterSearchTest, ItNamesTheStartAndTheKindOfTheSearch) {
+  Graph<Node> graph;
+  graph.AddEdge(Node{5}, Node{2}, 1.0);
+  graph.AddVertex(Node{3});
+  SearchContext<Node> context;
+  const auto expect = [&](const std::string& name, bool several_goals,
+                          std::function<void()> search) {
+    context.Reset();
+    context.SetMultiGoalSearch(!several_goals);
+    search();
+    EXPECT_TRUE(context.HasStartVertex()) << name;
+    EXPECT_EQ(context.GetStartVertexId(), 5) << name;
+    EXPECT_EQ(context.IsMultiGoalSearch(), several_goals) << name;
+  };
+  const Node start{5};
+  const auto no_limits = SearchLimits::Unlimited();
+  const auto one_expansion = SearchLimits::MaxExpansions(1);
+  for (const int64_t id : {5, 2, 3}) {
+    const Node goal{id};
+    const std::vector<Node> goals{goal};
+    const std::string to = " to " + std::to_string(id);
+    expect("Dijkstra::Search" + to, false,
+           [&] { Dijkstra::Search(graph, context, start, goal); });
+    expect("AStar::Search" + to, false,
+           [&] { AStar::Search(graph, context, start, goal, ZeroHeuristic); });
+    expect("BFS::Search" + to, false,
+           [&] { BFS::Search(graph, context, start, goal); });
+    expect("DFS::Search" + to, false,
+           [&] { DFS::Search(graph, context, start, goal); });
+    for (const auto& limits : {no_limits, one_expansion}) {
+      expect("Dijkstra::SearchWithLimits" + to, false, [&] {
+        Dijkstra::SearchWithLimits(graph, context, start, goal, limits);
+      });
+      expect("AStar::SearchWithLimits" + to, false, [&] {
+        AStar::SearchWithLimits(graph, context, start, goal, ZeroHeuristic,
+                                limits);
+      });
+      expect("BFS::SearchWithLimits" + to, false, [&] {
+        BFS::SearchWithLimits(graph, context, start, goal, limits);
+      });
+      expect("DFS::SearchWithLimits" + to, false, [&] {
+        DFS::SearchWithLimits(graph, context, start, goal, limits);
+      });
+    }
+    expect("Dijkstra::SearchMultiGoal" + to, true,
+           [&] { Dijkstra::SearchMultiGoal(graph, context, start, goals); });
+    expect("AStar::SearchMultiGoal" + to, true, [&] {
+      AStar::SearchMultiGoal(graph, context, start, goals, ZeroHeuristic);
+    });
+    expect("BFS::SearchMultiGoal" + to, true,
+           [&] { BFS::SearchMultiGoal(graph, context, start, goals); });
+    expect("DFS::SearchMultiGoal" + to, true,
+           [&] { DFS::SearchMultiGoal(graph, context, start, goals); });
+  }
+  expect("Dijkstra::SearchAll", false,
+         [&] { Dijkstra::SearchAll(graph, context, start); });
+  expect("BFS::TraverseAll", false,
+         [&] { BFS::TraverseAll(graph, context, start); });
+  expect("DFS::TraverseAll", false,
+         [&] { DFS::TraverseAll(graph, context, start); });
+}
+
+// The flag and the start go with a context that is moved
+TEST(ContextAfterSearchTest, AMoveTakesTheStartAndTheKindAlong) {
+  Graph<Node> graph;
+  graph.AddEdge(Node{5}, Node{2}, 1.0);
+  SearchContext<Node> context;
+  BFS::SearchMultiGoal(graph, context, Node{5}, std::vector<Node>{Node{2}});
+  SearchContext<Node> target;
+  target = std::move(context);
+  EXPECT_TRUE(target.IsMultiGoalSearch());
+  EXPECT_EQ(target.GetStartVertexId(), 5);
+  EXPECT_FALSE(context.IsMultiGoalSearch());
+  EXPECT_FALSE(context.HasStartVertex());
+}
+
+TEST(MultiGoalResultTest, WithoutAWayItNamesNoGoal) {
+  Graph<Node> graph;
+  graph.AddEdge(Node{5}, Node{2}, 1.0);
+  graph.AddVertex(Node{3});
+  SearchContext<Node> context;
+  const std::vector<Node> goals{Node{3}};
+  const auto by_dijkstra =
+      Dijkstra::SearchMultiGoal(graph, context, Node{5}, goals);
+  const auto by_astar =
+      AStar::SearchMultiGoal(graph, context, Node{5}, goals, ZeroHeuristic);
+  const auto by_bfs = BFS::SearchMultiGoal(graph, context, Node{5}, goals);
+  const auto by_dfs = DFS::SearchMultiGoal(graph, context, Node{5}, goals);
+  for (const auto* result : {&by_dijkstra, &by_astar, &by_bfs, &by_dfs}) {
+    EXPECT_FALSE(result->found);
+    EXPECT_EQ(result->goal_vertex_id, -1);
+    EXPECT_TRUE(result->path.empty());
+  }
+}
+
 TEST(MultiGoalFlagTest, ASearchForOneGoalClearsIt) {
   Graph<Node> graph;
   graph.AddEdge(Node{1}, Node{2}, 1.0);
