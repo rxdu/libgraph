@@ -1149,6 +1149,18 @@ TEST(TreeInvariantTest, ACopyOfATreeWithoutARootHasNone) {
     EXPECT_EQ(target.GetRootVertex(), target.vertex_end());
 }
 
+// No vertex that stays becomes the root, whatever its id
+TEST(TreeInvariantTest, RemoveSubtreeOfTheRootLeavesNoRoot) {
+  TreeType tree;
+  tree.AddEdge(TreeNode{5}, TreeNode{0}, 1.0);
+  tree.AddEdge(TreeNode{0}, TreeNode{1}, 1.0);
+  ASSERT_TRUE(tree.RemoveEdge(TreeNode{5}, TreeNode{0}));
+  tree.RemoveSubtree(5);
+  EXPECT_EQ(tree.GetVertexCount(), 2u);
+  EXPECT_EQ(tree.GetRootVertex(), tree.vertex_end());
+  EXPECT_EQ(tree.GetVertexDepth(0), -1);
+}
+
 // An edge into the root that was written into the vertices directly goes
 // with the root, or it would point to a vertex that is gone
 TEST(TreeInvariantTest, RemoveSubtreeOfTheRootTakesAnEdgeIntoItOut) {

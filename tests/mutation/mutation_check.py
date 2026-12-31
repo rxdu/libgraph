@@ -4323,6 +4323,26 @@ MUTANTS = [
          new="    for (std::size_t i = element_num_ / 2; i > 1; --i) PercolateDown(i);\n"
              "    if (element_num_ > 0) {\n"
              "      PercolateDown(1);"),
+    # --- The memory of a cleared queue, and three promises without a test (round 84)
+    dict(id="w584", what="queue: a cleared queue doubles past the memory it kept",
+         file="impl/dynamic_priority_queue.hpp",
+         old="      if (held >= needed) size =",
+         new="      if ((false) && held >= needed) size ="),
+    dict(id="w585", what="info: a cost that is set leaves the attribute of its name",
+         file="search/search_context.hpp",
+         old="      if ((in_map_ & field) != 0) {\n"
+             "        // `attributes` is public",
+         new="      if ((in_map_ & field) != 0 && field < kGCost) {\n"
+             "        // `attributes` is public"),
+    dict(id="w586", what="context: Capacity is one short",
+         file="search/search_context.hpp",
+         old="    return search_data_.bucket_count();",
+         new="    return search_data_.bucket_count() - 1;"),
+    dict(id="w587", what="tree: RemoveSubtree of the root names vertex 0 the root",
+         file="impl/tree_impl.hpp",
+         old="  const int64_t top_id = top->vertex_id;\n",
+         new="  if (has_root_ && root_id_ == top->vertex_id) root_id_ = 0;\n"
+             "  const int64_t top_id = top->vertex_id;\n"),
 ]
 
 

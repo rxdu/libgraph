@@ -562,6 +562,27 @@ TEST(CostAccessorTest, EachCostOfAnotherTypeHasItsOwnName) {
   EXPECT_EQ(info.GetFCost<int>(), 4);
 }
 
+// A name has one value: a cost that is set takes the place of an attribute of
+// another type
+TEST(CostAccessorTest, ACostThatIsSetReplacesTheAttributeOfItsName) {
+  SearchContext<Node> context;
+  auto& info = context.GetSearchInfo(1);
+  for (const char* name : {"g_cost", "h_cost", "f_cost"}) {
+    info.SetAttribute(name, 2);
+  }
+  info.SetGCost(5.0);
+  info.SetHCost(6.0);
+  info.SetFCost(7.0);
+  double expected = 5.0;
+  for (const char* name : {"g_cost", "h_cost", "f_cost"}) {
+    EXPECT_EQ(info.GetAttributeOr<int>(name, -1), -1) << name;
+    EXPECT_EQ(info.GetAttribute<double>(name), expected) << name;
+    EXPECT_TRUE(info.RemoveAttribute(name)) << name;
+    EXPECT_FALSE(info.HasAttribute(name)) << name;
+    expected += 1.0;
+  }
+}
+
 TEST(VertexAttributeTest, AStoredValueIsPreferredToTheDefault) {
   SearchContext<Node> context;
   context.SetParent(1, 2);
@@ -815,6 +836,18 @@ TEST(SearchContextInterfaceTest, AnAttributeOfAnotherTypeGivesTheDefault) {
   context.SetVertexAttribute(1, "count", int64_t{1});
   EXPECT_EQ(context.GetVertexAttributeOr<int64_t>(1, "count", 7), 1);
   EXPECT_EQ(context.GetVertexAttributeOr<double>(1, "count", 7.5), 7.5);
+}
+
+// Capacity() is the number of vertices the table holds before it rehashes
+TEST(SearchContextInterfaceTest, TheTableGrowsAfterItsCapacityIsUsed) {
+  SearchContext<Node> context(50);
+  const size_t capacity = context.Capacity();
+  for (size_t id = 0; id < capacity; ++id) {
+    context.GetSearchInfo(static_cast<int64_t>(id));
+  }
+  EXPECT_EQ(context.Capacity(), capacity);
+  context.GetSearchInfo(static_cast<int64_t>(capacity));
+  EXPECT_GT(context.Capacity(), capacity);
 }
 
 // Clear() removes the entries and does not make the hash table smaller

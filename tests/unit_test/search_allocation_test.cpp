@@ -575,6 +575,29 @@ TEST(ReserveTest, AClearedQueueKeepsItsMemory) {
   EXPECT_EQ(allocation_count - before, count);
 }
 
+// The heap doubles its length as it fills up again. It uses all the memory it
+// kept before it asks for more, also where that is no power of two.
+TEST(ReserveTest, AClearedQueueFillsTheCapacityItWasMadeWith) {
+  for (const std::size_t capacity : {3u, 100u, 127u, 129u, 1000u}) {
+    ItemQueue queue(capacity);
+    // Slot 0 holds no element
+    const std::uint64_t count = capacity - 1;
+    for (int cycle = 0; cycle < 3; ++cycle) {
+      const std::uint64_t before = allocation_count;
+      for (std::uint64_t i = 0; i < count; ++i) {
+        queue.Push(QueueItem{static_cast<int64_t>(i), static_cast<double>(i)});
+      }
+      // The map node of each element, and in the first cycle also the
+      // buckets of the map
+      if (cycle > 0) {
+        EXPECT_EQ(allocation_count - before, count)
+            << "capacity " << capacity << ", cycle " << cycle;
+      }
+      queue.Clear();
+    }
+  }
+}
+
 // The copy of the attributes can fail; the fields are copied after it
 TEST(AllocationFailureTest, AVertexInfoIsUnchangedByACopyAssignmentThatRanOutOfMemory) {
   using Info = SearchContext<Cell>::SearchVertexInfo;

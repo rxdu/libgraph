@@ -311,8 +311,12 @@ class DynamicPriorityQueue {
     // not an element slot, and the array is empty after Clear() or when the
     // queue was built with no capacity.
     if (element_num_ + 1 >= array_.size()) {
-      const std::size_t size =
-          std::max<std::size_t>(array_.size() * 2, element_num_ + 2);
+      const std::size_t needed = element_num_ + 2;
+      std::size_t size = std::max<std::size_t>(array_.size() * 2, needed);
+      // Memory that both arrays hold already is used up before they get more
+      const std::size_t held =
+          std::min<std::size_t>(array_.capacity(), position_.capacity());
+      if (held >= needed) size = std::min<std::size_t>(size, held);
       // position_ first: the test above reads the length of array_, so
       // array_ must never be the longer of the two. If the second growth
       // runs out of memory, the next Push grows both again.

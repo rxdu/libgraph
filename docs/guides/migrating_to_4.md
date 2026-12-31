@@ -224,7 +224,7 @@ Some searches throw now where 3.x returned a path or nothing. A program that sea
 | `Tree::GetParentVertex(v)` for the top of a detached branch | undefined behaviour: a read of an empty list | `vertex_end()` |
 | `Tree::IsValidTree()` and `Tree::GetTreeHeight()` on a chain of 300,000 vertices | a call-stack overflow | the answer |
 | `Tree::GetTreeHeight()` when the edge lists hold a cycle | a call-stack overflow | `-1` |
-| `Tree::GetTreeHeight()` | allocated nothing | allocates memory for each vertex below the root, can throw `std::bad_alloc`, and takes longer, up to 20 times as long in measurements |
+| `Tree::GetTreeHeight()` | allocated nothing | allocates memory for each vertex below the root, can throw `std::bad_alloc`, and takes longer, up to about 30 times as long in measurements |
 | `AddEdgeWithResult()` and `AddUndirectedEdgeWithResult()` of `Graph`, and `Tree::AddEdgeWithResult()`, when the call runs out of memory or a copy throws, and for the two of `Graph` also when the indexer or `GetId()` of the state throws | `false` | the exception. `Tree::AddEdgeWithResult()` still returns `false` for an edge that would break the tree |
 | `Graph::RemoveUndirectedEdge(a, a)` when the graph holds the edge from `a` to itself | removed it and returned `false` | removes it and returns 1 |
 | `Graph::RemoveUndirectedEdge(a, b)` when the graph holds one of the two directions | removed it and returned `false` | removes it and returns 1 |
@@ -238,7 +238,7 @@ Some searches throw now where 3.x returned a path or nothing. A program that sea
 | `context.HasStartVertex()`, `GetNodesExpanded()` and the context attributes after `context.Clear()` | those of the last search | none, as in a new context |
 | `Tree::IsValidTree()` when the edge lists hold a cycle that the root does not reach | `true` | `false` |
 | `b` after `a = std::move(b)` on two trees | `a`'s old vertices under `b`'s old root id | `a`'s old tree, root included |
-| `Graph::ValidateStructure()` on a graph whose edge lists were changed directly | reported a missing back reference and an edge to a vertex that is not in the graph. It followed an edge's pointer to find that, so a null one ended the program | also reports a back reference without an edge, one listed twice, parallel edges, a wrong edge source, and a null pointer or one to a vertex that is gone. It allocates memory, and takes longer on a graph with few edges at each vertex, up to 57 times as long in measurements |
+| `Graph::ValidateStructure()` on a graph whose edge lists were changed directly | reported a missing back reference and an edge to a vertex that is not in the graph. It followed an edge's pointer to find that, so a null one ended the program | also reports a back reference without an edge, one listed twice, parallel edges, a wrong edge source, and a null pointer or one to a vertex that is gone. It allocates memory, and takes longer on most graphs, up to about 60 times as long in measurements |
 | `Graph::GetEdgeWeight(a, b)` and `Tree::GetEdgeWeight(a, b)` when there is no edge from `a` to `b` | `Transition{}`, which is 0 for a number | throws `ElementNotFoundError`; `HasEdge(a, b)` is the test |
 | `Graph::AddEdgeWithResult(a, b, c)` when the edge is there | assigned the cost and returned `true` | assigns the cost and returns `false` |
 | `Graph::AddEdgeWithResult(a, b, c)` and `Graph::AddUndirectedEdgeWithResult(a, b, c)` when `a` or `b` is not in the graph | added nothing and returned `false` | adds the vertex and the edge, as `AddEdge()` does, and returns `true` |
