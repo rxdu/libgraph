@@ -347,6 +347,9 @@ TEST(AllocationFailureTest, AddUndirectedEdgeChangesNothingWhenItRunsOutOfMemory
   ExpectUnchangedWhenOutOfMemory(OneDirection, [](GridGraph& graph) {
     graph.AddUndirectedEdge(Cell{1}, Cell{8}, 9.0);
   });
+  ExpectUnchangedWhenOutOfMemory(OneDirection, [](GridGraph& graph) {
+    graph.AddUndirectedEdge(Cell{8}, Cell{1}, 9.0);
+  });
 }
 
 // "No memory" is not "the edge was not added because a vertex is missing".
@@ -497,6 +500,35 @@ TEST(AllocationFailureTest, AFailedCopyOfAnAttributeLeavesNoNameBehind) {
   EXPECT_GT(failures, 1);
 }
 
+// A name that has a value keeps it when the new one cannot be made, whether
+// that one is a named value or a temporary
+TEST(AllocationFailureTest, AnAttributeKeepsItsValueWhenTheNewOneCannotBeMade) {
+  const auto make = [] {
+    AttributeMap attributes;
+    attributes.SetAttribute("k", 5);
+    return attributes;
+  };
+  const auto unchanged = [](AttributeMap& attributes) {
+    return attributes.HasAttribute("k") &&
+           attributes.GetAttribute<int>("k") == 5;
+  };
+  const std::string value(64, 'v');
+  EXPECT_GT(FailEachAllocationOf<AttributeMap>(
+                make,
+                [&value](AttributeMap& attributes) {
+                  attributes.SetAttribute("k", value);
+                },
+                unchanged),
+            1);
+  EXPECT_GT(FailEachAllocationOf<AttributeMap>(
+                make,
+                [](AttributeMap& attributes) {
+                  attributes.SetAttribute("k", std::string(64, 'v'));
+                },
+                unchanged),
+            1);
+}
+
 TEST(AllocationFailureTest, AGraphIsUnchangedByACopyAssignmentThatRanOutOfMemory) {
   GridGraph source;
   source.AddEdge(Cell{7}, Cell{8}, 1.0);
@@ -589,7 +621,6 @@ TEST(ReserveTest, ASecondSearchOfAnyLengthAllocatesTheSame) {
   EXPECT_EQ(second_search(150000), second_search(10));
 }
 
-// Clear() keeps the arrays of the heap, so a push allocates its map node only
 // The answer is known without a search, and without the context of one
 TEST(ReachableTest, BfsAsksNoSearchForAVertexAndItself) {
   Graph<Cell> graph;
@@ -600,6 +631,7 @@ TEST(ReachableTest, BfsAsksNoSearchForAVertexAndItself) {
   EXPECT_TRUE(reachable);
 }
 
+// Clear() keeps the arrays of the heap, so a push allocates its map node only
 TEST(ReserveTest, AClearedQueueKeepsItsMemory) {
   const std::uint64_t count = 70000;
   DynamicPriorityQueue<int64_t> queue;

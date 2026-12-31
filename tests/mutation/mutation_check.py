@@ -4976,7 +4976,7 @@ MUTANTS = [
     dict(id="w682", what="cost: a subnormal number counts as negative",
          file="impl/cost_checks.hpp",
          old="  return !(cost >= T(0));  // a comparison with NaN is false\n",
-         new="  return !(cost >= std::numeric_limits<T>::min() || cost == T(0));\n"),
+         new="  return !(cost >= (std::numeric_limits<T>::min)() || cost == T(0));\n"),
     dict(id="w683", what="A*: with several goals, an estimate below the zero cost is not the smallest",
          file="search/astar.hpp",
          old="                    if (first || this->cost_comparator_(estimate, smallest)) {\n",
@@ -5815,6 +5815,39 @@ MUTANTS = [
              "        \n"
              "        SearchContext<",
          new="        SearchContext<"),
+    # --- Calls that run out of memory on what is there already (round 99)
+    dict(id="w807", what="graph: a failed AddUndirectedEdge keeps a new source if the destination was there",
+         file="impl/graph_impl.hpp",
+         old="    if (dst_is_new) vertex_map_.erase(dst_id);\n"
+             "    if (src_is_new) vertex_map_.erase(src_id);\n"
+             "    throw;\n"
+             "  }\n"
+             "  return backward == nullptr;\n",
+         new="    if (dst_is_new) vertex_map_.erase(dst_id);\n"
+             "    if (src_is_new && dst_is_new) vertex_map_.erase(src_id);\n"
+             "    throw;\n"
+             "  }\n"
+             "  return backward == nullptr;\n"),
+    dict(id="w808", what="attributes: a named value that cannot be copied leaves its name without the old value",
+         file="attributes.hpp",
+         old="    void SetAttribute(const std::string& key, const T& value) {\n",
+         new="    void SetAttribute(const std::string& key, const T& value) {\n"
+             "        std::unique_ptr<AttributeBase> old;\n"
+             "        const auto it = attributes_.find(key);\n"
+             "        if (it != attributes_.end()) {\n"
+             "            old = std::move(it->second);\n"
+             "            attributes_.erase(it);\n"
+             "        }\n"),
+    dict(id="w809", what="attributes: a temporary that cannot be stored leaves its name without the old value",
+         file="attributes.hpp",
+         old="    void SetAttribute(const std::string& key, T&& value) {\n",
+         new="    void SetAttribute(const std::string& key, T&& value) {\n"
+             "        std::unique_ptr<AttributeBase> old;\n"
+             "        const auto it = attributes_.find(key);\n"
+             "        if (it != attributes_.end()) {\n"
+             "            old = std::move(it->second);\n"
+             "            attributes_.erase(it);\n"
+             "        }\n"),
 ]
 
 

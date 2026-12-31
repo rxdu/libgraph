@@ -432,6 +432,14 @@ TEST(AttributeMapTest, AMapCopiedToItselfKeepsItsAttributes) {
 
 // A name is compared as a whole std::string: by case, and past a character
 // of value zero
+TEST(AttributeMapTest, AnAttributeCanBeSetFromItsOwnValue) {
+  const std::string text(60, 'x');
+  AttributeMap attributes;
+  attributes.SetAttribute("t", text);
+  attributes.SetAttribute("t", attributes.GetAttribute<std::string>("t"));
+  EXPECT_EQ(attributes.GetAttribute<std::string>("t"), text);
+}
+
 TEST(AttributeMapTest, ANameIsComparedAsAWhole) {
     AttributeMap attributes;
     attributes.SetAttribute("speed", 3);

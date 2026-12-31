@@ -42,6 +42,11 @@ Operational lessons from work on this repository. A lesson that a rule, a check 
 - **Correction:** After a change to compile flags or to a file every test build includes, run `python3 tests/mutation/mutation_check.py` in full. A planted bug keeps every name in use, for example with `&& false`.
 - **Context:** `tests/mutation/mutation_check.py` and the build flags of `utests`.
 
+### A planted bug is compiled with every test file before it is committed
+- **Pattern:** Planted bugs `w682` and `w799` were compiled with `tests/cxx11/instantiation.cpp` and with the one test that finds them. Another test file could not compile them: one defines `min` as a macro, one has comparators that cannot be made by default. `w682` made a full check of seven hours fail.
+- **Correction:** Compile each new planted bug with every file of `tests/unit_test/`, for which `-fsyntax-only` is enough. A replacement writes `(std::numeric_limits<T>::min)()`, as the headers do. `TODO.md` holds the item for an option of the script.
+- **Context:** `tests/mutation/mutation_check.py`.
+
 ### A test for a result field covers every producer and every outcome
 - **Pattern:** The fix for `total_cost` with `BfsStrategy` and `DfsStrategy` added a comparison of `total_cost` with the returned path for those two strategies only. A check the next day found the same comparison missing for `AStarStrategy`, and found that no test read `total_cost` from a result without a path: two planted bugs that report a cost there survived. The first defect had the same cause, a field that no test read for some strategies.
 - **Correction:** When a test is added for a field of a result, list what produces the field (each strategy, each entry point) and each outcome (found, not found, stopped at a limit), and cover every combination. Plant a bug at every line that writes the field; planted bugs `y1` to `y5` do this for `total_cost`.
