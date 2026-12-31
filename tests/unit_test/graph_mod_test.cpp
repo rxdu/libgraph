@@ -1129,6 +1129,22 @@ TEST(SelfLoopTest, AddEdgesAddsIt) {
   EXPECT_TRUE(graph.HasEdge(Place{1}, Place{1}));
 }
 
+// The ids are spread, so that some share a bucket of the hash table: a vertex
+// that is alone in its bucket can be the first of the graph as well
+TEST(AddVertexWithResultTest, TheIteratorNamesTheNewVertex) {
+  Graph<Place> graph;
+  int vertices_that_are_not_the_first = 0;
+  for (int64_t step = 0; step < 300; ++step) {
+    const int64_t id = step * step * 7919;
+    const auto added = graph.AddVertexWithResult(Place{id});
+    EXPECT_TRUE(added.second);
+    ASSERT_NE(added.first, graph.vertex_end());
+    EXPECT_EQ(added.first->vertex_id, id);
+    if (added.first != graph.vertex_begin()) ++vertices_that_are_not_the_first;
+  }
+  EXPECT_GT(vertices_that_are_not_the_first, 0) << "the test shows nothing";
+}
+
 // A key of an unordered container keeps its hash while the graph changes
 TEST(VertexIteratorHashTest, AnEdgeChangesNoHash) {
   Graph<Place> graph;
@@ -1139,6 +1155,8 @@ TEST(VertexIteratorHashTest, AnEdgeChangesNoHash) {
   graph.AddEdge(Place{2}, Place{1}, 1.0);
   EXPECT_EQ(hash(vertex), before);
 }
+
+namespace {
 
 // A vertex that is not in the graph has no edge, so nothing searches the
 // edges of the source for one: at a vertex with many edges that search would
@@ -1158,6 +1176,9 @@ struct WithAnEdgeOutOfTheGraph {
 template <typename G>
 class AbsentDestinationTest : public ::testing::Test {};
 using GraphAndTree = ::testing::Types<Graph<Place>, Tree<Place>>;
+
+}  // namespace
+
 TYPED_TEST_SUITE(AbsentDestinationTest, GraphAndTree);
 
 TYPED_TEST(AbsentDestinationTest, AddEdgeDoesNotSearchTheEdgesOfTheSource) {

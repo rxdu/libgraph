@@ -411,7 +411,7 @@ void RemoveSubtree(State state);          // A template, as Graph::RemoveVertex(
 vertex_iterator GetParentVertex(int64_t state_id);        // vertex_end() for a vertex without a parent
 const_vertex_iterator GetParentVertex(int64_t state_id) const;
 int32_t GetVertexDepth(int64_t state_id) const;           // Edges from the root; -1 if there is no path from it
-int32_t GetTreeHeight() const;                            // Largest depth; 0 for a tree without a root
+int32_t GetTreeHeight() const;                            // Largest depth; 0 for a tree without a root, -1 if a walk from the root meets a vertex twice
 std::vector<const_vertex_iterator> GetLeafNodes() const;  // Vertices without an outgoing edge
 std::vector<const_vertex_iterator> GetChildren(int64_t vertex_id) const;
 size_t GetSubtreeSize(int64_t vertex_id) const;
@@ -419,7 +419,7 @@ bool IsValidTree() const;                                 // True for an empty t
 bool IsConnected() const;                                 // True for an empty tree; otherwise every vertex is reachable from the root
 ```
 
-`GetParentVertex()`, `GetVertexDepth()`, `GetChildren()` and `GetSubtreeSize()` also take a state. `GetParentVertex()` throws `ElementNotFoundError` for a vertex the tree does not hold.
+`GetParentVertex()`, `GetVertexDepth()`, `GetChildren()` and `GetSubtreeSize()` also take a state. `GetParentVertex()` throws `ElementNotFoundError` for a vertex the tree does not hold, and `StructureViolationError` for one that has two parents. Two parents, and the -1 of `GetTreeHeight()`, come only from a change made in the edge lists of a vertex.
 
 ### Functions from Graph
 
@@ -506,7 +506,11 @@ The defaults are those of `Graph`, so `SearchContext<State>` is the context of a
 ```cpp
 SearchContext();                        // Reserves hash buckets for 1000 vertices
 explicit SearchContext(size_t reserve_size);  // Reserves hash buckets for reserve_size vertices
+SearchContext(SearchContext&& other) noexcept;             // Move constructor
+SearchContext& operator=(SearchContext&& other) noexcept;  // Move assignment
 ```
+
+A context cannot be copied.
 
 ### Memory Management
 
@@ -567,7 +571,7 @@ bool IsMultiGoalSearch() const noexcept;        // True if the last search was f
 void SetMultiGoalSearch(bool is_multi_goal) noexcept;  // Set mode
 ```
 
-`IsMultiGoalSearch()` is `false` after `Reset()`, `Clear()` and a move out of the context, and after a `SearchMultiGoal()` whose start, or each of whose goals, is not in the graph.
+`IsMultiGoalSearch()` is `false` after `Reset()`, `Clear()` and a move out of the context, and after a `SearchMultiGoal()` that cannot start: its graph is null, or its start, or each of its goals, is not in the graph.
 
 ### Start Vertex Tracking
 
@@ -1153,7 +1157,7 @@ struct Edge {
 class GraphException : public std::runtime_error;        // Base of the four below
 class InvalidArgumentError : public GraphException;      // Invalid parameters
 class ElementNotFoundError : public GraphException;      // A vertex or an edge that is not there
-class StructureViolationError : public GraphException;   // A change a Tree refuses
+class StructureViolationError : public GraphException;   // A change a Tree refuses, or a vertex of a Tree with two parents
 class DataCorruptionError : public GraphException;       // A broken invariant of a graph or a context
 ```
 

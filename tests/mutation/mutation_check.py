@@ -4474,6 +4474,67 @@ MUTANTS = [
          old="      children.push_back(GraphType::FindVertex(edge.dst->vertex_id));\n",
          new="      if (children.size() == 1 && GetVertexDepth(vertex_id) < 0) break;\n"
              "      children.push_back(GraphType::FindVertex(edge.dst->vertex_id));\n"),
+    # --- A tree without a root, the empty name, and a goal that is absent (round 87)
+    dict(id="w609", what="tree: the one vertex of a tree without a root has depth 0",
+         file="impl/tree_impl.hpp",
+         old="  if (current == nullptr || root == nullptr) return -1;\n",
+         new="  if (current != nullptr && root == nullptr && GraphType::GetVertexCount() == 1) return 0;\n"
+             "  if (current == nullptr || root == nullptr) return -1;\n"),
+    dict(id="w610", what="tree: RemoveSubtree without a root leaves the edge above",
+         file="impl/tree_impl.hpp",
+         old="  for (auto* parent_vertex : top->vertices_from) {\n",
+         new="  for (auto* parent_vertex : top->vertices_from) {\n"
+             "    if (RootVertexPtr() == nullptr) break;\n"),
+    dict(id="w611", what="tree: an edge of a detached branch keeps its old cost",
+         file="impl/tree_impl.hpp",
+         old="    existing->cost = trans;\n"
+             "    return;",
+         new="    if (RootVertexPtr() != nullptr && GetVertexDepth(src_id) < 0) return;\n"
+             "    existing->cost = trans;\n"
+             "    return;"),
+    dict(id="w612", what="tree: an edge of a tree without a root keeps its old cost",
+         file="impl/tree_impl.hpp",
+         old="    existing->cost = trans;\n"
+             "    return;",
+         new="    if (RootVertexPtr() == nullptr) return;\n"
+             "    existing->cost = trans;\n"
+             "    return;"),
+    dict(id="w613", what="tree: a subtree has no size in a tree without a root",
+         file="impl/tree_impl.hpp",
+         old="  if (vtx == this->vertex_end()) return 0;\n",
+         new="  if (vtx == this->vertex_end()) return 0;\n"
+             "  if (RootVertexPtr() == nullptr) return 0;\n"),
+    dict(id="w614", what="tree: AddUndirectedEdge keeps the cost of an edge that is there",
+         file="tree.hpp",
+         old="    InsertEdge(sstate, dstate, trans);\n"
+             "  }",
+         new="    if (GraphType::HasEdge(sstate, dstate)) return;\n"
+             "    InsertEdge(sstate, dstate, trans);\n"
+             "  }"),
+    dict(id="w615", what="graph: AddVertexWithResult gives the first vertex for a new one",
+         file="impl/graph_impl.hpp",
+         old="std::make_pair(vertex_it, true);",
+         new="std::make_pair((void(vertex_it), vertex_begin()), true);"),
+    dict(id="w616", what="attributes: ClearAttributes keeps the attribute with the empty name",
+         file="attributes.hpp",
+         old="        attributes_.clear();\n",
+         new="        for (auto it = attributes_.begin(); it != attributes_.end();) {\n"
+             "            if (it->first.empty()) ++it; else it = attributes_.erase(it);\n"
+             "        }\n"),
+    dict(id="w617", what="attributes: the empty name reads as unset",
+         file="attributes.hpp",
+         old="        if (it == attributes_.end()) {\n"
+             "            return default_value;",
+         new="        if (it == attributes_.end() || key.empty()) {\n"
+             "            return default_value;"),
+    dict(id="w618", what="BFS: the flag for several goals is false where one of them is absent",
+         file="search/bfs.hpp",
+         old="        context.SetMultiGoalSearch(true);\n",
+         new="        context.SetMultiGoalSearch(goal_ids.size() == goals.size());\n"),
+    dict(id="w619", what="DFS: the flag for several goals is false where one of them is absent",
+         file="search/dfs.hpp",
+         old="        context.SetMultiGoalSearch(true);\n",
+         new="        context.SetMultiGoalSearch(goal_ids.size() == goals.size());\n"),
 ]
 
 

@@ -893,10 +893,11 @@ public:
    *
    * @return True if the last search of this context was for several goals
    *         and started. A search first resets the context, so one that
-   *         cannot start leaves false: its start, or each of its goals, is
-   *         not in the graph. Reset() and Clear() leave false. A copy or a
-   *         move of a context takes the value along, and a context that was
-   *         moved from holds false. SetMultiGoalSearch() sets it directly.
+   *         cannot start leaves false: its graph is null, or its start, or
+   *         each of its goals, is not in the graph. Reset() and Clear()
+   *         leave false. A move takes the value along, and a context that
+   *         was moved from holds false. SetMultiGoalSearch() sets it
+   *         directly.
    */
   bool IsMultiGoalSearch() const noexcept {
     return is_multi_goal_search_;
@@ -1099,9 +1100,8 @@ public:
   /**
    * @brief Check if start vertex has been set
    * @return True if a search started, or SetStartVertexId() was called,
-   *         since the last Reset() or Clear(). A copy or a move of a context
-   *         takes the start along, and a context that was moved from has
-   *         none.
+   *         since the last Reset() or Clear(). A move takes the start along,
+   *         and a context that was moved from has none.
    */
   bool HasStartVertex() const noexcept {
     return has_start_vertex_;

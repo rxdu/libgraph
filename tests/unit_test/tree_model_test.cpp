@@ -1189,6 +1189,37 @@ TEST(TreeInvariantTest, ADetachedBranchIsListedAndRemovedAsAnyOther) {
   EXPECT_TRUE(tree.IsValidTree());
 }
 
+// The same functions on a tree that lost its root: 2 -> 3 -> 4 stay
+TEST(TreeInvariantTest, ATreeWithoutARootIsReadAndChangedAsAnyOther) {
+  TreeType tree;
+  tree.AddEdge(TreeNode{1}, TreeNode{2}, 1.0);
+  tree.AddEdge(TreeNode{2}, TreeNode{3}, 1.0);
+  tree.AddEdge(TreeNode{3}, TreeNode{4}, 1.0);
+  tree.RemoveVertex(1);
+  ASSERT_EQ(tree.GetRootVertex(), tree.vertex_end());
+
+  EXPECT_EQ(tree.GetSubtreeSize(2), 3u);
+  tree.AddEdge(TreeNode{2}, TreeNode{3}, 9.0);
+  EXPECT_EQ(tree.GetEdgeWeight(TreeNode{2}, TreeNode{3}), 9.0);
+
+  tree.RemoveSubtree(3);
+  EXPECT_NO_THROW(tree.ValidateStructure());
+  EXPECT_EQ(tree.GetEdgeCount(), 0u);
+  EXPECT_EQ(tree.GetVertexCount(), 1u);
+  EXPECT_EQ(tree.GetVertexDepth(2), -1) << "the one vertex is no root";
+}
+
+TEST(TreeInvariantTest, AnEdgeThatIsThereTakesItsNewCostWhereverItIs) {
+  TreeType tree;
+  tree.AddEdge(TreeNode{1}, TreeNode{2}, 1.0);
+  tree.AddEdge(TreeNode{2}, TreeNode{3}, 1.0);
+  tree.AddUndirectedEdge(TreeNode{1}, TreeNode{2}, 7.0);
+  EXPECT_EQ(tree.GetEdgeWeight(TreeNode{1}, TreeNode{2}), 7.0);
+  ASSERT_TRUE(tree.RemoveEdge(TreeNode{1}, TreeNode{2}));
+  tree.AddEdge(TreeNode{2}, TreeNode{3}, 9.0);
+  EXPECT_EQ(tree.GetEdgeWeight(TreeNode{2}, TreeNode{3}), 9.0);
+}
+
 // No vertex that stays becomes the root, whatever its id
 TEST(TreeInvariantTest, RemoveSubtreeOfTheRootLeavesNoRoot) {
   TreeType tree;

@@ -539,6 +539,33 @@ TEST(ContextAfterSearchTest, ItNamesTheStartAndTheKindOfTheSearch) {
          [&] { DFS::TraverseAll(graph, context, start); });
 }
 
+// One goal in the graph is enough for the search to start
+TEST(ContextAfterSearchTest, AGoalThatIsAbsentDoesNotChangeTheKind) {
+  Graph<Node> graph;
+  graph.AddEdge(Node{5}, Node{2}, 1.0);
+  SearchContext<Node> context;
+  const std::vector<Node> goals{Node{9}, Node{2}};
+  Dijkstra::SearchMultiGoal(graph, context, Node{5}, goals);
+  EXPECT_TRUE(context.IsMultiGoalSearch()) << "Dijkstra";
+  AStar::SearchMultiGoal(graph, context, Node{5}, goals, ZeroHeuristic);
+  EXPECT_TRUE(context.IsMultiGoalSearch()) << "AStar";
+  BFS::SearchMultiGoal(graph, context, Node{5}, goals);
+  EXPECT_TRUE(context.IsMultiGoalSearch()) << "BFS";
+  DFS::SearchMultiGoal(graph, context, Node{5}, goals);
+  EXPECT_TRUE(context.IsMultiGoalSearch()) << "DFS";
+}
+
+// The empty string is a name as any other
+TEST(AttributeNameTest, AnAttributeCanHaveAnEmptyName) {
+  AttributeMap attributes;
+  attributes.SetAttribute("", 7);
+  attributes.SetAttribute("k", 8);
+  EXPECT_EQ(attributes.GetAttributeOr<int>("", 0), 7);
+  attributes.ClearAttributes();
+  EXPECT_FALSE(attributes.HasAttribute(""));
+  EXPECT_FALSE(attributes.HasAttribute("k"));
+}
+
 // The flag and the start go with a context that is moved
 TEST(ContextAfterSearchTest, AMoveTakesTheStartAndTheKindAlong) {
   Graph<Node> graph;

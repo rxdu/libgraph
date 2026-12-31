@@ -250,8 +250,8 @@ Operational lessons from work on this repository. A lesson that a rule, a check 
 
 ### A sentence added to a doc is checked against the function's body
 
-- **Pattern:** Review round 39 found functions missing from `docs/design/api.md`. The fix listed them, and said that `SearchContext::GetGCost()` throws for a vertex without an entry, because the function listed above it does. It returns infinity. The next review round found the sentence.
-- **Correction:** Each sentence a doc fix adds on a return value, an exception or a cost is read against the body of the function it names, or run in a probe, before the commit. The behaviour of a neighbour with a like name is no evidence.
+- **Pattern:** Review round 39 found functions missing from `docs/design/api.md`. The fix listed them, and said that `SearchContext::GetGCost()` throws for a vertex without an entry, because the function listed above it does. It returns infinity. The next review round found the sentence. The same happened in rounds 83, 85 and 86, with sentences on the memory of a cleared queue, on when a flag turns false, and on the copy of a context, which has none.
+- **Correction:** Each sentence a doc fix adds on a return value, an exception or a cost is run in a probe before the commit, with the headers of the last release too where the sentence is about them. Reading the body is not enough. The behaviour of a neighbour with a like name is no evidence.
 - **Context:** `docs/design/api.md`, the header comments, `CHANGELOG.md` and the migration guide.
 
 ### A list of conditions that a doc calls enough is tried on every small case

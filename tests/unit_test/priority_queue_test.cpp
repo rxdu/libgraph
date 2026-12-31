@@ -2388,6 +2388,8 @@ TEST(DynamicPriorityQueueOrderTest, AQueueMadeFromAVectorOfAnyLengthIsInOrder) {
   }
 }
 
+namespace {
+
 struct CopyCounted {
   static int copies;
   int64_t id = 0;
@@ -2402,6 +2404,8 @@ struct CopyCounted {
   bool operator<(const CopyCounted& other) const { return id < other.id; }
 };
 int CopyCounted::copies = 0;
+
+}  // namespace
 
 // A move takes the memory over, so it copies no element and cannot run out
 // of memory for one
