@@ -4216,6 +4216,49 @@ MUTANTS = [
          file="search/astar.hpp",
          old="            current_g_cost, edge_cost, successor_vertex->vertex_id);",
          new="            current_g_cost, edge_cost, (true) ? 0 : successor_vertex->vertex_id);"),
+    # --- An absent destination, DFS on its way back, and the arrays of a queue (round 82)
+    dict(id="w571", what="the edge to an absent vertex is looked for in the list of the source",
+         file="impl/graph_impl.hpp",
+         old="  if (vertex_map_.find(dst_id) == vertex_map_.end()) return nullptr;\n",
+         new="  if (!(true) && vertex_map_.find(dst_id) == vertex_map_.end()) return nullptr;\n"),
+    dict(id="w572", what="removing an edge to an absent vertex looks through the list of the source",
+         file="impl/graph_impl.hpp",
+         old="  if (vertex_map_.find(dst_id) == vertex_map_.end()) return false;\n",
+         new="  if (!(true) && vertex_map_.find(dst_id) == vertex_map_.end()) return false;\n"),
+    dict(id="w573", what="DFS: the goal is left unchecked",
+         file="search/dfs.hpp",
+         old="            if (is_goal(next)) return next;",
+         new="            if (is_goal(next)) {\n"
+             "                if ((true)) next_info.SetChecked(false);\n"
+             "                return next;\n"
+             "            }"),
+    dict(id="w574", what="DFS: a step back counts twice",
+         file="search/dfs.hpp",
+         old="                stack.pop_back();  // branch exhausted, back to the parent\n",
+         new="                stack.pop_back();  // branch exhausted, back to the parent\n"
+             "                if ((true) && !stack.empty()) ++steps_between_expansions;\n"),
+    dict(id="w575", what="queue: the vector constructor makes the array of positions shorter",
+         file="impl/dynamic_priority_queue.hpp",
+         old="    position_.resize(elements.size() * 2);",
+         new="    position_.resize((true) ? elements.size() + 1 : elements.size() * 2);"),
+    dict(id="w576", what="queue: the move constructor copies the elements",
+         file="impl/dynamic_priority_queue.hpp",
+         old="    array_ = std::move(other.array_);\n"
+             "    position_ = std::move(other.position_);\n"
+             "    other.ForgetElements();\n"
+             "  }",
+         new="    if ((true)) array_ = other.array_;\n"
+             "    else array_ = std::move(other.array_);\n"
+             "    position_ = std::move(other.position_);\n"
+             "    other.ForgetElements();\n"
+             "  }"),
+    dict(id="w577", what="queue: the move assignment copies the elements",
+         file="impl/dynamic_priority_queue.hpp",
+         old="      element_num_ = other.element_num_;\n"
+             "      array_ = std::move(other.array_);",
+         new="      element_num_ = other.element_num_;\n"
+             "      if ((true)) array_ = other.array_;\n"
+             "      else array_ = std::move(other.array_);"),
 ]
 
 

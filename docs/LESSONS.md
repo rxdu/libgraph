@@ -288,3 +288,9 @@ Operational lessons from work on this repository. A lesson that a rule, a check 
 - **Pattern:** Two sketches of `docs/guides/examples.md` promised a cheapest path. Their ids put all states of one grid cell into one vertex, which keeps the first state. The edge costs came from the states left out and the heuristic read the state kept, so A* returned paths up to 1.5 times as dear as the cheapest. Earlier reviews had read these sketches and compiled them. The 73rd and 74th found this and a weighted heuristic that throws by running them.
 - **Correction:** A sketch that states a property of its result is completed and run, its result is compared with a reference, and its inputs include states that share an id, dead ends and an absent goal. Where an id is coarser than the state, the costs are taken from the state the graph holds.
 - **Context:** The code fragments of `docs/`, which `tests/docs/check_doc_snippets.py` does not compile.
+
+### An oracle for results does not show what a call costs
+
+- **Pattern:** This branch gathered the search for an existing edge in one function, `FindEdgeById()`, which no longer asked first whether the destination is in the graph. Building a wide tree became quadratic: 5.5 s in place of 5 ms for 40,000 children of one vertex. The comparisons with 3.7.0 looked at results only, and rounds of review passed before one compared the times.
+- **Correction:** A comparison with an earlier release also runs each public operation at two sizes, and compares the growth of its time and the number of its allocations. A test in `utests` then holds the reason for the cost and not a time, as `AbsentDestinationTest` does.
+- **Context:** Every function of `Graph`, `Tree`, `SearchContext` and `DynamicPriorityQueue`; any change that moves a lookup into a shared function.

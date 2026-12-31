@@ -1139,3 +1139,45 @@ TEST(VertexIteratorHashTest, AnEdgeChangesNoHash) {
   graph.AddEdge(Place{2}, Place{1}, 1.0);
   EXPECT_EQ(hash(vertex), before);
 }
+
+// A vertex that is not in the graph has no edge, so nothing searches the
+// edges of the source for one: at a vertex with many edges that search would
+// make the building of a tree quadratic. The list of vertex 1 holds an edge to
+// a vertex of the same id outside the graph, which such a search would find.
+template <typename G>
+struct WithAnEdgeOutOfTheGraph {
+  WithAnEdgeOutOfTheGraph() : outside(Place{7}, 7) {
+    graph.AddEdge(Place{1}, Place{2}, 1.0);
+    typename G::Vertex* source = graph.GetVertex(1);
+    source->edges_to.emplace_back(source, &outside, 5.0);
+  }
+  typename G::Vertex outside;
+  G graph;
+};
+
+template <typename G>
+class AbsentDestinationTest : public ::testing::Test {};
+using GraphAndTree = ::testing::Types<Graph<Place>, Tree<Place>>;
+TYPED_TEST_SUITE(AbsentDestinationTest, GraphAndTree);
+
+TYPED_TEST(AbsentDestinationTest, AddEdgeDoesNotSearchTheEdgesOfTheSource) {
+  WithAnEdgeOutOfTheGraph<TypeParam> held;
+  held.graph.AddEdge(Place{1}, Place{7}, 2.0);
+  EXPECT_TRUE(held.graph.HasVertex(7));
+  EXPECT_EQ(held.graph.GetVertex(1)->edges_to.size(), 3u);
+}
+
+TYPED_TEST(AbsentDestinationTest, RemoveEdgeDoesNotSearchTheEdgesOfTheSource) {
+  WithAnEdgeOutOfTheGraph<TypeParam> held;
+  EXPECT_FALSE(held.graph.RemoveEdge(Place{1}, Place{7}));
+  EXPECT_EQ(held.graph.GetVertex(1)->edges_to.size(), 2u);
+}
+
+TEST(AbsentDestinationTest, NeitherDoTheUndirectedForms) {
+  WithAnEdgeOutOfTheGraph<Graph<Place>> held;
+  EXPECT_EQ(held.graph.RemoveUndirectedEdge(Place{1}, Place{7}), 0u);
+  EXPECT_EQ(held.graph.GetVertex(1)->edges_to.size(), 2u);
+  held.graph.AddUndirectedEdge(Place{1}, Place{7}, 2.0);
+  EXPECT_TRUE(held.graph.HasVertex(7));
+  EXPECT_TRUE(held.graph.HasEdge(Place{7}, Place{1}));
+}

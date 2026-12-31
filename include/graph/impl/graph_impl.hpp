@@ -200,6 +200,9 @@ Graph<State, Transition, StateIndexer>::FindEdgeById(int64_t src_id,
                                                       int64_t dst_id) noexcept {
   auto src = vertex_map_.find(src_id);
   if (src == vertex_map_.end()) return nullptr;
+  // No edge leads to an absent vertex. Without this test, adding a vertex
+  // below one of many edges would scan them all.
+  if (vertex_map_.find(dst_id) == vertex_map_.end()) return nullptr;
   for (auto& edge : src->second->edges_to) {
     if (edge.dst->vertex_id == dst_id) return &edge;
   }
@@ -211,6 +214,8 @@ bool Graph<State, Transition, StateIndexer>::RemoveEdgeById(
     int64_t src_id, int64_t dst_id) noexcept {
   auto src = vertex_map_.find(src_id);
   if (src == vertex_map_.end()) return false;
+  // As in FindEdgeById()
+  if (vertex_map_.find(dst_id) == vertex_map_.end()) return false;
   Vertex* src_vertex = src->second.get();
   for (auto it = src_vertex->edges_to.begin(); it != src_vertex->edges_to.end();
        ++it) {

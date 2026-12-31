@@ -273,7 +273,8 @@ class Tree : private Graph<State, Transition, StateIndexer> {
   /// The largest number of edges from the root to a vertex below it; 0 for
   /// a tree without a root. Returns -1 if a walk over the edges from the
   /// root meets a vertex twice, which only a change made in the edge lists
-  /// of a vertex can cause.
+  /// of a vertex can cause. Allocates memory for each vertex below the root,
+  /// so it can throw std::bad_alloc.
   int32_t GetTreeHeight() const;
 
   /// Get all leaf nodes (vertices with no outgoing edges)

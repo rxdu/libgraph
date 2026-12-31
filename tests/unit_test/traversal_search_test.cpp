@@ -121,6 +121,14 @@ TYPED_TEST(TraversalSearchTest, ResultCarriesThePathItsCostAndTheExpansions) {
 }
 
 // BFS leaves each vertex it reached checked, the goal included
+// docs/adr/0004: each vertex reached is checked, the goal included
+TYPED_TEST(TraversalSearchTest, TheGoalIsCheckedAfterTheSearch) {
+    const GraphType graph = MakeChain();
+    ContextType context;
+    TypeParam::Search(graph, context, Node{0}, Node{3});
+    EXPECT_TRUE(Reached(context, 3));
+}
+
 TEST(BfsContextTest, EveryVertexReachedIsChecked) {
     const GraphType graph = MakeChain();
     ContextType context;
@@ -734,6 +742,13 @@ TEST(DfsTimeoutTest, TheTimeoutIsAskedAtTheStepsBackExceptTheLast) {
     EXPECT_FALSE(stops.found);
     EXPECT_TRUE(stops.limit_reached);
     EXPECT_EQ(stops.nodes_expanded, 81u);
+
+    // One more edge passed over: the hundredth step is still met, which it
+    // would not be if a step back counted twice
+    const WayBack odd = SearchWithATimeoutThatPassesBeforeTheWayBack<DFS>(
+        last, edges_back(21));
+    ASSERT_TRUE(odd.waited);
+    EXPECT_TRUE(odd.limit_reached);
 }
 
 // The steps are counted over the whole search, and not from one expansion to

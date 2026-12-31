@@ -56,7 +56,7 @@ The script builds `test_unified_benchmarks` in `build/` if it is missing, runs i
 
 | Operation | Complexity |
 |-----------|------------|
-| Graph construction | O(V + E) for a graph of bounded out-degree; adding an edge costs the out-degree of its source |
+| Graph construction | O(V + E) for a graph of bounded out-degree; adding an edge between two vertices of the graph costs the out-degree of its source |
 | Dijkstra search | O((V + E) log V) |
 | BFS | O(V + E) |
 

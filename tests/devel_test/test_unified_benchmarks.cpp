@@ -604,6 +604,8 @@ private:
         
         std::uniform_int_distribution<size_t> pair_dist(0, vertex_pairs.size() - 1);
         
+        // The lookups are counted, or an optimised build leaves them out
+        size_t found = 0;
         UnifiedTimer timer;
         timer.start();
         
@@ -614,12 +616,14 @@ private:
             auto src_vertex = graph->FindVertex(src);
             if (src_vertex != graph->vertex_end()) {
                 auto edge_it = src_vertex->FindEdge(dst.GetId());
-                // Just access the result to prevent optimization
-                (void)edge_it;
+                if (edge_it != src_vertex->edge_end()) ++found;
             }
         }
         
-        return timer.stop_us() / num_lookups;
+        const double elapsed = timer.stop_us();
+        volatile size_t result = found;
+        (void)result;
+        return elapsed / num_lookups;
     }
     
     double BenchmarkVertexRemoval(std::shared_ptr<MicroGraph> graph, const MicroState& vertex) {

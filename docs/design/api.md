@@ -1177,7 +1177,7 @@ try {
 | Add Vertex | O(1) average | O(1) |
 | Remove Vertex | O(m) worst case | O(1) |
 | Find Vertex | O(1) average | O(1) |
-| Add Edge | O(out-degree of the source) | O(1) |
+| Add Edge | O(out-degree of the source); O(1) average where the edge adds one of its vertices | O(1) |
 | Remove Edge | O(m) per vertex | O(1) |
 | Find Edge | O(m) per vertex | O(1) |
 

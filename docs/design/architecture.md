@@ -219,9 +219,9 @@ std::vector<Path<Location>> SearchAllGoals(const Graph<Location, double>& map,
 | Operation | Time | Why |
 |---|---|---|
 | `AddVertex`, `FindVertex` | O(1) | one hash map operation |
-| `Graph::AddEdge` | O(out-degree of the source) | it first looks for the edge in the source's list |
+| `Graph::AddEdge` | O(out-degree of the source); O(1) where the edge adds one of its vertices | it first looks for the edge in the source's list, unless one of the vertices is new |
 | `Tree::AddEdge` | as `Graph::AddEdge`; into a vertex the tree holds that has no parent, also one step for each vertex from the source up to the top of its branch | the walk up refuses an edge that would close a cycle |
-| `RemoveEdge` | O(out-degree of the source + in-degree of the destination) | one scan of each list |
+| `RemoveEdge` | O(out-degree of the source + in-degree of the destination); O(1) where one of them is not in the graph | one scan of each list |
 | `RemoveVertex` | the sum of the edge lists it has to scan | each neighbour's list is scanned for the vertex |
 | `Dijkstra`, `AStar` | O((V + E) log V) | one open-list operation per vertex and per relaxed edge |
 | `BFS`, `DFS` | O(V + E) | each vertex and edge is handled once |

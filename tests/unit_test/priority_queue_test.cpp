@@ -2387,3 +2387,45 @@ TEST(DynamicPriorityQueueOrderTest, AQueueMadeFromAVectorOfAnyLengthIsInOrder) {
     }
   }
 }
+
+struct CopyCounted {
+  static int copies;
+  int64_t id = 0;
+  CopyCounted() = default;
+  explicit CopyCounted(int64_t number) : id(number) {}
+  CopyCounted(const CopyCounted& other) : id(other.id) { ++copies; }
+  CopyCounted& operator=(const CopyCounted& other) {
+    id = other.id;
+    ++copies;
+    return *this;
+  }
+  bool operator<(const CopyCounted& other) const { return id < other.id; }
+};
+int CopyCounted::copies = 0;
+
+// A move takes the memory over, so it copies no element and cannot run out
+// of memory for one
+TEST(DynamicPriorityQueueCopyTest, AMoveCopiesNoElement) {
+  using Queue = DynamicPriorityQueue<CopyCounted, std::less<CopyCounted>>;
+  Queue source;
+  for (int64_t i = 0; i < 100; ++i) source.Push(CopyCounted(i));
+  Queue assigned;
+  assigned.Push(CopyCounted(7));
+  CopyCounted::copies = 0;
+  Queue made(std::move(source));
+  EXPECT_EQ(CopyCounted::copies, 0);
+  assigned = std::move(made);
+  EXPECT_EQ(CopyCounted::copies, 0);
+  EXPECT_EQ(assigned.size(), 100u);
+}
+
+// The room the vector constructor makes is used up and grown from
+TEST(DynamicPriorityQueueCopyTest, AQueueMadeFromAVectorGrows) {
+  std::vector<int64_t> elements;
+  for (int64_t i = 0; i < 100; ++i) elements.push_back(i);
+  DynamicPriorityQueue<int64_t, std::less<int64_t>, IdentityIndexer> queue(
+      elements);
+  for (int64_t i = 100; i < 1000; ++i) queue.Push(i);
+  for (int64_t i = 0; i < 1000; ++i) ASSERT_EQ(queue.Pop(), i);
+  EXPECT_TRUE(queue.Empty());
+}
