@@ -237,8 +237,9 @@ public:
     /**
      * @brief Check if target vertex is reachable from start vertex
      * 
-     * Runs the search for a path from start to target and reports whether
-     * it found one. It does the work of Search().
+     * Reports whether a path leads from start to target. It returns without
+     * a search if the two are one vertex, or if either is not in the graph.
+     * Otherwise it does the work of Search().
      */
     template<typename State, typename Transition, typename StateIndexer,
              typename VertexIdentifier>

@@ -55,7 +55,8 @@ struct Edge {
   void SetCost(Transition new_cost) { cost = std::move(new_cost); }
   ///@}
 
-  /// Check if current edge is identical to the other (all src, dst, cost)
+  /// True if both edges have the same source vertex, the same destination
+  /// vertex and an equal cost. A vertex of a copied graph is another vertex.
   bool operator==(const Edge& other) const;
 };
 

@@ -704,6 +704,30 @@ TEST(SearchContextShortcutTest, GCostOfAnUnknownVertexIsTheInfinityOfItsType) {
 
   SearchContext<ContextTestState, double> plain;
   EXPECT_EQ(plain.GetGCost<double>(99), std::numeric_limits<double>::max());
+  // Also where the type named is not the cost type of the context
+  EXPECT_EQ(plain.GetGCost<int>(99), std::numeric_limits<int>::max());
+  EXPECT_EQ(plain.GetGCost<float>(99), std::numeric_limits<float>::max());
+}
+
+// Reset() unsets what each function that writes for a vertex id has written,
+// also for a vertex the context held nothing for
+TEST(SearchContextResetTest, NothingWrittenForAVertexOutlivesAReset) {
+  SearchContext<ContextTestState, double> context;
+  context.SetGCost(1, 2.5);
+  context.SetParent(2, 1);
+  context.SetVertexAttribute(3, "tag", 7);
+  context.GetSearchInfo(4).SetChecked(true);
+  ASSERT_EQ(context.Size(), 4u);
+  context.Reset();
+  EXPECT_EQ(context.Size(), 4u);
+  for (int64_t id = 1; id <= 4; ++id) {
+    const auto& info = context.GetSearchInfo(id);
+    EXPECT_EQ(info.GetGCost<double>(), std::numeric_limits<double>::max())
+        << id;
+    EXPECT_FALSE(info.HasParent()) << id;
+    EXPECT_FALSE(info.GetChecked()) << id;
+    EXPECT_FALSE(context.HasVertexAttribute(id, "tag")) << id;
+  }
 }
 
 TEST(SearchContextMoveTest, AContextMovedToItselfKeepsWhatItHolds) {

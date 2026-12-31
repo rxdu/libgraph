@@ -1138,7 +1138,7 @@ struct Edge {
 
     Edge(Vertex* source, Vertex* destination, Transition edge_cost);
 
-    bool operator==(const Edge& other) const;  // Same source, destination and cost
+    bool operator==(const Edge& other) const;  // Same source vertex, same destination vertex, equal cost. A copied graph has other vertices
 
     Vertex* GetSource() noexcept;
     const Vertex* GetSource() const noexcept;

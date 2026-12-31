@@ -422,6 +422,26 @@ TEST(SearchBookkeepingTest, OnlyAVertexStillInTheOpenListIsFlaggedAsInIt) {
   }
 }
 
+// The path from a start to itself holds one state and costs nothing
+TEST(PathResultTest, APathOfOneStateIsNotEmpty) {
+  struct State {
+    int64_t id;
+  };
+  Graph<State> graph;
+  graph.AddVertex(State{1});
+  SearchContext<State> context;
+  const auto single =
+      Dijkstra::SearchWithResult(graph, context, State{1}, State{1});
+  EXPECT_TRUE(single.found);
+  EXPECT_EQ(single.size(), 1u);
+  EXPECT_FALSE(single.empty());
+  const auto multi = Dijkstra::SearchMultiGoal(graph, context, State{1},
+                                               std::vector<State>{State{1}});
+  EXPECT_TRUE(multi.found);
+  EXPECT_EQ(multi.size(), 1u);
+  EXPECT_FALSE(multi.empty());
+}
+
 // ---------------------------------------------------------------------
 // DynamicPriorityQueue with an indexer that carries state
 // ---------------------------------------------------------------------

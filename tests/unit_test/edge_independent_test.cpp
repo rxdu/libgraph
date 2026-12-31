@@ -72,6 +72,26 @@ TEST_F(EdgeIndependentTest, EdgeEquality) {
   EXPECT_FALSE(edge1 == edge4) << "Edges with different cost should not be equal";
 }
 
+// The ends of an edge are vertices, not ids: a copied graph has its own
+TEST_F(EdgeIndependentTest, AnEdgeOfACopiedGraphIsAnotherEdge) {
+  graph->AddEdge(TestState(1), TestState(2), 5.5);
+  Graph<TestState> copy = *graph;
+  const auto& edge = src_vertex->edges_to.front();
+  const auto& copied = copy.GetVertex(1)->edges_to.front();
+  ASSERT_EQ(edge.src->vertex_id, copied.src->vertex_id);
+  ASSERT_EQ(edge.dst->vertex_id, copied.dst->vertex_id);
+  ASSERT_EQ(edge.cost, copied.cost);
+  EXPECT_FALSE(edge == copied);
+}
+
+TEST_F(EdgeIndependentTest, ACostCanBeSetToZero) {
+  Graph<TestState>::Edge edge(src_vertex, dst_vertex, 5.5);
+  edge.SetCost(2.0);
+  EXPECT_EQ(edge.GetCost(), 2.0);
+  edge.SetCost(0.0);
+  EXPECT_EQ(edge.GetCost(), 0.0);
+}
+
 TEST_F(EdgeIndependentTest, EdgeTypeAliases) {
   // Test that Edge type aliases work correctly
   using EdgeType = Graph<TestState>::Edge;

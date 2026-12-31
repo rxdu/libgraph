@@ -174,4 +174,33 @@ TEST(VertexFindEdgeTest, AnEdgeToTheVertexItselfIsFound) {
   EXPECT_EQ(read->GetNeighbours().front(), read);
 }
 
+TEST(VertexFindEdgeTest, AnEdgeToAVertexOfANegativeIdIsFound) {
+  Graph<TestState> graph;
+  graph.AddEdge(TestState(1), TestState(-2), 2.5);
+  auto* vertex = graph.GetVertex(1);
+  const auto* read = vertex;
+  ASSERT_NE(vertex->FindEdge(-2), vertex->edge_end());
+  EXPECT_EQ(vertex->FindEdge(-2)->cost, 2.5);
+  ASSERT_NE(vertex->FindEdge(TestState(-2)), vertex->edge_end());
+  EXPECT_EQ(vertex->FindEdge(TestState(-2))->cost, 2.5);
+  ASSERT_NE(read->FindEdge(-2), read->edge_end());
+  EXPECT_EQ(read->FindEdge(-2)->cost, 2.5);
+  ASSERT_NE(read->FindEdge(TestState(-2)), read->edge_end());
+  EXPECT_EQ(read->FindEdge(TestState(-2))->cost, 2.5);
+  EXPECT_TRUE(vertex->CheckNeighbour(-2));
+  EXPECT_TRUE(vertex->CheckNeighbour(TestState(-2)));
+}
+
+// Two vertices are equal by their ids alone
+TEST(VertexEqualityTest, VerticesOfOneIdAreEqualWhateverTheirEdges) {
+  Graph<TestState> graph;
+  graph.AddEdge(TestState(1), TestState(2), 2.5);
+  Graph<TestState> copy = graph;
+  ASSERT_TRUE(copy.RemoveEdge(1, 2));
+  ASSERT_NE(graph.GetVertex(1)->edges_to.size(),
+            copy.GetVertex(1)->edges_to.size());
+  EXPECT_TRUE(*graph.GetVertex(1) == *copy.GetVertex(1));
+  EXPECT_FALSE(*graph.GetVertex(1) == *copy.GetVertex(2));
+}
+
 }  // namespace

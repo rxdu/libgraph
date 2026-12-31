@@ -4728,6 +4728,94 @@ MUTANTS = [
              "    if (!GraphType::HasVertex(GraphType::GetStateIndex(state))) {\n"
              "      return GraphType::vertex_end();\n"
              "    }\n"),
+    # --- Negative ids by state, equality, a cost of zero, whole names and what a reset leaves (round 90)
+    dict(id="w646", what="context: SetParent does not list the vertex for the reset",
+         file="search/search_context.hpp",
+         old="    GetSearchInfo(vertex_id).SetParent(parent_id);\n",
+         new="    search_data_[vertex_id].info.SetParent(parent_id);\n"),
+    dict(id="w647", what="vertex: FindEdge(id) does not find a negative id",
+         file="impl/vertex_impl.hpp",
+         old="    if (it->dst->vertex_id == dst_id) return it;\n",
+         new="    if (dst_id >= 0 && it->dst->vertex_id == dst_id) return it;\n"),
+    dict(id="w648", what="vertex: FindEdge(state) does not find a negative id",
+         file="impl/vertex_impl.hpp",
+         old="  edge_iterator it;\n"
+             "  for (it = edge_begin(); it != edge_end(); ++it) {\n"
+             "    if (this->GetStateIndex(it->dst->state) == this->GetStateIndex(dst_state))\n",
+         new="  edge_iterator it;\n"
+             "  for (it = edge_begin(); it != edge_end(); ++it) {\n"
+             "    if (it->dst->vertex_id >= 0 &&\n"
+             "        this->GetStateIndex(it->dst->state) == this->GetStateIndex(dst_state))\n"),
+    dict(id="w649", what="vertex: const FindEdge(state) does not find a negative id",
+         file="impl/vertex_impl.hpp",
+         old="  auto it = edge_begin();\n"
+             "  for (it = edge_begin(); it != edge_end(); ++it) {\n"
+             "    if (this->GetStateIndex(it->dst->state) == this->GetStateIndex(dst_state))\n",
+         new="  auto it = edge_begin();\n"
+             "  for (it = edge_begin(); it != edge_end(); ++it) {\n"
+             "    if (it->dst->vertex_id >= 0 &&\n"
+             "        this->GetStateIndex(it->dst->state) == this->GetStateIndex(dst_state))\n"),
+    dict(id="w650", what="context: the g cost of an unknown vertex is 0 where the type named is not the cost type",
+         file="search/search_context.hpp",
+         old="    return CostTraits<T>::infinity();\n"
+             "  }\n"
+             "\n"
+             "  /// Set the parent",
+         new="    return std::is_same<T, Transition>::value ? CostTraits<T>::infinity() : T{};\n"
+             "  }\n"
+             "\n"
+             "  /// Set the parent"),
+    dict(id="w651", what="result: a PathResult of one state is empty",
+         file="search/search_context.hpp",
+         old="    /// start to itself holds one state and is not empty.\n"
+             "    bool empty() const noexcept { return path.empty(); }\n",
+         new="    /// start to itself holds one state and is not empty.\n"
+             "    bool empty() const noexcept { return path.size() < 2; }\n"),
+    dict(id="w652", what="result: a MultiGoalResult of one state is empty",
+         file="search/search_context.hpp",
+         old="    /// Check if path is empty\n"
+             "    bool empty() const noexcept { return path.empty(); }\n",
+         new="    /// Check if path is empty\n"
+             "    bool empty() const noexcept { return path.size() < 2; }\n"),
+    dict(id="w653", what="info: a move out of an info without attributes leaves its fields",
+         file="search/search_context.hpp",
+         old="      attributes = std::move(other.attributes);\n"
+             "      other.Reset();\n",
+         new="      attributes = std::move(other.attributes);\n"
+             "      if (attributes) other.Reset();\n"),
+    dict(id="w654", what="edge: SetCost passes over a cost of zero",
+         file="edge.hpp",
+         old="  void SetCost(Transition new_cost) { cost = std::move(new_cost); }\n",
+         new="  void SetCost(Transition new_cost) {\n"
+             "    bool zero = std::is_arithmetic<Transition>::value;\n"
+             "    for (std::size_t i = 0; zero && i < sizeof(new_cost); ++i) {\n"
+             "      zero = reinterpret_cast<const unsigned char*>(\n"
+             "                 std::addressof(new_cost))[i] == 0;\n"
+             "    }\n"
+             "    if (!zero) cost = std::move(new_cost);\n"
+             "  }\n"),
+    dict(id="w655", what="vertex: == also compares the number of edges",
+         file="impl/vertex_impl.hpp",
+         old="  return vertex_id == other.vertex_id;\n",
+         new="  return vertex_id == other.vertex_id &&\n"
+             "         edges_to.size() == other.edges_to.size();\n"),
+    dict(id="w656", what="edge: == compares the ids of the ends and not the vertices",
+         file="impl/edge_impl.hpp",
+         old="  if (src == other.src && dst == other.dst && cost == other.cost) return true;\n",
+         new="  if (src->vertex_id == other.src->vertex_id &&\n"
+             "      dst->vertex_id == other.dst->vertex_id && cost == other.cost)\n"
+             "    return true;\n"),
+    dict(id="w657", what="attributes: HasAttribute takes a first letter of the other case",
+         file="attributes.hpp",
+         old="        return attributes_.find(key) != attributes_.end();\n",
+         new="        if (attributes_.find(key) != attributes_.end()) return true;\n"
+             "        std::string other = key;\n"
+             "        if (!other.empty()) other[0] = static_cast<char>(other[0] ^ 32);\n"
+             "        return attributes_.find(other) != attributes_.end();\n"),
+    dict(id="w658", what="attributes: a name ends at a character of value zero",
+         file="attributes.hpp",
+         old="        attributes_[key] = std::move(holder);\n",
+         new="        attributes_[key.c_str()] = std::move(holder);\n"),
 ]
 
 

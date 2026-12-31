@@ -963,8 +963,8 @@ public:
    *         SetGCost(), SetParent(), and GetSearchInfo() on a context that
    *         is not const. Reset() and the start of a search keep the
    *         entries, so this is also true of a vertex that only an earlier
-   *         search met. Clear() and an assignment to the context remove
-   *         them.
+   *         search met. Clear(), an assignment to the context and a move
+   *         out of it remove them.
    */
   bool HasSearchInfo(VertexId vertex_id) const {
     return search_data_.find(vertex_id) != search_data_.end();
@@ -1064,8 +1064,8 @@ public:
 
   /**
    * @brief Check if the context holds no entry
-   * @return True if Size() is 0: after construction and after Clear(), not
-   *         after Reset()
+   * @return True if Size() is 0, as in a new context and after Clear().
+   *         Reset() keeps the entries.
    */
   bool Empty() const {
     return search_data_.empty();

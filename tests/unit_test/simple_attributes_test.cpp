@@ -396,4 +396,21 @@ TEST(AttributeMapTest, AMapCopiedToItselfKeepsItsAttributes) {
     EXPECT_EQ(attributes.GetAttribute<int>("speed"), 3);
 }
 
+// A name is compared as a whole std::string: by case, and past a character
+// of value zero
+TEST(AttributeMapTest, ANameIsComparedAsAWhole) {
+    AttributeMap attributes;
+    attributes.SetAttribute("speed", 3);
+    EXPECT_FALSE(attributes.HasAttribute("Speed"));
+    EXPECT_FALSE(attributes.HasAttribute("spee"));
+    const std::string first("a\0b", 3);
+    const std::string second("a\0c", 3);
+    attributes.SetAttribute(first, 1);
+    attributes.SetAttribute(second, 2);
+    EXPECT_EQ(attributes.AttributeCount(), 3u);
+    EXPECT_EQ(attributes.GetAttribute<int>(first), 1);
+    EXPECT_EQ(attributes.GetAttribute<int>(second), 2);
+    EXPECT_FALSE(attributes.HasAttribute("a"));
+}
+
 }  // namespace

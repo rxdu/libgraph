@@ -10,6 +10,7 @@
 #ifndef XMOTION_GRAPH_SEARCH_SEARCH_STRATEGY_HPP
 #define XMOTION_GRAPH_SEARCH_SEARCH_STRATEGY_HPP
 
+#include <cstdint>
 #include <functional>
 #include <string>
 #include <type_traits>

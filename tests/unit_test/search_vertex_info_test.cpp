@@ -572,3 +572,42 @@ TEST(SearchVertexInfoTest, AnAttributeOfTheCallersOwnLeavesTheFields) {
   EXPECT_EQ(info.GetAttribute<int64_t>("robot_tag"), 9);
   EXPECT_EQ(info.GetAttributeKeys().size(), 10u);
 }
+
+// The attribute map is made by the first attribute, so an info without one
+// takes another way through a move
+TEST(SearchVertexInfoMoveTest, AMoveLeavesEveryFieldOfTheSourceUnset) {
+  using Info = SearchContext<Node, double>::SearchVertexInfo;
+  for (const bool with_attribute : {false, true}) {
+    for (const bool assign : {false, true}) {
+      Info source;
+      source.SetChecked(true);
+      source.SetInOpenList(true);
+      source.SetParent(1);
+      source.SetGCost(2.0);
+      source.SetHCost(3.0);
+      source.SetFCost(5.0);
+      if (with_attribute) source.SetAttribute("tag", 7);
+      Info target;
+      if (assign) {
+        target = std::move(source);
+      } else {
+        Info made(std::move(source));
+        target = made;
+      }
+      EXPECT_TRUE(target.GetChecked());
+      EXPECT_EQ(target.GetParent(), 1);
+      EXPECT_EQ(target.GetGCost<double>(), 2.0);
+      EXPECT_EQ(target.HasAttribute("tag"), with_attribute);
+
+      const double unset = CostTraits<double>::infinity();
+      EXPECT_FALSE(source.GetChecked()) << with_attribute << assign;
+      EXPECT_FALSE(source.GetInOpenList()) << with_attribute << assign;
+      EXPECT_FALSE(source.HasParent()) << with_attribute << assign;
+      EXPECT_EQ(source.GetGCost<double>(), unset) << with_attribute << assign;
+      EXPECT_EQ(source.GetHCost<double>(), Info().GetHCost<double>())
+          << with_attribute << assign;
+      EXPECT_EQ(source.GetFCost<double>(), unset) << with_attribute << assign;
+      EXPECT_FALSE(source.HasAttribute("tag")) << with_attribute << assign;
+    }
+  }
+}

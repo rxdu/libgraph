@@ -1473,10 +1473,8 @@ TEST(DynamicPriorityQueueCopyTest, AMovedQueueKeepsItsOrderAndTheSourceIsEmpty) 
   EXPECT_EQ(WrongPops(source, model, -1), 0);
 }
 
-// The vector constructor takes the same id twice. The queue holds one
-// element per id, so the later one replaces the earlier, as with Push. Two
-// slots for one id would also share one position entry, and popping either
-// would leave the other pointing at freed memory.
+// The vector constructor compares no priority to choose between two elements
+// of one id
 TEST(DynamicPriorityQueueCopyTest, TheLaterElementStaysAlsoAtTheSamePriority) {
   struct Job {
     int64_t id;
@@ -1497,6 +1495,10 @@ TEST(DynamicPriorityQueueCopyTest, TheLaterElementStaysAlsoAtTheSamePriority) {
   EXPECT_EQ(queue.Peek().version, 2);
 }
 
+// The vector constructor takes the same id twice. The queue holds one
+// element per id, so the later one replaces the earlier, as with Push. Two
+// slots for one id would also share one position entry, and popping either
+// would leave the other pointing at freed memory.
 TEST(DynamicPriorityQueueCopyTest, VectorConstructorKeepsOneElementPerId) {
   std::vector<KeyedElement> elements;
   const int64_t ids[] = {1, 2, 1, 3, 2, 1};
@@ -2058,6 +2060,7 @@ int StuckJob::throws = 0;
 TEST(DynamicPriorityQueueEmptyTest, PopGivesTheCopyWhenTheRootCannotBeMoved) {
   DynamicPriorityQueue<StuckJob, LowerLeaseFirst> queue;
   queue.Push(StuckJob(4));
+  StuckJob::throws = 0;
   StuckJob::next_move_throws = true;
   int64_t popped = 0;
   EXPECT_NO_THROW(popped = queue.Pop().id);
