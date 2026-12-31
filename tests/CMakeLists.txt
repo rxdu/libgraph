@@ -365,6 +365,7 @@ set_tests_properties(package_as_installed PROPERTIES
 # are built with the tests and registered with CTest under no name: a loaded
 # machine must not fail a build. Run ./bin/timing_tests by hand.
 add_executable(timing_tests
+    benchmark/cost_growth_test.cpp
     benchmark/performance_scaling_test.cpp
     benchmark/timing_bounds_test.cpp)
 target_link_libraries(timing_tests PRIVATE gtest gtest_main graph)

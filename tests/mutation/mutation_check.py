@@ -678,15 +678,22 @@ MUTANTS = [
          new="      (void)dst_vertex;\n"),
     dict(id="g3", what="graph: AddUndirectedEdge adds one direction",
          file="impl/graph_impl.hpp",
-         old="    InsertEdge(dstate, dst_id, sstate, src_id, trans);\n  } catch",
-         new="    InsertEdge(sstate, src_id, dstate, dst_id, trans);\n  } catch"),
+         old="      AppendEdge(dstate, dst_id, sstate, src_id, trans);\n"
+             "    }\n"
+             "  } catch",
+         new="      AppendEdge(sstate, src_id, dstate, dst_id, trans);\n"
+             "    }\n"
+             "  } catch"),
     dict(id="g4", what="graph: RemoveVertex stays in successors' incoming lists",
          file="impl/graph_impl.hpp",
          old="      target_vertex->vertices_from.remove(vtx_ptr);\n",
          new="      (void)target_vertex;\n"),
     dict(id="g5", what="graph: AddEdge keeps the old cost of an existing edge",
          file="impl/graph_impl.hpp",
-         old="    existing->cost = trans;\n    return;", new="    return;"),
+         old="    existing->cost = trans;\n"
+             "    return false;",
+         new="    (void)existing;\n"
+             "    return false;"),
     # --- Graph copy and move
     dict(id="p1", what="graph: copy drops vertices that have no edge",
          file="impl/graph_impl.hpp",
@@ -857,27 +864,31 @@ MUTANTS = [
          old="      src->edges_to.pop_back();\n", new=""),
     dict(id="x2", what="graph: a failed AddEdge leaves the vertex it added",
          file="impl/graph_impl.hpp",
-         old="\n    if (src_is_new) vertex_map_.erase(src_id);\n",
-         new="\n    (void)src_is_new;\n"),
+         old="  } catch (...) {\n"
+             "    if (dst_is_new) vertex_map_.erase(dst_id);\n"
+             "    if (src_is_new) vertex_map_.erase(src_id);\n",
+         new="  } catch (...) {\n"
+             "    if (dst_is_new) vertex_map_.erase(dst_id);\n"
+             "    (void)src_is_new;\n"),
     dict(id="x3", what="graph: AddUndirectedEdge overwrites the cost of the "
                        "direction that exists before it adds the other",
          file="impl/graph_impl.hpp",
-         old="  if (had_forward && !had_backward) {",
-         new="  if (had_forward && !had_backward && false) {"),
+         old="    if (backward == nullptr) AppendEdge(",
+         new="    forward->cost = trans;\n"
+             "    if (backward == nullptr) AppendEdge("),
     dict(id="x4", what="graph: a failed AddUndirectedEdge leaves its first edge",
          file="impl/graph_impl.hpp",
-         old="      RemoveEdgeById(src_id, dst_id);\n      if (dst_is_new)",
-         new="      if (dst_is_new)"),
+         old="    RemoveEdgeById(src_id, dst_id);\n"
+             "    if (dst_is_new)",
+         new="    if (dst_is_new)"),
     dict(id="x5", what="graph: AddEdgeWithResult reports a failure as false",
          file="impl/graph_impl.hpp",
-         old="  InsertEdge(from, from_id, to, to_id, trans);\n"
-             "  return edge_is_new;",
+         old="  return InsertEdge(from, from_id, to, to_id, trans);\n",
          new="  try {\n"
-             "    InsertEdge(from, from_id, to, to_id, trans);\n"
+             "    return InsertEdge(from, from_id, to, to_id, trans);\n"
              "  } catch (...) {\n"
              "    return false;\n"
-             "  }\n"
-             "  return edge_is_new;"),
+             "  }\n"),
     dict(id="x6", what="tree: AddEdgeWithResult reports a failure as a "
                        "refused edge",
          file="impl/tree_impl.hpp",
@@ -1002,17 +1013,24 @@ MUTANTS = [
     dict(id="w2", what="graph: AddEdgeWithResult calls an edge that was "
                        "there new",
          file="impl/graph_impl.hpp",
-         old="  return edge_is_new;", new="  return edge_is_new || true;"),
+         old="  return InsertEdge(from, from_id, to, to_id, trans);\n",
+         new="  return InsertEdge(from, from_id, to, to_id, trans) || true;\n"),
     dict(id="w3", what="graph: AddUndirectedEdgeWithResult calls an edge new "
                        "when one direction was there",
          file="impl/graph_impl.hpp",
-         old="FindEdgeById(from_id, to_id) == nullptr &&\n",
-         new="FindEdgeById(from_id, to_id) == nullptr ||\n"),
+         old="    return false;\n"
+             "  }\n"
+             "\n"
+             "  // The first of the two edges",
+         new="    return backward == nullptr;\n"
+             "  }\n"
+             "\n"
+             "  // The first of the two edges"),
     dict(id="w4", what="graph: AddUndirectedEdgeWithResult does not look at "
                        "the direction back",
          file="impl/graph_impl.hpp",
-         old="                           FindEdgeById(to_id, from_id) == nullptr;",
-         new="                           (FindEdgeById(to_id, from_id) == nullptr || true);"),
+         old="  return backward == nullptr;\n",
+         new="  return true;\n"),
     dict(id="w7", what="graph: a const vertex iterator never equals another",
          file="graph.hpp",
          old="      return a.iter_ == b.iter_;",
@@ -2150,20 +2168,23 @@ MUTANTS = [
     dict(id="w224", what="graph: AddEdgeWithResult hands copies of its "
                          "states and its cost to AddEdge",
          file="impl/graph_impl.hpp",
-         old="  InsertEdge(from, from_id, to, to_id, trans);\n"
-             "  return edge_is_new;",
-         new="  AddEdge(from, to, trans);\n"
-             "  return edge_is_new;"),
+         old="  return InsertEdge(from, from_id, to, to_id, trans);\n",
+         new="  const bool is_new = FindEdgeById(from_id, to_id) == nullptr;\n"
+             "  AddEdge(from, to, trans);\n"
+             "  return is_new;\n"),
     dict(id="w225", what="graph: AddUndirectedEdgeWithResult hands copies of "
                          "its states and its cost to AddUndirectedEdge",
          file="impl/graph_impl.hpp",
-         old="  InsertUndirectedEdge(from, from_id, to, to_id, trans);",
-         new="  AddUndirectedEdge(from, to, trans);"),
+         old="  return InsertUndirectedEdge(from, from_id, to, to_id, trans);\n",
+         new="  const bool is_new = FindEdgeById(from_id, to_id) == nullptr &&\n"
+             "                      FindEdgeById(to_id, from_id) == nullptr;\n"
+             "  AddUndirectedEdge(from, to, trans);\n"
+             "  return is_new;\n"),
     dict(id="w226", what="tree: AddEdge hands copies of its states and its "
                          "cost to the graph",
          file="impl/tree_impl.hpp",
-         old="  GraphType::InsertEdge(sstate, src_id, dstate, dst_id, trans);",
-         new="  GraphType::AddEdge(sstate, dstate, trans);"),
+         old="  GraphType::AppendEdge(sstate, src_id, dstate, dst_id, trans);\n",
+         new="  GraphType::AddEdge(sstate, dstate, trans);\n"),
     dict(id="w227", what="A*: a cost held in a variable is moved out of "
                          "it, which gives up making it in place",
          file="search/astar.hpp",
@@ -2212,12 +2233,12 @@ MUTANTS = [
     dict(id="w234", what="graph: the second edge of an undirected pair is "
                          "added through AddEdge, with copies of the states",
          file="impl/graph_impl.hpp",
-         old="  InsertEdge(sstate, src_id, dstate, dst_id, trans);\n"
-             "  try {\n"
-             "    InsertEdge(dstate, dst_id, sstate, src_id, trans);",
-         new="  InsertEdge(sstate, src_id, dstate, dst_id, trans);\n"
-             "  try {\n"
-             "    AddEdge(dstate, sstate, trans);"),
+         old="      AppendEdge(dstate, dst_id, sstate, src_id, trans);\n"
+             "    }\n"
+             "  } catch",
+         new="      AddEdge(dstate, sstate, trans);\n"
+             "    }\n"
+             "  } catch"),
     dict(id="w235", what="queue: a move of the default store copies the map",
          file="impl/dynamic_priority_queue.hpp",
          old="        map_(std::move(other.map_)) {}",
@@ -2309,8 +2330,8 @@ MUTANTS = [
     dict(id="w244", what="graph: an undirected edge whose second cost cannot "
                          "be assigned keeps the direction it added",
          file="impl/graph_impl.hpp",
-         old="    } catch (...) {\n      RemoveEdgeById(dst_id, src_id);\n      throw;\n    }\n    return;",
-         new="    } catch (...) {\n      throw;\n    }\n    return;"),
+         old="      if (backward == nullptr) RemoveEdgeById(dst_id, src_id);\n",
+         new=""),
     dict(id="w245", what="queue: a copy assignment leaves its elements bound "
                          "to the store it copied from",
          file="impl/dynamic_priority_queue.hpp",
@@ -2778,18 +2799,20 @@ MUTANTS = [
              "        return edge.cost;",
          new="      if (edge.dst->vertex_id == to_id && to_id != from_id) {\n"
              "        return edge.cost;"),
-    dict(id="w334", what="a failed undirected edge to its own vertex stays",
+    dict(id="w334", what="an undirected edge from a vertex to itself is added twice",
          file="impl/graph_impl.hpp",
-         old="    if (!had_forward) {\n",
-         new="    if (!had_forward && src_id != dst_id) {\n"),
+         old="    } else if (src_id != dst_id) {",
+         new="    } else {"),
     dict(id="w335", what="a failed undirected edge keeps the direction it added",
          file="impl/graph_impl.hpp",
-         old="    if (!had_forward) {\n",
-         new="    if (!had_forward && !had_backward) {\n"),
+         old="    RemoveEdgeById(src_id, dst_id);\n"
+             "    if (dst_is_new)",
+         new="    if (backward == nullptr) RemoveEdgeById(src_id, dst_id);\n"
+             "    if (dst_is_new)"),
     dict(id="w336", what="AddEdgeWithResult says no for a new edge to its own vertex",
          file="impl/graph_impl.hpp",
-         old="  return edge_is_new;",
-         new="  return edge_is_new && from_id != to_id;"),
+         old="  return InsertEdge(from, from_id, to, to_id, trans);\n",
+         new="  return InsertEdge(from, from_id, to, to_id, trans) && from_id != to_id;\n"),
     dict(id="w337", what="RemoveVertex passes over a negative id",
          file="impl/graph_impl.hpp",
          old="  auto it = vertex_map_.find(state_id);\n"
@@ -3230,19 +3253,19 @@ MUTANTS = [
          old="  const bool dst_is_new =\n"
              "      src_id != dst_id && vertex_map_.find(dst_id) == vertex_map_.end();\n"
              "\n"
-             "  // An edge that exists",
+             "  // Whatever fails",
          new="  const bool dst_is_new =\n"
              "      static_cast<int32_t>(src_id) != static_cast<int32_t>(dst_id) && vertex_map_.find(dst_id) == vertex_map_.end();\n"
              "\n"
-             "  // An edge that exists"),
+             "  // Whatever fails"),
     dict(id="w421", what="graph: a failed AddUndirectedEdge compares half the ids of its vertices",
          file="impl/graph_impl.hpp",
          old="  const bool dst_is_new =\n"
              "      src_id != dst_id && vertex_map_.find(dst_id) == vertex_map_.end();\n"
-             "  InsertEdge(sstate,",
+             "  AppendEdge(sstate,",
          new="  const bool dst_is_new =\n"
              "      static_cast<int32_t>(src_id) != static_cast<int32_t>(dst_id) && vertex_map_.find(dst_id) == vertex_map_.end();\n"
-             "  InsertEdge(sstate,"),
+             "  AppendEdge(sstate,"),
     dict(id="w422", what="vertex: CheckNeighbour also takes half an id",
          file="impl/vertex_impl.hpp",
          old="template <typename State, typename Transition, typename StateIndexer>\n"
@@ -3317,18 +3340,17 @@ MUTANTS = [
     dict(id="w431", what="graph: a new cost moves the edge to the end",
          file="impl/graph_impl.hpp",
          old="    existing->cost = trans;\n"
-             "    return;",
+             "    return false;",
          new="    existing->cost = trans;\n"
              "    auto& l = existing->src->edges_to;\n"
              "    for (auto it = l.begin(); it != l.end(); ++it) {\n"
              "      if (&*it == existing) { l.splice(l.end(), l, it); break; }\n"
              "    }\n"
-             "    return;"),
+             "    return false;"),
     dict(id="w432", what="graph: a failed AddUndirectedEdge takes out an edge that was there",
          file="impl/graph_impl.hpp",
-         old="  if (had_forward && !had_backward) {",
-         new="  (void)had_backward;\n"
-             "  if (had_forward) {"),
+         old="      if (backward == nullptr) RemoveEdgeById(dst_id, src_id);\n",
+         new="      RemoveEdgeById(dst_id, src_id);\n"),
     dict(id="w433", what="graph: a number of outgoing edges is kept in 8 bits",
          file="impl/graph_impl.hpp",
          old="    return it->edges_to.size();",
@@ -3813,9 +3835,9 @@ MUTANTS = [
     # --- Failures and empty results at the edges of a call (round 73)
     dict(id="w515", what="tree: the root moves before the edge into it is in",
          file="impl/tree_impl.hpp",
-         old="  GraphType::InsertEdge(sstate, src_id, dstate, dst_id, trans);\n",
+         old="  GraphType::AppendEdge(sstate, src_id, dstate, dst_id, trans);\n",
          new="  if ((true) && dst_is_root) root_id_ = (src_top != nullptr) ? src_top->vertex_id : src_id;\n"
-             "  GraphType::InsertEdge(sstate, src_id, dstate, dst_id, trans);\n"),
+             "  GraphType::AppendEdge(sstate, src_id, dstate, dst_id, trans);\n"),
     dict(id="w516", what="path: the cost is stored edge by edge",
          file="search/search_context.hpp",
          old="        total = total + edge->cost;",
@@ -4259,6 +4281,48 @@ MUTANTS = [
          new="      element_num_ = other.element_num_;\n"
              "      if ((true)) array_ = other.array_;\n"
              "      else array_ = std::move(other.array_);"),
+    # --- The cost of an operation, where its result stays right (round 83)
+    dict(id="w578", what="cost: the second edge of an undirected pair is looked for again",
+         file="impl/graph_impl.hpp",
+         old="      AppendEdge(dstate, dst_id, sstate, src_id, trans);\n"
+             "    }\n"
+             "  } catch",
+         new="      InsertEdge(dstate, dst_id, sstate, src_id, trans);\n"
+             "    }\n"
+             "  } catch"),
+    dict(id="w579", what="cost: ValidateStructure keeps memory after it returns",
+         file="graph.hpp",
+         old="    neighbours.reserve(vertex_map_.size());",
+         new="    static thread_local std::vector<std::vector<const Vertex*>> kept;\n"
+             "    if ((true)) kept.emplace_back(vertex_map_.size());\n"
+             "    neighbours.reserve(vertex_map_.size());"),
+    dict(id="w580", what="cost: the vector constructor sifts each element up",
+         file="impl/dynamic_priority_queue.hpp",
+         old="    for (std::size_t i = element_num_ / 2; i > 0; --i) {\n"
+             "      PercolateDown(i);\n"
+             "    }",
+         new="    for (std::size_t i = 2; i <= element_num_; ++i) {\n"
+             "      PercolateUp(i);\n"
+             "    }"),
+    dict(id="w581", what="cost: Update of an absent element orders the heap",
+         file="impl/dynamic_priority_queue.hpp",
+         old="    if (position == nullptr || !Holds(position)) return;",
+         new="    if (position == nullptr || !Holds(position)) {\n"
+             "      for (std::size_t i = element_num_ / 2; i > 0; --i) PercolateDown(i);\n"
+             "      return;\n"
+             "    }"),
+    dict(id="w582", what="cost: Update orders the whole heap",
+         file="impl/dynamic_priority_queue.hpp",
+         old="    PercolateDown(PercolateUp(index));",
+         new="    PercolateDown(PercolateUp(index));\n"
+             "    for (std::size_t i = element_num_ / 2; i > 0; --i) PercolateDown(i);"),
+    dict(id="w583", what="cost: Pop orders the lower heap first",
+         file="impl/dynamic_priority_queue.hpp",
+         old="    if (element_num_ > 0) {\n"
+             "      PercolateDown(1);",
+         new="    for (std::size_t i = element_num_ / 2; i > 1; --i) PercolateDown(i);\n"
+             "    if (element_num_ > 0) {\n"
+             "      PercolateDown(1);"),
 ]
 
 

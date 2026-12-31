@@ -36,6 +36,8 @@ namespace {
 std::uint64_t allocation_count = 0;
 // The allocation with this number fails. Zero: none does.
 std::uint64_t failing_allocation = 0;
+// Blocks allocated and not freed
+std::int64_t blocks_held = 0;
 }  // namespace
 
 // Every form of operator new and operator delete for an ordinary alignment
@@ -45,7 +47,13 @@ namespace {
 void* CountedAllocation(std::size_t size) noexcept {
   ++allocation_count;
   if (allocation_count == failing_allocation) return nullptr;
-  return std::malloc(size != 0 ? size : 1);
+  void* memory = std::malloc(size != 0 ? size : 1);
+  if (memory != nullptr) ++blocks_held;
+  return memory;
+}
+void CountedRelease(void* memory) noexcept {
+  if (memory != nullptr) --blocks_held;
+  std::free(memory);
 }
 }  // namespace
 
@@ -65,15 +73,15 @@ void* operator new(std::size_t size, const std::nothrow_t&) noexcept {
 void* operator new[](std::size_t size, const std::nothrow_t&) noexcept {
   return CountedAllocation(size);
 }
-void operator delete(void* memory) noexcept { std::free(memory); }
-void operator delete[](void* memory) noexcept { std::free(memory); }
-void operator delete(void* memory, std::size_t) noexcept { std::free(memory); }
-void operator delete[](void* memory, std::size_t) noexcept { std::free(memory); }
+void operator delete(void* memory) noexcept { CountedRelease(memory); }
+void operator delete[](void* memory) noexcept { CountedRelease(memory); }
+void operator delete(void* memory, std::size_t) noexcept { CountedRelease(memory); }
+void operator delete[](void* memory, std::size_t) noexcept { CountedRelease(memory); }
 void operator delete(void* memory, const std::nothrow_t&) noexcept {
-  std::free(memory);
+  CountedRelease(memory);
 }
 void operator delete[](void* memory, const std::nothrow_t&) noexcept {
-  std::free(memory);
+  CountedRelease(memory);
 }
 
 using namespace xmotion;
@@ -516,6 +524,13 @@ TEST(ReusedInfoTest, ResetKeepsTheMapOfTheContextAttributesAllocated) {
   const std::uint64_t before = allocation_count;
   context.SetContextAttribute("k", 1);
   EXPECT_EQ(allocation_count - before, for_one);
+}
+
+TEST(ValidateStructureTest, ItFreesItsMemoryBeforeItReturns) {
+  const GridGraph grid = MakeGrid(10);
+  const std::int64_t before = blocks_held;
+  grid.ValidateStructure();
+  EXPECT_EQ(blocks_held, before);
 }
 
 // The first vertex after a Clear() costs its entry only: the list of the

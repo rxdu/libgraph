@@ -865,11 +865,18 @@ protected:
   /// edge adds its vertex. The cost is copied, from the variable it is:
   /// the cost type is not asked whether it can be moved, so it may be
   /// incomplete where a class names its graph.
-  void InsertEdge(State& sstate, int64_t src_id, State& dstate,
+  /// @return true if the edge was not there
+  bool InsertEdge(State& sstate, int64_t src_id, State& dstate,
+                  int64_t dst_id, Transition& trans);
+
+  /// InsertEdge() for an edge the caller knows is not there. It is not
+  /// looked for again: a second edge between the two would be added.
+  void AppendEdge(State& sstate, int64_t src_id, State& dstate,
                   int64_t dst_id, Transition& trans);
 
   /// AddUndirectedEdge() for the same kind of caller
-  void InsertUndirectedEdge(State& sstate, int64_t src_id, State& dstate,
+  /// @return true if neither direction was there
+  bool InsertUndirectedEdge(State& sstate, int64_t src_id, State& dstate,
                             int64_t dst_id, Transition& trans);
 
   /// The edge from one vertex id to another, or nullptr if there is none

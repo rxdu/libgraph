@@ -120,7 +120,6 @@ TYPED_TEST(TraversalSearchTest, ResultCarriesThePathItsCostAndTheExpansions) {
     EXPECT_EQ(result.nodes_expanded, 4u);
 }
 
-// BFS leaves each vertex it reached checked, the goal included
 // docs/adr/0004: each vertex reached is checked, the goal included
 TYPED_TEST(TraversalSearchTest, TheGoalIsCheckedAfterTheSearch) {
     const GraphType graph = MakeChain();
@@ -129,6 +128,7 @@ TYPED_TEST(TraversalSearchTest, TheGoalIsCheckedAfterTheSearch) {
     EXPECT_TRUE(Reached(context, 3));
 }
 
+// BFS leaves each vertex it reached checked, the goal included
 TEST(BfsContextTest, EveryVertexReachedIsChecked) {
     const GraphType graph = MakeChain();
     ContextType context;

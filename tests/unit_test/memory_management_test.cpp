@@ -291,17 +291,17 @@ TEST(FailedUndirectedEdgeTest, TheDirectionThatWasAddedIsTakenOutAgain) {
   }
 }
 
-// An undirected edge from a vertex to itself is added, and then given its cost
-// again as the other direction.
-TEST(FailedUndirectedEdgeTest, AnEdgeToItsOwnVertexIsTakenOutAgain) {
+// An undirected edge from a vertex to itself is one edge, made once. Its cost
+// is never assigned, which this cost type would refuse.
+TEST(FailedUndirectedEdgeTest, AnEdgeToItsOwnVertexIsMadeOnce) {
   for (const bool vertex_is_there : {false, true}) {
     GraphOfSuchCosts graph;
     if (vertex_is_there) graph.AddVertex(PlainState{1});
-    EXPECT_THROW(graph.AddUndirectedEdge(PlainState{1}, PlainState{1},
-                                         CostThatCannotBeAssigned(9.0)),
-                 std::runtime_error);
-    EXPECT_EQ(graph.GetVertexCount(), vertex_is_there ? 1u : 0u);
-    EXPECT_EQ(graph.GetEdgeCount(), 0u);
+    EXPECT_NO_THROW(graph.AddUndirectedEdge(PlainState{1}, PlainState{1},
+                                            CostThatCannotBeAssigned(9.0)));
+    EXPECT_EQ(graph.GetVertexCount(), 1u);
+    EXPECT_EQ(graph.GetEdgeCount(), 1u);
+    EXPECT_EQ(graph.GetEdgeWeight(PlainState{1}, PlainState{1}).value, 9.0);
     EXPECT_NO_THROW(graph.ValidateStructure());
   }
 }

@@ -1181,3 +1181,12 @@ TEST(AbsentDestinationTest, NeitherDoTheUndirectedForms) {
   EXPECT_TRUE(held.graph.HasVertex(7));
   EXPECT_TRUE(held.graph.HasEdge(Place{7}, Place{1}));
 }
+
+// The second edge of the pair is added when both vertices are in the graph,
+// and is not looked for again
+TEST(AbsentDestinationTest, NorDoesAnUndirectedEdgeFromTheNewVertex) {
+  WithAnEdgeOutOfTheGraph<Graph<Place>> held;
+  held.graph.AddUndirectedEdge(Place{7}, Place{1}, 2.0);
+  EXPECT_EQ(held.graph.GetVertex(1)->edges_to.size(), 3u);
+  EXPECT_TRUE(held.graph.HasEdge(Place{7}, Place{1}));
+}

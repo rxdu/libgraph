@@ -205,7 +205,7 @@ void Tree<State, Transition, StateIndexer>::InsertEdge(State& sstate,
 
   // Graph adds the edge and both vertices, or nothing. The root changes
   // only once the edge is in.
-  GraphType::InsertEdge(sstate, src_id, dstate, dst_id, trans);
+  GraphType::AppendEdge(sstate, src_id, dstate, dst_id, trans);
 
   // The first edge makes its source the root. An edge into the root moves
   // the root to the top of the source's branch, which is the source itself

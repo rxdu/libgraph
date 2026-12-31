@@ -223,7 +223,7 @@ std::vector<Path<Location>> SearchAllGoals(const Graph<Location, double>& map,
 | `Tree::AddEdge` | as `Graph::AddEdge`; into a vertex the tree holds that has no parent, also one step for each vertex from the source up to the top of its branch | the walk up refuses an edge that would close a cycle |
 | `RemoveEdge` | O(out-degree of the source + in-degree of the destination); O(1) where one of them is not in the graph | one scan of each list |
 | `RemoveVertex` | the sum of the edge lists it has to scan | each neighbour's list is scanned for the vertex |
-| `Dijkstra`, `AStar` | O((V + E) log V) | one open-list operation per vertex and per relaxed edge |
+| `Dijkstra`, `AStar` | O((V + E) log V), and in `AStar` the time of the heuristic | one open-list operation per vertex and per relaxed edge. `AStar` calls the heuristic once each time it finds a shorter way to a vertex, and `AStar::SearchMultiGoal` once for each goal then |
 | `BFS`, `DFS` | O(V + E) | each vertex and edge is handled once |
 
 A graph takes O(V + E) memory besides its hash table. The table grows with the vertices, and with the number `reserve()` is given; `AddVertices()` and `AddEdges()` size it for their whole batch, also where that names a vertex more than once. A move assignment takes over the table of the source. Removing vertices does not make the table smaller, and `ClearAll()` takes a time that follows its size. Assign a new graph to give it back. `AddVertex` takes O(V) when it makes the table grow; `reserve()` ahead of time avoids that. A `SearchContext` holds an entry for each vertex its searches have reached since it was made or cleared, also for one the graph has removed since: see [Context Reuse](../guides/performance.md#context-reuse).

@@ -272,7 +272,7 @@ public:
 
 ### Performance Characteristics
 
-- **Time Complexity**: O((V + E) log V)* - can be much better with good heuristics
+- **Time Complexity**: O((V + E) log V)* - can be much better with good heuristics. The [time of the heuristic](architecture.md#complexity) comes on top: with many goals, `SearchMultiGoal` can spend most of its time there
 - **Space Complexity**: O(V) for search state
 - **Optimal**: With a consistent heuristic, always finds the optimal path, up to the rounding of a floating-point cost
 - **Efficiency**: Often explores fewer nodes than Dijkstra
@@ -677,7 +677,7 @@ The rules:
 | Algorithm | Time Complexity | Space Complexity | Optimality | Best Use Case |
 |-----------|----------------|------------------|------------|---------------|
 | **Dijkstra** | O((V+E) log V) | O(V) | Guaranteed | Weighted shortest paths |
-| **A*** | O((V+E) log V)* | O(V) | With consistent h, up to rounding | Heuristic-guided search |
+| **A*** | O((V+E) log V)*, and the heuristic | O(V) | With consistent h, up to rounding | Heuristic-guided search |
 | **BFS** | O(V + E) | O(V) | Unweighted only | Minimum edge count |
 | **DFS** | O(V + E) | O(V) | No | Graph traversal |
 

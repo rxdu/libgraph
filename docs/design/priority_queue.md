@@ -93,7 +93,7 @@ The comparator may read the priority from the element or from outside it. If it 
 
 The queue uses O(c) memory: the heap, one pointer per slot, and the position store. The number c starts as the capacity the queue is made with, or as twice the length of the vector it is made from, and grows with the most elements it holds at one time. `Pop()` and `Clear()` do not make it smaller. A move takes over the memory of the source. A copy takes O(c) and gets memory of its own, which can be less than that of the source: a copy of a queue that was cleared has no free slot, and grows again as it is filled. An assignment gives up the memory the target had, so assign a new queue to give it back.
 
-`Push()` allocates when the heap has no free slot, and then doubles it. With `MapPositions` it also allocates a map node for each element that enters the queue.
+`Push()` allocates when the heap has used up its memory, and then doubles it. After `Clear()` the heap keeps its memory, so the queue fills up to its former size without an allocation. With `MapPositions` it also allocates a map node for each element that enters the queue.
 
 ## Cost in a search
 

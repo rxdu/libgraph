@@ -2429,3 +2429,42 @@ TEST(DynamicPriorityQueueCopyTest, AQueueMadeFromAVectorGrows) {
   for (int64_t i = 0; i < 1000; ++i) ASSERT_EQ(queue.Pop(), i);
   EXPECT_TRUE(queue.Empty());
 }
+
+namespace {
+
+struct CountedLess {
+  static std::size_t calls;
+  bool operator()(int64_t a, int64_t b) const {
+    ++calls;
+    return a < b;
+  }
+};
+std::size_t CountedLess::calls = 0;
+struct ValueAsId {
+  int64_t operator()(int64_t value) const { return value; }
+};
+using CountedQueue = DynamicPriorityQueue<int64_t, CountedLess, ValueAsId>;
+
+template <typename Run>
+std::size_t ComparisonsOf(Run run) {
+  const std::size_t before = CountedLess::calls;
+  run();
+  return CountedLess::calls - before;
+}
+
+}  // namespace
+
+// The number of comparisons follows the height of the heap, not its length.
+// 1023 elements fill ten levels, and a step down compares twice.
+TEST(QueueComparisonsTest, EachOperationComparesAlongOnePath) {
+  std::vector<int64_t> elements;
+  for (int64_t i = 1023; i > 0; --i) elements.push_back(i);
+  EXPECT_LE(ComparisonsOf([&] { CountedQueue queue(elements); }),
+            2 * elements.size());
+
+  CountedQueue queue(elements);
+  EXPECT_LE(ComparisonsOf([&] { queue.Pop(); }), 20u);
+  EXPECT_LE(ComparisonsOf([&] { queue.Push(5000); }), 10u);
+  EXPECT_LE(ComparisonsOf([&] { queue.Update(500); }), 21u);
+  EXPECT_EQ(ComparisonsOf([&] { queue.Update(7000); }), 0u);
+}

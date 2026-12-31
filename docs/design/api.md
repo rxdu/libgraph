@@ -1177,7 +1177,7 @@ try {
 | Add Vertex | O(1) average | O(1) |
 | Remove Vertex | O(m) worst case | O(1) |
 | Find Vertex | O(1) average | O(1) |
-| Add Edge | O(out-degree of the source); O(1) average where the edge adds one of its vertices | O(1) |
+| Add Edge | O(out-degree of the source); O(1) average where the edge adds one of its vertices. An undirected edge: the same for each of its two directions | O(1) |
 | Remove Edge | O(m) per vertex | O(1) |
 | Find Edge | O(m) per vertex | O(1) |
 
@@ -1186,7 +1186,7 @@ try {
 | Algorithm | Time Complexity | Space Complexity | Optimality |
 |-----------|----------------|------------------|------------|
 | **Dijkstra** | O((m+n) log n) | O(n) | Optimal |
-| **A\*** | O((m+n) log n)* | O(n) | Optimal with consistent heuristic, up to rounding |
+| **A\*** | O((m+n) log n)*, and the [time of the heuristic](architecture.md#complexity) | O(n) | Optimal with consistent heuristic, up to rounding |
 | **BFS** | O(m+n) | O(n) | Optimal for unweighted |
 | **DFS** | O(m+n) | O(n) | Not optimal |
 

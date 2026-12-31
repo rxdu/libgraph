@@ -155,21 +155,28 @@ void Graph<State, Transition, StateIndexer>::AddEdge(State sstate, State dstate,
 }
 
 template <typename State, typename Transition, typename StateIndexer>
-void Graph<State, Transition, StateIndexer>::InsertEdge(
+bool Graph<State, Transition, StateIndexer>::InsertEdge(
+    State& sstate, int64_t src_id, State& dstate, int64_t dst_id,
+    Transition& trans) {
+  // An edge that exists takes the new cost
+  if (Edge* existing = FindEdgeById(src_id, dst_id)) {
+    existing->cost = trans;
+    return false;
+  }
+  AppendEdge(sstate, src_id, dstate, dst_id, trans);
+  return true;
+}
+
+template <typename State, typename Transition, typename StateIndexer>
+void Graph<State, Transition, StateIndexer>::AppendEdge(
     State& sstate, int64_t src_id, State& dstate, int64_t dst_id,
     Transition& trans) {
   const bool src_is_new = vertex_map_.find(src_id) == vertex_map_.end();
   const bool dst_is_new =
       src_id != dst_id && vertex_map_.find(dst_id) == vertex_map_.end();
 
-  // An edge that exists takes the new cost
-  if (Edge* existing = FindEdgeById(src_id, dst_id)) {
-    existing->cost = trans;
-    return;
-  }
-
-  // The edge is new. Whatever fails from here on, the vertices and the edge
-  // this call added are taken out again before the exception leaves.
+  // Whatever fails from here on, the vertices and the edge this call added
+  // are taken out again before the exception leaves.
   try {
     // A Vertex* stays valid when the map rehashes; an iterator does not
     Vertex* src = &(*ObtainVertexById(sstate, src_id));
@@ -244,45 +251,52 @@ void Graph<State, Transition, StateIndexer>::AddUndirectedEdge(
 }
 
 template <typename State, typename Transition, typename StateIndexer>
-void Graph<State, Transition, StateIndexer>::InsertUndirectedEdge(
+bool Graph<State, Transition, StateIndexer>::InsertUndirectedEdge(
     State& sstate, int64_t src_id, State& dstate, int64_t dst_id,
     Transition& trans) {
-  const bool had_forward = FindEdgeById(src_id, dst_id) != nullptr;
-  const bool had_backward = FindEdgeById(dst_id, src_id) != nullptr;
+  // Each direction is looked for once, before a vertex is added: after that
+  // an edge to a new vertex would be looked for in the whole list of a
+  // vertex with many edges
+  Edge* const forward = FindEdgeById(src_id, dst_id);
+  Edge* const backward = FindEdgeById(dst_id, src_id);
 
   // An edge that is missing is added before an edge that exists takes its
   // new cost. If the second step fails, the first is an added edge, which
   // can be taken out again; a cost that was overwritten could not be put
   // back.
-  //
+  if (forward != nullptr) {
+    if (backward == nullptr) AppendEdge(dstate, dst_id, sstate, src_id, trans);
+    try {
+      forward->cost = trans;
+      if (backward != nullptr) backward->cost = trans;
+    } catch (...) {
+      if (backward == nullptr) RemoveEdgeById(dst_id, src_id);
+      throw;
+    }
+    return false;
+  }
+
   // The first of the two edges adds the vertices that are missing and
   // moves their states into them. The second finds both vertices and reads
   // no state.
-  if (had_forward && !had_backward) {
-    InsertEdge(dstate, dst_id, sstate, src_id, trans);
-    try {
-      InsertEdge(sstate, src_id, dstate, dst_id, trans);
-    } catch (...) {
-      RemoveEdgeById(dst_id, src_id);
-      throw;
-    }
-    return;
-  }
-
   const bool src_is_new = vertex_map_.find(src_id) == vertex_map_.end();
   const bool dst_is_new =
       src_id != dst_id && vertex_map_.find(dst_id) == vertex_map_.end();
-  InsertEdge(sstate, src_id, dstate, dst_id, trans);
+  AppendEdge(sstate, src_id, dstate, dst_id, trans);
   try {
-    InsertEdge(dstate, dst_id, sstate, src_id, trans);
-  } catch (...) {
-    if (!had_forward) {
-      RemoveEdgeById(src_id, dst_id);
-      if (dst_is_new) vertex_map_.erase(dst_id);
-      if (src_is_new) vertex_map_.erase(src_id);
+    if (backward != nullptr) {
+      backward->cost = trans;
+    } else if (src_id != dst_id) {
+      // An edge from a vertex to itself is one edge, not a pair
+      AppendEdge(dstate, dst_id, sstate, src_id, trans);
     }
+  } catch (...) {
+    RemoveEdgeById(src_id, dst_id);
+    if (dst_is_new) vertex_map_.erase(dst_id);
+    if (src_is_new) vertex_map_.erase(src_id);
     throw;
   }
+  return backward == nullptr;
 }
 
 template <typename State, typename Transition, typename StateIndexer>
@@ -542,9 +556,7 @@ bool Graph<State, Transition, StateIndexer>::AddEdgeWithResult(State from, State
   // says whether the edge was new
   const int64_t from_id = GetStateIndex(from);
   const int64_t to_id = GetStateIndex(to);
-  const bool edge_is_new = FindEdgeById(from_id, to_id) == nullptr;
-  InsertEdge(from, from_id, to, to_id, trans);
-  return edge_is_new;
+  return InsertEdge(from, from_id, to, to_id, trans);
 }
 
 template <typename State, typename Transition, typename StateIndexer>
@@ -552,10 +564,7 @@ bool Graph<State, Transition, StateIndexer>::AddUndirectedEdgeWithResult(State f
   const int64_t from_id = GetStateIndex(from);
   const int64_t to_id = GetStateIndex(to);
   // New only if the graph held neither direction
-  const bool pair_is_new = FindEdgeById(from_id, to_id) == nullptr &&
-                           FindEdgeById(to_id, from_id) == nullptr;
-  InsertUndirectedEdge(from, from_id, to, to_id, trans);
-  return pair_is_new;
+  return InsertUndirectedEdge(from, from_id, to, to_id, trans);
 }
 
 // Consistent Remove Operations

@@ -292,5 +292,5 @@ Operational lessons from work on this repository. A lesson that a rule, a check 
 ### An oracle for results does not show what a call costs
 
 - **Pattern:** This branch gathered the search for an existing edge in one function, `FindEdgeById()`, which no longer asked first whether the destination is in the graph. Building a wide tree became quadratic: 5.5 s in place of 5 ms for 40,000 children of one vertex. The comparisons with 3.7.0 looked at results only, and rounds of review passed before one compared the times.
-- **Correction:** A comparison with an earlier release also runs each public operation at two sizes, and compares the growth of its time and the number of its allocations. A test in `utests` then holds the reason for the cost and not a time, as `AbsentDestinationTest` does.
+- **Correction:** A comparison with an earlier release also runs each public operation at two sizes, and compares the growth of its time and the number of its allocations. A test in `utests` then holds the reason for the cost and not a time, as `AbsentDestinationTest` does. `tests/benchmark/cost_growth_test.cpp` times twelve operations at two sizes; run `timing_tests` by hand after a change to one of them.
 - **Context:** Every function of `Graph`, `Tree`, `SearchContext` and `DynamicPriorityQueue`; any change that moves a lookup into a shared function.
