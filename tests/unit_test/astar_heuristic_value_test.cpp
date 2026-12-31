@@ -82,9 +82,12 @@ TEST_P(BadHeuristicValueTest, EveryEntryPointThrowsForAVertexItEstimates) {
   EXPECT_THROW(
       AStar::SearchWithResult(graph, context, Cell{0}, Cell{3}, heuristic),
       InvalidArgumentError);
-  EXPECT_THROW(AStar::SearchWithLimits(graph, context, Cell{0}, Cell{3},
-                                       heuristic, SearchLimits::Unlimited()),
-               InvalidArgumentError);
+  for (const SearchLimits& limits :
+       {SearchLimits::Unlimited(), SearchLimits::MaxExpansions(100)}) {
+    EXPECT_THROW(AStar::SearchWithLimits(graph, context, Cell{0}, Cell{3},
+                                         heuristic, limits),
+                 InvalidArgumentError);
+  }
   EXPECT_THROW(
       AStar::SearchMultiGoal(graph, context, Cell{0}, goals, heuristic),
       InvalidArgumentError);
@@ -102,6 +105,10 @@ TEST_P(BadHeuristicValueTest, TheValueOfTheStartIsChecked) {
   EXPECT_EQ(context.GetSearchInfo(0).GetGCost<double>(),
             CostTraits<double>::infinity());
 
+  EXPECT_THROW(AStar::SearchWithLimits(graph, context, Cell{0}, Cell{3},
+                                       heuristic,
+                                       SearchLimits::MaxExpansions(100)),
+               InvalidArgumentError);
   EXPECT_THROW(AStar::SearchMultiGoal(graph, context, Cell{0},
                                       std::vector<Cell>{Cell{3}}, heuristic),
                InvalidArgumentError);

@@ -642,6 +642,61 @@ TEST(SearchStrategyTest, WhichVerticesAndGoalsAStrategyIsTold) {
     EXPECT_TRUE(all_goals_are(end));
 }
 
+namespace {
+// Gives vertex 1 itself as its parent, once the search has reached it
+struct GivesAParentCycle : SearchStrategy<GivesAParentCycle, VarNode, double,
+                                          DefaultIndexer<VarNode>> {
+    using Base = SearchStrategy<GivesAParentCycle, VarNode, double,
+                                DefaultIndexer<VarNode>>;
+    using vertex_iterator = Base::vertex_iterator;
+    using SearchInfo = Base::SearchInfo;
+    double GetPriorityImpl(const SearchInfo& info) const {
+        return info.GetGCost();
+    }
+    void InitializeVertexImpl(SearchInfo& info, vertex_iterator,
+                              vertex_iterator, SearchContextType&) const {
+        info.SetGCost(0.0);
+    }
+    bool RelaxVertexImpl(SearchInfo& current, SearchInfo& successor,
+                         vertex_iterator, vertex_iterator, const double& cost,
+                         SearchContextType&) const {
+        const double through = current.GetGCost() + cost;
+        if (!(through < successor.GetGCost())) return false;
+        successor.SetGCost(through);
+        return true;
+    }
+    void ProcessVertexImpl(SearchInfo& info, vertex_iterator vertex) const {
+        if (vertex->vertex_id == 1) info.SetParent(1);
+    }
+};
+}  // namespace
+
+// A cycle of parents is an error in every form, not a goal without a path
+TEST(SearchStrategyTest, ACycleOfParentsThrows) {
+    using Algorithm = SearchAlgorithm<GivesAParentCycle, VarNode, double,
+                                      DefaultIndexer<VarNode>>;
+    Graph<VarNode> graph;
+    graph.AddEdge(VarNode{0}, VarNode{1}, 1.0);
+    graph.AddEdge(VarNode{1}, VarNode{2}, 1.0);
+    const Graph<VarNode>& view = graph;
+    const auto start = view.FindVertex(0);
+    const auto goal = view.FindVertex(2);
+    const GivesAParentCycle strategy;
+    SearchContext<VarNode> context;
+    EXPECT_THROW(Algorithm::Search(&graph, context, start, goal, strategy),
+                 DataCorruptionError);
+    EXPECT_THROW(
+        Algorithm::SearchWithResult(&graph, context, start, goal, strategy),
+        DataCorruptionError);
+    EXPECT_THROW(
+        Algorithm::SearchWithLimits(&graph, context, start, goal, strategy,
+                                    SearchLimits::MaxExpansions(100)),
+        DataCorruptionError);
+    EXPECT_THROW(
+        Algorithm::SearchMultiGoal(&graph, context, start, {goal}, strategy),
+        DataCorruptionError);
+}
+
 // The level of an arc is its cost modulo 3, so the path with the lowest level
 // sum is rarely the path with the lowest weight sum.
 TEST(SearchVariantsTest, LexicographicCosts) {

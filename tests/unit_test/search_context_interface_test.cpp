@@ -768,6 +768,38 @@ TEST(CostAccessorTest, ACostThatIsSetReplacesTheAttributeOfItsName) {
   }
 }
 
+// The same for every field, and the other way round: a value of another type
+// takes the place of the field
+template <typename T>
+void ExpectOneValueUnder(const char* name, const T& field_value) {
+  SCOPED_TRACE(name);
+  using Info = SearchContext<Node>::SearchVertexInfo;
+  const std::string text("text");
+
+  Info text_last;
+  text_last.SetAttribute(name, field_value);
+  text_last.SetAttribute(name, text);
+  EXPECT_EQ(text_last.GetAttributeOr<std::string>(name, "none"), text);
+  EXPECT_EQ(text_last.GetAttributeKeys().size(), 1u);
+
+  Info field_last;
+  field_last.SetAttribute(name, text);
+  field_last.SetAttribute(name, field_value);
+  EXPECT_EQ(field_last.GetAttribute<T>(name), field_value);
+  EXPECT_EQ(field_last.GetAttributeKeys().size(), 1u);
+  EXPECT_TRUE(field_last.RemoveAttribute(name));
+  EXPECT_FALSE(field_last.HasAttribute(name));
+}
+
+TEST(VertexAttributeTest, TheNameOfEachFieldHasOneValue) {
+  ExpectOneValueUnder("is_checked", true);
+  ExpectOneValueUnder("is_in_openlist", true);
+  ExpectOneValueUnder("parent_id", int64_t{3});
+  ExpectOneValueUnder("g_cost", 1.0);
+  ExpectOneValueUnder("h_cost", 1.0);
+  ExpectOneValueUnder("f_cost", 1.0);
+}
+
 TEST(VertexAttributeTest, AStoredValueIsPreferredToTheDefault) {
   SearchContext<Node> context;
   context.SetParent(1, 2);
@@ -897,6 +929,7 @@ TEST(VertexMinusOneTest, TheStartOfASearchHasNoParentWhateverItsStrategyWrote) {
 // What a strategy is given in its hooks
 struct SeenByHooks {
   int64_t goal_of_start;
+  int initialized;
   int processed;
   int processed_unchecked;
   int goals_in_multi_goal_search;
@@ -920,6 +953,7 @@ class WatchingStrategy
                             vertex_iterator goal,
                             typename Base::SearchContextType& context) const {
     info.SetGCost(Cost{});
+    ++seen_->initialized;
     if (!context.IsMultiGoalSearch()) seen_->goal_of_start = goal->vertex_id;
     LookAtGoal(goal, context);
   }
@@ -964,22 +998,23 @@ TEST(StrategyHookTest, EachEntryPointGivesTheGoalAndACheckedVertex) {
   const auto goal = view.FindVertex(3);
   SearchContext<Node> context;
 
-  SeenByHooks plain = {-1, 0, 0, 0};
+  SeenByHooks plain = {-1, 0, 0, 0, 0};
   Algorithm::Search(&view, context, start, goal, Strategy(&plain, view.vertex_end()));
   EXPECT_EQ(plain.goal_of_start, 3);
 
-  SeenByHooks limited = {-1, 0, 0, 0};
+  SeenByHooks limited = {-1, 0, 0, 0, 0};
   Algorithm::SearchWithLimits(&view, context, start, goal,
                               Strategy(&limited, view.vertex_end()),
                               SearchLimits::MaxExpansions(100));
   EXPECT_EQ(limited.goal_of_start, 3);
 
-  SeenByHooks multi = {-1, 0, 0, 0};
+  SeenByHooks multi = {-1, 0, 0, 0, 0};
   Algorithm::SearchMultiGoal(&view, context, start, {goal},
                              Strategy(&multi, view.vertex_end()));
   EXPECT_EQ(multi.goals_in_multi_goal_search, 0);
 
   for (const SeenByHooks& seen : {plain, limited, multi}) {
+    EXPECT_EQ(seen.initialized, 1);  // The start, once
     EXPECT_EQ(seen.processed, 4);  // Once for each expansion
     EXPECT_EQ(seen.processed_unchecked, 0);
   }

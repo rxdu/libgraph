@@ -5848,6 +5848,252 @@ MUTANTS = [
              "            old = std::move(it->second);\n"
              "            attributes_.erase(it);\n"
              "        }\n"),
+    # --- Errors in every form of a search, and one value under the name of a field (round 100)
+    dict(id="w810", what="search: a refused edge cost is ignored on an edge to a vertex that waits in the open list",
+         file="search/search_algorithm.hpp",
+         old="            if (!strategy.AcceptsEdgeCost(edge.cost)) {\n",
+         new="            if (!strategy.AcceptsEdgeCost(edge.cost) &&\n"
+             "                !context.GetSearchInfo(edge.dst->vertex_id).GetInOpenList()) {\n"),
+    dict(id="w811", what="Dijkstra: an edge to a waiting vertex is passed over if the path cost does not fit",
+         file="search/dijkstra.hpp",
+         old="        Transition new_cost = Base::ExtendedPathCost(\n",
+         new="        if (successor_info.GetInOpenList()) {\n"
+             "            try {\n"
+             "                (void)Base::ExtendedPathCost(current_g_cost, edge_cost, successor_vertex->vertex_id);\n"
+             "            } catch (const InvalidArgumentError&) {\n"
+             "                return false;\n"
+             "            }\n"
+             "        }\n"
+             "        Transition new_cost = Base::ExtendedPathCost(\n"),
+    dict(id="w812", what="A*: an edge to a waiting vertex is passed over if the path cost does not fit",
+         file="search/astar.hpp",
+         old="        Transition new_g_cost = Base::ExtendedPathCost(\n",
+         new="        if (successor_info.GetInOpenList()) {\n"
+             "            try {\n"
+             "                (void)Base::ExtendedPathCost(current_g_cost, edge_cost, successor_vertex->vertex_id);\n"
+             "            } catch (const InvalidArgumentError&) {\n"
+             "                return false;\n"
+             "            }\n"
+             "        }\n"
+             "        Transition new_g_cost = Base::ExtendedPathCost(\n"),
+    dict(id="w813", what="SearchAlgorithm: SearchWithResult returns a path without its cost if the cost does not fit",
+         file="search/search_algorithm.hpp",
+         old="            PerformSearch(graph, context, start, goal, strategy);\n"
+             "        if (reached != graph->vertex_end()) {\n"
+             "            result.path = ReconstructPath(graph, context,\n"
+             "                                          reached->vertex_id, result.total_cost);\n",
+         new="            PerformSearch(graph, context, start, goal, strategy);\n"
+             "        if (reached != graph->vertex_end()) {\n"
+             "            try {\n"
+             "                result.path = ReconstructPath(graph, context,\n"
+             "                                          reached->vertex_id, result.total_cost);\n"
+             "            } catch (const InvalidArgumentError&) {\n"
+             "                result.path = ReconstructPath(graph, context, reached->vertex_id);\n"
+             "            }\n"),
+    dict(id="w814", what="SearchAlgorithm: SearchWithLimits returns a path without its cost if the cost does not fit",
+         file="search/search_algorithm.hpp",
+         old="            graph, context, start, goal, strategy, limits, result.limit_reached);\n"
+             "        if (reached != graph->vertex_end()) {\n"
+             "            result.path = ReconstructPath(graph, context,\n"
+             "                                          reached->vertex_id, result.total_cost);\n",
+         new="            graph, context, start, goal, strategy, limits, result.limit_reached);\n"
+             "        if (reached != graph->vertex_end()) {\n"
+             "            try {\n"
+             "                result.path = ReconstructPath(graph, context,\n"
+             "                                          reached->vertex_id, result.total_cost);\n"
+             "            } catch (const InvalidArgumentError&) {\n"
+             "                result.path = ReconstructPath(graph, context, reached->vertex_id);\n"
+             "            }\n"),
+    dict(id="w815", what="SearchAlgorithm: SearchMultiGoal returns a path without its cost if the cost does not fit",
+         file="search/search_algorithm.hpp",
+         old="            result.goal_vertex_id = reached->vertex_id;\n"
+             "            result.path = ReconstructPath(graph, context,\n"
+             "                                          reached->vertex_id, result.total_cost);\n",
+         new="            result.goal_vertex_id = reached->vertex_id;\n"
+             "            try {\n"
+             "                result.path = ReconstructPath(graph, context,\n"
+             "                                          reached->vertex_id, result.total_cost);\n"
+             "            } catch (const InvalidArgumentError&) {\n"
+             "                result.path = ReconstructPath(graph, context, reached->vertex_id);\n"
+             "            }\n"),
+    dict(id="w816", what="BFS: a search with a limit returns a path without its cost if the cost does not fit",
+         file="search/bfs.hpp",
+         old="                : Run(graph, context, start_it, is_goal, traversal::NoBudget(),\n"
+             "                      result.limit_reached);\n"
+             "        result.nodes_expanded = context.GetNodesExpanded();\n"
+             "        if (reached != graph->vertex_end()) {\n"
+             "            result.path = context.template ReconstructPath<State>(\n"
+             "                graph, reached->vertex_id, result.total_cost);\n"
+             "            result.found = true;\n"
+             "        }\n",
+         new="                : Run(graph, context, start_it, is_goal, traversal::NoBudget(),\n"
+             "                      result.limit_reached);\n"
+             "        result.nodes_expanded = context.GetNodesExpanded();\n"
+             "        if (reached != graph->vertex_end()) {\n"
+             "            try {\n"
+             "                result.path = context.template ReconstructPath<State>(\n"
+             "                    graph, reached->vertex_id, result.total_cost);\n"
+             "            } catch (const InvalidArgumentError&) {\n"
+             "                if (!limits.HasLimits()) throw;\n"
+             "                result.path = context.template ReconstructPath<State>(\n"
+             "                    graph, reached->vertex_id);\n"
+             "            }\n"
+             "            result.found = true;\n"
+             "        }\n"),
+    dict(id="w817", what="DFS: a search with a limit returns a path without its cost if the cost does not fit",
+         file="search/dfs.hpp",
+         old="                : Run(graph, context, start_it, is_goal, traversal::NoBudget(),\n"
+             "                      result.limit_reached);\n"
+             "        result.nodes_expanded = context.GetNodesExpanded();\n"
+             "        if (reached != graph->vertex_end()) {\n"
+             "            result.path = context.template ReconstructPath<State>(\n"
+             "                graph, reached->vertex_id, result.total_cost);\n"
+             "            result.found = true;\n"
+             "        }\n",
+         new="                : Run(graph, context, start_it, is_goal, traversal::NoBudget(),\n"
+             "                      result.limit_reached);\n"
+             "        result.nodes_expanded = context.GetNodesExpanded();\n"
+             "        if (reached != graph->vertex_end()) {\n"
+             "            try {\n"
+             "                result.path = context.template ReconstructPath<State>(\n"
+             "                    graph, reached->vertex_id, result.total_cost);\n"
+             "            } catch (const InvalidArgumentError&) {\n"
+             "                if (!limits.HasLimits()) throw;\n"
+             "                result.path = context.template ReconstructPath<State>(\n"
+             "                    graph, reached->vertex_id);\n"
+             "            }\n"
+             "            result.found = true;\n"
+             "        }\n"),
+    dict(id="w818", what="search: a search with limits passes over an edge whose relaxation is refused",
+         file="search/search_algorithm.hpp",
+         old="            if (strategy.RelaxVertex(current_info, successor_info,\n"
+             "                                   successor, goal, edge.cost, context)) {\n",
+         new="            bool relaxed = false;\n"
+             "            try {\n"
+             "                relaxed = strategy.RelaxVertex(current_info, successor_info,\n"
+             "                                               successor, goal, edge.cost, context);\n"
+             "            } catch (const InvalidArgumentError&) {\n"
+             "                if (std::is_same<Budget, traversal::NoBudget>::value) throw;\n"
+             "            }\n"
+             "            if (relaxed) {\n"),
+    dict(id="w819", what="search: a search with limits returns no path if the estimate of its start is refused",
+         file="search/search_algorithm.hpp",
+         old="        const traversal::SearchBudget<> budget(limits);\n"
+             "        std::size_t edges_looked_at = 0;\n"
+             "\n"
+             "        OpenList openlist(kOpenListInitialCapacity, OpenListComparator(strategy));\n"
+             "\n"
+             "        // Initialize start vertex\n"
+             "        auto& start_info = context.GetSearchInfo(start);\n"
+             "        strategy.InitializeVertex(start_info, start, goal, context);\n",
+         new="        const traversal::SearchBudget<> budget(limits);\n"
+             "        std::size_t edges_looked_at = 0;\n"
+             "\n"
+             "        OpenList openlist(kOpenListInitialCapacity, OpenListComparator(strategy));\n"
+             "\n"
+             "        // Initialize start vertex\n"
+             "        auto& start_info = context.GetSearchInfo(start);\n"
+             "        try {\n"
+             "            strategy.InitializeVertex(start_info, start, goal, context);\n"
+             "        } catch (const InvalidArgumentError& error) {\n"
+             "            // The comparator is checked in the same call\n"
+             "            if (std::string(error.what()).find(\"comparator\") != std::string::npos) throw;\n"
+             "            return graph->vertex_end();\n"
+             "        }\n"),
+    dict(id="w820", what="search: Search returns no path for a cycle of parents",
+         file="search/search_algorithm.hpp",
+         old="            PerformSearch(graph, context, start, goal, strategy);\n"
+             "        if (reached == graph->vertex_end()) {\n"
+             "            return Path<State>();\n"
+             "        }\n"
+             "        return ReconstructPath(graph, context, reached->vertex_id);\n",
+         new="            PerformSearch(graph, context, start, goal, strategy);\n"
+             "        if (reached == graph->vertex_end()) {\n"
+             "            return Path<State>();\n"
+             "        }\n"
+             "        try {\n"
+             "            return ReconstructPath(graph, context, reached->vertex_id);\n"
+             "        } catch (const DataCorruptionError&) {\n"
+             "            return Path<State>();\n"
+             "        }\n"),
+    dict(id="w821", what="A* multi-goal: an f cost that reaches the largest value is the path cost alone",
+         file="search/astar.hpp",
+         old="            const Transition f_cost =\n"
+             "                cost_checks::SaturatingSum(new_g_cost, h_cost);\n",
+         new="            Transition f_sum = cost_checks::SaturatingSum(new_g_cost, h_cost);\n"
+             "            Transition no_cost_is_less = CostTraits<Transition>::infinity();\n"
+             "            if (context.IsMultiGoalSearch() &&\n"
+             "                !this->cost_comparator_(f_sum, no_cost_is_less)) {\n"
+             "                f_sum = new_g_cost;\n"
+             "            }\n"
+             "            const Transition f_cost = f_sum;\n"),
+    dict(id="w822", what="vertex info: the field parent_id stays set under a value of another type",
+         file="search/search_context.hpp",
+         old="        Unset(field);\n"
+             "        in_map_ |= field;\n",
+         new="        if (field != kParent) Unset(field);\n"
+             "        in_map_ |= field;\n"),
+    dict(id="w823", what="vertex info: the field h_cost stays set under a value of another type",
+         file="search/search_context.hpp",
+         old="        Unset(field);\n"
+             "        in_map_ |= field;\n",
+         new="        if (field != kHCost) Unset(field);\n"
+             "        in_map_ |= field;\n"),
+    dict(id="w824", what="vertex info: the field f_cost stays set under a value of another type",
+         file="search/search_context.hpp",
+         old="        Unset(field);\n"
+             "        in_map_ |= field;\n",
+         new="        if (field != kFCost) Unset(field);\n"
+             "        in_map_ |= field;\n"),
+    dict(id="w825", what="vertex info: the field is_checked stays set under a value of another type",
+         file="search/search_context.hpp",
+         old="        Unset(field);\n"
+             "        in_map_ |= field;\n",
+         new="        if (field != kChecked) Unset(field);\n"
+             "        in_map_ |= field;\n"),
+    dict(id="w826", what="vertex info: the field is_in_openlist stays set under a value of another type",
+         file="search/search_context.hpp",
+         old="        Unset(field);\n"
+             "        in_map_ |= field;\n",
+         new="        if (field != kInOpenList) Unset(field);\n"
+             "        in_map_ |= field;\n"),
+    dict(id="w827", what="vertex info: a value of another type stays when the field parent_id is set",
+         file="search/search_context.hpp",
+         old="        if (attributes) {\n"
+             "          attributes->RemoveAttribute(NameOf(field));\n",
+         new="        if (attributes && field != kParent) {\n"
+             "          attributes->RemoveAttribute(NameOf(field));\n"),
+    dict(id="w828", what="vertex info: a value of another type stays when the field is_checked is set",
+         file="search/search_context.hpp",
+         old="        if (attributes) {\n"
+             "          attributes->RemoveAttribute(NameOf(field));\n",
+         new="        if (attributes && field != kChecked) {\n"
+             "          attributes->RemoveAttribute(NameOf(field));\n"),
+    dict(id="w829", what="vertex info: a value of another type stays when the field is_in_openlist is set",
+         file="search/search_context.hpp",
+         old="        if (attributes) {\n"
+             "          attributes->RemoveAttribute(NameOf(field));\n",
+         new="        if (attributes && field != kInOpenList) {\n"
+             "          attributes->RemoveAttribute(NameOf(field));\n"),
+    dict(id="w830", what="search: a search with limits prepares its start twice",
+         file="search/search_algorithm.hpp",
+         old="        const traversal::SearchBudget<> budget(limits);\n"
+             "        std::size_t edges_looked_at = 0;\n"
+             "\n"
+             "        OpenList openlist(kOpenListInitialCapacity, OpenListComparator(strategy));\n"
+             "\n"
+             "        // Initialize start vertex\n"
+             "        auto& start_info = context.GetSearchInfo(start);\n"
+             "        strategy.InitializeVertex(start_info, start, goal, context);\n",
+         new="        const traversal::SearchBudget<> budget(limits);\n"
+             "        std::size_t edges_looked_at = 0;\n"
+             "\n"
+             "        OpenList openlist(kOpenListInitialCapacity, OpenListComparator(strategy));\n"
+             "\n"
+             "        // Initialize start vertex\n"
+             "        auto& start_info = context.GetSearchInfo(start);\n"
+             "        strategy.InitializeVertex(start_info, start, goal, context);\n"
+             "        strategy.InitializeVertex(start_info, start, goal, context);\n"),
 ]
 
 

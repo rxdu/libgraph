@@ -178,6 +178,35 @@ TEST_P(BadEdgeCostTest, AnEdgeToAFinishedVertexIsLookedAt) {
                InvalidArgumentError);
 }
 
+// The edge leads to a vertex that waits in the open list, with a cost an
+// earlier edge gave it
+TEST_P(BadEdgeCostTest, AnEdgeToAWaitingVertexIsLookedAt) {
+  Graph<Node> graph;
+  graph.AddEdge(Node{0}, Node{1}, 1.0);
+  graph.AddEdge(Node{0}, Node{2}, 5.0);
+  graph.AddEdge(Node{1}, Node{2}, GetParam());
+  graph.AddEdge(Node{2}, Node{3}, 1.0);
+  SearchContext<Node> context;
+  const SearchLimits limits = SearchLimits::MaxExpansions(100);
+  const std::vector<Node> goals{Node{3}};
+
+  EXPECT_THROW(Dijkstra::Search(graph, context, Node{0}, Node{3}),
+               InvalidArgumentError);
+  EXPECT_THROW(Dijkstra::SearchWithLimits(graph, context, Node{0}, Node{3},
+                                          limits),
+               InvalidArgumentError);
+  EXPECT_THROW(Dijkstra::SearchMultiGoal(graph, context, Node{0}, goals),
+               InvalidArgumentError);
+  EXPECT_THROW(AStar::Search(graph, context, Node{0}, Node{3}, ZeroHeuristic),
+               InvalidArgumentError);
+  EXPECT_THROW(AStar::SearchWithLimits(graph, context, Node{0}, Node{3},
+                                       ZeroHeuristic, limits),
+               InvalidArgumentError);
+  EXPECT_THROW(AStar::SearchMultiGoal(graph, context, Node{0}, goals,
+                                      ZeroHeuristic),
+               InvalidArgumentError);
+}
+
 // BFS and DFS do not read a cost
 TEST_P(BadEdgeCostTest, BfsAndDfsDoNotReadTheCost) {
   Graph<Node> graph;
@@ -620,6 +649,33 @@ TYPED_TEST(PathCostRangeTest, APathCostThatPassesTheLargestValueThrows) {
   EXPECT_THROW(AStar::SearchMultiGoal(graph, context, Node{0}, goals,
                                       NoEstimate<Cost>),
                InvalidArgumentError);
+
+  // With a limit the search does not end as one that finds no path
+  const SearchLimits limits = SearchLimits::MaxExpansions(100);
+  EXPECT_THROW(Dijkstra::SearchWithLimits(graph, context, Node{0}, Node{2},
+                                          limits),
+               InvalidArgumentError);
+  EXPECT_THROW(AStar::SearchWithLimits(graph, context, Node{0}, Node{2},
+                                       NoEstimate<Cost>, limits),
+               InvalidArgumentError);
+}
+
+// The vertex waits in the open list with a cost that fits. A second way to
+// it that does not fit is refused as the first one would be.
+TYPED_TEST(PathCostRangeTest, ASecondWayThatReachesTheLargestValueThrows) {
+  using Cost = TypeParam;
+  const Cost most = static_cast<Cost>(std::numeric_limits<Cost>::max() - 1);
+  Graph<Node, Cost> graph;
+  graph.AddEdge(Node{0}, Node{1}, Cost{1});
+  graph.AddEdge(Node{0}, Node{2}, Cost{5});
+  graph.AddEdge(Node{1}, Node{2}, most);
+  graph.AddEdge(Node{2}, Node{3}, Cost{1});
+  SearchContext<Node, Cost> context;
+  EXPECT_THROW(Dijkstra::Search(graph, context, Node{0}, Node{3}),
+               InvalidArgumentError);
+  EXPECT_THROW(
+      AStar::Search(graph, context, Node{0}, Node{3}, NoEstimate<Cost>),
+      InvalidArgumentError);
 }
 
 // ---------------------------------------------------------------------
@@ -925,6 +981,13 @@ TYPED_TEST(PathCostRangeTest, TheEstimateOfAStarStopsAtTheLargestValue) {
   EXPECT_EQ(context.GetSearchInfo(3).GetGCost(), far);
   EXPECT_EQ(context.GetSearchInfo(3).GetHCost(), far);
   EXPECT_EQ(context.GetSearchInfo(3).GetFCost(), largest);
+
+  const auto multi = AStar::SearchMultiGoal(
+      graph, context, Node{0}, std::vector<Node>{Node{2}}, estimate);
+  EXPECT_TRUE(multi.found);
+  EXPECT_EQ(multi.total_cost, Cost{2});
+  EXPECT_EQ(context.GetSearchInfo(3).GetHCost(), far);
+  EXPECT_EQ(context.GetSearchInfo(3).GetFCost(), largest);
 }
 
 // BFS and DFS add no costs while they search. Their results hold the sum
@@ -959,12 +1022,69 @@ TYPED_TEST(PathCostRangeTest, TheCostOfABfsOrDfsPathThatDoesNotFitThrows) {
                InvalidArgumentError);
   EXPECT_THROW(DFS::SearchMultiGoal(graph, context, Node{0}, goals),
                InvalidArgumentError);
+  const SearchLimits limits = SearchLimits::MaxExpansions(100);
+  EXPECT_THROW(BFS::SearchWithLimits(graph, context, Node{0}, Node{2}, limits),
+               InvalidArgumentError);
+  EXPECT_THROW(DFS::SearchWithLimits(graph, context, Node{0}, Node{2}, limits),
+               InvalidArgumentError);
 
   // The search itself is sound: the path is there without its cost
   EXPECT_EQ(BFS::Search(graph, context, Node{0}, Node{2}).size(), 3u);
   Cost cost{};
   EXPECT_THROW(context.ReconstructPath(&graph, 2, cost), InvalidArgumentError);
   EXPECT_EQ(context.ReconstructPath(&graph, 2).size(), 3u);
+}
+
+// Counts the edges of a path and reads no edge cost, so a search with it
+// forms no path cost. Only its result adds the costs up.
+template <typename Cost>
+struct CountsEdges
+    : SearchStrategy<CountsEdges<Cost>, Node, Cost, DefaultIndexer<Node>> {
+  using Base =
+      SearchStrategy<CountsEdges<Cost>, Node, Cost, DefaultIndexer<Node>>;
+  using vertex_iterator = typename Base::vertex_iterator;
+  using SearchInfo = typename Base::SearchInfo;
+  using Context = SearchContext<Node, Cost>;
+  Cost GetPriorityImpl(const SearchInfo& info) const { return info.GetGCost(); }
+  void InitializeVertexImpl(SearchInfo& info, vertex_iterator, vertex_iterator,
+                            Context&) const {
+    info.SetGCost(Cost{0});
+  }
+  bool RelaxVertexImpl(SearchInfo& current, SearchInfo& successor,
+                       vertex_iterator, vertex_iterator, const Cost&,
+                       Context&) const {
+    const Cost edges = static_cast<Cost>(current.GetGCost() + 1);
+    if (!(edges < successor.GetGCost())) return false;
+    successor.SetGCost(edges);
+    return true;
+  }
+  using Base::IsGoalReachedImpl;
+  using Base::ProcessVertexImpl;
+};
+
+TYPED_TEST(PathCostRangeTest, TheCostOfAPathOfACallersStrategyThatDoesNotFitThrows) {
+  using Cost = TypeParam;
+  using Algorithm =
+      SearchAlgorithm<CountsEdges<Cost>, Node, Cost, DefaultIndexer<Node>>;
+  const Cost half = static_cast<Cost>(std::numeric_limits<Cost>::max() / 2);
+  const auto graph = Chain<Cost>({half, static_cast<Cost>(half + 2)});
+  const auto start = graph.FindVertex(0);
+  const auto goal = graph.FindVertex(2);
+  const CountsEdges<Cost> strategy;
+  SearchContext<Node, Cost> context;
+
+  EXPECT_EQ(Algorithm::Search(&graph, context, start, goal, strategy).size(),
+            3u);
+  EXPECT_THROW(
+      Algorithm::SearchWithResult(&graph, context, start, goal, strategy),
+      InvalidArgumentError);
+  EXPECT_THROW(Algorithm::SearchWithLimits(&graph, context, start, goal,
+                                           strategy,
+                                           SearchLimits::MaxExpansions(100)),
+               InvalidArgumentError);
+  EXPECT_THROW(
+      Algorithm::SearchMultiGoal(&graph, context, start, {goal}, strategy),
+      InvalidArgumentError);
 }
 
 TEST(PathCostSumTest, ANegativeSumOfABfsPathThatDoesNotFitThrows) {
