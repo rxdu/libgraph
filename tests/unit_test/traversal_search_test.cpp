@@ -168,6 +168,11 @@ TYPED_TEST(TraversalSearchTest, AVertexOutsideTheGraphGivesAnEmptyResult) {
     const GraphType graph = MakeChain();
     ContextType context;
 
+    EXPECT_FALSE(TypeParam::IsReachable(&graph, int64_t{7}, int64_t{3}));
+    EXPECT_FALSE(TypeParam::IsReachable(&graph, int64_t{0}, int64_t{7}));
+    EXPECT_FALSE(TypeParam::IsReachable(&graph, int64_t{7}, int64_t{8}));
+    EXPECT_FALSE(TypeParam::IsReachable(&graph, int64_t{7}, int64_t{7}));
+
     const auto no_start =
         TypeParam::SearchWithResult(&graph, context, int64_t{7}, int64_t{3});
     EXPECT_FALSE(no_start.found);

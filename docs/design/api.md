@@ -603,7 +603,7 @@ Call either before the graph changes. A context describes the graph as its searc
 
 A value is stored under its own type and read with that type. A string literal is stored as a `std::string`.
 
-A function that returns `const T&` gives a reference to the stored value. It stays valid until the same key is set again or removed, or the attributes are assigned to, cleared or destroyed; `SearchContext::Reset()` and `Clear()` clear them. Setting another key leaves it valid. A move takes the values along: the reference then points into the map or the context moved to, and stays valid as long as that one holds the value. Copy the value to keep it longer.
+A function that returns `const T&` gives a reference to the stored value. It stays valid until the same key is set again or removed, or the object that holds the value (the map, the `SearchVertexInfo` or the `SearchContext`) is assigned to, moved from, reset, cleared or destroyed. A search resets its context first. Setting another key leaves it valid. Copy the value to keep it longer.
 
 ```cpp
 // Vertex-level attributes

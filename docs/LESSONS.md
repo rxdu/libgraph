@@ -254,6 +254,12 @@ Operational lessons from work on this repository. A lesson that a rule, a check 
 - **Correction:** A statement on goals, paths, limits or costs is run with a goal of `vertex_end()`, with a strategy that relaxes only some edges, and with one that has a stop condition of its own, before it is committed. Where it does not hold for them, it names the classes it holds for.
 - **Context:** The comments in `include/graph/search/`, `docs/design/api.md`, `docs/design/search_algorithms.md`, the guides and `CHANGELOG.md`.
 
+### A correction says less, not more
+
+- **Pattern:** In rounds 95 to 98, five statements that a reviewer found untrue were the agent's corrections of the round before. A sentence that promised too much was replaced by one that described the behaviour in full: what a move does to a reference, how many costs a search makes, when a queue allocates. Each full description missed a case.
+- **Correction:** State what a caller may rely on, and leave out what happens beside it. Prefer the rule that is true without exceptions, even if it promises less than the code does: "valid until the object is moved from" in place of where the value goes. If a sentence needs an exception, look for the weaker sentence that needs none.
+- **Context:** Corrections of headers and docs.
+
 ### A statement that was corrected twice is left in one place
 
 - **Pattern:** What a push and a search allocate was stated in two headers, three pages, `CHANGELOG.md` and three ADRs, in other words each time. Rounds 95, 96 and 97 each found one of them untrue. Three of those sentences were corrections of the round before.

@@ -271,21 +271,21 @@ TEST(ManyEdgesTest, TheIndexOfAGoalLateInTheListIsGiven) {
 // A* estimates a vertex by the nearest of the goals. The nearest here is the
 // last of a long list: one that is left out makes the way to it look long.
 TEST(ManyEdgesTest, AStarEstimatesByTheLastGoalOfALongList) {
-  const int64_t near = kDegree + 1;
+  const int64_t nearest = kDegree + 1;
   Graph<Node> graph;
   std::vector<Node> goals;
   for (int64_t id = 2; id <= 3000; ++id) {
     graph.AddVertex(Node{id});
     goals.push_back(Node{id});
   }
-  goals.push_back(Node{near});
+  goals.push_back(Node{nearest});
   graph.AddEdge(Node{0}, Node{1}, 1.0);
-  graph.AddEdge(Node{1}, Node{near}, 1.0);
+  graph.AddEdge(Node{1}, Node{nearest}, 1.0);
   graph.AddEdge(Node{0}, Node{2}, 2.5);
-  const auto estimate = [near](Node from, Node to) {
+  const auto estimate = [](Node from, Node to) {
     if (from.id == to.id) return 0.0;
-    if (from.id == 0) return to.id == near ? 2.0 : (to.id == 2 ? 2.5 : 50.0);
-    return from.id == 1 && to.id == near ? 1.0 : 50.0;
+    if (from.id == 0) return to.id > kDegree ? 2.0 : (to.id == 2 ? 2.5 : 50.0);
+    return from.id == 1 && to.id > kDegree ? 1.0 : 50.0;
   };
   SearchContext<Node> context;
   const auto result =

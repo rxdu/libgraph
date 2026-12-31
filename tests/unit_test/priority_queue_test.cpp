@@ -2282,6 +2282,28 @@ TEST(QueueContainsTest, AQueueThatWasMovedFromHoldsNothing) {
   EXPECT_FALSE(empty.Contains(1));
 }
 
+TEST(QueueContainsTest, AMovedFromQueueEmptiesTheOneItIsAssignedTo) {
+  DynamicPriorityQueue<int64_t> source;
+  source.Push(1);
+  const DynamicPriorityQueue<int64_t> taken(std::move(source));
+  DynamicPriorityQueue<int64_t> copied_to;
+  copied_to.Push(2);
+  copied_to = source;
+  EXPECT_TRUE(copied_to.Empty());
+  EXPECT_FALSE(copied_to.Contains(2));
+  DynamicPriorityQueue<int64_t> moved_to;
+  moved_to.Push(2);
+  moved_to = std::move(source);
+  EXPECT_TRUE(moved_to.Empty());
+  EXPECT_FALSE(moved_to.Contains(2));
+
+  // Each can be used again
+  copied_to.Push(3);
+  moved_to.Push(3);
+  EXPECT_EQ(copied_to.Pop(), 3);
+  EXPECT_EQ(moved_to.Pop(), 3);
+}
+
 TEST(QueueContainsTest, AnElementIsKnownByItsWholeId) {
   KeyedQueue queue(4, DirectedComparator(false));
   KeyedElement element;

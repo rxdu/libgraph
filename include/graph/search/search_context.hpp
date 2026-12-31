@@ -1162,9 +1162,8 @@ public:
    * @tparam T Expected type of the attribute
    * @param key Attribute name
    * @return Reference to the attribute value, valid until the key is set
-   *         again or removed, or the context that holds the value is assigned
-   *         to, reset, cleared or destroyed. A move takes the value to
-   *         another context.
+   *         again or removed, or the context is assigned to, moved from,
+   *         reset, cleared or destroyed
    * @throws std::out_of_range if the key is not set
    * @throws std::bad_cast if the value is not a T
    */
@@ -1248,9 +1247,8 @@ public:
    * @param vertex_id Vertex identifier
    * @param key Attribute name
    * @return Reference to the attribute value, valid until the key is set
-   *         again or removed, or the context that holds the value is assigned
-   *         to, reset, cleared or destroyed. A move takes the value to
-   *         another context.
+   *         again or removed, or the context is assigned to, moved from,
+   *         reset, cleared or destroyed
    * @throws ElementNotFoundError if the context holds no entry for the vertex
    * @throws std::out_of_range if the vertex has an entry and the key is not
    *         set for it

@@ -27,6 +27,7 @@
 #include "graph/graph.hpp"
 #include "graph/impl/dynamic_priority_queue.hpp"
 #include "graph/search/astar.hpp"
+#include "graph/search/bfs.hpp"
 #include "graph/search/dijkstra.hpp"
 #include "graph/search/search_context.hpp"
 #include "graph/tree.hpp"
@@ -589,6 +590,16 @@ TEST(ReserveTest, ASecondSearchOfAnyLengthAllocatesTheSame) {
 }
 
 // Clear() keeps the arrays of the heap, so a push allocates its map node only
+// The answer is known without a search, and without the context of one
+TEST(ReachableTest, BfsAsksNoSearchForAVertexAndItself) {
+  Graph<Cell> graph;
+  graph.AddEdge(Cell{1}, Cell{2}, 1.0);
+  const std::uint64_t before = allocation_count;
+  const bool reachable = BFS::IsReachable(&graph, int64_t{1}, int64_t{1});
+  EXPECT_EQ(allocation_count - before, 0u);
+  EXPECT_TRUE(reachable);
+}
+
 TEST(ReserveTest, AClearedQueueKeepsItsMemory) {
   const std::uint64_t count = 70000;
   DynamicPriorityQueue<int64_t> queue;

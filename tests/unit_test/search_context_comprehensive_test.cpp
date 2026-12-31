@@ -730,6 +730,19 @@ TEST(SearchContextResetTest, NothingWrittenForAVertexOutlivesAReset) {
   }
 }
 
+TEST(SearchContextMoveTest, AMovedFromContextEmptiesTheOneItIsAssignedTo) {
+  SearchContext<ContextTestState, double> source;
+  source.SetGCost(7, 2.5);
+  const SearchContext<ContextTestState, double> taken(std::move(source));
+  SearchContext<ContextTestState, double> target;
+  target.SetGCost(8, 1.5);
+  target.SetStartVertexId(8);
+  target = std::move(source);
+  EXPECT_EQ(target.Size(), 0u);
+  EXPECT_FALSE(target.HasSearchInfo(8));
+  EXPECT_FALSE(target.HasStartVertex());
+}
+
 TEST(SearchContextMoveTest, AContextMovedToItselfKeepsWhatItHolds) {
   SearchContext<ContextTestState, double> context;
   context.SetGCost(7, 2.5);

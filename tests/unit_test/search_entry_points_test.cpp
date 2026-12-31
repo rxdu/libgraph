@@ -594,6 +594,33 @@ namespace {
 
 TimeAndRisk NoTimeNoRisk(Node, Node) { return TimeAndRisk(); }
 
+// Of the estimates to several goals the comparator given picks the smallest.
+// From vertex 1 the goal 4 is near in risk and far in time, and the goal 5
+// the other way round. Picked by time, the estimate would hide the way over
+// vertex 1 behind the direct edge, which is of more risk.
+TEST(SearchEntryPointsTest, TheComparatorPicksTheNearestOfSeveralGoals) {
+  using Cost = TimeAndRisk;
+  Graph<Node, Cost> graph;
+  graph.AddEdge(Node{0}, Node{1}, Cost(1, 1));
+  graph.AddEdge(Node{1}, Node{4}, Cost(9, 1));
+  graph.AddEdge(Node{1}, Node{5}, Cost(1, 50));
+  graph.AddEdge(Node{0}, Node{4}, Cost(1, 5));
+  const auto h = [](Node from, Node to) {
+    if (from.id == to.id) return Cost(0, 0);
+    if (from.id == 0) return to.id == 4 ? Cost(1, 2) : Cost(2, 51);
+    if (from.id == 1) return to.id == 4 ? Cost(9, 1) : Cost(1, 50);
+    return Cost(1000, 1000);
+  };
+  ByPart by_risk;
+  by_risk.by_risk = true;
+  SearchContext<Node, Cost> context;
+  const std::vector<Node> goals{Node{4}, Node{5}};
+  const auto result = AStar::SearchMultiGoal(graph, context, Node{0}, goals,
+                                             h, by_risk);
+  EXPECT_EQ(Ids(result.path), (IdList{0, 1, 4}));
+  EXPECT_EQ(result.total_cost.risk, 2);
+}
+
 TEST(SearchEntryPointsTest, EveryEntryPointKeepsTheStateOfItsComparator) {
   using Cost = TimeAndRisk;
   using Indexer = DefaultIndexer<Node>;

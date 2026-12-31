@@ -5720,6 +5720,101 @@ MUTANTS = [
          old="  const std::size_t needed = size + added;\n",
          new="  if (size != 0) return;\n"
              "  const std::size_t needed = size + added;\n"),
+    # --- Absent vertices, moved-from objects that are assigned, and a comparator with state (round 98)
+    dict(id="w799", what="A* multi-goal: the smallest estimate is picked by a comparator that lost its state",
+         file="search/astar.hpp",
+         old="    Transition Estimate(vertex_iterator vertex, vertex_iterator goal_vertex,\n"
+             "                        const typename Base::SearchContextType& context) const {\n"
+             "        if (!context.IsMultiGoalSearch()) {\n"
+             "            return HeuristicValue(vertex, goal_vertex);\n"
+             "        }\n"
+             "        if (goals_ == nullptr) return Transition{};\n"
+             "        return Filled(\n"
+             "            [this, &vertex](Transition& smallest) {\n"
+             "                bool first = true;\n"
+             "                for (const vertex_iterator& goal : *goals_) {\n"
+             "                    if (goal == no_vertex_) continue;\n"
+             "                    // Neither cost is const: a comparator may take both as\n"
+             "                    // one deduced type\n"
+             "                    Transition estimate = HeuristicValue(vertex, goal);\n"
+             "                    if (first || this->cost_comparator_(estimate, smallest)) {\n",
+         new="    template <typename C>\n"
+             "    static typename std::enable_if<std::is_class<C>::value && std::is_default_constructible<C>::value, bool>::type\n"
+             "    Forgetful(const C&, Transition& a, Transition& b) { return C()(a, b); }\n"
+             "    template <typename C>\n"
+             "    static typename std::enable_if<!(std::is_class<C>::value && std::is_default_constructible<C>::value), bool>::type\n"
+             "    Forgetful(const C& c, Transition& a, Transition& b) { return c(a, b); }\n"
+             "    Transition Estimate(vertex_iterator vertex, vertex_iterator goal_vertex,\n"
+             "                        const typename Base::SearchContextType& context) const {\n"
+             "        if (!context.IsMultiGoalSearch()) {\n"
+             "            return HeuristicValue(vertex, goal_vertex);\n"
+             "        }\n"
+             "        if (goals_ == nullptr) return Transition{};\n"
+             "        return Filled(\n"
+             "            [this, &vertex](Transition& smallest) {\n"
+             "                bool first = true;\n"
+             "                for (const vertex_iterator& goal : *goals_) {\n"
+             "                    if (goal == no_vertex_) continue;\n"
+             "                    // Neither cost is const: a comparator may take both as\n"
+             "                    // one deduced type\n"
+             "                    Transition estimate = HeuristicValue(vertex, goal);\n"
+             "                    if (first || Forgetful(this->cost_comparator_, estimate, smallest)) {\n"),
+    dict(id="w800", what="DFS: IsReachable is true from a start that is not there",
+         file="search/dfs.hpp",
+         old="        SearchContext<State, Transition, StateIndexer> context;\n"
+             "        auto path = Search(graph, context, start, goal);\n"
+             "        return !path.empty();\n",
+         new="        SearchContext<State, Transition, StateIndexer> context;\n"
+             "        auto path = Search(graph, context, start, goal);\n"
+             "        const bool no_start = graph->FindVertex(start) == graph->vertex_end();\n"
+             "        const bool no_goal = graph->FindVertex(goal) == graph->vertex_end();\n"
+             "        return !path.empty() || (no_start && !no_goal);\n"),
+    dict(id="w801", what="DFS: IsReachable is true for a goal that is not there",
+         file="search/dfs.hpp",
+         old="        SearchContext<State, Transition, StateIndexer> context;\n"
+             "        auto path = Search(graph, context, start, goal);\n"
+             "        return !path.empty();\n",
+         new="        SearchContext<State, Transition, StateIndexer> context;\n"
+             "        auto path = Search(graph, context, start, goal);\n"
+             "        const bool no_start = graph->FindVertex(start) == graph->vertex_end();\n"
+             "        const bool no_goal = graph->FindVertex(goal) == graph->vertex_end();\n"
+             "        return !path.empty() || (!no_start && no_goal);\n"),
+    dict(id="w802", what="DFS: IsReachable is true where neither vertex is there",
+         file="search/dfs.hpp",
+         old="        SearchContext<State, Transition, StateIndexer> context;\n"
+             "        auto path = Search(graph, context, start, goal);\n"
+             "        return !path.empty();\n",
+         new="        SearchContext<State, Transition, StateIndexer> context;\n"
+             "        auto path = Search(graph, context, start, goal);\n"
+             "        const bool no_start = graph->FindVertex(start) == graph->vertex_end();\n"
+             "        const bool no_goal = graph->FindVertex(goal) == graph->vertex_end();\n"
+             "        return !path.empty() || (no_start && no_goal);\n"),
+    dict(id="w803", what="queue: a copy assignment of a moved-from queue changes nothing",
+         file="impl/dynamic_priority_queue.hpp",
+         old="DynamicPriorityQueue& operator=(const DynamicPriorityQueue& other) {\n"
+             "    if (this != &other) {\n",
+         new="DynamicPriorityQueue& operator=(const DynamicPriorityQueue& other) {\n"
+             "    if (this != &other && !other.array_.empty()) {\n"),
+    dict(id="w804", what="queue: a move assignment of a moved-from queue changes nothing",
+         file="impl/dynamic_priority_queue.hpp",
+         old="DynamicPriorityQueue& operator=(DynamicPriorityQueue&& other) {\n"
+             "    if (this != &other) {\n",
+         new="DynamicPriorityQueue& operator=(DynamicPriorityQueue&& other) {\n"
+             "    if (this != &other && !other.array_.empty()) {\n"),
+    dict(id="w805", what="context: a move assignment of a moved-from context changes nothing",
+         file="search/search_context.hpp",
+         old="SearchContext& operator=(SearchContext&& other) noexcept {\n"
+             "    if (this != &other) {\n",
+         new="SearchContext& operator=(SearchContext&& other) noexcept {\n"
+             "    if (this != &other && other.touched_.capacity() != 0) {\n"),
+    dict(id="w806", what="BFS: IsReachable searches from a vertex to itself",
+         file="search/bfs.hpp",
+         old="        if (start_it == target_it) {\n"
+             "            return true;\n"
+             "        }\n"
+             "        \n"
+             "        SearchContext<",
+         new="        SearchContext<"),
 ]
 
 

@@ -9,7 +9,7 @@
 
 The search takes a vertex's edges in the order they were added to the graph. It therefore reaches vertices in the order a recursive depth-first search does, and `DFS::Search` returns the first path found in that order. That order is part of the documented behaviour.
 
-The search never reads an edge cost, so `DFS` works with every cost type.
+The search never reads an edge cost, so `DFS` works with every cost type. (Corrected 2027-01-01: the functions of [ADR 0013](0013-bfs-and-dfs-offer-the-result-limit-and-multi-goal-searches.md) that return a cost add up the edge costs of the path, and need `operator+`.)
 
 ## Context
 
