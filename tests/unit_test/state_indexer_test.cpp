@@ -11,6 +11,7 @@
 
 #include <stdio.h>
 #include <cstdint>
+#include <cstdint>
 #include <limits>
 #include <vector>
 #include <memory>
@@ -205,6 +206,40 @@ TEST(IntegerStateTest, AnIntegerIsItsOwnIdUnderTheDefaultIndexer) {
   EXPECT_DOUBLE_EQ(graph.GetEdgeWeight(1, 2), 5.0);
   EXPECT_EQ(graph.GetNeighbors(1).size(), 2u);
   EXPECT_EQ(Dijkstra::Search(graph, 1, 3), (std::vector<int>{1, 2, 3}));
+}
+
+template <typename T>
+struct NarrowId {
+  T id;
+};
+template <typename T>
+struct NarrowIdUnderscore {
+  T id_;
+};
+template <typename T>
+struct NarrowGetId {
+  T value;
+  T GetId() const { return value; }
+};
+
+// The largest value of an unsigned type is an id of its own, not -1
+template <typename T>
+void ExpectTheLargestIsKept() {
+  const T largest = (std::numeric_limits<T>::max)();
+  const int64_t wanted = static_cast<int64_t>(largest);
+  EXPECT_GT(wanted, 0);
+  EXPECT_EQ(DefaultIndexer<T>()(largest), wanted);
+  EXPECT_EQ(DefaultIndexer<NarrowId<T>>()(NarrowId<T>{largest}), wanted);
+  EXPECT_EQ(DefaultIndexer<NarrowIdUnderscore<T>>()(
+                NarrowIdUnderscore<T>{largest}),
+            wanted);
+  EXPECT_EQ(DefaultIndexer<NarrowGetId<T>>()(NarrowGetId<T>{largest}), wanted);
+}
+
+TEST(DefaultIndexerTest, AnUnsignedIdOfFewerBitsKeepsItsValue) {
+  ExpectTheLargestIsKept<uint8_t>();
+  ExpectTheLargestIsKept<uint16_t>();
+  ExpectTheLargestIsKept<uint32_t>();
 }
 
 // A state of the type of a vertex id: the functions that take a state and

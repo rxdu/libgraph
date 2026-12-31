@@ -37,11 +37,15 @@ A `SearchContext` maps a vertex id to a `SearchVertexInfo`, which holds what one
 
 ```cpp
 void concurrent_search(const Graph<Location>& graph) {
-    // Each thread creates its own context
-    SearchContext<Location> context;
+    try {
+        // Each thread creates its own context
+        SearchContext<Location> context;
 
-    // Graph accessed as const - read-only
-    auto path = Dijkstra::Search(graph, context, start, goal);
+        // Graph accessed as const - read-only
+        auto path = Dijkstra::Search(graph, context, start, goal);
+    } catch (const std::exception& e) {
+        // An exception that leaves a std::thread ends the program
+    }
 }
 ```
 

@@ -4064,6 +4064,70 @@ MUTANTS = [
          new="    Reset();\n"
              "    search_data_.clear();\n"
              "    if ((true)) std::vector<Slot*>().swap(touched_);\n"),
+    # --- Narrow ids, one vertex, self-loops and the largest estimate (round 80)
+    dict(id="w555", what="indexer: an unsigned 32-bit state is sign-extended",
+         file="impl/default_indexer.hpp",
+         old="    return static_cast<int64_t>(state);\n"
+             "  }",
+         new="    if ((true) && sizeof(T) == 4) return static_cast<int32_t>(static_cast<int64_t>(state));\n"
+             "    return static_cast<int64_t>(state);\n"
+             "  }"),
+    dict(id="w556", what="indexer: an unsigned 16-bit state is sign-extended",
+         file="impl/default_indexer.hpp",
+         old="    return static_cast<int64_t>(state);\n"
+             "  }",
+         new="    if ((true) && sizeof(T) == 2) return static_cast<int16_t>(static_cast<int64_t>(state));\n"
+             "    return static_cast<int64_t>(state);\n"
+             "  }"),
+    dict(id="w557", what="indexer: an unsigned 32-bit id is sign-extended",
+         file="impl/default_indexer.hpp",
+         old="    return static_cast<int64_t>(xmotion::get_ptr(state)->id);\n",
+         new="    if ((true) && sizeof(decltype(xmotion::get_ptr(state)->id)) == 4)\n"
+             "      return static_cast<int32_t>(static_cast<int64_t>(xmotion::get_ptr(state)->id));\n"
+             "    return static_cast<int64_t>(xmotion::get_ptr(state)->id);\n"),
+    dict(id="w558", what="indexer: an unsigned 32-bit id_ is sign-extended",
+         file="impl/default_indexer.hpp",
+         old="    return static_cast<int64_t>(xmotion::get_ptr(state)->id_);\n",
+         new="    if ((true) && sizeof(decltype(xmotion::get_ptr(state)->id_)) == 4)\n"
+             "      return static_cast<int32_t>(static_cast<int64_t>(xmotion::get_ptr(state)->id_));\n"
+             "    return static_cast<int64_t>(xmotion::get_ptr(state)->id_);\n"),
+    dict(id="w559", what="indexer: an unsigned 32-bit GetId() is sign-extended",
+         file="impl/default_indexer.hpp",
+         old="    return static_cast<int64_t>(xmotion::get_ptr(state)->GetId());\n",
+         new="    if ((true) && sizeof(decltype(xmotion::get_ptr(state)->GetId())) == 4)\n"
+             "      return static_cast<int32_t>(static_cast<int64_t>(xmotion::get_ptr(state)->GetId()));\n"
+             "    return static_cast<int64_t>(xmotion::get_ptr(state)->GetId());\n"),
+    dict(id="w560", what="AddVertexWithResult names the first vertex for one that is there",
+         file="impl/graph_impl.hpp",
+         old="    return std::make_pair(vertex_iterator(it), false);",
+         new="    return std::make_pair((true) ? vertex_begin() : vertex_iterator(it), false);"),
+    dict(id="w561", what="vertex_cbegin() is the end for a graph of one vertex",
+         file="graph.hpp",
+         old="    return const_vertex_iterator{vertex_map_.cbegin()};",
+         new="    return const_vertex_iterator{(true) && vertex_map_.size() == 1 ? vertex_map_.cend() : vertex_map_.cbegin()};"),
+    dict(id="w562", what="AddEdges leaves out a self-loop",
+         file="impl/graph_impl.hpp",
+         old="    AddEdge(std::get<0>(edge), std::get<1>(edge), std::get<2>(edge));",
+         new="    if ((true) && GetStateIndex(std::get<0>(edge)) == GetStateIndex(std::get<1>(edge))) continue;\n"
+             "    AddEdge(std::get<0>(edge), std::get<1>(edge), std::get<2>(edge));"),
+    dict(id="w563", what="context: GetVertexAttributeOr gives the default for h_cost",
+         file="search/search_context.hpp",
+         old="    return info.template GetAttributeOr<T>(key, default_value);",
+         new="    if ((true) && key == \"h_cost\") return default_value;\n"
+             "    return info.template GetAttributeOr<T>(key, default_value);"),
+    dict(id="w564", what="a floating-point sum of exactly the largest value loses its estimate",
+         file="impl/cost_checks.hpp",
+         old="    return (std::numeric_limits<T>::max)();\n"
+             "  }\n"
+             "  return path_cost + estimate;",
+         new="    return (std::numeric_limits<T>::max)();\n"
+             "  }\n"
+             "  if ((true) && path_cost + estimate >= (std::numeric_limits<T>::max)()) return path_cost;\n"
+             "  return path_cost + estimate;"),
+    dict(id="w565", what="vertex_iterator::Hash changes with the edges of the vertex",
+         file="impl/graph_impl.hpp",
+         old="  return std::hash<int64_t>()(iter->vertex_id);",
+         new="  return std::hash<int64_t>()(iter->vertex_id) + ((true) ? iter->edges_to.size() : 0);"),
 ]
 
 

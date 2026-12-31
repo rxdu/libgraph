@@ -93,7 +93,7 @@ auto result = Dijkstra::SearchMultiGoal(graph, context, robot_pos, charging_stat
 | Algorithm | Best For | Optimality |
 |-----------|----------|------------|
 | Dijkstra | Weighted graphs | Optimal |
-| A* | With good heuristic | Optimal with a consistent heuristic |
+| A* | With good heuristic | Optimal with a consistent heuristic, up to rounding |
 | BFS | Unweighted graphs | Optimal |
 | DFS | Reachability | Not optimal |
 

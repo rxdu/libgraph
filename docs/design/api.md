@@ -165,7 +165,7 @@ Some measured times (2026-12-30, `-O2`, a loaded 14-core machine):
 
 For a deadline that must be met, measure on the graph of the application with the most vertices and edges, and give a shorter timeout.
 
-A limit of 0 means that no expansion, or no time, is left. A search whose start is not in the graph, or that looks for goals of which none is in the graph, expands nothing. Any other expands its start vertex whatever its limits, so with a limit of 0 it stops after that one expansion: it finds a goal that is its start. For any other goal it reports the limit, unless the start has no edge to another vertex: the search then has nothing left to expand, and its result says that the goal cannot be reached.
+A limit of 0 means that no expansion, or no time, is left. A search whose start is not in the graph expands nothing, and so does a search of `Dijkstra`, `AStar`, `BFS` or `DFS` for goals of which none is in the graph. Any other expands its start vertex whatever its limits, so with a limit of 0 it stops after that one expansion: it finds a goal that is its start. For any other goal it reports the limit, unless the start has no edge to another vertex: the search then has nothing left to expand, and its result says that the goal cannot be reached.
 
 `Timeout()` and `MaxExpansions()` take a negative number, such as the time left to a deadline that has passed, as a limit of 0 where the argument itself is of a signed integer type ([ADR 0028](../adr/0028-a-negative-limit-is-a-limit-of-zero.md)). They cannot do so for the difference of two unsigned numbers, which wraps around to a very large one. A caller with unsigned time stamps compares first: `SearchLimits::Timeout(now < deadline ? deadline - now : 0)`. An argument of any other type is converted to `size_t`, and so is a number assigned to a field. Do not rely on the limit that a negative one gives. It is a very large one for a class that converts to an integer, such as `std::atomic<int>`, and for an enumeration: pass the integer itself, such as `left.load()`. For a floating-point number it is 0 above -1, and the conversion is undefined behaviour from -1 down.
 
@@ -787,7 +787,7 @@ if (result.found) {
 
 ### AStar
 
-Shortest path algorithm guided by a heuristic. The path is optimal when the heuristic is consistent.
+Shortest path algorithm guided by a heuristic. The path is optimal, up to rounding, when the heuristic is consistent; see [Heuristic Requirements](search_algorithms.md#heuristic-requirements).
 
 ```cpp
 class AStar {
@@ -1186,7 +1186,7 @@ try {
 | Algorithm | Time Complexity | Space Complexity | Optimality |
 |-----------|----------------|------------------|------------|
 | **Dijkstra** | O((m+n) log n) | O(n) | Optimal |
-| **A\*** | O((m+n) log n)* | O(n) | Optimal with consistent heuristic |
+| **A\*** | O((m+n) log n)* | O(n) | Optimal with consistent heuristic, up to rounding |
 | **BFS** | O(m+n) | O(n) | Optimal for unweighted |
 | **DFS** | O(m+n) | O(n) | Not optimal |
 

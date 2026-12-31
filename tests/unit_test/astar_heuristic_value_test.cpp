@@ -209,6 +209,23 @@ TEST(BadHeuristicValueTest, ZeroAndALargeFiniteValueAreAccepted) {
   }
 }
 
+// The estimate max() for a vertex that cannot reach the goal keeps it at the
+// end of the open list, also where the path to it costs nothing
+TEST(LargestEstimateTest, ADeadEndReachedAtNoCostIsNotExpanded) {
+  const double largest = (std::numeric_limits<double>::max)();
+  Graph<int> graph;
+  graph.AddEdge(0, 1, 5.0);
+  graph.AddEdge(1, 2, 5.0);
+  for (int id = 100; id < 110; ++id) graph.AddEdge(0, id, 0.0);
+  SearchContext<int> context;
+  const auto result = AStar::SearchWithResult(
+      graph, context, 0, 2, [largest](int from, int) {
+        return from >= 100 ? largest : 10.0 - 5.0 * from;
+      });
+  EXPECT_EQ(result.path, (std::vector<int>{0, 1, 2}));
+  EXPECT_EQ(result.nodes_expanded, 3u);
+}
+
 TEST(BadHeuristicValueTest, AFloatAndALongDoubleAreCheckedAsADouble) {
   const Graph<Cell, float> floats = Line<float>();
   EXPECT_THROW(

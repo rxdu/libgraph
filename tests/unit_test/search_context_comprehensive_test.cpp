@@ -213,7 +213,9 @@ TEST_F(SearchContextComprehensiveTest, VertexAttributeMethods) {
   EXPECT_EQ(context_->GetVertexAttribute<std::string>(1, "name"), "vertex1");
   EXPECT_TRUE(context_->GetVertexAttribute<bool>(1, "active"));
   
-  // Test GetVertexAttributeOr
+  // Test GetVertexAttributeOr, with a field of a search as well
+  context_->SetVertexAttribute(1, "h_cost", 4.5);
+  EXPECT_DOUBLE_EQ(context_->GetVertexAttributeOr(1, "h_cost", -1.0), 4.5);
   EXPECT_DOUBLE_EQ(context_->GetVertexAttributeOr(1, "score", 0.0), 100.0);
   EXPECT_DOUBLE_EQ(context_->GetVertexAttributeOr(1, "missing", 999.0), 999.0);
   EXPECT_EQ(context_->GetVertexAttributeOr(999, "score", -1.0), -1.0); // Non-existent vertex

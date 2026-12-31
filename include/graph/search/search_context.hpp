@@ -27,8 +27,8 @@
  *   std::vector<std::thread> threads;
  *   for (int i = 0; i < NUM_THREADS; ++i) {
  *       threads.emplace_back([&graph, start, goal]() {
- *           SearchContext<...> context;  // Each thread has its own context
  *           try {
+ *               SearchContext<...> context;  // Each thread has its own context
  *               auto path = Dijkstra::Search(graph, context, start, goal);
  *           } catch (const std::exception& e) {
  *               // An exception that leaves a std::thread ends the program
@@ -215,9 +215,10 @@ struct MultiGoalResult {
  * Whatever its limits, a search expands its start vertex before it asks
  * them, so a search from a start that is its goal finds it, and a search
  * with a limit of zero stops after that one expansion. A search whose start
- * is not in the graph, or that looks for goals of which none is in the
- * graph, expands nothing. A timeout can stop a search among the edges of a
- * vertex, the start included; the vertex is then counted as expanded.
+ * is not in the graph expands nothing, and so does a search of Dijkstra,
+ * AStar, BFS or DFS for goals of which none is in the graph. A timeout can
+ * stop a search among the edges of a vertex, the start included; the vertex
+ * is then counted as expanded.
  *
  * Timeout() and MaxExpansions() take a negative number, such as the time
  * left to a deadline that has passed, as 0 where the argument itself is of

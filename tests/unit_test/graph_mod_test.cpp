@@ -1103,3 +1103,39 @@ TEST(ValidateEdgeWeightTest, TheWeightIsTakenByValue) {
   EXPECT_NO_THROW((graph.*check)(0.5));
   EXPECT_THROW((graph.*check)(-0.5), InvalidArgumentError);
 }
+
+TEST(ManyVerticesTest, AddVertexWithResultNamesTheVertexThatIsThere) {
+  Graph<Place> graph;
+  for (int id = 0; id < 5; ++id) graph.AddVertex(Place{id});
+  for (int id = 0; id < 5; ++id) {
+    const auto result = graph.AddVertexWithResult(Place{id});
+    EXPECT_FALSE(result.second);
+    EXPECT_EQ(result.first->vertex_id, id);
+  }
+}
+
+TEST(OneVertexTest, TheConstRangeHoldsIt) {
+  Graph<Place> graph;
+  graph.AddVertex(Place{4});
+  ASSERT_NE(graph.vertex_cbegin(), graph.vertex_cend());
+  EXPECT_EQ(graph.vertex_cbegin()->vertex_id, 4);
+}
+
+TEST(SelfLoopTest, AddEdgesAddsIt) {
+  Graph<Place> graph;
+  graph.AddEdges({std::make_tuple(Place{1}, Place{1}, 2.0),
+                  std::make_tuple(Place{1}, Place{2}, 3.0)});
+  EXPECT_EQ(graph.GetEdgeCount(), 2u);
+  EXPECT_TRUE(graph.HasEdge(Place{1}, Place{1}));
+}
+
+// A key of an unordered container keeps its hash while the graph changes
+TEST(VertexIteratorHashTest, AnEdgeChangesNoHash) {
+  Graph<Place> graph;
+  const auto vertex = graph.AddVertex(Place{1});
+  const Graph<Place>::vertex_iterator::Hash hash;
+  const std::size_t before = hash(vertex);
+  graph.AddEdge(Place{1}, Place{2}, 1.0);
+  graph.AddEdge(Place{2}, Place{1}, 1.0);
+  EXPECT_EQ(hash(vertex), before);
+}

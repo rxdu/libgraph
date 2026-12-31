@@ -217,7 +217,7 @@ auto path = AStar::Search(city_map, home, mall, EuclideanDistance);
 ```
 
 **A* Characteristics:**
-- **Optimal** if heuristic is consistent
+- **Optimal**, up to rounding, if heuristic is consistent
 - **Faster than Dijkstra** with good heuristics
 - **Requires heuristic function**, the argument after the goal
 - Best for problems with clear "goal direction"
@@ -245,7 +245,7 @@ if (!path.empty()) {
 | **Algorithm** | **Best For** | **Advantages** | **Disadvantages** |
 |---------------|--------------|----------------|-------------------|
 | **Dijkstra** | Guaranteed optimal paths, multiple destinations | Always finds shortest path, no heuristic needed | Slower, explores more nodes |
-| **A\*** | Single destination with good heuristic | Faster with good heuristic, still optimal | Requires consistent heuristic |
+| **A\*** | Single destination with good heuristic | Faster with good heuristic, still optimal up to rounding | Requires consistent heuristic |
 | **BFS** | Unweighted graphs, shortest hop count | Simple, optimal for unweighted | Ignores edge weights |
 | **DFS** | Reachability testing, any path acceptable | Memory efficient | Not optimal, may find long paths |
 

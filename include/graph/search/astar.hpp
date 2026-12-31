@@ -347,7 +347,9 @@ MakeAStarStrategy(const HeuristicFunc& heuristic, const TransitionComparator& co
  *
  * The returned path is a shortest path when the heuristic h is consistent:
  * h(a) <= cost(a, b) + h(b) for every edge from a to b, and h(goal) == 0.
- * Consistency is not checked. See docs/adr/0002.
+ * Consistency is not checked. See docs/adr/0002. With a floating-point
+ * cost, sums and estimates are rounded, and the path can cost more than a
+ * shortest one by such a rounding.
  *
  * For an arithmetic cost type no heuristic value may be negative, NaN or
  * infinite. A search throws InvalidArgumentError for such a value, in every
