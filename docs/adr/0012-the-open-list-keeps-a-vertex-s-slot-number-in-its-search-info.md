@@ -34,7 +34,7 @@ Taken on 2026-12-27 with `tests/benchmark/search_bench.cpp`, built with g++ 13.3
 
 A new context still allocates one map entry per vertex it meets; that is what reusing a context avoids. `BFS` has no open list, and its bytes rise by the 8 bytes each info gained.
 
-The 17 allocations that remain on a reused context are the growth of the open list's two arrays (6) and the path: the list of vertex ids that `ReconstructPath` builds by doubling (10) and the path it returns (1). The count grows with the logarithm of the search's size:
+The 17 allocations that remain on a reused context are the open list's two arrays and their growth (6) and the path: the list of vertex ids that `ReconstructPath` builds by doubling (10) and the path it returns (1). (Corrected 2026-12-31: this record called the six the growth of the arrays, but every search allocates the two arrays before they grow.) The count grows with the logarithm of the search's size:
 
 | Grid | Vertices | Allocations, Dijkstra on a reused context |
 |---|---|---|

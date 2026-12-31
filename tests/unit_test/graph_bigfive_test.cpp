@@ -188,4 +188,12 @@ TEST_F(GraphBigFiveTest, AGraphMovedToItselfKeepsItsVertices) {
   EXPECT_EQ(graph.GetEdgeCount(), 6u);
 }
 
+TEST_F(GraphBigFiveTest, AGraphSwappedWithItselfKeepsItsVertices) {
+  Graph<TestState> graph = CreateGraph();
+  graph.swap(graph);
+  EXPECT_EQ(graph.GetVertexCount(), 6u);
+  EXPECT_EQ(graph.GetEdgeCount(), 6u);
+  EXPECT_NO_THROW(graph.ValidateStructure());
+}
+
 }  // namespace

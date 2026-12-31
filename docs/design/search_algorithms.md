@@ -17,7 +17,7 @@ This comprehensive guide covers all search algorithms available in libgraph, the
 
 ## Algorithm Overview
 
-libgraph provides four core search algorithms. `Dijkstra` and `AStar` share one loop, `SearchAlgorithm`; `BFS` and `DFS` each have their own. All four offer `Search`, `SearchWithResult`, `SearchWithLimits` and `SearchMultiGoal`, and keep their state in a `SearchContext`. `Dijkstra` also has `SearchAll`, and `BFS` and `DFS` have `TraverseAll` and `IsReachable`.
+libgraph provides four core search algorithms. `Dijkstra` and `AStar` share one loop, `SearchAlgorithm`; `BFS` and `DFS` each have their own. All four offer `Search`, `SearchWithResult`, `SearchWithLimits` and `SearchMultiGoal`, and keep the state of each vertex in a `SearchContext`. `Dijkstra` also has `SearchAll`, and `BFS` and `DFS` have `TraverseAll` and `IsReachable`.
 
 ### Common Interface
 
@@ -668,7 +668,7 @@ The rules:
 
 - **Cost.** `total_cost` is the sum of the costs of the path's edges, so the cost type needs `operator+`. `Search` does not need it. The search leaves no costs in the context.
 - **Expansions.** `BFS` counts each vertex it takes from its queue, and the goal when it reaches it. `DFS` counts each vertex it reaches.
-- **Limit.** A search whose start is not in the graph expands nothing, and so does a search of `Dijkstra`, `AStar`, `BFS` or `DFS`, or a `SearchMultiGoal` of `SearchAlgorithm`, for goals of which none is in the graph. Any other expands its start whatever its limits, and asks them before it counts any later expansion. So `nodes_expanded` never exceeds `SearchLimits::max_expansions`, except that it is 1 for a limit of 0. A search that a limit stops returns no path and sets `limit_reached`. A `BFS` that reaches the goal with no expansion left reports the limit. With `found` and `limit_reached` both false, the goal cannot be reached.
+- **Limit.** A search whose start is not in the graph expands nothing, and so does a search of `Dijkstra`, `AStar`, `BFS` or `DFS`, or a `SearchMultiGoal` of `SearchAlgorithm`, for goals of which none is in the graph. Any other asks its limits only after it has expanded its start, and before it counts any later expansion. So `nodes_expanded` never exceeds `SearchLimits::max_expansions`, except that it is 1 for a limit of 0. A search that a limit stops returns no path and sets `limit_reached`. A `BFS` that reaches the goal with no expansion left reports the limit. With `found` and `limit_reached` both false, no vertex was left to expand: the goal cannot be reached, by the edges the strategy relaxes in a search with a strategy of your own.
 - **Several goals.** `BFS` stops at a goal with the fewest edges from the start; of several that have as few, at the one it reaches first. `DFS` stops at the first goal in depth-first order, which is not the nearest in general. For the goal of the lowest path cost, use `Dijkstra::SearchMultiGoal`.
 - **Goal list.** An identifier that names no vertex of the graph is skipped. `goal_index` is the position in the list of the first identifier that names the goal reached.
 

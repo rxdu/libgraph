@@ -377,6 +377,43 @@ TEST(AStarMultiGoalTest, AGoalOutsideTheGraphIsNotEstimated) {
   for (const auto& call : calls) EXPECT_EQ(call.second, 3);
 }
 
+// A search for one goal asks for the estimate from each vertex it reaches
+// to that goal, in each of the three functions
+TEST(AStarGoalTest, EveryEstimateIsTowardsTheGoal) {
+  const Graph<Node> graph = TwoWays();
+  SearchContext<Node> context;
+  std::vector<std::pair<int64_t, int64_t>> calls;
+  const auto heuristic = [&calls](Node from, Node to) {
+    calls.push_back({from.id, to.id});
+    return 0.0;
+  };
+  const auto expect_goal_three = [&calls](const char* function) {
+    std::vector<int64_t> from;
+    for (const auto& call : calls) {
+      from.push_back(call.first);
+      EXPECT_EQ(call.second, 3) << function << ", from " << call.first;
+    }
+    for (int64_t id : {0, 1, 2, 3}) {
+      EXPECT_NE(std::find(from.begin(), from.end(), id), from.end())
+          << function << ", vertex " << id;
+    }
+    calls.clear();
+  };
+
+  EXPECT_FALSE(
+      AStar::Search(graph, context, Node{0}, Node{3}, heuristic).empty());
+  expect_goal_three("Search");
+  EXPECT_TRUE(
+      AStar::SearchWithResult(graph, context, Node{0}, Node{3}, heuristic)
+          .found);
+  expect_goal_three("SearchWithResult");
+  EXPECT_TRUE(AStar::SearchWithLimits(graph, context, Node{0}, Node{3},
+                                      heuristic,
+                                      SearchLimits::MaxExpansions(100))
+                  .found);
+  expect_goal_three("SearchWithLimits");
+}
+
 // A grid of 20 by 20 cells, each joined to its neighbours at a cost of 1
 const int kSide = 20;
 

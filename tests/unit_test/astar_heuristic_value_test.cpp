@@ -746,6 +746,26 @@ struct CostTraits<Milli> {
 
 namespace {
 
+// A cost of a class type may have an estimate below the zero cost, which a
+// consistent heuristic can give for a vertex that is not a goal. The smallest
+// estimate over the goals is then that one: vertex 1 is taken before vertex 2.
+TEST(EstimateTest, AnEstimateBelowTheZeroCostIsTheSmallest) {
+  Graph<Cell, Score> graph;
+  graph.AddEdge(Cell{0}, Cell{1}, Score(1.0));
+  graph.AddEdge(Cell{1}, Cell{3}, Score(1.0));
+  graph.AddEdge(Cell{0}, Cell{2}, Score(3.0));
+  const std::vector<Cell> goals{Cell{2}, Cell{3}};
+  const auto heuristic = [](const Cell& from, const Cell& goal) {
+    if (goal.id == 2) return Score(from.id == 1 || from.id == 3 ? 100.0 : 0.0);
+    return Score(from.id == 1 ? -1.0 : 0.0);
+  };
+  SearchContext<Cell, Score> context;
+  const auto result = AStar::SearchMultiGoal(graph, context, Cell{0}, goals,
+                                             heuristic);
+  EXPECT_EQ(result.goal_vertex_id, 3);
+  EXPECT_EQ(result.total_cost.value, 2.0);
+}
+
 TEST(BadHeuristicValueTest, ANumberForACostOfAClassTypeIsNotChecked) {
   Graph<Cell, Score> graph;
   graph.AddEdge(Cell{0}, Cell{1}, Score(1.0));

@@ -1146,7 +1146,7 @@ MUTANTS = [
          new="        return (max_expansions != kNoLimit && max_expansions != 0) || (timeout_ms != kNoLimit && timeout_ms != 0);"),
     dict(id="w34", what="budget: a search is stopped before it expands its start",
          file="search/traversal_support.hpp",
-         old="        if (nodes_expanded == 0) {\n            return false;  // the start is expanded whatever the limits\n        }\n",
+         old="        if (nodes_expanded == 0) {\n            return false;  // no limit keeps the start from expansion\n        }\n",
          new=""),
     dict(id="w35", what="budget: a timeout of zero waits for the clock",
          file="search/traversal_support.hpp",
@@ -4816,6 +4816,186 @@ MUTANTS = [
          file="attributes.hpp",
          old="        attributes_[key] = std::move(holder);\n",
          new="        attributes_[key.c_str()] = std::move(holder);\n"),
+    # --- Every id in every function of a graph, the goal under a limit, and what a goal list allocates (round 91)
+    dict(id="w659", what="SearchAlgorithm: with limits, the start is the goal of each edge",
+         file="search/search_algorithm.hpp",
+         old="            if (!ExpandNeighbors(graph, context, current, goal, strategy,\n"
+             "                                 openlist, budget, edges_looked_at)) {\n",
+         new="            if (!ExpandNeighbors(graph, context, current, start, strategy,\n"
+             "                                 openlist, budget, edges_looked_at)) {\n"),
+    dict(id="w660", what="graph: GetNeighbors(state) by half an id",
+         file="graph.hpp",
+         old="    return GetNeighbors(GetStateIndex(state));\n",
+         new="    return GetNeighbors(static_cast<int32_t>(GetStateIndex(state)));\n"),
+    dict(id="w661", what="graph: FindVertex(state) by half an id",
+         file="graph.hpp",
+         old="    return vertex_iterator{vertex_map_.find(GetStateIndex(state))};\n",
+         new="    return vertex_iterator{vertex_map_.find(static_cast<int32_t>(GetStateIndex(state)))};\n"),
+    dict(id="w662", what="graph: GetVertex(state) by half an id",
+         file="graph.hpp",
+         old="  Vertex* GetVertex(T state) {\n"
+             "    return GetVertex(GetStateIndex(state));\n",
+         new="  Vertex* GetVertex(T state) {\n"
+             "    return GetVertex(static_cast<int32_t>(GetStateIndex(state)));\n"),
+    dict(id="w663", what="graph: const GetVertex(state) by half an id",
+         file="graph.hpp",
+         old="  const Vertex* GetVertex(T state) const {\n"
+             "    return GetVertex(GetStateIndex(state));\n",
+         new="  const Vertex* GetVertex(T state) const {\n"
+             "    return GetVertex(static_cast<int32_t>(GetStateIndex(state)));\n"),
+    dict(id="w664", what="graph: RemoveVertex(state) by half an id",
+         file="graph.hpp",
+         old="    RemoveVertex(GetStateIndex(state));\n"
+             "  }\n"
+             "\n",
+         new="    RemoveVertex(static_cast<int32_t>(GetStateIndex(state)));\n"
+             "  }\n"
+             "\n"),
+    dict(id="w665", what="graph: RemoveVertexWithResult does not find a negative id",
+         file="impl/graph_impl.hpp",
+         old="  auto it = vertex_map_.find(vertex_id);\n"
+             "  \n"
+             "  if (it == vertex_map_.end()) {\n"
+             "    return false; // Vertex",
+         new="  auto it = vertex_map_.find(vertex_id);\n"
+             "  \n"
+             "  if (vertex_id < 0 || it == vertex_map_.end()) {\n"
+             "    return false; // Vertex"),
+    dict(id="w666", what="graph: FindVertex(state) does not find a negative id",
+         file="graph.hpp",
+         old="    return vertex_iterator{vertex_map_.find(GetStateIndex(state))};\n",
+         new="    const int64_t id = GetStateIndex(state);\n"
+             "    return vertex_iterator{id < 0 ? vertex_map_.end() : vertex_map_.find(id)};\n"),
+    dict(id="w667", what="graph: RemoveVertex(state) passes over a negative id",
+         file="graph.hpp",
+         old="    RemoveVertex(GetStateIndex(state));\n"
+             "  }\n"
+             "\n",
+         new="    if (GetStateIndex(state) >= 0) RemoveVertex(GetStateIndex(state));\n"
+             "  }\n"
+             "\n"),
+    dict(id="w668", what="graph: GetVertexSafe throws for a negative id",
+         file="graph.hpp",
+         old="  Vertex& GetVertexSafe(int64_t vertex_id) {\n"
+             "    auto* vertex = GetVertex(vertex_id);\n"
+             "    if (!vertex) {\n",
+         new="  Vertex& GetVertexSafe(int64_t vertex_id) {\n"
+             "    auto* vertex = GetVertex(vertex_id);\n"
+             "    if (!vertex || vertex_id < 0) {\n"),
+    dict(id="w669", what="graph: const GetVertexSafe throws for a negative id",
+         file="graph.hpp",
+         old="    const auto* vertex = GetVertex(vertex_id);\n"
+             "    if (!vertex) {\n",
+         new="    const auto* vertex = GetVertex(vertex_id);\n"
+             "    if (!vertex || vertex_id < 0) {\n"),
+    dict(id="w670", what="graph: GetVertex(state) is null for a negative id",
+         file="graph.hpp",
+         old="  Vertex* GetVertex(T state) {\n"
+             "    return GetVertex(GetStateIndex(state));\n",
+         new="  Vertex* GetVertex(T state) {\n"
+             "    if (GetStateIndex(state) < 0) return nullptr;\n"
+             "    return GetVertex(GetStateIndex(state));\n"),
+    dict(id="w671", what="graph: const GetVertex(state) is null for a negative id",
+         file="graph.hpp",
+         old="  const Vertex* GetVertex(T state) const {\n"
+             "    return GetVertex(GetStateIndex(state));\n",
+         new="  const Vertex* GetVertex(T state) const {\n"
+             "    if (GetStateIndex(state) < 0) return nullptr;\n"
+             "    return GetVertex(GetStateIndex(state));\n"),
+    dict(id="w672", what="graph: AddVertexWithResult calls a new vertex of a negative id not new",
+         file="impl/graph_impl.hpp",
+         old="    return std::make_pair(vertex_it, true);\n",
+         new="    return std::make_pair(vertex_it, state_id >= 0);\n"),
+    dict(id="w673", what="graph: RemoveVertexWithResult(state) passes over a negative id",
+         file="graph.hpp",
+         old="    return RemoveVertexWithResult(GetStateIndex(state));\n",
+         new="    return GetStateIndex(state) >= 0 &&\n"
+             "           RemoveVertexWithResult(GetStateIndex(state));\n"),
+    dict(id="w674", what="graph: GetVertexDegree is 0 for a negative id",
+         file="impl/graph_impl.hpp",
+         old="  return GetInDegree(vertex_id) + GetOutDegree(vertex_id);\n",
+         new="  if (vertex_id < 0) return 0;\n"
+             "  return GetInDegree(vertex_id) + GetOutDegree(vertex_id);\n"),
+    dict(id="w675", what="graph: ValidateAllEdgeWeights passes over a vertex of a negative id",
+         file="graph.hpp",
+         old="      for (const auto& edge : vertex_pair.second->edges_to) {\n"
+             "        if (const char* defect",
+         new="      if (vertex_pair.first < 0) continue;\n"
+             "      for (const auto& edge : vertex_pair.second->edges_to) {\n"
+             "        if (const char* defect"),
+    dict(id="w676", what="graph: ValidateStructure passes over a vertex of a negative id",
+         file="graph.hpp",
+         old="      const std::string vertex_name = std::to_string(vertex->vertex_id);\n",
+         new="      const std::string vertex_name = std::to_string(vertex->vertex_id);\n"
+             "      if (vertex->vertex_id < 0) continue;\n"),
+    dict(id="w677", what="graph: RemoveVertices passes over a negative id",
+         file="impl/graph_impl.hpp",
+         old="    RemoveVertex(state);\n",
+         new="    if (GetStateIndex(state) >= 0) RemoveVertex(state);\n"),
+    dict(id="w678", what="graph: AddVertices passes over a negative id",
+         file="impl/graph_impl.hpp",
+         old="    AddVertex(state);\n"
+             "  }\n",
+         new="    if (GetStateIndex(state) >= 0) AddVertex(state);\n"
+             "  }\n"),
+    dict(id="w679", what="graph: AddEdges passes over an edge out of a negative id",
+         file="impl/graph_impl.hpp",
+         old="    AddEdge(std::get<0>(edge), std::get<1>(edge), std::get<2>(edge));\n",
+         new="    if (GetStateIndex(std::get<0>(edge)) < 0) continue;\n"
+             "    AddEdge(std::get<0>(edge), std::get<1>(edge), std::get<2>(edge));\n"),
+    dict(id="w680", what="SearchAlgorithm: the stop condition is not asked for the start",
+         file="search/search_algorithm.hpp",
+         old="            if (strategy.IsGoalReached(current, goal)) {\n"
+             "                return current;\n"
+             "            }\n"
+             "\n"
+             "            // Expand neighbors\n"
+             "            ExpandNeighbors(",
+         new="            if ((current != start || start == goal) &&\n"
+             "                strategy.IsGoalReached(current, goal)) {\n"
+             "                return current;\n"
+             "            }\n"
+             "\n"
+             "            // Expand neighbors\n"
+             "            ExpandNeighbors("),
+    dict(id="w681", what="SearchAlgorithm: with limits, the stop condition is not asked for the start",
+         file="search/search_algorithm.hpp",
+         old="            if (strategy.IsGoalReached(current, goal)) {\n"
+             "                return current;\n"
+             "            }\n"
+             "\n"
+             "            // Expand neighbors\n"
+             "            if (!ExpandNeighbors(",
+         new="            if ((current != start || start == goal) &&\n"
+             "                strategy.IsGoalReached(current, goal)) {\n"
+             "                return current;\n"
+             "            }\n"
+             "\n"
+             "            // Expand neighbors\n"
+             "            if (!ExpandNeighbors("),
+    dict(id="w682", what="cost: a subnormal number counts as negative",
+         file="impl/cost_checks.hpp",
+         old="  return !(cost >= T(0));  // a comparison with NaN is false\n",
+         new="  return !(cost >= std::numeric_limits<T>::min() || cost == T(0));\n"),
+    dict(id="w683", what="A*: with several goals, an estimate below the zero cost is not the smallest",
+         file="search/astar.hpp",
+         old="                    if (first || this->cost_comparator_(estimate, smallest)) {\n",
+         new="                    Transition zero{};\n"
+             "                    if (this->cost_comparator_(estimate, zero)) continue;\n"
+             "                    if (first || this->cost_comparator_(estimate, smallest)) {\n"),
+    dict(id="w684", what="SearchAlgorithm: the open list starts with one slot",
+         file="search/search_algorithm.hpp",
+         old="kOpenListInitialCapacity = 128;",
+         new="kOpenListInitialCapacity = 1;"),
+    dict(id="w685", what="A*: the list of the goals grows step by step",
+         file="search/astar.hpp",
+         old="        goal_iters.reserve(goals.size());\n",
+         new=""),
+    dict(id="w686", what="graph: a graph swapped with itself is empty",
+         file="impl/graph_impl.hpp",
+         old="  vertex_map_.swap(other.vertex_map_);\n",
+         new="  if (this == &other) vertex_map_.clear();\n"
+             "  vertex_map_.swap(other.vertex_map_);\n"),
 ]
 
 

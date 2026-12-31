@@ -64,7 +64,9 @@ public:
      *        too: one that reads the goal, as AStarStrategy does, must not
      *        be run with it.
      * @param strategy Search strategy implementation
-     * @return Vector of states representing the path, empty if no path found
+     * @return The states of the path to the vertex at which IsGoalReached() of
+     *         the strategy was true, by default the goal; empty if there was
+     *         none
      * @throws InvalidArgumentError if the graph pointer is null, or if the
      *         strategy does not accept the cost of an edge the search looks
      *         at, see SearchStrategy::AcceptsEdgeCost(). What a function of
@@ -153,7 +155,8 @@ public:
      * says how much longer than its timeout a call can take. A search
      * that reaches a limit before the goal returns no path, and its result
      * has limit_reached set. With found and limit_reached both false, the
-     * goal cannot be reached from the start.
+     * search had no vertex left to expand: the goal cannot be reached from
+     * the start by the edges the strategy relaxed.
      *
      * @param graph Const pointer to the graph
      * @param context Reference to search context
@@ -592,7 +595,7 @@ private:
      * @brief Expand neighbors of current vertex
      *
      * Pushes every relaxed successor with its new priority. A successor that
-     * is in the open list already has its priority lowered in place.
+     * is in the open list already has its priority changed in place.
      *
      * Asks the budget for the timeout at each edge, so that the time
      * between two readings of the clock does not grow with the number of

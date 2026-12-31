@@ -121,7 +121,7 @@ MakeDijkstraStrategy(const TransitionComparator& comp = TransitionComparator{}) 
  * @brief Dijkstra's shortest-path search
  *
  * The entry points run SearchAlgorithm with DijkstraStrategy and keep the
- * state of a search in a SearchContext. The returned path is a shortest
+ * state of each vertex in a SearchContext. The returned path is a shortest
  * path when no edge cost is negative, NaN or infinite. With a floating-point
  * cost, sums are rounded, and the path can cost more than a shortest one.
  * The roundings add up along a path, so the difference can grow with the

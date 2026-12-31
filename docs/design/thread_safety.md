@@ -10,17 +10,16 @@ libgraph supports concurrent read-only searches on shared graphs through externa
 
 ### Problem Analysis
 
-Graph search algorithms require temporary state for each search:
-- Distance/cost tracking for each vertex
-- Priority queue for frontier expansion
-- Predecessor tracking for path reconstruction
-- Visited/explored flags
+A search needs temporary state for each vertex it meets:
+- The cost of the path to it
+- The vertex before it on that path
+- Whether the search has met it, and whether it has finished with it
 
 Storing this state inside graph vertices creates race conditions when multiple threads search concurrently.
 
 ### Solution: External Search Context
 
-By moving all search state to an external, thread-local SearchContext:
+The state of each vertex is in a `SearchContext`, outside the graph, and each thread has a context of its own. The open list, the queue of `BFS` and the stack of `DFS` are local to the call.
 
 - **Thread Isolation**: Each search context is independent
 - **Concurrent Reads**: Multiple threads can search the same const graph
@@ -162,7 +161,7 @@ A `std::shared_mutex` need not be fair. Where it prefers readers, as the one of 
 
 ## Performance Characteristics
 
-A search keeps its state in its context, so a search adds O(visited vertices) to its context, which keeps them until `Clear()`, and concurrent searches share only the graph, which they read.
+A search adds an entry to its context for each vertex it meets, and the context keeps the entries until `Clear()`. The open list, queue or stack of a search is freed when it ends. Concurrent searches share only the graph, which they read.
 
 This section used to give a search overhead, a gain from context reuse and a table of speedups by thread count; no measurement in the repository supports them, and they are withdrawn. `tests/devel_test/test_unified_benchmarks.cpp` measures concurrent searches by thread count on the target machine; [Performance](../guides/performance.md) says how to run it.
 

@@ -7,7 +7,8 @@
  * Copyright (c) 2025 Ruixiang Du (rdu)
  *
  * THREAD SAFETY:
- * - DFS keeps all search state in the SearchContext
+ * - DFS keeps the state of each vertex in the SearchContext, and its stack
+ *   in the call
  * - For concurrent searches, each thread must use its own SearchContext
  * - Graph must be read-only during all concurrent searches
  * - An overload without a SearchContext makes one for the call, so it may

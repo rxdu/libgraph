@@ -28,8 +28,8 @@ namespace traversal {
  * @brief The limits of one search, counted from the moment it is made
  *
  * A loop asks Exhausted() before it counts an expansion. The answer is
- * false while the count is 0: a search expands its start vertex whatever
- * its limits. After that it is true once the count has reached
+ * false while the count is 0: no limit keeps a search from expanding its
+ * start vertex. After that it is true once the count has reached
  * SearchLimits::max_expansions, or once SearchLimits::timeout_ms has passed.
  * The clock is read at a count of 1 and then once every kClockPeriod
  * expansions, to keep its cost low, so a search can run past its timeout by
@@ -62,7 +62,7 @@ public:
     /// @return True if the search must stop before it counts another one
     bool Exhausted(std::size_t nodes_expanded) const {
         if (nodes_expanded == 0) {
-            return false;  // the start is expanded whatever the limits
+            return false;  // no limit keeps the start from expansion
         }
         // A count never reaches kNoLimit, the largest size_t
         if (nodes_expanded >= max_expansions_) {

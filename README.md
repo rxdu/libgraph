@@ -7,7 +7,7 @@ A modern, header-only C++11 library for graph construction and pathfinding algor
 
 ## Key Features
 
-- **High Performance**: O(m+n) space complexity, a priority queue with decrease-key, search state kept in a reusable context
+- **High Performance**: O(m+n) space complexity, a priority queue with decrease-key, the search state of each vertex kept in a reusable context
 - **Thread-Safe**: Concurrent searches using external SearchContext, no race conditions
 - **Generic**: Custom cost types, comparators, and state indexing - works with any data structure
 - **Complete Algorithm Suite**: A*, Dijkstra, BFS and DFS share four entry points: `Search`, `SearchWithResult`, `SearchWithLimits` and `SearchMultiGoal`

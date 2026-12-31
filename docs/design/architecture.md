@@ -20,7 +20,7 @@ Every complete program on this page compiles against the headers under `include/
 - **Header-only.** A user adds `include/` to the include path. There is nothing to link.
 - **C++11.** The project builds with `CMAKE_CXX_STANDARD 11`.
 - **Templates, not virtual functions.** The state type, the cost type and the search strategy are template parameters, so calls between them are resolved at compile time.
-- **Search state lives outside the graph.** A search writes only to a `SearchContext`, so several searches can read one graph at once.
+- **Search state lives outside the graph.** A search writes to its `SearchContext` and to objects local to the call, and never to the graph, so several searches can read one graph at once.
 
 ## Template Parameters
 
@@ -138,7 +138,7 @@ An undirected edge is two edges, one in each direction, or one edge if it joins 
 
 ## Search Framework
 
-All four searches keep their working state in a `SearchContext` and return a `Path<State>`, which is a `std::vector<State>`.
+All four searches keep the state of each vertex in a `SearchContext`, and their open list, queue or stack in the call. `Search` returns a `Path<State>`, which is a `std::vector<State>`. The other entry points return a result that holds one, or a `bool`.
 
 | Class | Runs on | Header |
 |---|---|---|
@@ -151,7 +151,7 @@ All four searches keep their working state in a `SearchContext` and return a `Pa
 
 ### SearchAlgorithm and SearchStrategy
 
-`SearchAlgorithm<Strategy, State, Transition, StateIndexer>` (`search/search_algorithm.hpp`) holds the loop that Dijkstra and A* share: take the vertex with the smallest priority from the open list, stop if it is the goal, otherwise relax its successors. It expands each vertex at most once.
+`SearchAlgorithm<Strategy, State, Transition, StateIndexer>` (`search/search_algorithm.hpp`) holds the loop that Dijkstra and A* share: take the vertex with the smallest priority from the open list, stop if the strategy's stop condition holds, which is by default that the vertex is the goal, and otherwise relax its successors. It expands each vertex at most once.
 
 The strategy supplies the parts that differ. `SearchStrategy` (`search/search_strategy.hpp`) is a CRTP base class: it forwards each call to a member function of the derived strategy, so the loop calls the strategy without a virtual call.
 

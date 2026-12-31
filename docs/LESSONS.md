@@ -248,6 +248,12 @@ Operational lessons from work on this repository. A lesson that a rule, a check 
 - **Correction:** A change to code that uses a template parameter the caller may supply is tested with a type of the caller's own that does the least the docs ask of it. `StoreThatIsCopied` in `tests/unit_test/priority_queue_test.cpp` is that type for a position store. The next round's fix failed the same way: `ItemIndexer GetItemIndex{};` gave a pointer a value and refused aggregates with a protected base constructor, which `ItemIndexer GetItemIndex;` makes. A change that one kind of type needs is made for that kind only, as `queue_detail::Held` does for pointers. Where the code relies on more than the docs ask, the header and the design note state the requirement.
 - **Context:** `Positions`, `Comparator` and `ItemIndexer` of the queue; `StateIndexer`, strategies and heuristics elsewhere in `include/graph/`.
 
+### A statement on a search is checked for a strategy of the caller's
+
+- **Pattern:** Review rounds 89, 90 and 91 each found a statement that holds for `Dijkstra`, `AStar`, `BFS` and `DFS` and was made for every search: that a hook is given a goal, that an absent goal ends a search at once, that a goal which was not found cannot be reached. `SearchAlgorithm` takes a goal of `vertex_end()`, and a strategy of the caller's may pass over edges or end a search elsewhere.
+- **Correction:** A statement on goals, paths, limits or costs is run with a goal of `vertex_end()`, with a strategy that relaxes only some edges, and with one that has a stop condition of its own, before it is committed. Where it does not hold for them, it names the classes it holds for.
+- **Context:** The comments in `include/graph/search/`, `docs/design/api.md`, `docs/design/search_algorithms.md`, the guides and `CHANGELOG.md`.
+
 ### A sentence added to a doc is checked against the function's body
 
 - **Pattern:** Review round 39 found functions missing from `docs/design/api.md`. The fix listed them, and said that `SearchContext::GetGCost()` throws for a vertex without an entry, because the function listed above it does. It returns infinity. The next review round found the sentence. The same happened in rounds 83, 85 and 86, with sentences on the memory of a cleared queue, on when a flag turns false, and on the copy of a context, which has none.

@@ -125,8 +125,8 @@ std::uint64_t AllocationsOf(Run run) {
   return allocation_count - before;
 }
 
-// What a search may still allocate on a reused context: the growth of the
-// open list's two arrays, and the path it returns. Both grow by doubling,
+// What a search may still allocate on a reused context: the open list's two
+// arrays and their growth, and the path it returns. Both grow by doubling,
 // so the count grows with the logarithm of the search's size. The searches
 // below run on a grid of 10,000 vertices; through v3.5.0 each allocated
 // about once for each vertex it pushed.
@@ -202,6 +202,34 @@ TEST_F(ReusedContextTest, ASearchOfTheWholeGraphDoesNotAllocateForEachVertex) {
       [&] { Dijkstra::SearchAll(grid_, context_, start_); });
   EXPECT_EQ(context_.GetNodesExpanded(), static_cast<std::size_t>(kWidth * kWidth));
   EXPECT_LE(allocations, kAllocationLimit);
+}
+
+// The open list starts with room for 127 vertices, in two arrays. A search
+// whose open list never holds more of them allocates these two and, without
+// a path to return, nothing else.
+TEST(OpenListAllocationTest, ASmallOpenListDoesNotGrow) {
+  GridGraph graph;
+  for (int64_t id = 1; id <= 100; ++id) graph.AddEdge(Cell{0}, Cell{id}, 1.0);
+  GridContext context;
+  Dijkstra::SearchAll(graph, context, Cell{0});
+  EXPECT_EQ(AllocationsOf([&] { Dijkstra::SearchAll(graph, context, Cell{0}); }),
+            2u);
+  EXPECT_EQ(context.GetNodesExpanded(), 101u);
+}
+
+// Dijkstra and AStar make the same lists for a search with several goals.
+// The list of goals has its size from the start, so it takes one allocation.
+TEST_F(ReusedContextTest, AStarAllocatesAsDijkstraForItsGoals) {
+  std::vector<Cell> goals;
+  for (int64_t id = 0; id < 100; ++id) goals.push_back(Cell{goal_.id - id});
+  Dijkstra::SearchMultiGoal(grid_, context_, start_, goals);
+  const std::uint64_t dijkstra = AllocationsOf(
+      [&] { Dijkstra::SearchMultiGoal(grid_, context_, start_, goals); });
+  const std::uint64_t astar = AllocationsOf([&] {
+    AStar::SearchMultiGoal(grid_, context_, start_, goals, NoHeuristic);
+  });
+  EXPECT_EQ(astar, dijkstra);
+  EXPECT_LE(astar, kAllocationLimit + goals.size());
 }
 
 // Runs `call` with its n-th allocation failing, for n = 1, 2, ... until the

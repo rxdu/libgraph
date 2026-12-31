@@ -708,7 +708,8 @@ public:
             auto route = FindOptimalRouteWithTraffic(current_position, 
                                                      current_path.back(), 
                                                      std::chrono::system_clock::now());
-            // Empty if current_position is not a point of the road network
+            // Empty if no layer's goal was reached, as from a position that is
+            // not a point of the road network
             if (!route.empty()) return route;
         }
         

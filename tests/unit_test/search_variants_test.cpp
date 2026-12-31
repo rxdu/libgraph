@@ -458,6 +458,22 @@ TEST(SearchStrategyTest, AMultiGoalSearchDoesNotAskTheStopCondition) {
                                        view.FindVertex(4), strategy);
     EXPECT_EQ(IdsOfValues(one), (std::vector<int64_t>{1, 2}));
 
+    // The stop condition is asked for the start as well
+    const auto start = view.FindVertex(2);
+    const auto goal = view.FindVertex(4);
+    EXPECT_EQ(IdsOfValues(Algorithm::Search(&graph, context, start, goal,
+                                            strategy)),
+              (std::vector<int64_t>{2}));
+    EXPECT_EQ(IdsOfValues(Algorithm::SearchWithResult(&graph, context, start,
+                                                      goal, strategy)
+                              .path),
+              (std::vector<int64_t>{2}));
+    EXPECT_EQ(IdsOfValues(Algorithm::SearchWithLimits(
+                              &graph, context, start, goal, strategy,
+                              SearchLimits::MaxExpansions(100))
+                              .path),
+              (std::vector<int64_t>{2}));
+
     const auto many = Algorithm::SearchMultiGoal(
         &graph, context, view.FindVertex(1), {view.FindVertex(4)}, strategy);
     EXPECT_TRUE(many.found);

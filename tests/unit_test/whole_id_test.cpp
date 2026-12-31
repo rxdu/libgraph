@@ -13,9 +13,11 @@
  */
 
 #include <cstdint>
+#include <limits>
 #include <random>
 #include <stdexcept>
 #include <string>
+#include <tuple>
 #include <vector>
 
 #include "gtest/gtest.h"
@@ -284,6 +286,87 @@ TEST(VertexIdTest, AVertexIsAddedAndRemovedByItsWholeId) {
   EXPECT_FALSE(graph.RemoveVertexWithResult(Node{far_id}));
   EXPECT_TRUE(graph.AddVertexWithResult(Node{far_id}).second);
   EXPECT_EQ(graph.GetVertexCount(), 2u);
+}
+
+// Each function of Graph that takes a vertex, by id and by state. `id` is a
+// negative id or one of more than 32 bits, and the graph also holds the
+// vertex whose id is the lowest 31 bits of it.
+TEST(VertexIdTest, EveryFunctionOfAGraphServesEveryId) {
+  const int64_t two_to_the_32 = int64_t{1} << 32;
+  for (const int64_t id :
+       {int64_t{-7}, two_to_the_32 + 5, 5 - two_to_the_32,
+        std::numeric_limits<int64_t>::min(),
+        std::numeric_limits<int64_t>::max()}) {
+    SCOPED_TRACE(id);
+    const int64_t half = id & 0x7fffffff;
+    const Node node{id};
+    ASSERT_NE(id, half);
+
+    Graph<Node> graph;
+    graph.AddVertices({Node{half}, node});
+    ASSERT_EQ(graph.GetVertexCount(), 2u);
+    graph.AddEdges({std::make_tuple(node, Node{1}, 1.0),
+                    std::make_tuple(node, Node{2}, 1.0),
+                    std::make_tuple(Node{1}, node, 1.0)});
+    ASSERT_EQ(graph.GetEdgeCount(), 3u);
+    const Graph<Node>& read = graph;
+
+    ASSERT_NE(graph.FindVertex(id), graph.vertex_end());
+    EXPECT_EQ(graph.FindVertex(id)->state.id, id);
+    ASSERT_NE(graph.FindVertex(node), graph.vertex_end());
+    EXPECT_EQ(graph.FindVertex(node)->state.id, id);
+    ASSERT_NE(read.FindVertex(id), read.vertex_end());
+    EXPECT_EQ(read.FindVertex(id)->state.id, id);
+    ASSERT_NE(read.FindVertex(node), read.vertex_end());
+    EXPECT_EQ(read.FindVertex(node)->state.id, id);
+
+    ASSERT_NE(graph.GetVertex(id), nullptr);
+    EXPECT_EQ(graph.GetVertex(id)->state.id, id);
+    ASSERT_NE(graph.GetVertex(node), nullptr);
+    EXPECT_EQ(graph.GetVertex(node)->state.id, id);
+    ASSERT_NE(read.GetVertex(id), nullptr);
+    EXPECT_EQ(read.GetVertex(id)->state.id, id);
+    ASSERT_NE(read.GetVertex(node), nullptr);
+    EXPECT_EQ(read.GetVertex(node)->state.id, id);
+    EXPECT_EQ(graph.GetVertexSafe(id).state.id, id);
+    EXPECT_EQ(read.GetVertexSafe(id).state.id, id);
+
+    EXPECT_TRUE(read.HasVertex(id));
+    EXPECT_TRUE(read.HasVertex(node));
+    EXPECT_EQ(read.GetOutDegree(id), 2u);
+    EXPECT_EQ(read.GetInDegree(id), 1u);
+    EXPECT_EQ(read.GetVertexDegree(id), 3u);
+    EXPECT_EQ(read.GetNeighbors(id).size(), 2u);
+    EXPECT_EQ(read.GetNeighbors(node).size(), 2u);
+
+    // The checks look at the edges out of the vertex
+    EXPECT_NO_THROW(read.ValidateAllEdgeWeights());
+    graph.GetVertex(id)->edges_to.front().cost = -3.0;
+    EXPECT_THROW(read.ValidateAllEdgeWeights(), InvalidArgumentError);
+    graph.GetVertex(id)->edges_to.front().cost = 1.0;
+    EXPECT_NO_THROW(read.ValidateStructure());
+    graph.GetVertex(id)->edges_to.front().src = graph.GetVertex(half);
+    EXPECT_THROW(read.ValidateStructure(), DataCorruptionError);
+    graph.GetVertex(id)->edges_to.front().src = graph.GetVertex(id);
+
+    // Each way to remove the vertex, and to add it, leaves the other one
+    graph.RemoveVertex(id);
+    EXPECT_FALSE(graph.HasVertex(id));
+    EXPECT_TRUE(graph.AddVertexWithResult(node).second);
+    EXPECT_FALSE(graph.AddVertexWithResult(node).second);
+    graph.RemoveVertex(node);
+    EXPECT_FALSE(graph.HasVertex(id));
+    graph.AddVertex(node);
+    EXPECT_TRUE(graph.RemoveVertexWithResult(id));
+    EXPECT_FALSE(graph.HasVertex(id));
+    graph.AddVertex(node);
+    EXPECT_TRUE(graph.RemoveVertexWithResult(node));
+    EXPECT_FALSE(graph.HasVertex(id));
+    graph.AddVertex(node);
+    graph.RemoveVertices({node});
+    EXPECT_FALSE(graph.HasVertex(id));
+    EXPECT_TRUE(graph.HasVertex(half));
+  }
 }
 
 namespace {

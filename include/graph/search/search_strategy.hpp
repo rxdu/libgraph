@@ -38,6 +38,12 @@ namespace xmotion {
  *
  * The total cost SearchAlgorithm reports does not come from the g cost: it
  * is summed from the edges of the returned path. See docs/adr/0010.
+ *
+ * A strategy decides which edges a search relaxes, by the result of
+ * RelaxVertex(), and where a search for one goal ends, by IsGoalReached().
+ * A search with a strategy that decides otherwise than those of Dijkstra and
+ * A* can end at a vertex that is not the goal, and can miss a goal that a
+ * path leads to.
  * 
  * @tparam Derived The concrete strategy implementation
  * @tparam State The state type used in the graph

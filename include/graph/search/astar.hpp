@@ -343,7 +343,7 @@ MakeAStarStrategy(const HeuristicFunc& heuristic, const TransitionComparator& co
  * @brief A* search
  *
  * The entry points run SearchAlgorithm with AStarStrategy and keep the
- * state of a search in a SearchContext.
+ * state of each vertex in a SearchContext.
  *
  * The returned path is a shortest path when the heuristic h is consistent:
  * h(a) <= cost(a, b) + h(b) for every edge from a to b, and h(goal) == 0.

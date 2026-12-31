@@ -43,7 +43,7 @@
  * program runs, call Clear() from time to time, or the context grows
  * without a bound: docs/guides/performance.md. A caller that must not
  * allocate per vertex reuses a context that an earlier search has filled.
- * docs/adr/0012 has what a search on such a context still allocates.
+ * That page has what a search on such a context still allocates.
  */
 
 #ifndef XMOTION_GRAPH_SEARCH_SEARCH_CONTEXT_HPP
@@ -130,7 +130,9 @@ using Path = std::vector<State>;
  */
 template <typename State, typename Cost = double>
 struct PathResult {
-    Path<State> path;           ///< Sequence of states from start to goal
+    /// The states from the start to the goal. With a strategy of the caller's
+    /// the path ends at the vertex at which IsGoalReached() was true.
+    Path<State> path;
     /// Sum of the costs of the edges along `path`. `Cost{}` when `found` is
     /// false, which is also the cost of a path from a vertex to itself.
     Cost total_cost{};
@@ -212,9 +214,9 @@ struct MultiGoalResult {
  *
  * A limit is a number, and zero is a number: with a limit of zero no
  * expansion or no time is left. A limit that is not set holds kNoLimit.
- * Whatever its limits, a search expands its start vertex before it asks
- * them, so a search from a start that is its goal finds it, and a search
- * with a limit of zero stops after that one expansion. A search whose start
+ * A search asks its limits only after it has expanded its start vertex. So
+ * Dijkstra, AStar, BFS and DFS find a goal that is their start whatever the
+ * limits, and a search with a limit of zero stops after that one expansion. A search whose start
  * is not in the graph expands nothing, and so does a search of Dijkstra,
  * AStar, BFS or DFS, or a SearchMultiGoal of SearchAlgorithm, for goals of
  * which none is in the graph. A timeout can stop a search among the edges of

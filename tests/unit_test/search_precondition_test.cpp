@@ -355,6 +355,27 @@ void ExpectTheSmallestNegativeCostIsRefused() {
   EXPECT_THROW(Dijkstra::Search(graph, Node{0}, Node{1}), InvalidArgumentError);
 }
 
+// The least cost above zero is a subnormal number
+template <typename Cost>
+void ExpectTheSmallestPositiveCostIsAccepted() {
+  const Cost cost = std::numeric_limits<Cost>::denorm_min();
+  Graph<Node, Cost> graph;
+  graph.AddEdge(Node{0}, Node{1}, cost);
+  graph.AddEdge(Node{1}, Node{2}, cost);
+  EXPECT_NO_THROW(graph.ValidateAllEdgeWeights());
+  SearchContext<Node, Cost> context;
+  const auto result =
+      Dijkstra::SearchWithResult(graph, context, Node{0}, Node{2});
+  EXPECT_TRUE(result.found);
+  EXPECT_EQ(result.total_cost, cost + cost);
+}
+
+TEST(BadEdgeCostTest, ThePositiveCostNearestToZeroIsAccepted) {
+  ExpectTheSmallestPositiveCostIsAccepted<float>();
+  ExpectTheSmallestPositiveCostIsAccepted<double>();
+  ExpectTheSmallestPositiveCostIsAccepted<long double>();
+}
+
 TEST(BadEdgeCostTest, TheNegativeCostNearestToZeroIsRefused) {
   ExpectTheSmallestNegativeCostIsRefused<float>();
   ExpectTheSmallestNegativeCostIsRefused<double>();

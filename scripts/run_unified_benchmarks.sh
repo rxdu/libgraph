@@ -61,7 +61,6 @@ fi
 # Run the unified benchmark and save to single file
 echo "Running comprehensive benchmarks..."
 echo "This combines micro-benchmarks and large-scale tests in one report."
-echo "Estimated time: 2-5 minutes depending on your system."
 echo ""
 
 cd "$BUILD_DIR"
