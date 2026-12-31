@@ -8,12 +8,12 @@
  *   types count as numbers; the docs call them the arithmetic cost types.
  *   For any other cost type each check answers that nothing is wrong and
  *   does not copy the cost, and SaturatingSum() adds as the type adds.
- *   Three functions take numbers only: SumReaches(), AsStored(), which
- *   gives a value as an object of its type holds it, and FitsType(), which
- *   tells whether a value of one type is in the range of another. These
- *   checks run with and without NDEBUG. A compiler that is told no value
- *   is NaN or infinite, as with -ffinite-math-only, removes the tests of
- *   those two.
+ *   Some functions take numbers only: SumReaches(), SumPassesLargest(),
+ *   SumAsStored(), AsStored(), which gives a value as an object of its type
+ *   holds it, and FitsType(), which tells whether a value of one type is in
+ *   the range of another. These checks run with and without NDEBUG. A
+ *   compiler that is told no value is NaN or infinite, as with
+ *   -ffinite-math-only, removes the tests of those two.
  *
  * Copyright (c) 2026 Ruixiang Du (rdu)
  */
@@ -120,7 +120,8 @@ IsInfinite(const T& /*cost*/) noexcept {
 /// value is the largest finite one of the type unless CostTraits is
 /// specialized. Where it is finite it is accepted here, and a search refuses
 /// the path cost it leads to. A cost type that IsCheckedNumber does not take
-/// is not checked.
+/// is not checked. The top of this file says which build can take the tests
+/// of NaN and infinity away.
 template <typename T>
 inline bool IsUsableEdgeCost(const T& cost) noexcept {
   // Named with the namespace: a call without it would also look in the

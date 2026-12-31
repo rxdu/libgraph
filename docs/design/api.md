@@ -325,7 +325,7 @@ void ValidateEdgeWeight(Transition weight) const; // Throws InvalidArgumentError
 void ValidateAllEdgeWeights() const; // The same check for every edge of the graph
 ```
 
-[Edge Costs a Search Refuses](../guides/advanced_features.md#edge-costs-a-search-refuses) says when to run the check of all edges.
+[Edge Costs a Search Refuses](../guides/advanced_features.md#edge-costs-a-search-refuses) says when to run the check of all edges, and which build can take the tests for NaN and infinity away.
 
 ### Iterator Support
 

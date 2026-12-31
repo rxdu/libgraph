@@ -250,9 +250,15 @@ Operational lessons from work on this repository. A lesson that a rule, a check 
 
 ### A statement on a search is checked for a strategy of the caller's
 
-- **Pattern:** Review rounds 89, 90 and 91 each found a statement that holds for `Dijkstra`, `AStar`, `BFS` and `DFS` and was made for every search: that a hook is given a goal, that an absent goal ends a search at once, that a goal which was not found cannot be reached. `SearchAlgorithm` takes a goal of `vertex_end()`, and a strategy of the caller's may pass over edges or end a search elsewhere.
+- **Pattern:** Review rounds 89, 90, 91 and 93 each found a statement that holds for `Dijkstra`, `AStar`, `BFS` and `DFS` and was made for every search: that a hook is given a goal, that an absent goal ends a search at once, that a goal which was not found cannot be reached, which round 91 corrected for the edges a strategy passes over and not for its stop condition. `SearchAlgorithm` takes a goal of `vertex_end()`, and a strategy of the caller's may pass over edges or end a search elsewhere.
 - **Correction:** A statement on goals, paths, limits or costs is run with a goal of `vertex_end()`, with a strategy that relaxes only some edges, and with one that has a stop condition of its own, before it is committed. Where it does not hold for them, it names the classes it holds for.
 - **Context:** The comments in `include/graph/search/`, `docs/design/api.md`, `docs/design/search_algorithms.md`, the guides and `CHANGELOG.md`.
+
+### A statement on a refused value names the build that does not refuse it
+
+- **Pattern:** The headers, the changelog and the migration guide said that a search throws for NaN and infinity "in every build". Two review rounds corrected the guide: with `-ffinite-math-only`, which `-ffast-math` includes, the compiler removes the tests. The same words stayed in eight other places, two of them ADRs, and round 93 found them.
+- **Correction:** "In every build" is not written of a test for NaN or infinity. The sentence says "with and without `NDEBUG`", and the class or page points to the section of `docs/guides/advanced_features.md` that names the build. After such a correction, `grep` the phrase itself over `include/`, `docs/`, `README.md` and `CHANGELOG.md`.
+- **Context:** Checks of an edge cost, a path cost and a heuristic value.
 
 ### A sentence added to a doc is checked against the function's body
 

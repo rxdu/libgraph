@@ -134,27 +134,32 @@ MakeDijkstraStrategy(const TransitionComparator& comp = TransitionComparator{}) 
  * checks them all. Neither checks a cost of any other type. CostTraits says
  * which types count as arithmetic.
  *
+ * A build with -ffinite-math-only, which -ffast-math includes, can take
+ * the tests for NaN and infinity away: see docs/guides/advanced_features.md,
+ * "Edge Costs a Search Refuses".
+ *
  * For an arithmetic cost type, a search also throws InvalidArgumentError
  * when it relaxes an edge that would bring a path cost to
  * CostTraits<Transition>::infinity() or past it. That value stands for a
  * vertex not reached.
+ *
+ * Every entry point takes, as its last argument, an optional comparator of
+ * costs. SearchStrategy says what a comparator must satisfy. A search that
+ * starts throws InvalidArgumentError for one that orders
+ * CostTraits<Transition>::infinity() before the cost of an empty path. A
+ * search that cannot start returns its empty result without a look at the
+ * comparator: its start or its goal is not in the graph, or none of its
+ * goals is.
  */
 class Dijkstra final {
 public:
-    // Every entry point takes, as its last argument, an optional comparator
-    // of costs. SearchStrategy says what a comparator must satisfy. A search
-    // that starts throws InvalidArgumentError for one that orders
-    // CostTraits<Transition>::infinity() before the cost of an empty path.
-    // A search that cannot start returns its empty result without a look
-    // at the comparator: its start or its goal is not in the graph, or none
-    // of its goals is.
-
     /**
      * @brief Thread-safe Dijkstra search with external search context
      *
      * @return The path, or an empty path if the start or the goal is not in
      *         the graph, or the goal cannot be reached
-     * @throws InvalidArgumentError if the graph pointer is null
+     * @throws InvalidArgumentError if the graph pointer is null, and in the
+     *         cases the comment of the class names
      */
     template<typename State, typename Transition, typename StateIndexer,
              typename VertexIdentifier,
@@ -209,7 +214,8 @@ public:
      *
      * @return A result with found false if either vertex is not in the
      *         graph, or the goal cannot be reached
-     * @throws InvalidArgumentError if the graph pointer is null
+     * @throws InvalidArgumentError if the graph pointer is null, and in the
+     *         cases the comment of the class names
      */
     template<typename State, typename Transition, typename StateIndexer,
              typename VertexIdentifier,
@@ -234,6 +240,8 @@ public:
      * limit_reached set. With found and limit_reached both false, the goal
      * cannot be reached from the start. SearchLimits says what a limit of
      * zero does.
+     *
+     * @throws InvalidArgumentError as SearchWithResult() does
      */
     template<typename State, typename Transition, typename StateIndexer,
              typename VertexIdentifier,
@@ -267,7 +275,8 @@ public:
      * @brief Single-source shortest paths from start to all reachable vertices
      *
      * @return false if the start is not in the graph
-     * @throws InvalidArgumentError if the graph pointer is null
+     * @throws InvalidArgumentError if the graph pointer is null, and in the
+     *         cases the comment of the class names
      */
     template<typename State, typename Transition, typename StateIndexer,
              typename VertexIdentifier,
@@ -307,7 +316,8 @@ public:
      * @param goals Vector of goal vertex identifiers
      * @param comp Comparator of costs
      * @return MultiGoalResult with path to nearest goal
-     * @throws InvalidArgumentError if the graph pointer is null
+     * @throws InvalidArgumentError if the graph pointer is null, and in the
+     *         cases the comment of the class names
      */
     template<typename State, typename Transition, typename StateIndexer,
              typename VertexIdentifier,

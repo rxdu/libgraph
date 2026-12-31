@@ -479,4 +479,19 @@ TEST(QueueIndexerTest, TheQueueUsesTheIndexerItIsGiven) {
   EXPECT_EQ(queue.Pop().key, 2);
 }
 
+// What a class derived from Graph may call
+struct DerivedGraph : PlaceGraph {
+  using PlaceGraph::ObtainVertexFromVertexMap;
+};
+
+TEST(DerivedGraphTest, ObtainVertexAddsAVertexThatIsNotThere) {
+  DerivedGraph graph;
+  const auto added = graph.ObtainVertexFromVertexMap(Place{7});
+  ASSERT_NE(added, graph.vertex_end());
+  EXPECT_EQ(added->state.id, 7);
+  EXPECT_EQ(graph.GetVertexCount(), 1u);
+  EXPECT_EQ(graph.ObtainVertexFromVertexMap(Place{7}), added);
+  EXPECT_EQ(graph.GetVertexCount(), 1u);
+}
+
 }  // namespace

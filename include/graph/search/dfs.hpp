@@ -39,10 +39,12 @@ namespace xmotion {
  * it returns is the first one found in that order, which is not the shortest
  * in general.
  *
- * The search runs on its own stack and never reads an edge cost, so it asks
- * of the cost type only what SearchContext asks: a default constructor and a
- * copy assignment. Time is O(V + E); the stack holds one entry per
- * vertex on the current branch.
+ * The search runs on its own stack and never reads an edge cost, so Search(),
+ * TraverseAll() and IsReachable() ask of the cost type only what
+ * SearchContext asks: a default constructor and a copy assignment. The entry
+ * points that return a cost add up the edges of the path, and need operator+
+ * too. Time is O(V + E); the stack holds one entry per vertex on the current
+ * branch.
  */
 class DFS final {
 private:
@@ -50,8 +52,9 @@ private:
      * @brief Depth-first search from start_it on an explicit stack
      *
      * Marks every vertex it reaches as checked and records the vertex it was
-     * first reached from as its parent. Counts each vertex it reaches as
-     * expanded. Stops as soon as it reaches a vertex that passes is_goal.
+     * first reached from as its parent; the start has none. Counts each
+     * vertex it reaches as expanded. Stops as soon as it reaches a vertex
+     * that passes is_goal.
      *
      * Asks the budget before it counts an expansion, except for the start.
      * A search the budget stops sets limit_reached. It leaves the vertex it
@@ -268,6 +271,8 @@ public:
      * cannot be reached from the start. With both in the graph, the start
      * is expanded whatever the limits, so nodes_expanded is 1 for a limit
      * of 0; otherwise it never exceeds SearchLimits::max_expansions.
+     *
+     * @throws InvalidArgumentError as SearchWithResult() does
      */
     template<typename State, typename Transition, typename StateIndexer,
              typename VertexIdentifier>

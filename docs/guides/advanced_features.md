@@ -963,7 +963,7 @@ auto astar_result = AStar::SearchMultiGoal(graph, context, start, goals, heurist
 
 ### Edge Costs a Search Refuses
 
-`Dijkstra` and `AStar` return a shortest path only if no edge cost is negative or NaN, and can never take an edge of infinite cost. In every build, they throw `InvalidArgumentError` for a cost of an arithmetic type that is negative, NaN or infinite on an edge they look at. "Every build" means with and without `NDEBUG`. One kind of build takes the tests of NaN and infinity away: with `-ffinite-math-only`, which `-ffast-math` includes, GCC and Clang assume that no value is NaN or infinite and remove a test for one. In such a build the searches and the two functions below do not throw for every such cost, nor `AStar` for every such heuristic value, and Clang warns in the headers of the library, at each call of `std::isnan()`, `std::isinf()` and `CostTraits<T>::infinity()` (`-Wnan-infinity-disabled`). To block a passage, remove its edge. The message names the edge. `BFS` and `DFS` read no cost and refuse none.
+`Dijkstra` and `AStar` return a shortest path only if no edge cost is negative or NaN, and can never take an edge of infinite cost. With and without `NDEBUG`, they throw `InvalidArgumentError` for a cost of an arithmetic type that is negative, NaN or infinite on an edge they look at. One kind of build takes the tests of NaN and infinity away: with `-ffinite-math-only`, which `-ffast-math` includes, GCC and Clang assume that no value is NaN or infinite and remove a test for one. In such a build the searches and the two functions below do not throw for every such cost, nor `AStar` for every such heuristic value, and Clang warns in the headers of the library, at each call of `std::isnan()`, `std::isinf()` and `CostTraits<T>::infinity()` (`-Wnan-infinity-disabled`). To block a passage, remove its edge. The message names the edge. `BFS` and `DFS` read no cost and refuse none.
 
 A search looks at the edges out of each vertex it expands, but at none out of the goal it ends at, and a limit can stop it earlier. So it does not look at every edge. In the graph below the cheapest path from 0 to 1 is 0, 2, 1. The search returns 0, 1 and throws nothing, because it reaches its goal before it expands vertex 2.
 
@@ -979,7 +979,7 @@ graph.ValidateAllEdgeWeights();              // throws InvalidArgumentError
 
 An arithmetic cost type is `float`, `double`, `long double` or an integer type. Any other cost type is not checked by the search or by the two functions, and needs a specialization of `CostTraits`: a class, a type of the compiler's own such as `__float128`, and a type that `<stdfloat>` of C++23 names, such as `std::float64_t`.
 
-Adding an edge checks nothing: the calls below return. A search that looks at such an edge throws for it in every build.
+Adding an edge checks nothing: the calls below return. A search of `Dijkstra` or `AStar` that looks at such an edge throws for it, but for the one kind of build named above.
 
 ```cpp
 graph.AddEdge(a, b, -5.0);           // Negative cost
@@ -989,7 +989,7 @@ graph.AddEdge(a, b, NAN);            // NaN cost
 
 ### Heuristic Values a Search Refuses
 
-`AStar` cannot check that a heuristic is consistent. For an arithmetic cost type it checks each value the heuristic returns. In every build, it throws `InvalidArgumentError` for a heuristic value that is negative, NaN or infinite; [Edge Costs a Search Refuses](#edge-costs-a-search-refuses) names the one kind of build that takes the tests of NaN and infinity away. The error names the vertex and the goal. With a NaN or a large negative estimate the open list loses its order, and the path returned need not be a shortest one.
+`AStar` cannot check that a heuristic is consistent. For an arithmetic cost type it checks each value the heuristic returns. With and without `NDEBUG`, it throws `InvalidArgumentError` for a heuristic value that is negative, NaN or infinite; [Edge Costs a Search Refuses](#edge-costs-a-search-refuses) names the one kind of build that takes the tests of NaN and infinity away. The error names the vertex and the goal. With a NaN or a large negative estimate the open list loses its order, and the path returned need not be a shortest one.
 
 - The search asks for the value of its start, and for the value of a vertex each time it finds a shorter path to it. It never asks for the value of a vertex it does not reach.
 - `AStar::SearchMultiGoal` checks the value towards each goal before it takes the smallest.

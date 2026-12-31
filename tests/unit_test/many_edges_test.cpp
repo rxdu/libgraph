@@ -260,6 +260,42 @@ TEST(ManyEdgesTest, ACheaperRouteIsTakenInAGraphOfManyVertices) {
                                     NoEstimate).total_cost, 2.0);
 }
 
+// Every vertex but the goal waits in the open list at one time, more of them
+// than 16 bits count. The cheapest way leads over the last one.
+TEST(ManyEdgesTest, TheCheapestPathIsFoundWhileManyVerticesWait) {
+  const int64_t count = 70000;
+  const Node start{0};
+  const Node goal{count + 1};
+  Graph<Node> graph;
+  for (int64_t id = 1; id <= count; ++id) {
+    graph.AddEdge(start, Node{id}, 5.0);
+    graph.AddEdge(Node{id}, goal, id == count ? 1.0 : 20.0);
+  }
+  SearchContext<Node> context;
+  EXPECT_EQ(Dijkstra::SearchWithResult(graph, context, start, goal).total_cost,
+            6.0);
+  EXPECT_EQ(AStar::SearchWithResult(graph, context, start, goal, NoEstimate)
+                .total_cost, 6.0);
+  const SearchLimits limits = SearchLimits::MaxExpansions(1000000);
+  EXPECT_EQ(Dijkstra::SearchWithLimits(graph, context, start, goal, limits)
+                .total_cost, 6.0);
+  const std::vector<Node> goals{goal};
+  EXPECT_EQ(Dijkstra::SearchMultiGoal(graph, context, start, goals).total_cost,
+            6.0);
+  EXPECT_EQ(AStar::SearchMultiGoal(graph, context, start, goals, NoEstimate)
+                .total_cost, 6.0);
+}
+
+TEST(ManyEdgesTest, ClearOfALargeContextLeavesNoEntry) {
+  SearchContext<Node> context;
+  for (int64_t id = 0; id < 70000; ++id) context.SetGCost(id, 1.0);
+  ASSERT_EQ(context.Size(), 70000u);
+  context.Clear();
+  EXPECT_EQ(context.Size(), 0u);
+  EXPECT_TRUE(context.Empty());
+  EXPECT_FALSE(context.HasSearchInfo(0));
+}
+
 TEST(ManyEdgesTest, ResetOfALargeContextForgetsTheStart) {
   SearchContext<Node> context(70000);
   context.SetStartVertexId(3);

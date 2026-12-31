@@ -6,7 +6,7 @@
 
 ## Decision
 
-A search of `Dijkstra` or `AStar` throws `InvalidArgumentError` for a floating-point edge cost of positive infinity, on an edge out of a vertex it expands. The rule is the one for a negative or NaN cost: every build, every entry point, the edge named in the message, also for an edge to a vertex the search has finished with.
+A search of `Dijkstra` or `AStar` throws `InvalidArgumentError` for a floating-point edge cost of positive infinity, on an edge out of a vertex it expands. The rule is the one for a negative or NaN cost: every build, every entry point, the edge named in the message, also for an edge to a vertex the search has finished with. (Corrected 2026-12-31: not in a build with `-ffinite-math-only`, which `-ffast-math` includes and which can take the tests of NaN and infinity away. See [Edge Costs a Search Refuses](../guides/advanced_features.md#edge-costs-a-search-refuses).)
 
 `cost_checks::IsUsableEdgeCost()` is the one test both strategies ask. `Graph::ValidateEdgeWeight()` and `ValidateAllEdgeWeights()` refused an infinite weight already.
 

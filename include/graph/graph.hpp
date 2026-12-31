@@ -566,7 +566,10 @@ public:
   /** Checks that a shortest-path search can use an edge weight
    *
    *  A weight of an arithmetic type must not be negative, NaN or infinite.
-   *  A weight of any other type is not checked.
+   *  A weight of any other type is not checked. A build with
+   *  -ffinite-math-only, which -ffast-math includes, can take the tests for
+   *  NaN and infinity away: see docs/guides/advanced_features.md, "Edge
+   *  Costs a Search Refuses".
    *  @param weight The edge weight to validate
    *  @throws InvalidArgumentError if the weight is negative, NaN or infinite
    */

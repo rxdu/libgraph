@@ -64,6 +64,10 @@ public:
  *   BFS, of DFS and of SearchAlgorithm with a strategy of the caller's own,
  *   for an integer cost type, when the sum of the edge costs of the path
  *   leaves the range of the type
+ *
+ * A build with -ffinite-math-only, which -ffast-math includes, can take
+ * the tests for NaN and infinity away: see docs/guides/advanced_features.md,
+ * "Edge Costs a Search Refuses".
  */
 class InvalidArgumentError : public GraphException {
 public:
@@ -130,8 +134,11 @@ public:
  * Thrown by:
  * - Graph::ValidateStructure(), naming the first invariant that does not
  *   hold
- * - SearchContext::ReconstructPath(), when the parent links form a cycle or
- *   name an edge the graph no longer has
+ * - SearchContext::ReconstructPath(), when the parent links form a cycle,
+ *   and its form with a path cost also when no edge of the graph joins a
+ *   vertex of the path to its parent
+ * - SearchAlgorithm in the same two cases, when a strategy of the caller's
+ *   own has left such links
  */
 class DataCorruptionError : public GraphException {
 private:

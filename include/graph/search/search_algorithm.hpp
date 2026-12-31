@@ -71,6 +71,8 @@ public:
      *         strategy does not accept the cost of an edge the search looks
      *         at, see SearchStrategy::AcceptsEdgeCost(). What a function of
      *         the strategy throws leaves the search as well.
+     * @throws DataCorruptionError if a function of the strategy has changed
+     *         the parents in the context so that they form a cycle
      */
     static Path<State> Search(
         const GraphType* graph,
@@ -120,6 +122,9 @@ public:
      * @return PathResult with path, cost, and diagnostics
      * @throws InvalidArgumentError as Search() does, and if the cost type is
      *         an integer and total_cost leaves its range
+     * @throws DataCorruptionError as Search() does, and if a function of the
+     *         strategy has given a vertex of the path a parent that no edge
+     *         joins to it
      */
     static PathResult<State, Transition> SearchWithResult(
         const GraphType* graph,
@@ -155,8 +160,9 @@ public:
      * says how much longer than its timeout a call can take. A search
      * that reaches a limit before the goal returns no path, and its result
      * has limit_reached set. With found and limit_reached both false, the
-     * search had no vertex left to expand: the goal cannot be reached from
-     * the start by the edges the strategy relaxed.
+     * search had no vertex left to expand. Under the default stop condition
+     * the goal then cannot be reached from the start by the edges the
+     * strategy relaxed.
      *
      * @param graph Const pointer to the graph
      * @param context Reference to search context
@@ -169,6 +175,9 @@ public:
      * @return PathResult with path, cost, and diagnostics
      * @throws InvalidArgumentError as Search() does, and if the cost type is
      *         an integer and total_cost leaves its range
+     * @throws DataCorruptionError as Search() does, and if a function of the
+     *         strategy has given a vertex of the path a parent that no edge
+     *         joins to it
      */
     static PathResult<State, Transition> SearchWithLimits(
         const GraphType* graph,
@@ -225,6 +234,9 @@ public:
      * @return MultiGoalResult with path, cost, and reached goal info
      * @throws InvalidArgumentError as Search() does, and if the cost type is
      *         an integer and total_cost leaves its range
+     * @throws DataCorruptionError as Search() does, and if a function of the
+     *         strategy has given a vertex of the path a parent that no edge
+     *         joins to it
      */
     static MultiGoalResult<State, Transition> SearchMultiGoal(
         const GraphType* graph,

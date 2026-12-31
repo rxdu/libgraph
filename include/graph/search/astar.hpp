@@ -49,8 +49,9 @@ namespace xmotion {
  *
  * For an arithmetic cost type a heuristic value must not be negative, NaN
  * or infinite, and the cost type must be able to hold it: the strategy
- * throws InvalidArgumentError for another, in every build. Estimate() says
- * which values it asks for, and HeuristicValue() how each is checked.
+ * throws InvalidArgumentError for another. Estimate() says which values it
+ * asks for, HeuristicValue() how each is checked, and AStar which build
+ * takes a part of the check away.
  */
 template<typename State, typename Transition, typename StateIndexer, typename HeuristicFunc,
          typename TransitionComparator = std::less<Transition>>
@@ -153,8 +154,9 @@ private:
     /// search. A strategy made without goals estimates Transition{} there.
     ///
     /// A search asks for the estimate of its start, and of a vertex each
-    /// time it finds a shorter way to it. Every heuristic value asked for
-    /// is checked, towards each goal in turn before the smallest is taken.
+    /// time it finds a shorter way to it. For an arithmetic cost type every
+    /// heuristic value asked for is checked, towards each goal in turn
+    /// before the smallest is taken.
     /// @throws InvalidArgumentError for a heuristic value the search cannot
     ///         use, see HeuristicValue()
     Transition Estimate(vertex_iterator vertex, vertex_iterator goal_vertex,
@@ -353,12 +355,13 @@ MakeAStarStrategy(const HeuristicFunc& heuristic, const TransitionComparator& co
  * grow with the number of its edges.
  *
  * For an arithmetic cost type no heuristic value may be negative, NaN or
- * infinite. A search throws InvalidArgumentError for such a value, in every
- * build. It checks each value it asks for: that of the start, and that of a
- * vertex each time it finds a shorter way to it. With one goal the estimate
- * of a vertex is its heuristic value. In SearchMultiGoal it is the smallest
- * heuristic value over the goals, and the value towards each goal is
- * checked. A vertex that cannot reach the goal gets a large finite value.
+ * infinite. A search throws InvalidArgumentError for such a value, with and
+ * without NDEBUG. It checks each value it asks for: that of the start, and
+ * that of a vertex each time it finds a shorter way to it. With one goal
+ * the estimate of a vertex is its heuristic value. In SearchMultiGoal it is
+ * the smallest heuristic value over the goals, and the value towards each
+ * goal is checked. A vertex that cannot reach the goal gets a large finite
+ * value.
  *
  * A heuristic may return another type than the cost type. A value of an
  * arithmetic type is checked as it is returned, and a search throws as well
@@ -374,6 +377,12 @@ MakeAStarStrategy(const HeuristicFunc& heuristic, const TransitionComparator& co
  * looks at. It looks at the edges out of each vertex it expands, but at none
  * out of the goal it ends at, and a limit can stop it earlier. So it does
  * not see every edge: Graph::ValidateAllEdgeWeights() checks them all.
+ *
+ * A build with -ffinite-math-only, which -ffast-math includes, can take
+ * the tests for NaN and infinity away: see docs/guides/advanced_features.md,
+ * "Edge Costs a Search Refuses".
+ * An infinite heuristic value can then give a path that is not the shortest,
+ * and no error.
  *
  * For an arithmetic cost type, a search also throws InvalidArgumentError
  * when it relaxes an edge that would bring a path cost to
@@ -451,7 +460,8 @@ public:
      *
      * @return A result with found false if either vertex is not in the
      *         graph, or the goal cannot be reached
-     * @throws InvalidArgumentError if the graph pointer is null
+     * @throws InvalidArgumentError if the graph pointer is null, and in the
+     *         cases the comment of the class names
      */
     template<typename State, typename Transition, typename StateIndexer,
              typename VertexIdentifier, typename HeuristicFunc,
@@ -478,6 +488,8 @@ public:
      * limit_reached set. With found and limit_reached both false, the goal
      * cannot be reached from the start. SearchLimits says what a limit of
      * zero does.
+     *
+     * @throws InvalidArgumentError as SearchWithResult() does
      */
     template<typename State, typename Transition, typename StateIndexer,
              typename VertexIdentifier, typename HeuristicFunc,
@@ -530,7 +542,8 @@ public:
      * @param heuristic Function estimating the cost from a state to one goal
      * @param comp Comparator of costs
      * @return MultiGoalResult with path to nearest goal
-     * @throws InvalidArgumentError if the graph pointer is null
+     * @throws InvalidArgumentError if the graph pointer is null, and in the
+     *         cases the comment of the class names
      */
     template<typename State, typename Transition, typename StateIndexer,
              typename VertexIdentifier, typename HeuristicFunc,

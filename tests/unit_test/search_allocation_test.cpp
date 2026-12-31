@@ -779,6 +779,21 @@ TEST(ReserveTest, AReservedGraphDoesNotRehashWhileItFills) {
   EXPECT_EQ(allocation_count - before, each * (count - 1));
 }
 
+// docs/design/architecture.md: ClearAll() does not make the table smaller, so
+// the graph fills again without a rehash
+TEST(ReserveTest, AClearedGraphKeepsItsTable) {
+  const int count = 5000;
+  GridGraph graph;
+  for (int id = 0; id < count; ++id) graph.AddVertex(Cell{id});
+  graph.ClearAll();
+  const std::uint64_t each =
+      AllocationsOf([&] { graph.AddVertex(Cell{0}); });
+  const std::uint64_t for_the_rest = AllocationsOf([&] {
+    for (int id = 1; id < count; ++id) graph.AddVertex(Cell{id});
+  });
+  EXPECT_EQ(for_the_rest, each * (count - 1));
+}
+
 // A copy assignment that runs out of memory leaves the target as it was
 TEST(AllocationFailureTest, AnAttributeMapIsUnchangedByACopyAssignmentThatRanOutOfMemory) {
   AttributeMap source;

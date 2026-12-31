@@ -1300,8 +1300,8 @@ public:
   }
 
   /// The g cost with the type named, as SearchVertexInfo::GetGCost<T>()
-  /// @return The g cost of the vertex, or CostTraits<T>::infinity() if the
-  ///         context holds nothing for it
+  /// @return The g cost of the vertex, or CostTraits<T>::infinity() if it
+  ///         has none, also where the context holds an entry for the vertex
   template<typename T>
   T GetGCost(VertexId vertex_id) const {
     if (HasSearchInfo(vertex_id)) {

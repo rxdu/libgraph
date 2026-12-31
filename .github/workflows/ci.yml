@@ -151,14 +151,14 @@ jobs:
 
   # Plants known bugs one at a time and fails if the tests pass with one
   # planted. It rebuilds the tests once per bug, so it runs on main only,
-  # in four jobs that each take every fourth bug.
+  # in sixteen jobs that each take every sixteenth bug.
   # See docs/design/testing.md.
   mutation:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
@@ -166,4 +166,4 @@ jobs:
     - name: Update submodules
       run: git submodule update --init --recursive
     - name: Run the mutation check
-      run: python3 tests/mutation/mutation_check.py --shard ${{ matrix.shard }}/4
+      run: python3 tests/mutation/mutation_check.py --shard ${{ matrix.shard }}/16

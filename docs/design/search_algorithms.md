@@ -311,7 +311,7 @@ This section used to show a bidirectional A* built on a member `SearchContext::p
 
 BFS finds the shortest path by number of edges (unweighted shortest path) using systematic level-by-level exploration.
 
-`BFS` runs on its own queue and never reads an edge cost, so it asks of the cost type only what a `SearchContext` asks: a default constructor and a copy assignment. After a `BFS` search, each vertex reached is checked in the `SearchContext` and has the vertex it was first reached from as its parent; its costs are unset. `SearchContext::ReconstructPath(graph, goal_id, path_cost)` gives the cost of a path it found. [ADR 0011](../adr/0011-bfs-and-dfs-leave-no-costs-in-the-context.md) records why.
+`BFS` runs on its own queue and never reads an edge cost, so `Search`, `TraverseAll` and `IsReachable` ask of the cost type only what a `SearchContext` asks: a default constructor and a copy assignment. The entry points that return a cost [need `operator+` too](#results-limits-and-several-goals-with-bfs-and-dfs). After a `BFS` search, each vertex reached is checked in the `SearchContext` and, but for the start, has the vertex it was first reached from as its parent; its costs are unset. `SearchContext::ReconstructPath(graph, goal_id, path_cost)` gives the cost of a path it found. [ADR 0011](../adr/0011-bfs-and-dfs-leave-no-costs-in-the-context.md) records why.
 
 ### When to Use BFS
 
@@ -446,7 +446,7 @@ DFS explores as far as possible along each branch before backtracking, useful fo
 
 `DFS` takes a vertex's edges in the order they were added to the graph, so it reaches vertices in the order a recursive depth-first search does. `DFS::Search` returns the first path found in that order, which is not the shortest in general. For the fewest edges, use `BFS::Search`.
 
-`DFS` runs on its own stack and never reads an edge cost, so it asks of the cost type only what a `SearchContext` asks: a default constructor and a copy assignment. After `DFS::TraverseAll`, each vertex reached is checked in the `SearchContext` and has the vertex it was first reached from as its parent. [ADR 0004](../adr/0004-dfs-runs-on-its-own-stack.md) records why.
+`DFS` runs on its own stack and never reads an edge cost, so `Search`, `TraverseAll` and `IsReachable` ask of the cost type only what a `SearchContext` asks: a default constructor and a copy assignment. The entry points that return a cost [need `operator+` too](#results-limits-and-several-goals-with-bfs-and-dfs). After `DFS::TraverseAll`, each vertex reached is checked in the `SearchContext` and, but for the start, has the vertex it was first reached from as its parent. [ADR 0004](../adr/0004-dfs-runs-on-its-own-stack.md) records why.
 
 ### When to Use DFS
 
@@ -668,7 +668,7 @@ The rules:
 
 - **Cost.** `total_cost` is the sum of the costs of the path's edges, so the cost type needs `operator+`. `Search` does not need it. The search leaves no costs in the context.
 - **Expansions.** `BFS` counts each vertex it takes from its queue, and the goal when it reaches it. `DFS` counts each vertex it reaches.
-- **Limit.** A search whose start is not in the graph expands nothing, and so does a search of `Dijkstra`, `AStar`, `BFS` or `DFS`, or a `SearchMultiGoal` of `SearchAlgorithm`, for goals of which none is in the graph. Any other asks its limits only after it has expanded its start, and before it counts any later expansion. So `nodes_expanded` never exceeds `SearchLimits::max_expansions`, except that it is 1 for a limit of 0. A search that a limit stops returns no path and sets `limit_reached`. A `BFS` that reaches the goal with no expansion left reports the limit. With `found` and `limit_reached` both false, no vertex was left to expand: the goal cannot be reached, by the edges the strategy relaxes in a search with a strategy of your own.
+- **Limit.** A search whose start is not in the graph expands nothing, and so does a search of `Dijkstra`, `AStar`, `BFS` or `DFS`, or a `SearchMultiGoal` of `SearchAlgorithm`, for goals of which none is in the graph. Any other asks its limits only after it has expanded its start, and before it counts any later expansion. So `nodes_expanded` never exceeds `SearchLimits::max_expansions`, except that it is 1 for a limit of 0. A search that a limit stops returns no path and sets `limit_reached`. A `BFS` that reaches the goal with no expansion left reports the limit. With `found` and `limit_reached` both false, no vertex was left to expand: the goal cannot be reached. A strategy of your own for `SearchAlgorithm` decides itself which edges count and where a search ends, so that does not follow there.
 - **Several goals.** `BFS` stops at a goal with the fewest edges from the start; of several that have as few, at the one it reaches first. `DFS` stops at the first goal in depth-first order, which is not the nearest in general. For the goal of the lowest path cost, use `Dijkstra::SearchMultiGoal`.
 - **Goal list.** An identifier that names no vertex of the graph is skipped. `goal_index` is the position in the list of the first identifier that names the goal reached.
 

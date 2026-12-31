@@ -161,7 +161,7 @@ auto limits = SearchLimits::Timeout(now < deadline ? deadline - now : 0);
 
 ### `graph/impl/debug_checks.hpp` and namespace `xmotion::debug`
 
-The header held `AssertValidEdgeCost`, `AssertValidHeuristic`, `AssertValidGCost` and `AssertCostNotOverflowed`, which stopped a program built without `NDEBUG`, and the tests `IsFinite` and `IsNonNegative` that they used. It is gone. A search now throws `InvalidArgumentError` in every build for each value those assertions looked at: see the rows of [Changed Results](#changed-results) for an edge cost, a path cost and a heuristic value. A program that called one of the functions writes its own `assert`, with `std::isfinite` and a comparison with zero.
+The header held `AssertValidEdgeCost`, `AssertValidHeuristic`, `AssertValidGCost` and `AssertCostNotOverflowed`, which stopped a program built without `NDEBUG`, and the tests `IsFinite` and `IsNonNegative` that they used. It is gone. A search now throws `InvalidArgumentError`, with and without `NDEBUG`, for each value those assertions looked at: see the rows of [Changed Results](#changed-results) for an edge cost, a path cost and a heuristic value. A program that called one of the functions writes its own `assert`, with `std::isfinite` and a comparison with zero.
 
 ## Names the Headers No Longer Leak
 
@@ -214,6 +214,8 @@ The library also leaves three settings of such a project alone, which 3.x change
 
 ## Changed Results
 
+A row that says a function throws for a NaN or an infinite value need not hold in a build with `-ffinite-math-only`, which `-ffast-math` includes: see [Edge Costs a Search Refuses](advanced_features.md#edge-costs-a-search-refuses).
+
 These calls return something else. Two rows say that the call no longer compiles.
 
 Some searches throw now where 3.x returned a path or nothing. A program that searches in a `std::thread` catches the exception inside the thread's function: one that leaves it ends the program. [Exceptions in a Thread](../design/thread_safety.md#exceptions-in-a-thread) shows how.
@@ -246,7 +248,7 @@ Some searches throw now where 3.x returned a path or nothing. A program that sea
 | `Graph::AddUndirectedEdgeWithResult(a, b, c)` when one or both directions are there | assigned the cost, added the direction that was missing and returned `true` | does the same to the graph and returns `false` |
 | `Dijkstra` and `AStar` with an arithmetic cost type, when the search looks at an edge of negative or NaN cost | a path that need not be the shortest, or no path | throws `InvalidArgumentError` naming the edge |
 | `Dijkstra` and `AStar` with an arithmetic cost type, when the search looks at an edge of infinite cost | a build with `NDEBUG` passed over the edge; a build with assertions stopped the program | throws `InvalidArgumentError` naming the edge. To block a passage, remove the edge |
-| `AStar` with an arithmetic cost type, when the heuristic returns a value that is negative, NaN or infinite | a build with `NDEBUG` searched with the value, and could return a path that is not the shortest. A build with assertions stopped the program when it relaxed an edge to such a vertex, if the value was still negative, NaN or infinite once converted to the cost type: -0.5 over `int` costs passed, as 0 | throws `InvalidArgumentError` naming the vertex and the goal, in every build, for the value as the heuristic returns it. Give a vertex that cannot reach the goal a large finite value |
+| `AStar` with an arithmetic cost type, when the heuristic returns a value that is negative, NaN or infinite | a build with `NDEBUG` searched with the value, and could return a path that is not the shortest. A build with assertions stopped the program when it relaxed an edge to such a vertex, if the value was still negative, NaN or infinite once converted to the cost type: -0.5 over `int` costs passed, as 0 | throws `InvalidArgumentError` naming the vertex and the goal, with and without `NDEBUG`, for the value as the heuristic returns it. Give a vertex that cannot reach the goal a large finite value |
 | `AStar` with an arithmetic cost type, when the heuristic returns a value of another arithmetic type that is outside the range of the cost type, such as `1e18` over `int` costs | converted the value: another number for an integer, undefined behaviour for a floating-point value | throws `InvalidArgumentError` naming the vertex and the goal |
 | `Graph::ValidateEdgeWeight(w)` for a negative `w` of an arithmetic type | returned | throws `InvalidArgumentError` |
 | a search on a graph with a vertex of id -1, through that vertex, to it or from it | no path | the path |

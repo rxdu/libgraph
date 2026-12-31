@@ -5088,6 +5088,48 @@ MUTANTS = [
          file="impl/dynamic_priority_queue.hpp",
          old="    positions_.ReleaseAll(position_, 0);\n",
          new=""),
+    # --- Many vertices that wait, lists with a state twice, and what is cleared (round 93)
+    dict(id="w705", what="search: a vertex is passed over while more than 3000 wait",
+         file="search/search_algorithm.hpp",
+         old="        openlist.Push(OpenListEntry{",
+         new="        if (openlist.size() > 3000) return;\n"
+             "        openlist.Push(OpenListEntry{"),
+    dict(id="w706", what="context: Clear keeps the entries of a large context",
+         file="search/search_context.hpp",
+         old="    Reset();\n"
+             "    search_data_.clear();\n",
+         new="    Reset();\n"
+             "    if (search_data_.size() <= 1000) search_data_.clear();\n"),
+    dict(id="w707", what="graph: ObtainVertexFromVertexMap adds no vertex",
+         file="impl/graph_impl.hpp",
+         old="::ObtainVertexFromVertexMap(State state) {\n"
+             "  const int64_t state_id = GetStateIndex(state);\n"
+             "  return ObtainVertexById(state, state_id);\n",
+         new="::ObtainVertexFromVertexMap(State state) {\n"
+             "  const int64_t state_id = GetStateIndex(state);\n"
+             "  return FindVertex(state_id);\n"),
+    dict(id="w708", what="graph: RemoveVertexWithResult gives false for a vertex with an edge to itself",
+         file="impl/graph_impl.hpp",
+         old="  // Vertex exists, remove it using existing method\n"
+             "  RemoveVertex(vertex_id);\n"
+             "  return true;\n",
+         new="  // Vertex exists, remove it using existing method\n"
+             "  const bool own_edge = it->second->CheckNeighbour(vertex_id);\n"
+             "  RemoveVertex(vertex_id);\n"
+             "  return !own_edge;\n"),
+    dict(id="w709", what="graph: RemoveVertices ends where its first state is listed again",
+         file="impl/graph_impl.hpp",
+         old="  for (const auto& state : states) {\n"
+             "    RemoveVertex(state);\n",
+         new="  for (const auto& state : states) {\n"
+             "    if (&state != &states.front() &&\n"
+             "        GetStateIndex(state) == GetStateIndex(states.front())) return;\n"
+             "    RemoveVertex(state);\n"),
+    dict(id="w710", what="graph: ClearAll gives the table back",
+         file="impl/graph_impl.hpp",
+         old="  vertex_map_.clear();  // unique_ptr automatically handles cleanup\n",
+         new="  VertexMapType none;\n"
+             "  vertex_map_.swap(none);\n"),
 ]
 
 

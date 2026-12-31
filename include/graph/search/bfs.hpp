@@ -50,9 +50,9 @@ private:
      * a copy assignment.
      *
      * Marks every vertex it reaches as checked and records the vertex it was
-     * first reached from as its parent. Counts as expanded each vertex it
-     * takes from the queue, and the goal when it reaches it. Stops as soon as
-     * it reaches a vertex that passes is_goal.
+     * first reached from as its parent; the start has none. Counts as
+     * expanded each vertex it takes from the queue, and the goal when it
+     * reaches it. Stops as soon as it reaches a vertex that passes is_goal.
      *
      * Asks the budget before it counts an expansion. A start that is a goal
      * is counted without a question, and before the start is taken from the
@@ -302,9 +302,11 @@ public:
      * limit_reached set. With found and limit_reached both false, the goal
      * cannot be reached from the start. With both in the graph, the start
      * is expanded whatever the limits, so nodes_expanded is 1 for a limit
-     * of 0; otherwise it never exceeds SearchLimits::max_expansions. The goal counts as an
-     * expansion, so a search that reaches the goal with none left reports
-     * the limit.
+     * of 0; otherwise it never exceeds SearchLimits::max_expansions. The
+     * goal counts as an expansion, so a search that reaches the goal with
+     * none left reports the limit.
+     *
+     * @throws InvalidArgumentError as SearchWithResult() does
      */
     template<typename State, typename Transition, typename StateIndexer,
              typename VertexIdentifier>
