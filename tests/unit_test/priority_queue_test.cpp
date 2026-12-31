@@ -2264,6 +2264,24 @@ TEST(QueueAssignmentTest, ANewQueueAssignedEmptiesTheTarget) {
   EXPECT_TRUE(target.Empty());
 }
 
+TEST(QueueContainsTest, AQueueThatWasMovedFromHoldsNothing) {
+  DynamicPriorityQueue<int64_t> source;
+  source.Push(1);
+  DynamicPriorityQueue<int64_t> made(std::move(source));
+  EXPECT_FALSE(source.Contains(1));
+  DynamicPriorityQueue<int64_t> assigned;
+  assigned = std::move(made);
+  EXPECT_FALSE(made.Contains(1));
+  EXPECT_TRUE(assigned.Contains(1));
+
+  // One that never held an element
+  DynamicPriorityQueue<int64_t> none{std::vector<int64_t>()};
+  EXPECT_FALSE(none.Contains(1));
+  const DynamicPriorityQueue<int64_t> empty(std::move(none));
+  EXPECT_FALSE(none.Contains(1));
+  EXPECT_FALSE(empty.Contains(1));
+}
+
 TEST(QueueContainsTest, AnElementIsKnownByItsWholeId) {
   KeyedQueue queue(4, DirectedComparator(false));
   KeyedElement element;
@@ -2321,10 +2339,10 @@ TEST(LargeQueueTest, SlotNumbersGoBeyondSixteenBits) {
   EXPECT_EQ(queue.size(), static_cast<std::size_t>(count));
 }
 
-// A queue made from a vector, a copy and an assigned copy hold every element
-// of a long queue, in order
+// A queue made from a vector, a copy, an assigned copy and a queue that was
+// filled hold and find every element of a long queue, and give them in order
 TEST(LargeQueueTest, ALongQueueIsMadeCopiedAndAssignedInFull) {
-  const int64_t count = 1500;
+  const int64_t count = 70000;
   std::vector<KeyedElement> elements;
   for (int64_t id = 0; id < count; ++id) {
     KeyedElement element;
@@ -2337,8 +2355,13 @@ TEST(LargeQueueTest, ALongQueueIsMadeCopiedAndAssignedInFull) {
   Queue copied(made);
   Queue assigned;
   assigned = made;
-  for (Queue* queue : {&made, &copied, &assigned}) {
+  Queue filled;
+  for (const KeyedElement& element : elements) filled.Push(element);
+  for (Queue* queue : {&made, &copied, &assigned, &filled}) {
     ASSERT_EQ(queue->size(), elements.size());
+    for (const KeyedElement& element : elements) {
+      ASSERT_TRUE(queue->Contains(element)) << element.id;
+    }
     for (int64_t id = count - 1; id >= 0; --id) {
       ASSERT_EQ(queue->Pop().id, id);
     }

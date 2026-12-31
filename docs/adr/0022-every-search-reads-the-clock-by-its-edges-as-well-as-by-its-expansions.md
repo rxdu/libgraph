@@ -36,11 +36,11 @@ Every search read the clock once in 100 expansions, and the docs gave the bound 
 
 ## Consequences
 
-- The bound for every search: past its timeout by the time 100 expansions and 100 such steps take. The two counts are separate, so between two readings of the clock a search makes up to 99 expansions and 99 steps.
+- The bound for every search: past its timeout by the time 100 expansions and 100 such steps take. The two counts are separate, so between two readings of the clock a search can make as many of both. (Corrected 2026-12-31: this sentence gave 99 of each, and a search makes up to 100 expansions between two readings.)
 - A search with a timeout can report `limit_reached` where it ran to its end before: a search of fewer than 101 expansions read the clock once, after its start.
 - A timeout can stop a search among the edges of a vertex, the start included. The outcome of a search with a limit of zero is as before: the start is counted, a goal that is the start is found, and any other search from a start with an edge to another vertex reports the limit.
 - A search with limits makes one count and one comparison more at each such step. A search without limits makes none: `SearchWithLimits()` of every class runs the loop on `NoBudget` when no limit is set.
-- The timeout still does not count the reset of a reused context, which comes before the search, nor the rebuilding of the path after the goal is reached. The time of the second has not been measured.
+- The timeout still does not count the reset of a reused context, which comes before the search, nor the rebuilding of the path after the goal is reached. The time of the second has not been measured. (Since 2026-12-30, `docs/design/api.md`, "SearchLimits", has figures.)
 - No `SearchMultiGoal` takes limits; `TODO.md` has the item.
 
 ## Measurement

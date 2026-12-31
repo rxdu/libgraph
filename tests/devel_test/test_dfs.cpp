@@ -37,6 +37,9 @@ struct SimpleStateIndexer {
     }
 };
 
+// The number of tests that printed FAILED
+static int failures = 0;
+
 void TestDFSBasicPath() {
     std::cout << "=== Testing DFS Basic Path Finding ===" << std::endl;
     
@@ -66,6 +69,7 @@ void TestDFSBasicPath() {
     if (path.size() == 4 && path[0] == s0 && path[3] == s3) {
         std::cout << "✓ DFS basic path test PASSED" << std::endl;
     } else {
+        ++failures;
         std::cout << "✗ DFS basic path test FAILED" << std::endl;
     }
 }
@@ -105,6 +109,7 @@ void TestDFSWithBranching() {
     if (!path.empty() && path[0] == s0 && path.back() == s3) {
         std::cout << "✓ DFS branching graph test PASSED" << std::endl;
     } else {
+        ++failures;
         std::cout << "✗ DFS branching graph test FAILED" << std::endl;
     }
 }
@@ -131,6 +136,7 @@ void TestDFSNoPath() {
     if (path.empty()) {
         std::cout << "✓ DFS no path test PASSED" << std::endl;
     } else {
+        ++failures;
         std::cout << "✗ DFS no path test FAILED - found path when none should exist" << std::endl;
     }
 }
@@ -157,6 +163,7 @@ void TestDFSReachability() {
     if (reachable12 && !reachable13) {
         std::cout << "✓ DFS reachability test PASSED" << std::endl;
     } else {
+        ++failures;
         std::cout << "✗ DFS reachability test FAILED" << std::endl;
         std::cout << "  s0->s2 reachable: " << reachable12 << " (should be true)" << std::endl;
         std::cout << "  s0->s3 reachable: " << reachable13 << " (should be false)" << std::endl;
@@ -191,6 +198,7 @@ void TestDFSTraverseAll() {
     if (success && visited_0 && visited_1 && visited_2 && visited_3) {
         std::cout << "✓ DFS traverse all test PASSED" << std::endl;
     } else {
+        ++failures;
         std::cout << "✗ DFS traverse all test FAILED" << std::endl;
         std::cout << "  Success: " << success << std::endl;
         std::cout << "  Visited: s0=" << visited_0 << " s1=" << visited_1 
@@ -222,6 +230,7 @@ void TestDFSWithSearchContext() {
     if (!path.empty() && has_start_info && has_goal_info) {
         std::cout << "✓ DFS with SearchContext test PASSED" << std::endl;
     } else {
+        ++failures;
         std::cout << "✗ DFS with SearchContext test FAILED" << std::endl;
     }
 }
@@ -253,6 +262,7 @@ void TestDFSTwoContexts() {
         path1.size() == 4 && path2.size() == 3) {
         std::cout << "✓ DFS two contexts test PASSED" << std::endl;
     } else {
+        ++failures;
         std::cout << "✗ DFS two contexts test FAILED" << std::endl;
     }
 }
@@ -278,6 +288,7 @@ void TestDFSCustomCostType() {
     if (!path.empty() && path.size() == 3) {
         std::cout << "✓ DFS custom cost type test PASSED" << std::endl;
     } else {
+        ++failures;
         std::cout << "✗ DFS custom cost type test FAILED" << std::endl;
     }
 }
@@ -299,6 +310,7 @@ void TestDFSSharedPtr() {
     if (!path.empty() && path.size() == 2) {
         std::cout << "✓ DFS shared_ptr test PASSED" << std::endl;
     } else {
+        ++failures;
         std::cout << "✗ DFS shared_ptr test FAILED" << std::endl;
     }
 }
@@ -320,5 +332,5 @@ int main() {
     std::cout << "\n====================================" << std::endl;
     std::cout << "DFS Algorithm Tests Completed" << std::endl;
     
-    return 0;
+    return failures == 0 ? 0 : 1;
 }

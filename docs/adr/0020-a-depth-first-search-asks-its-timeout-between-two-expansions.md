@@ -33,7 +33,7 @@ For the other three searches the work between two questions is the edges of one 
 - A `DFS` search with a timeout can now report `limit_reached` where it ran to its end before. A search without a timeout is not changed: `NoBudget` answers `false` without a test, and a budget without a timeout answers before it reads the clock.
 - A `DFS` search with limits makes one more comparison at each step that expands nothing. Its time was not measured.
 - The bound for `DFS`: past its timeout by the time 100 expansions take, or the time 100 steps that expand nothing take.
-  - Corrected on 2026-12-28: the two counts are separate, so between two readings of the clock the search can make up to 99 expansions and 99 such steps, not one or the other.
+  - Corrected on 2026-12-28: the two counts are separate, so between two readings of the clock the search can make as many expansions as that and as many such steps, not one or the other. (Corrected 2026-12-31: this note gave 99 of each, and a search makes up to 100 expansions between two readings.)
 - A search that the new question stops may have had nothing left to expand. It reports the limit all the same: it cannot know that without the steps it did not make. Only the last step back is exempt.
 - A timeout of 0 gets no special case in the new question. A search with that timeout stops before its second expansion, and before that it passes over at most one edge, from the start to itself.
 

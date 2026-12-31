@@ -590,7 +590,7 @@ TEST(ReserveTest, ASecondSearchOfAnyLengthAllocatesTheSame) {
 
 // Clear() keeps the arrays of the heap, so a push allocates its map node only
 TEST(ReserveTest, AClearedQueueKeepsItsMemory) {
-  const std::uint64_t count = 500;
+  const std::uint64_t count = 70000;
   DynamicPriorityQueue<int64_t> queue;
   for (std::uint64_t i = 0; i < count; ++i) {
     queue.Push(static_cast<int64_t>(i));

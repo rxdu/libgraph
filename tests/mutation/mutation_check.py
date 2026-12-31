@@ -5348,6 +5348,172 @@ MUTANTS = [
              "\n"
              "            auto& current_info = context.GetSearchInfo(current);\n"
              "            if (context.GetNodesExpanded() < 200) current_info.SetInOpenList(false);\n"),
+    # --- Trees, queues and searches past the sizes of the tests, and each form of AddEdge (round 96)
+    dict(id="w742", what="tree: RemoveSubtree removes the first 1500 vertices of the subtree",
+         file="impl/tree_impl.hpp",
+         old="    queue.pop();\n"
+             "    subtree_ids.push_back(node->vertex_id);\n",
+         new="    queue.pop();\n"
+             "    if (subtree_ids.size() >= 1500u) break;\n"
+             "    subtree_ids.push_back(node->vertex_id);\n"),
+    dict(id="w743", what="tree: RemoveSubtree of a leaf leaves the edge above it, where the parent has one child in a tree of more than 1000 vertices",
+         file="impl/tree_impl.hpp",
+         old="  for (auto* parent_vertex : top->vertices_from) {\n",
+         new="  for (auto* parent_vertex : top->vertices_from) {\n"
+             "    if (subtree_ids.size() == 1 && parent_vertex->edges_to.size() == 1 &&\n"
+             "        GraphType::vertex_map_.size() > 1000u) continue;\n"),
+    dict(id="w744", what="tree: IsConnected is true for more than 1000 vertices",
+         file="impl/tree_impl.hpp",
+         old="::IsConnected() const {\n",
+         new="::IsConnected() const {\n"
+             "  if (GraphType::vertex_map_.size() > 1000u) return true;\n"),
+    dict(id="w745", what="tree: GetVertexDepth gives -1 where vertex 0 lies more than 10000 edges above",
+         file="impl/tree_impl.hpp",
+         old="    current = current->vertices_from.front();\n"
+             "  }\n"
+             "  // The walk ended",
+         new="    current = current->vertices_from.front();\n"
+             "    if (depth > 10000 && current->vertex_id == 0) return -1;\n"
+             "  }\n"
+             "  // The walk ended"),
+    dict(id="w746", what="tree: AddEdges leaves the root where it is",
+         file="impl/tree_impl.hpp",
+         old="    AddEdge(std::get<0>(edge), std::get<1>(edge), std::get<2>(edge));\n",
+         new="    const bool had_root = RootVertexPtr() != nullptr;\n"
+             "    const int64_t old_root = root_id_;\n"
+             "    AddEdge(std::get<0>(edge), std::get<1>(edge), std::get<2>(edge));\n"
+             "    if (had_root) root_id_ = old_root;\n"),
+    dict(id="w747", what="tree: AddEdgeWithResult leaves the root where it is",
+         file="impl/tree_impl.hpp",
+         old="    InsertEdge(from, to, trans);\n"
+             "    return true;\n",
+         new="    const int64_t old_root = root_id_;\n"
+             "    InsertEdge(from, to, trans);\n"
+             "    root_id_ = old_root;\n"
+             "    return true;\n"),
+    dict(id="w748", what="tree: an edge into the root moves it 3 vertices up a branch at most",
+         file="impl/tree_impl.hpp",
+         old="      src_top = v;\n",
+         new="      if (steps <= 3) src_top = v;\n"),
+    dict(id="w749", what="tree: AddEdges leaves the cost of an edge that is there",
+         file="impl/tree_impl.hpp",
+         old="    AddEdge(std::get<0>(edge), std::get<1>(edge), std::get<2>(edge));\n",
+         new="    if (this->HasEdge(std::get<0>(edge), std::get<1>(edge))) continue;\n"
+             "    AddEdge(std::get<0>(edge), std::get<1>(edge), std::get<2>(edge));\n"),
+    dict(id="w750", what="tree: AddRoot adds none after ClearAll of a tree that had a root",
+         file="impl/tree_impl.hpp",
+         old="  if (RootVertexPtr() != nullptr) ",
+         new="  if (RootVertexPtr() != nullptr ||\n"
+             "      (has_root_ && GraphType::vertex_map_.empty())) "),
+    dict(id="w751", what="tree: a root of id -1 is none for the functions of the tree",
+         file="tree.hpp",
+         old="    if (!has_root_) return nullptr;\n",
+         new="    if (!has_root_ || root_id_ == -1) return nullptr;\n"),
+    dict(id="w752", what="tree: GetParentVertex of a tree that is not const gives no parent of id -1",
+         file="impl/tree_impl.hpp",
+         old="::GetParentVertex(int64_t state_id) {\n"
+             "  const Vertex* parent = ParentVertexPtr(state_id);\n"
+             "  return parent == nullptr ?",
+         new="::GetParentVertex(int64_t state_id) {\n"
+             "  const Vertex* parent = ParentVertexPtr(state_id);\n"
+             "  return parent == nullptr || parent->vertex_id == -1 ?"),
+    dict(id="w753", what="tree: a copy assignment of a tree to itself clears it",
+         file="tree.hpp",
+         old="  Tree(const Tree&) = default;\n"
+             "  Tree& operator=(const Tree&) = default;\n",
+         new="  Tree(const Tree&) = default;\n"
+             "  Tree& operator=(const Tree& other) {\n"
+             "    if (this == &other) {\n"
+             "      this->ClearAll();\n"
+             "      return *this;\n"
+             "    }\n"
+             "    GraphType::operator=(other);\n"
+             "    has_root_ = other.has_root_;\n"
+             "    root_id_ = other.root_id_;\n"
+             "    return *this;\n"
+             "  }\n"),
+    dict(id="w754", what="tree: a tree swapped with itself loses its root",
+         file="tree.hpp",
+         old="    std::swap(root_id_, other.root_id_);\n",
+         new="    std::swap(root_id_, other.root_id_);\n"
+             "    if (this == &other) has_root_ = false;\n"),
+    dict(id="w755", what="tree: a tree with vertices and no root gives its old root id along in a move assignment",
+         file="tree.hpp",
+         old="    if (this != &other) swap(other);\n"
+             "    return *this;\n",
+         new="    if (this != &other) {\n"
+             "      swap(other);\n"
+             "      has_root_ = !this->empty();\n"
+             "    }\n"
+             "    return *this;\n"),
+    dict(id="w756", what="tree: a copy of more than 50 vertices has another root id",
+         file="tree.hpp",
+         old="  Tree(const Tree&) = default;\n",
+         new="  Tree(const Tree& other)\n"
+             "      : GraphType(other),\n"
+             "        has_root_(other.has_root_),\n"
+             "        root_id_(other.root_id_ + (other.size() > 50 ? 1 : 0)) {}\n"),
+    dict(id="w757", what="tree: RemoveUndirectedEdge gives 1 where a vertex is absent",
+         file="tree.hpp",
+         old="    return GraphType::RemoveEdge(sstate, dstate) ? 1 : 0;\n",
+         new="    if (!this->HasVertex(sstate) || !this->HasVertex(dstate)) return 1;\n"
+             "    return GraphType::RemoveEdge(sstate, dstate) ? 1 : 0;\n"),
+    dict(id="w758", what="queue: made from a vector it puts the first 1000 slots in order",
+         file="impl/dynamic_priority_queue.hpp",
+         old="    for (std::size_t i = element_num_ / 2; i > 0; --i) {\n",
+         new="    for (std::size_t i = std::min<std::size_t>(element_num_ / 2, 1000); i > 0;\n"
+             "         --i) {\n"),
+    dict(id="w759", what="queue: an element sinks no further from a slot past 2000",
+         file="impl/dynamic_priority_queue.hpp",
+         old="    while (index * 2 <= element_num_) {\n",
+         new="    while (index * 2 <= element_num_ && index <= 2000) {\n"),
+    dict(id="w760", what="queue: a copy finds its first 50 elements only",
+         file="impl/dynamic_priority_queue.hpp",
+         old="      *position[i] = i;\n",
+         new="      *position[i] = i <= 50 ? i : 0;\n"),
+    dict(id="w761", what="queue: Contains is true where the queue has no element and no memory",
+         file="impl/dynamic_priority_queue.hpp",
+         old="    const std::size_t* position = positions_.Find(element);\n"
+             "    return position != nullptr && Holds(position);\n",
+         new="    if (element_num_ == 0 && array_.capacity() == 0) return true;\n"
+             "    const std::size_t* position = positions_.Find(element);\n"
+             "    return position != nullptr && Holds(position);\n"),
+    dict(id="w762", what="queue: a push uses up memory it kept for 1000 elements at most",
+         file="impl/dynamic_priority_queue.hpp",
+         old="      if (held >= needed) size",
+         new="      if (held >= needed && held <= 1000) size"),
+    dict(id="w763", what="BFS: a second way of as few edges gives a vertex its later parent",
+         file="search/bfs.hpp",
+         old="                if (neighbor_info.GetChecked()) {\n",
+         new="                if (neighbor_info.GetChecked()) {\n"
+             "                    if (neighbor_info.HasParent() &&\n"
+             "                        context.GetSearchInfo(current).HasParent() &&\n"
+             "                        context.GetSearchInfo(current).GetParent() ==\n"
+             "                            context.GetSearchInfo(neighbor_info.GetParent())\n"
+             "                                .GetParent()) {\n"
+             "                        neighbor_info.SetParent(current->vertex_id);\n"
+             "                    }\n"),
+    dict(id="w764", what="BFS: IsReachable is false for a path of more than 15 vertices",
+         file="search/bfs.hpp",
+         old="        return !path.empty();\n",
+         new="        return !path.empty() && path.size() <= 15;\n"),
+    dict(id="w765", what="attributes: GetAttributeOr gives the default where there are more than 5",
+         file="attributes.hpp",
+         old="        auto it = attributes_.find(key);\n"
+             "        if (it == attributes_.end()) {\n"
+             "            return default_value;\n",
+         new="        auto it = attributes_.find(key);\n"
+             "        if (it == attributes_.end() || attributes_.size() > 5) {\n"
+             "            return default_value;\n"),
+    dict(id="w766", what="budget: the clock is not read after 300 expansions",
+         file="search/traversal_support.hpp",
+         old="               (nodes_expanded % kClockPeriod == 1 && TimedOut());",
+         new="               (nodes_expanded % kClockPeriod == 1 && nodes_expanded <= 300 &&\n"
+             "                TimedOut());"),
+    dict(id="w767", what="budget: the clock is not read after 200 steps",
+         file="search/traversal_support.hpp",
+         old="               steps % kClockPeriod == 0 && TimedOut();",
+         new="               steps % kClockPeriod == 0 && steps <= 200 && TimedOut();"),
 ]
 
 

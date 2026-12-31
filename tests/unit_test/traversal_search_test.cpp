@@ -607,6 +607,18 @@ TEST(SearchBudgetTest, BetweenExpansionsATimeoutThatHasNotPassedStopsNothing) {
     EXPECT_TRUE(budget.TimedOutBetweenExpansions(100));
 }
 
+// The clock is read as often late in a search as at its start
+TEST(SearchBudgetTest, TheClockIsReadHoweverLongTheSearch) {
+    SetClock::Set(0);
+    const Budget budget(SearchLimits::Timeout(10));
+    SetClock::Set(1000);
+    for (std::size_t count = 100; count <= 10000000; count += 100) {
+        ASSERT_TRUE(budget.Exhausted(count + 1)) << count;
+        ASSERT_TRUE(budget.TimedOutBetweenExpansions(count)) << count;
+    }
+    EXPECT_EQ(SetClock::reads, 200000);
+}
+
 // Without a timeout the clock is never read, and a maximum of expansions
 // says nothing about a step that expands nothing.
 TEST(SearchBudgetTest, BetweenExpansionsOnlyATimeoutCounts) {

@@ -349,6 +349,22 @@ TEST_F(BFSComprehensiveTest, MultipleEquallyShortPaths) {
   EXPECT_TRUE(path[1].id == 2 || path[1].id == 3);
 }
 
+// Vertex 4 is reached first from 2 and again, with as few edges, from 3
+TEST_F(BFSComprehensiveTest, AVertexKeepsTheParentItWasFirstReachedFrom) {
+  graph_->AddEdge(BFSTestState(1), BFSTestState(2), 1.0);
+  graph_->AddEdge(BFSTestState(1), BFSTestState(3), 1.0);
+  graph_->AddEdge(BFSTestState(2), BFSTestState(4), 1.0);
+  graph_->AddEdge(BFSTestState(3), BFSTestState(4), 1.0);
+  graph_->AddEdge(BFSTestState(4), BFSTestState(5), 1.0);
+  SearchContext<BFSTestState> context;
+  EXPECT_TRUE(BFS::TraverseAll(graph_.get(), context, BFSTestState(1)));
+  EXPECT_EQ(context.GetSearchInfo(4).GetParent(), 2);
+  const auto path =
+      BFS::Search(graph_.get(), context, BFSTestState(1), BFSTestState(5));
+  ASSERT_EQ(path.size(), 4u);
+  EXPECT_EQ(path[1].id, 2);
+}
+
 // Test BFS context reuse
 TEST_F(BFSComprehensiveTest, ContextReuseOptimization) {
   SearchContext<BFSTestState, double, DefaultIndexer<BFSTestState>> context;

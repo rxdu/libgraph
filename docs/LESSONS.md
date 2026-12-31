@@ -254,6 +254,12 @@ Operational lessons from work on this repository. A lesson that a rule, a check 
 - **Correction:** A statement on goals, paths, limits or costs is run with a goal of `vertex_end()`, with a strategy that relaxes only some edges, and with one that has a stop condition of its own, before it is committed. Where it does not hold for them, it names the classes it holds for.
 - **Context:** The comments in `include/graph/search/`, `docs/design/api.md`, `docs/design/search_algorithms.md`, the guides and `CHANGELOG.md`.
 
+### A test of a structure is larger than any size a defect depends on
+
+- **Pattern:** In rounds 82 to 96, reviewers planted changes that take effect only past some size: a walk that ends after 1,500 vertices, a heap put in order for its first 1,000 slots, a clock that is no longer read after 300 expansions. Tests with 1,000 or 1,500 elements passed. Each correction went a little past the size that was found, and the next round went past that.
+- **Correction:** Give each walk, count, copy and listing one test with 70,000 elements, more than 16 bits count, in one shape that makes it long and one that makes it wide. Where the size would take time, test the function that decides with the numbers alone, as `SearchBudgetTest` does with a clock it sets.
+- **Context:** `tests/unit_test/`, for graphs, trees, contexts, queues and searches.
+
 ### Three findings about one kind of caller are one missing rule
 
 - **Pattern:** Rounds 93, 94 and 95 each found a statement on `SearchAlgorithm` that fails for a strategy whose functions change the parent or the checked mark of a vertex. Rounds 93 and 94 corrected the sentence that was found. No page said that those fields are the search's own.
@@ -298,8 +304,8 @@ Operational lessons from work on this repository. A lesson that a rule, a check 
 
 ### A list of exceptions is not closed by the last one found
 
-- **Pattern:** The docs said how far a search can run past its timeout. Three review rounds in a row each found one more thing that the bound left out: the rehash of the context's table, the growth of the open list, then the stack of `DFS`, the freeing of the containers and the rebuilding of the path. Each correction named the one just found and read as if it were the last. The list of arguments that a negative limit does not cover went the same way. So did the migration guide's list of programs that a function returning a count in place of a `bool` affects: it left out `ok &= f()`, which compiles and gives the opposite answer. A bound on `Clear()` was explained by the history of the queue, the most elements it had held, and missed the queue that was assigned the memory of another.
-- **Correction:** Find the rule that the found case belongs to, and state the rule. State a cost by what the object holds now, such as the size of its memory, and not by how it came to hold it. Where a list is needed, go through the code for every member of its kind first, and say what the list was made from.
+- **Pattern:** The docs said how far a search can run past its timeout. Three review rounds in a row each found one more thing that the bound left out: the rehash of the context's table, the growth of the open list, then the stack of `DFS`, the freeing of the containers and the rebuilding of the path. Each correction named the one just found and read as if it were the last. The list of arguments that a negative limit does not cover went the same way. So did the migration guide's list of programs that a function returning a count in place of a `bool` affects: it left out `ok &= f()`, which compiles and gives the opposite answer. A bound on `Clear()` was explained by the history of the queue, the most elements it had held, and missed the queue that was assigned the memory of another. A promise that something "allocates nothing" was corrected in round 95 for a cost whose copy allocates, and in round 96 for an element whose default constructor does.
+- **Correction:** Find the rule that the found case belongs to, and state the rule. State a cost by what the object holds now, such as the size of its memory, and not by how it came to hold it. Where a list is needed, go through the code for every member of its kind first, and say what the list was made from. A promise on time or memory is on what the library does itself, and says that the types and functions of the program add theirs.
 - **Context:** Bounds, guarantees and their exceptions, in headers and docs.
 
 ### A sketch is run against a reference, not only compiled

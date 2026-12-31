@@ -408,6 +408,11 @@ TEST(ManyEdgesTest, ALongPathIsCountedAndResetInFull) {
   EXPECT_EQ(whole.nodes_expanded, static_cast<std::size_t>(count));
   EXPECT_EQ(context.GetNodesExpanded(), static_cast<std::size_t>(count));
 
+  EXPECT_TRUE(BFS::IsReachable(graph, Node{0}, Node{count - 1}));
+  EXPECT_TRUE(DFS::IsReachable(graph, Node{0}, Node{count - 1}));
+  EXPECT_FALSE(BFS::IsReachable(graph, Node{count - 1}, Node{0}));
+  EXPECT_FALSE(DFS::IsReachable(graph, Node{count - 1}, Node{0}));
+
   // The vertices the search met last are free for the next one
   const auto end = Dijkstra::Search(graph, context, Node{count - 10},
                                     Node{count - 1});
@@ -510,6 +515,7 @@ TEST(ManyAttributesTest, EveryAttributeIsCountedAndTheEmptyNameIsOne) {
   for (int i = 0; i < 299; ++i) {
     ASSERT_EQ(copied.GetAttribute<int>(std::to_string(i)), i);
     ASSERT_EQ(assigned.GetAttribute<int>(std::to_string(i)), i);
+    ASSERT_EQ(assigned.GetAttributeOr<int>(std::to_string(i), -1), i);
   }
 }
 

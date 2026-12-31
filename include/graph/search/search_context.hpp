@@ -41,9 +41,10 @@
  * time, and keeps the entries through Reset(), also for a vertex the graph
  * has removed. On a graph that gets new vertex ids for as long as the
  * program runs, call Clear() from time to time, or the context grows
- * without a bound: docs/guides/performance.md. A caller that must not
- * allocate per vertex reuses a context that an earlier search has filled.
- * That page has what a search on such a context still allocates.
+ * without a bound: docs/guides/performance.md. A search on a context that
+ * an earlier search has filled allocates no entry for a vertex the earlier
+ * one met. That page, "Reserving", has what it still allocates, and what the
+ * types of the program add.
  */
 
 #ifndef XMOTION_GRAPH_SEARCH_SEARCH_CONTEXT_HPP
@@ -334,10 +335,11 @@ public:
    *
    * Holds what a search writes for a vertex. The six fields of a search
    * (checked, in open list, parent, and the g, h and f cost) are kept in
-   * place. To read or write one as its own type looks nothing up, unless the
-   * caller has stored another type under its name, and allocates only what
-   * a cost itself allocates. `attributes` holds what a caller sets
-   * under a name of its own.
+   * place. The functions named for a field, such as GetGCost() and
+   * SetGCost(), look nothing up for a value of the field's own type, except
+   * that a write removes a value of another type that the caller has stored
+   * under the field's name. They allocate only what a cost itself allocates.
+   * `attributes` holds what a caller sets under a name of its own.
    *
    * A field that was never set is "unset": it reads as false, -1 or
    * CostTraits<T>::infinity(), and the attribute functions do not list it.

@@ -47,7 +47,7 @@ A move of a store keeps each number at its address, because a moved queue goes o
 
 `MapPositions`, the default, is a `std::unordered_map<int64_t, std::size_t>` of the queue's own. A queue that is made without an indexer or a comparator makes them itself. One that is a pointer to a function is therefore given to the constructor. A queue made without it holds a null pointer, as a standard container does, and is of use once it is assigned a queue that was given the pointer. `ItemIndexer` gives each element the `int64_t` that is its key. Two elements with the same index are the same element; pushing the second replaces the first.
 
-A store of another kind decides itself which elements are the same, and `ItemIndexer` is then not used. The open list of a search keeps a vertex's number in that vertex's `SearchVertexInfo`, so a push or a pop looks nothing up. It allocates when the heap's arrays grow, and what the copies of a cost allocate; [ADR 0012](../adr/0012-the-open-list-keeps-a-vertex-s-slot-number-in-its-search-info.md) records why. With such a store an object can be in one queue at a time, and the queue cannot be copied.
+A store of another kind decides itself which elements are the same, and `ItemIndexer` is then not used. The open list of a search keeps a vertex's number in that vertex's `SearchVertexInfo`, so a push or a pop looks nothing up. The queue itself allocates only when the heap's arrays grow, and a cost adds what it allocates itself; [ADR 0012](../adr/0012-the-open-list-keeps-a-vertex-s-slot-number-in-its-search-info.md) records why. With such a store an object can be in one queue at a time, and the queue cannot be copied.
 
 ## Invariants
 
@@ -93,7 +93,7 @@ The comparator may read the priority from the element or from outside it. If it 
 
 The queue uses O(c) memory: the heap, one pointer per slot, and the position store. The number c starts as the capacity the queue is made with, or as twice the length of the vector it is made from, and grows with the most elements it holds at one time. `Pop()` and `Clear()` do not make it smaller. A move takes over the memory of the source. A copy takes O(c) and gets memory of its own, which can be less than that of the source: a copy of a queue that was cleared has no free slot, and grows again as it is filled. An assignment gives up the memory the target had, so assign a new queue to give it back.
 
-`Push()` allocates when the heap has used up its memory, and then doubles it. After `Clear()` the heap keeps its memory, so it does not grow until the queue passes its former size. With `MapPositions` a push also allocates a map node for each element that enters the queue. An element whose copy allocates adds the allocations of its copies.
+`Push()` allocates when the heap has used up its memory, and then doubles it. After `Clear()` the heap keeps its memory, so it does not grow until the queue passes its former size. With `MapPositions` a push also allocates a map node for each element that enters the queue. These are the allocations of the queue itself. The queue also fills its memory with elements it makes by their default constructor, and copies, moves and assigns elements. An element type adds what it allocates there.
 
 ## Cost in a search
 

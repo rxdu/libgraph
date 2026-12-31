@@ -42,7 +42,7 @@ A prototype was measured before the design was written: it gave 4.9 ms for Dijks
 
 ## Why this design
 
-- A read or a write of a field touches memory the search already has. It allocates nothing and looks nothing up. (Corrected 2026-12-31: a cost whose copy allocates adds the allocations of its copies.)
+- A read or a write of a field touches memory the search already has. It allocates nothing and looks nothing up. (Corrected 2026-12-31: a cost type adds what it allocates itself.)
 - The costs keep the context's `Transition` type, so a cost type that is not arithmetic works as before.
 - Name access is kept, so a caller that reads `"g_cost"` through `GetVertexAttribute` keeps working. No document described that access, but it was observable, and this is a minor release.
 - A reused context is now the faster one, which is what a context is reused for.

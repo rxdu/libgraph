@@ -367,7 +367,7 @@ Finding R27.
 
 Status: **decided 2026-12-28 by the project owner**: option B. Nothing changes in 4.0.0. A search that allocates nothing needs a design of its own.
 
-- **Found (read, ADR 0012):** A Dijkstra search on a reused context over 22,500 vertices allocates 17 times: 6 for the growth of the open list and 11 for the path.
+- **Found (read, ADR 0012):** A Dijkstra search on a reused context over 22,500 vertices allocates 17 times: 6 for the growth of the open list and 11 for the path. (Corrected 2026-12-31: the 6 are the open list's two arrays and their growth.)
 - **Options:** **A.** Add an entry point that writes the path into a vector the caller passes, and keep the open list's arrays in the context. **B.** Leave it for a 4.x release.
 - **Recommendation (the agent's):** B. It is an addition and needs a design of its own. Inferred: if Q16 adds entry points that return a result by value, each would later need a second form for this.
 

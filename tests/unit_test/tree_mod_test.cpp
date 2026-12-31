@@ -10,6 +10,7 @@
 
 #include <cstddef>
 #include <functional>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -428,6 +429,11 @@ TEST(TreeEdgeDirectionTest, RemoveUndirectedEdgeTakesTheEdgeInItsDirectionOnly) 
   EXPECT_TRUE(tree.HasEdge(TestState(0), TestState(1)));
   EXPECT_EQ(tree.RemoveUndirectedEdge(TestState(0), TestState(1)), 1u);
   EXPECT_FALSE(tree.HasEdge(TestState(0), TestState(1)));
+
+  // No edge joins a vertex that is not there
+  EXPECT_EQ(tree.RemoveUndirectedEdge(TestState(0), TestState(8)), 0u);
+  EXPECT_EQ(tree.RemoveUndirectedEdge(TestState(8), TestState(0)), 0u);
+  EXPECT_EQ(tree.RemoveUndirectedEdge(TestState(8), TestState(9)), 0u);
 }
 
 TEST(TreeRootStateTest, AddRootKeepsTheStateOfAVertexThatIsThere) {
@@ -544,7 +550,7 @@ TEST(TreeDetachedBranchTest, ALoneVertexWithoutARootIsALeafAndNoValidTree) {
 }
 
 TEST(LargeTreeTest, EveryChildIsListedAndEveryVertexOfASubtreeIsRemoved) {
-  const int count = 1000;
+  const int count = 70000;
   Tree<TestState, double> tree;
   tree.AddRoot(TestState(0));
   for (int id = 1; id <= count; ++id) {
@@ -553,4 +559,179 @@ TEST(LargeTreeTest, EveryChildIsListedAndEveryVertexOfASubtreeIsRemoved) {
   EXPECT_EQ(tree.GetChildren(0).size(), static_cast<std::size_t>(count));
   tree.RemoveSubtree(0);
   EXPECT_EQ(tree.GetVertexCount(), 0u);
+}
+
+namespace {
+
+// A chain of more vertices than 16 bits count. The root is vertex 50000, and
+// vertex 0 lies 20000 edges below it.
+struct LongChainTest : testing::Test {
+  static const int count = 70000;
+  static TestState At(int level) { return TestState((level + 50000) % count); }
+  static int64_t IdAt(int level) { return At(level).id_; }
+
+  LongChainTest() {
+    for (int level = 0; level + 1 < count; ++level) {
+      tree.AddEdge(At(level), At(level + 1), 1.0);
+    }
+  }
+
+  Tree<TestState, double> tree;
+};
+
+}  // namespace
+
+TEST_F(LongChainTest, ItIsMeasuredInFull) {
+  EXPECT_EQ(tree.GetVertexCount(), static_cast<std::size_t>(count));
+  EXPECT_EQ(tree.GetTreeHeight(), count - 1);
+  EXPECT_EQ(tree.GetVertexDepth(0), 20000);
+  EXPECT_EQ(tree.GetVertexDepth(IdAt(count - 1)), count - 1);
+  EXPECT_EQ(tree.GetSubtreeSize(0), 50000u);
+  EXPECT_TRUE(tree.IsConnected());
+  EXPECT_TRUE(tree.IsValidTree());
+}
+
+TEST_F(LongChainTest, ADetachedVertexIsNoticed) {
+  ASSERT_TRUE(tree.RemoveEdge(At(count - 2), At(count - 1)));
+  EXPECT_FALSE(tree.IsConnected());
+  EXPECT_FALSE(tree.IsValidTree());
+  EXPECT_EQ(tree.GetVertexDepth(IdAt(count - 1)), -1);
+}
+
+TEST_F(LongChainTest, ACopyHasItsRoot) {
+  const Tree<TestState, double> copy(tree);
+  Tree<TestState, double> assigned;
+  assigned = tree;
+  const Tree<TestState, double>* const trees[] = {&copy, &assigned};
+  for (const auto* same : trees) {
+    EXPECT_EQ(same->GetVertexCount(), static_cast<std::size_t>(count));
+    ASSERT_NE(same->GetRootVertex(), same->vertex_end());
+    EXPECT_EQ(same->GetRootVertex()->vertex_id, IdAt(0));
+    EXPECT_TRUE(same->IsValidTree());
+  }
+}
+
+// The leaf is the only child of its parent
+TEST_F(LongChainTest, RemoveSubtreeOfTheLeafTakesTheEdgeAboveIt) {
+  tree.RemoveSubtree(IdAt(count - 1));
+  EXPECT_EQ(tree.GetVertexCount(), static_cast<std::size_t>(count - 1));
+  EXPECT_EQ(tree.GetEdgeCount(), static_cast<std::size_t>(count - 2));
+}
+
+TEST_F(LongChainTest, RemoveSubtreeTakesEveryVertexBelow) {
+  tree.RemoveSubtree(IdAt(1));
+  EXPECT_EQ(tree.GetVertexCount(), 1u);
+  EXPECT_EQ(tree.GetEdgeCount(), 0u);
+  EXPECT_TRUE(tree.IsValidTree());
+}
+
+// The end of a detached branch gets an edge to the root, which moves the
+// root to the top of the branch, 29999 edges above
+TEST_F(LongChainTest, TheRootMovesToTheTopOfALongBranch) {
+  ASSERT_TRUE(tree.RemoveEdge(At(39999), At(40000)));
+  tree.AddEdge(At(count - 1), At(0), 1.0);
+  ASSERT_NE(tree.GetRootVertex(), tree.vertex_end());
+  EXPECT_EQ(tree.GetRootVertex()->vertex_id, IdAt(40000));
+  EXPECT_EQ(tree.GetTreeHeight(), count - 1);
+  EXPECT_TRUE(tree.IsValidTree());
+}
+
+// Each function that adds an edge does with the root and with an edge that
+// is there what AddEdge() does
+TEST(TreeAddEdgeFormsTest, EachMovesTheRootAndGivesAnEdgeItsNewCost) {
+  using TestTree = Tree<TestState, double>;
+  const std::vector<std::function<void(TestTree&, int, int, double)>> forms = {
+      [](TestTree& tree, int from, int to, double cost) {
+        tree.AddEdge(TestState(from), TestState(to), cost);
+      },
+      [](TestTree& tree, int from, int to, double cost) {
+        tree.AddEdges({std::make_tuple(TestState(from), TestState(to), cost)});
+      },
+      [](TestTree& tree, int from, int to, double cost) {
+        EXPECT_TRUE(
+            tree.AddEdgeWithResult(TestState(from), TestState(to), cost));
+      },
+      [](TestTree& tree, int from, int to, double cost) {
+        tree.AddUndirectedEdge(TestState(from), TestState(to), cost);
+      },
+      [](TestTree& tree, int from, int to, double cost) {
+        EXPECT_TRUE(tree.AddUndirectedEdgeWithResult(TestState(from),
+                                                     TestState(to), cost));
+      }};
+  for (std::size_t i = 0; i < forms.size(); ++i) {
+    SCOPED_TRACE(i);
+    // The root is 0, and 1 -> 2 a detached branch
+    TestTree tree;
+    tree.AddEdge(TestState(0), TestState(1), 1.0);
+    tree.AddEdge(TestState(1), TestState(2), 1.0);
+    ASSERT_TRUE(tree.RemoveEdge(TestState(0), TestState(1)));
+
+    forms[i](tree, 2, 0, 5.0);
+    ASSERT_NE(tree.GetRootVertex(), tree.vertex_end());
+    EXPECT_EQ(tree.GetRootVertex()->vertex_id, 1);
+    EXPECT_TRUE(tree.IsValidTree());
+
+    forms[i](tree, 2, 0, 7.0);
+    EXPECT_EQ(tree.GetEdgeWeight(TestState(2), TestState(0)), 7.0);
+    EXPECT_EQ(tree.GetEdgeCount(), 2u);
+  }
+}
+
+TEST(TreeRootStateTest, ATreeThatWasClearedTakesARoot) {
+  Tree<TestState, double> tree;
+  tree.AddEdge(TestState(1), TestState(2), 1.0);
+  tree.ClearAll();
+  EXPECT_EQ(tree.GetRootVertex(), tree.vertex_end());
+  ASSERT_NE(tree.AddRoot(TestState(3)), tree.vertex_end());
+  ASSERT_NE(tree.GetRootVertex(), tree.vertex_end());
+  EXPECT_EQ(tree.GetRootVertex()->vertex_id, 3);
+}
+
+// -1 is an id as any other
+TEST(TreeRootStateTest, ARootAndAParentCanHaveTheIdMinusOne) {
+  Tree<TestState, double> tree;
+  tree.AddEdge(TestState(-1), TestState(4), 1.0);
+  const Tree<TestState, double>& read = tree;
+  EXPECT_EQ(tree.GetRootVertex()->vertex_id, -1);
+  EXPECT_EQ(tree.GetVertexDepth(4), 1);
+  EXPECT_EQ(tree.GetTreeHeight(), 1);
+  EXPECT_TRUE(tree.IsConnected());
+  EXPECT_TRUE(tree.IsValidTree());
+  ASSERT_NE(tree.GetParentVertex(4), tree.vertex_end());
+  EXPECT_EQ(tree.GetParentVertex(4)->vertex_id, -1);
+  ASSERT_NE(read.GetParentVertex(4), read.vertex_end());
+  EXPECT_EQ(read.GetParentVertex(4)->vertex_id, -1);
+}
+
+TEST(TreeSelfMoveTest, ATreeCopiedToItselfOrSwappedWithItselfKeepsItsRoot) {
+  Tree<TestState, double> tree;
+  tree.AddEdge(TestState(1), TestState(2), 1.0);
+  Tree<TestState, double>& same = tree;
+  tree = same;
+  EXPECT_EQ(tree.GetVertexCount(), 2u);
+  ASSERT_NE(tree.GetRootVertex(), tree.vertex_end());
+  EXPECT_EQ(tree.GetRootVertex()->vertex_id, 1);
+  tree.swap(same);
+  EXPECT_EQ(tree.GetVertexCount(), 2u);
+  ASSERT_NE(tree.GetRootVertex(), tree.vertex_end());
+  EXPECT_EQ(tree.GetRootVertex()->vertex_id, 1);
+}
+
+// Vertex 1 has the id of a root that was removed, and is not the root
+TEST(TreeDetachedBranchTest, ATreeMovedToATargetTakesNoRootAlongThatItHasNot) {
+  Tree<TestState, double> source;
+  source.AddEdge(TestState(1), TestState(2), 1.0);
+  source.RemoveVertex(1);
+  source.AddEdge(TestState(2), TestState(1), 1.0);
+  ASSERT_EQ(source.GetRootVertex(), source.vertex_end());
+
+  Tree<TestState, double> assigned;
+  assigned.AddRoot(TestState(9));
+  assigned = std::move(source);
+  EXPECT_EQ(assigned.GetVertexCount(), 2u);
+  EXPECT_EQ(assigned.GetRootVertex(), assigned.vertex_end());
+  EXPECT_FALSE(assigned.IsValidTree());
+  const Tree<TestState, double> made(std::move(assigned));
+  EXPECT_EQ(made.GetVertexCount(), 2u);
+  EXPECT_EQ(made.GetRootVertex(), made.vertex_end());
 }
