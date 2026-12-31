@@ -1247,4 +1247,47 @@ TEST(TreeInvariantTest, RemoveSubtreeOfTheRootTakesAnEdgeIntoItOut) {
     EXPECT_EQ(tree.GetEdgeCount(), 1u);
 }
 
+// A walk down from the root that comes back to the root meets it twice
+TEST(TreeInvariantTest, AnEdgeBackToTheRootGivesNoHeight) {
+  TreeType tree;
+  tree.AddEdge(TreeNode{1}, TreeNode{2}, 1.0);
+  auto* root = tree.GetVertex(1);
+  auto* leaf = tree.GetVertex(2);
+  leaf->edges_to.emplace_back(leaf, root, 1.0);
+  EXPECT_FALSE(tree.IsValidTree());
+  EXPECT_EQ(tree.GetTreeHeight(), -1);
+}
+
+// An edge of a tree has one direction, the one it is given in
+TEST(TreeInvariantTest, AddUndirectedEdgeDoesNotTurnAnEdgeRound) {
+  TreeType tree;
+  tree.AddEdge(TreeNode{1}, TreeNode{2}, 1.0);
+  tree.AddEdge(TreeNode{1}, TreeNode{3}, 1.0);
+  // From a vertex the tree does not hold into one with a parent: 2 -> 4
+  // would fit
+  EXPECT_THROW(tree.AddUndirectedEdge(TreeNode{4}, TreeNode{2}, 1.0),
+               StructureViolationError);
+  EXPECT_THROW(tree.AddUndirectedEdge(TreeNode{2}, TreeNode{1}, 1.0),
+               StructureViolationError);
+  EXPECT_EQ(tree.GetVertexCount(), 3u);
+  EXPECT_EQ(tree.GetEdgeCount(), 2u);
+  EXPECT_EQ(tree.GetVertex(4), nullptr);
+}
+
+// The depth is counted over the first parent of each vertex. A second one
+// can only be written into the vertices directly.
+TEST(TreeInvariantTest, TheDepthFollowsTheFirstParent) {
+  TreeType tree;
+  tree.AddEdge(TreeNode{1}, TreeNode{2}, 1.0);
+  tree.AddEdge(TreeNode{2}, TreeNode{3}, 1.0);
+  tree.AddEdge(TreeNode{8}, TreeNode{9}, 1.0);  // a branch of its own
+  auto* detached = tree.GetVertex(8);
+  auto* second = tree.GetVertex(2);
+  second->vertices_from.push_back(detached);
+  EXPECT_EQ(tree.GetVertexDepth(3), 2);
+  second->vertices_from.pop_back();
+  second->vertices_from.insert(second->vertices_from.begin(), detached);
+  EXPECT_EQ(tree.GetVertexDepth(3), -1);
+}
+
 }  // namespace

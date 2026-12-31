@@ -208,9 +208,9 @@ public:
      * 
      * Performs breadth-first traversal starting from the given vertex,
      * visiting all vertices reachable from the start vertex. Afterwards each
-     * of them is checked in the context and has the vertex it was first
-     * reached from as its parent. Results of an earlier search in the same
-     * context are cleared first.
+     * of them is checked in the context and, but for the start, has the
+     * vertex it was first reached from as its parent. Results of an earlier
+     * search in the same context are cleared first.
      */
     template<typename State, typename Transition, typename StateIndexer,
              typename VertexIdentifier>

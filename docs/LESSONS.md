@@ -104,7 +104,7 @@ Operational lessons from work on this repository. A lesson that a rule, a check 
 
 ### A doc defect is searched for as a class, in every doc
 - **Pattern:** The fourth review found sketches that paired a graph of a custom cost type with a `SearchContext` of the default one. The correction fixed the sites the review listed, and the fifth review found the same defect in `docs/design/thread_safety.md`.
-- **Correction:** Before closing a doc finding, search every doc for the pattern behind it, with a script where the pattern allows one, and state in the round report what the search covered.
+- **Correction:** Before closing a doc finding, search every doc for the pattern behind it, with a script where the pattern allows one, and state in the round report what the search covered. Search for the claim and not for its wording, and read the comment of each public function that calls the one the finding is about: round 93 corrected "has a parent" in the private functions of `BFS` and `DFS`, and round 94 found it in the public ones.
 - **Context:** `docs/`, `README.md`, `CHANGELOG.md`, `sample/` and the comments of the headers: a sample and a comment are read as docs. Round 79 moved the context of a thread inside the `try` block in seven files and did not search the headers, where the next round found the same example. The eighth round replaced the hash ids of the examples and did not search `sample/`, where the ninth round found two more. The `TODO.md` item on compiling the fragments would hold this for defects a compiler sees.
 
 ### A test of an instruction in the docs does what the instruction says, to the letter

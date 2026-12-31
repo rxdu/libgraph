@@ -193,8 +193,8 @@ public:
      * @brief DFS traversal from start to all reachable vertices
      * 
      * Reaches every vertex that can be reached from the start. Afterwards each
-     * of them is checked in the context and has the vertex it was first
-     * reached from as its parent.
+     * of them is checked in the context and, but for the start, has the
+     * vertex it was first reached from as its parent.
      */
     template<typename State, typename Transition, typename StateIndexer,
              typename VertexIdentifier>

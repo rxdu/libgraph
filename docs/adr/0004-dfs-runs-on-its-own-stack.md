@@ -43,7 +43,7 @@ This makes the open list last-in-first-out with a one-line change. It was reject
 ## Consequences
 
 - **`DFS::Search` returns a different path** wherever the depth-first order and the breadth-first order differ. A caller that relied on the fewest-hop path calls `BFS::Search`.
-- **`DFS` leaves no costs in the `SearchContext`.** Through v3.2.0 a vertex's g cost held its timestamp. After a search, each vertex reached is checked and has its parent set, and `GetNodesExpanded()` is the number of vertices reached.
+- **`DFS` leaves no costs in the `SearchContext`.** Through v3.2.0 a vertex's g cost held its timestamp. After a search, each vertex reached is checked and has its parent set, and `GetNodesExpanded()` is the number of vertices reached. (Corrected 2026-12-31: the start has no parent.)
 - **`DfsStrategy` is now depth-first for arithmetic cost types.** The agent decided this. Timestamps decrease, and a vertex reached again while it waits in the open list moves to the top under its new parent. Used with `SearchAlgorithm`, it takes a vertex's edges last added first, which is the order of the textbook stack-based form. With another cost type or a reversing comparator its order remains unspecified, and its class comment says so.
 - `DFS` no longer writes the `dfs_timestamp_counter` attribute to the context; `DfsStrategy` still does.
 

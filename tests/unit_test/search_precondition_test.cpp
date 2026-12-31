@@ -161,6 +161,21 @@ TEST_P(BadEdgeCostTest, AnEdgeToAFinishedVertexIsLookedAt) {
                InvalidArgumentError);
   EXPECT_THROW(AStar::Search(graph, Node{0}, Node{2}, ZeroHeuristic),
                InvalidArgumentError);
+
+  SearchContext<Node> context;
+  const SearchLimits limits = SearchLimits::MaxExpansions(100);
+  EXPECT_THROW(Dijkstra::SearchWithLimits(graph, context, Node{0}, Node{2},
+                                          limits),
+               InvalidArgumentError);
+  EXPECT_THROW(AStar::SearchWithLimits(graph, context, Node{0}, Node{2},
+                                       ZeroHeuristic, limits),
+               InvalidArgumentError);
+  const std::vector<Node> goals{Node{2}};
+  EXPECT_THROW(Dijkstra::SearchMultiGoal(graph, context, Node{0}, goals),
+               InvalidArgumentError);
+  EXPECT_THROW(AStar::SearchMultiGoal(graph, context, Node{0}, goals,
+                                      ZeroHeuristic),
+               InvalidArgumentError);
 }
 
 // BFS and DFS do not read a cost
@@ -1000,6 +1015,27 @@ TEST(NullGraphTest, DijkstraAndAStarThrow) {
 
 // A vertex that is not in the graph has no path to it: that is "no path",
 // and HasVertex() tells it from a goal that cannot be reached.
+// Whether the search reached the goal does not matter. The context keeps
+// what it holds, so a call with the graph gives the path after that.
+TEST(NullGraphTest, ReconstructPathThrows) {
+  Graph<Node> graph;
+  graph.AddEdge(Node{0}, Node{1}, 2.0);
+  graph.AddVertex(Node{2});
+  SearchContext<Node> context;
+  ASSERT_TRUE(Dijkstra::SearchAll(graph, context, Node{0}));
+  const Graph<Node>* none = nullptr;
+  double cost = 5.0;
+  for (const int64_t goal : {0, 1, 2}) {
+    SCOPED_TRACE(goal);
+    EXPECT_THROW(context.ReconstructPath(none, goal), InvalidArgumentError);
+    EXPECT_THROW(context.ReconstructPath(none, goal, cost),
+                 InvalidArgumentError);
+  }
+  EXPECT_EQ(cost, 5.0);
+  EXPECT_EQ(context.ReconstructPath(&graph, 1, cost).size(), 2u);
+  EXPECT_EQ(cost, 2.0);
+}
+
 TEST(NullGraphTest, AStartOrGoalOutsideTheGraphStillGivesNoPath) {
   Graph<Node> graph;
   graph.AddEdge(Node{0}, Node{1}, 1.0);

@@ -229,6 +229,30 @@ TEST(ManyEdgesTest, TheIndexOfAGoalLateInTheListIsGiven) {
       Dijkstra::SearchMultiGoal(graph, context, int64_t{0}, goals);
   EXPECT_TRUE(result.found);
   EXPECT_EQ(result.goal_index, goals.size() - 1);
+
+  // Two more after it, so that it is not the last of the list
+  goals.push_back(1);
+  goals.push_back(2);
+  const std::size_t index = goals.size() - 3;
+  EXPECT_EQ(Dijkstra::SearchMultiGoal(graph, context, int64_t{0}, goals)
+                .goal_index, index);
+  EXPECT_EQ(AStar::SearchMultiGoal(graph, context, int64_t{0}, goals,
+                                   NoEstimate).goal_index, index);
+  EXPECT_EQ(BFS::SearchMultiGoal(graph, context, int64_t{0}, goals).goal_index,
+            index);
+  EXPECT_EQ(DFS::SearchMultiGoal(graph, context, int64_t{0}, goals).goal_index,
+            index);
+}
+
+TEST(ManyEdgesTest, RemoveSubtreeOfOneLeafOfManyTakesItsEdge) {
+  Tree<Node> tree;
+  for (int64_t id = 1; id <= kDegree; ++id) {
+    tree.AddEdge(Node{0}, Node{id}, 1.0);
+  }
+  tree.RemoveSubtree(kDegree / 2);
+  EXPECT_EQ(tree.GetVertexCount(), static_cast<std::size_t>(kDegree));
+  EXPECT_EQ(tree.GetEdgeCount(), static_cast<std::size_t>(kDegree - 1));
+  EXPECT_NO_THROW(tree.ValidateStructure());
 }
 
 // The check for a cycle walks up from the source to the top of its branch
@@ -260,8 +284,9 @@ TEST(ManyEdgesTest, ACheaperRouteIsTakenInAGraphOfManyVertices) {
                                     NoEstimate).total_cost, 2.0);
 }
 
-// Every vertex but the goal waits in the open list at one time, more of them
-// than 16 bits count. The cheapest way leads over the last one.
+// Every vertex but the start and the goal waits in the open list at one
+// time, more of them than 16 bits count. The cheapest way leads over the
+// last one.
 TEST(ManyEdgesTest, TheCheapestPathIsFoundWhileManyVerticesWait) {
   const int64_t count = 70000;
   const Node start{0};
@@ -284,6 +309,24 @@ TEST(ManyEdgesTest, TheCheapestPathIsFoundWhileManyVerticesWait) {
             6.0);
   EXPECT_EQ(AStar::SearchMultiGoal(graph, context, start, goals, NoEstimate)
                 .total_cost, 6.0);
+}
+
+// The same in the queue of BFS and on the stack of DFS. The one way to the
+// goal leads over the vertex that waits last.
+TEST(ManyEdgesTest, BfsAndDfsReachEveryVertexWhileManyWait) {
+  const int64_t count = 70000;
+  const Node start{0};
+  const Node goal{count + 1};
+  Graph<Node> graph;
+  for (int64_t id = 1; id <= count; ++id) graph.AddEdge(start, Node{id}, 1.0);
+  graph.AddEdge(Node{count}, goal, 1.0);
+  SearchContext<Node> context;
+  EXPECT_EQ(BFS::Search(graph, context, start, goal).size(), 3u);
+  EXPECT_EQ(DFS::Search(graph, context, start, goal).size(), 3u);
+  EXPECT_TRUE(BFS::TraverseAll(graph, context, start));
+  EXPECT_EQ(context.GetNodesExpanded(), static_cast<size_t>(count + 2));
+  EXPECT_TRUE(DFS::TraverseAll(graph, context, start));
+  EXPECT_EQ(context.GetNodesExpanded(), static_cast<size_t>(count + 2));
 }
 
 TEST(ManyEdgesTest, ClearOfALargeContextLeavesNoEntry) {
@@ -446,6 +489,29 @@ TEST(ManyAttributesTest, ACounterCountsOnFromANegativeValue) {
   SearchContext<Node> context;
   context.SetContextAttribute("count", int64_t{-5});
   EXPECT_EQ(context.IncrementContextCounter("count"), -4);
+}
+
+// Text given as an array of characters is kept as a std::string
+TEST(ManyAttributesTest, ALongTextIsKeptInFull) {
+  char text[5001];
+  std::fill(text, text + 5000, 't');
+  text[5000] = '\0';
+  AttributeMap attributes;
+  attributes.SetAttribute("array", text);
+  attributes.SetAttribute("string", std::string(text));
+  EXPECT_EQ(attributes.GetAttribute<std::string>("array"),
+            std::string(5000, 't'));
+  EXPECT_EQ(attributes.GetAttribute<std::string>("string"),
+            std::string(5000, 't'));
+}
+
+TEST(ManyAttributesTest, ClearAttributesRemovesEveryName) {
+  AttributeMap attributes;
+  for (int i = 0; i < 1500; ++i) attributes.SetAttribute(std::to_string(i), i);
+  attributes.ClearAttributes();
+  EXPECT_EQ(attributes.AttributeCount(), 0u);
+  EXPECT_FALSE(attributes.HasAttribute("7"));
+  EXPECT_TRUE(attributes.GetAttributeKeys().empty());
 }
 
 }  // namespace

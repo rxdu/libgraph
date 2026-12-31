@@ -743,6 +743,35 @@ TEST(ReserveTest, ADefaultQueueHasTheCapacityItsConstructorNames) {
   EXPECT_LT(of_default, allocations_of_pushes(smaller));
 }
 
+// docs/design/priority_queue.md: a queue made from a vector has the capacity
+// of twice its length, so it grows as one made with that number does
+TEST(ReserveTest, AQueueMadeFromAVectorHasTwiceItsLength) {
+  std::vector<QueueItem> items;
+  for (int64_t id = 1; id <= 100; ++id) {
+    items.push_back(QueueItem{id, static_cast<double>(id)});
+  }
+  ItemQueue from_vector(items);
+  ItemQueue same(200);
+  ItemQueue larger(400);
+  ItemQueue smaller(120);
+  for (const QueueItem& item : items) {
+    same.Push(item);
+    larger.Push(item);
+    smaller.Push(item);
+  }
+  const auto allocations_of_pushes = [](ItemQueue& queue) {
+    const std::uint64_t before = allocation_count;
+    for (int64_t id = 101; id <= 250; ++id) {
+      queue.Push(QueueItem{id, static_cast<double>(id)});
+    }
+    return allocation_count - before;
+  };
+  const std::uint64_t of_vector = allocations_of_pushes(from_vector);
+  EXPECT_EQ(of_vector, allocations_of_pushes(same));
+  EXPECT_GT(of_vector, allocations_of_pushes(larger));
+  EXPECT_LT(of_vector, allocations_of_pushes(smaller));
+}
+
 // Each constructor that takes a capacity makes the room for it
 TEST(ReserveTest, EveryConstructorOfAQueueTakesItsCapacity) {
   const auto allocations_of_pushes = [](ItemQueue& queue) {

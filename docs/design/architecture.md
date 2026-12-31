@@ -151,7 +151,7 @@ All four searches keep the state of each vertex in a `SearchContext`, and their 
 
 ### SearchAlgorithm and SearchStrategy
 
-`SearchAlgorithm<Strategy, State, Transition, StateIndexer>` (`search/search_algorithm.hpp`) holds the loop that Dijkstra and A* share: take the vertex with the smallest priority from the open list, stop if the strategy's stop condition holds, which is by default that the vertex is the goal, and otherwise relax its successors. It expands each vertex at most once.
+`SearchAlgorithm<Strategy, State, Transition, StateIndexer>` (`search/search_algorithm.hpp`) holds the loop that Dijkstra and A* share: take the vertex with the smallest priority from the open list, stop if the strategy's stop condition holds, which is by default that the vertex is the goal, and otherwise relax its successors. It expands each vertex at most once, unless a function of the strategy takes the checked mark off a vertex.
 
 The strategy supplies the parts that differ. `SearchStrategy` (`search/search_strategy.hpp`) is a CRTP base class: it forwards each call to a member function of the derived strategy, so the loop calls the strategy without a virtual call.
 

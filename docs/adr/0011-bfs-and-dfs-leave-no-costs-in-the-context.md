@@ -5,7 +5,7 @@
 
 ## Decision
 
-`BFS` writes no g, h or f cost for any vertex, as `DFS` writes none ([ADR 0004](0004-dfs-runs-on-its-own-stack.md)). After `BFS::Search`, `BFS::TraverseAll` or `BFS::IsReachable`, each vertex reached is checked and has its parent set, and its costs are unset.
+`BFS` writes no g, h or f cost for any vertex, as `DFS` writes none ([ADR 0004](0004-dfs-runs-on-its-own-stack.md)). After `BFS::Search`, `BFS::TraverseAll` or `BFS::IsReachable`, each vertex reached is checked and has its parent set, and its costs are unset. (Corrected 2026-12-31: the start has no parent.)
 
 The cost of a path that `BFS` or `DFS` found comes from `SearchContext::ReconstructPath(graph, goal_id, path_cost)`, which sums the edges of the path ([ADR 0010](0010-total-cost-is-summed-from-the-edges-of-the-path.md)).
 

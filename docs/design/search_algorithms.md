@@ -152,7 +152,7 @@ while (!open_list.Empty()) {
 }
 ```
 
-Each vertex is expanded once, so `nodes_expanded` and `SearchLimits::max_expansions` count vertices. `BFS` counts each vertex it takes from its queue and `DFS` each vertex it reaches; both count the goal. `SearchContext::GetNodesExpanded()` returns the count.
+`Dijkstra`, `AStar`, `BFS` and `DFS` expand each vertex at most once, so `nodes_expanded` and `SearchLimits::max_expansions` count vertices. `BFS` counts each vertex it takes from its queue and `DFS` each vertex it reaches; both count the goal. `SearchContext::GetNodesExpanded()` returns the count.
 
 ## A* Algorithm
 

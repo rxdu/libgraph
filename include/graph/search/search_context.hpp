@@ -136,7 +136,7 @@ struct PathResult {
     /// Sum of the costs of the edges along `path`. `Cost{}` when `found` is
     /// false, which is also the cost of a path from a vertex to itself.
     Cost total_cost{};
-    size_t nodes_expanded{0};   ///< Number of vertices expanded during search
+    size_t nodes_expanded{0};   ///< Number of vertex expansions of the search
     bool found{false};          ///< True if a valid path was found
 
     /// True if SearchWithLimits stopped at a limit before it reached the goal
@@ -171,7 +171,7 @@ struct MultiGoalResult {
     /// Sum of the costs of the edges along `path`. `Cost{}` when `found` is
     /// false, which is also the cost of a path from a vertex to itself.
     Cost total_cost{};
-    size_t nodes_expanded{0};   ///< Number of vertices expanded during search
+    size_t nodes_expanded{0};   ///< Number of vertex expansions of the search
     bool found{false};          ///< True if any goal was reached
     int64_t goal_vertex_id{-1}; ///< Vertex ID of the reached goal; -1 if not found, and `found` tells that from a goal of id -1
     size_t goal_index{0};       ///< Index in the goals vector (valid only if found)
@@ -185,6 +185,21 @@ struct MultiGoalResult {
     /// Get path length
     size_t size() const noexcept { return path.size(); }
 };
+
+namespace traversal {
+
+/// Every search entry point that takes a graph pointer calls this once it
+/// has reset its context, and SearchContext::ReconstructPath() before
+/// anything else. "No graph" is an error of the caller's and not "no path".
+/// @throws InvalidArgumentError if the pointer is null
+template <typename GraphType>
+inline void RequireGraph(const GraphType* graph) {
+    if (graph == nullptr) {
+        throw InvalidArgumentError("Graph pointer cannot be null");
+    }
+}
+
+}  // namespace traversal
 
 /**
  * @brief Search termination limits for real-time systems
@@ -994,6 +1009,7 @@ public:
    * @brief Get search information for a vertex iterator (const version)  
    * @param vertex_it Iterator to the vertex
    * @return Const reference to search information
+   * @throws ElementNotFoundError if the context holds no entry for the vertex
    */
   const SearchVertexInfo& GetSearchInfo(vertex_iterator vertex_it) const {
     return GetSearchInfo(vertex_it->vertex_id);
@@ -1003,6 +1019,7 @@ public:
    * @brief Get search information for a const vertex iterator (const version)  
    * @param vertex_it Const iterator to the vertex
    * @return Const reference to search information
+   * @throws ElementNotFoundError if the context holds no entry for the vertex
    */
   const SearchVertexInfo& GetSearchInfo(const_vertex_iterator vertex_it) const {
     return GetSearchInfo(vertex_it->vertex_id);
@@ -1343,10 +1360,13 @@ public:
    * @param goal_id ID of the goal vertex
    * @return Vector of states representing the path from start to goal;
    *         empty if the last search did not reach the goal
+   * @throws InvalidArgumentError if the graph pointer is null
    * @throws DataCorruptionError if the parent links form a cycle
    */
   template<typename PathState = State>
   std::vector<PathState> ReconstructPath(const GraphType* graph, VertexId goal_id) const {
+    traversal::RequireGraph(graph);
+
     std::vector<PathState> path;
     const std::vector<VertexId> vertex_path = PathVertexIds(goal_id);
 
@@ -1389,12 +1409,15 @@ public:
    *         empty if the last search did not reach the goal
    * @throws DataCorruptionError if the parent links form a cycle, or if no
    *         edge joins two consecutive vertices of the path
-   * @throws InvalidArgumentError for an integer cost type, if the sum
-   *         passes the range of the type at any edge of the path
+   * @throws InvalidArgumentError if the graph pointer is null, and for an
+   *         integer cost type, if the sum passes the range of the type at
+   *         any edge of the path
    */
   template<typename PathState = State>
   std::vector<PathState> ReconstructPath(const GraphType* graph, VertexId goal_id,
                                          Transition& path_cost) const {
+    traversal::RequireGraph(graph);
+
     path_cost = Transition{};
     std::vector<PathState> path;
     const std::vector<VertexId> vertex_path = PathVertexIds(goal_id);

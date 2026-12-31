@@ -2250,6 +2250,20 @@ TEST(QueueAssignmentTest, AnEmptyQueueAssignedEmptiesTheTarget) {
   EXPECT_EQ(target.Peek(), 3);
 }
 
+// How a program gives back the memory of a queue
+TEST(QueueAssignmentTest, ANewQueueAssignedEmptiesTheTarget) {
+  DynamicPriorityQueue<int> target(4);
+  target.Push(5);
+  target.Push(3);
+  target = DynamicPriorityQueue<int>();
+  EXPECT_EQ(target.size(), 0u);
+  EXPECT_TRUE(target.Empty());
+  EXPECT_FALSE(target.Contains(5));
+  target.Push(7);
+  EXPECT_EQ(target.Pop(), 7);
+  EXPECT_TRUE(target.Empty());
+}
+
 TEST(QueueContainsTest, AnElementIsKnownByItsWholeId) {
   KeyedQueue queue(4, DirectedComparator(false));
   KeyedElement element;

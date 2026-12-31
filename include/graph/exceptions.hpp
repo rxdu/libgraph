@@ -29,7 +29,9 @@ namespace xmotion {
  *   not there or holds another type
  * - std::out_of_range, from an empty DynamicPriorityQueue
  * - std::overflow_error, from SearchContext::IncrementContextCounter()
- * - std::length_error or std::bad_alloc, from a size too large to reserve
+ * - std::length_error or std::bad_alloc, from a size too large to reserve.
+ *   Graph::reserve() may also return for a size near the largest one: the
+ *   standard library's hash table decides
  * - std::bad_alloc, from any call that allocates
  */
 class GraphException : public std::runtime_error {
@@ -45,7 +47,8 @@ public:
  * @brief Exception thrown when invalid arguments are passed to graph operations
  * 
  * Thrown by:
- * - Every search entry point that takes a graph pointer, for a null pointer
+ * - Every search entry point that takes a graph pointer, and
+ *   SearchContext::ReconstructPath(), for a null pointer
  * - Graph::ValidateEdgeWeight() and Graph::ValidateAllEdgeWeights(), for an
  *   arithmetic cost type, for a weight that is negative, NaN or infinite
  * - Dijkstra and AStar, for an arithmetic cost type, for a cost that is
@@ -112,8 +115,8 @@ public:
  * @brief Exception thrown when graph structure constraints are violated
  * 
  * Thrown by:
- * - Tree::AddEdge(), and AddEdges() and AddUndirectedEdge() which call it,
- *   for an edge that would not leave a tree
+ * - Tree::AddEdge(), Tree::AddEdges() and Tree::AddUndirectedEdge(), for an
+ *   edge that would not leave a tree
  * - Tree::GetParentVertex(), for a vertex that has more than one parent
  */
 class StructureViolationError : public GraphException {
@@ -137,8 +140,8 @@ public:
  * - SearchContext::ReconstructPath(), when the parent links form a cycle,
  *   and its form with a path cost also when no edge of the graph joins a
  *   vertex of the path to its parent
- * - SearchAlgorithm in the same two cases, when a strategy of the caller's
- *   own has left such links
+ * - SearchAlgorithm in the same two cases, when a function of a strategy of
+ *   the caller's own has changed the parent or the checked mark of a vertex
  */
 class DataCorruptionError : public GraphException {
 private:

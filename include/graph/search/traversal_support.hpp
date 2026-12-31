@@ -105,17 +105,6 @@ private:
     typename Clock::time_point start_;
 };
 
-/// Every search entry point that takes a graph pointer calls this once it
-/// has reset its context. "No graph" is an error of the caller's and not
-/// "no path".
-/// @throws InvalidArgumentError if the pointer is null
-template <typename GraphType>
-inline void RequireGraph(const GraphType* graph) {
-    if (graph == nullptr) {
-        throw InvalidArgumentError("Graph pointer cannot be null");
-    }
-}
-
 /// The budget of a search without limits. Its test costs nothing.
 struct NoBudget {
     bool Exhausted(std::size_t) const noexcept { return false; }

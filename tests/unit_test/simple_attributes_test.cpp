@@ -413,4 +413,14 @@ TEST(AttributeMapTest, ANameIsComparedAsAWhole) {
     EXPECT_FALSE(attributes.HasAttribute("a"));
 }
 
+// Whatever else the map holds, and whatever type is asked for
+TEST(AttributeMapTest, AnAbsentNameAmongOthersIsOutOfRange) {
+    AttributeMap attributes;
+    attributes.SetAttribute("speed", 3);
+    EXPECT_THROW(attributes.GetAttribute<int>("height"), std::out_of_range);
+    EXPECT_THROW(attributes.GetAttribute<std::string>("height"),
+                 std::out_of_range);
+    EXPECT_THROW(attributes.GetAttribute<std::string>("speed"), std::bad_cast);
+}
+
 }  // namespace

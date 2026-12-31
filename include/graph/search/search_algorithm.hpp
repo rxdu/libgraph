@@ -71,8 +71,9 @@ public:
      *         strategy does not accept the cost of an edge the search looks
      *         at, see SearchStrategy::AcceptsEdgeCost(). What a function of
      *         the strategy throws leaves the search as well.
-     * @throws DataCorruptionError if a function of the strategy has changed
-     *         the parents in the context so that they form a cycle
+     * @throws DataCorruptionError if the parents in the context form a
+     *         cycle. It takes a function of the strategy that changes the
+     *         parent or the checked mark of a vertex to make one.
      */
     static Path<State> Search(
         const GraphType* graph,

@@ -1165,7 +1165,7 @@ MUTANTS = [
          old="        SearchLimits limits;\n        limits.timeout_ms = ms;",
          new="        SearchLimits limits;\n        limits.max_expansions = 0;\n        limits.timeout_ms = ms;"),
     dict(id="w39", what="search: a null graph pointer is not refused",
-         file="search/traversal_support.hpp",
+         file="search/search_context.hpp",
          old="    if (graph == nullptr) {\n        throw InvalidArgumentError(\"Graph pointer cannot be null\");\n    }",
          new="    (void)graph;"),
     dict(id="w40", what="Dijkstra::SearchWithLimits does not reset the context when the search cannot start",
@@ -2692,7 +2692,7 @@ MUTANTS = [
          old='"path without an edge",',
          new='"parent cycle",'),
     dict(id="w312", what="null graph: the error does not say so",
-         file="search/traversal_support.hpp",
+         file="search/search_context.hpp",
          old='"Graph pointer cannot be null"',
          new='"invalid"'),
     dict(id="w313", what="SearchWithResult: no expansions reported when there is no path",
@@ -5130,6 +5130,93 @@ MUTANTS = [
          old="  vertex_map_.clear();  // unique_ptr automatically handles cleanup\n",
          new="  VertexMapType none;\n"
              "  vertex_map_.swap(none);\n"),
+    # --- A null graph, a new queue assigned, and lists and names of some length (round 94)
+    dict(id="w711", what="context: ReconstructPath reads through a null graph pointer",
+         file="search/search_context.hpp",
+         old="  std::vector<PathState> ReconstructPath(const GraphType* graph, VertexId goal_id) const {\n"
+             "    traversal::RequireGraph(graph);\n",
+         new="  std::vector<PathState> ReconstructPath(const GraphType* graph, VertexId goal_id) const {\n"),
+    dict(id="w712", what="context: ReconstructPath with a path cost reads through a null graph pointer",
+         file="search/search_context.hpp",
+         old="    traversal::RequireGraph(graph);\n"
+             "\n"
+             "    path_cost = Transition{};\n",
+         new="    path_cost = Transition{};\n"),
+    dict(id="w713", what="queue: an empty queue moved into another leaves the target one element",
+         file="impl/dynamic_priority_queue.hpp",
+         old="  DynamicPriorityQueue& operator=(DynamicPriorityQueue&& other) {\n"
+             "    if (this != &other) {\n",
+         new="  DynamicPriorityQueue& operator=(DynamicPriorityQueue&& other) {\n"
+             "    if (this != &other && other.element_num_ == 0 && element_num_ > 0) {\n"
+             "      while (element_num_ > 1) Pop();\n"
+             "      return *this;\n"
+             "    }\n"
+             "    if (this != &other) {\n"),
+    dict(id="w714", what="BFS: a vertex is passed over while more than 3000 wait",
+         file="search/bfs.hpp",
+         old="queue.push(neighbor);",
+         new="if (queue.size() <= 3000) queue.push(neighbor);"),
+    dict(id="w715", what="BFS: goals past 2^8 are not looked at for goal_index",
+         file="search/bfs.hpp",
+         old="        for (std::size_t i = 0; i < goals.size(); ++i) {\n"
+             "            if (graph->FindVertex(goals[i]) == reached) {\n"
+             "                result.goal_index = i;\n",
+         new="        for (std::size_t i = 0; i < goals.size(); ++i) {\n"
+             "            if (i <= 255u && graph->FindVertex(goals[i]) == reached) {\n"
+             "                result.goal_index = i;\n"),
+    dict(id="w716", what="DFS: goals past 2^8 are not looked at for goal_index",
+         file="search/dfs.hpp",
+         old="        for (std::size_t i = 0; i < goals.size(); ++i) {\n"
+             "            if (graph->FindVertex(goals[i]) == reached) {\n"
+             "                result.goal_index = i;\n",
+         new="        for (std::size_t i = 0; i < goals.size(); ++i) {\n"
+             "            if (i <= 255u && graph->FindVertex(goals[i]) == reached) {\n"
+             "                result.goal_index = i;\n"),
+    dict(id="w717", what="tree: the height passes over an edge back to the root",
+         file="impl/tree_impl.hpp",
+         old="      if (!met.insert(edge.dst).second) return -1;",
+         new="      if (edge.dst == root) continue;\n"
+             "      if (!met.insert(edge.dst).second) return -1;"),
+    dict(id="w718", what="attributes: an absent name among others is a wrong type",
+         file="attributes.hpp",
+         old="            throw std::out_of_range(\"Attribute '\" + key + \"' not found\");",
+         new="            if (!attributes_.empty()) throw std::bad_cast();\n"
+             "            throw std::out_of_range(\"Attribute '\" + key + \"' not found\");"),
+    dict(id="w719", what="tree: RemoveSubtree leaves the edge from a vertex of more than 1000 edges",
+         file="impl/tree_impl.hpp",
+         old="  for (auto* parent_vertex : top->vertices_from) {\n",
+         new="  for (auto* parent_vertex : top->vertices_from) {\n"
+             "    if (parent_vertex->edges_to.size() > 1000) continue;\n"),
+    dict(id="w720", what="attributes: a text of more than 255 characters is cut",
+         file="attributes.hpp",
+         old="std::string(value, std::find(value, value + N, '\\0'))",
+         new="std::string(value, std::find(value, value + (std::min)(N, std::size_t{255}), '\\0'))"),
+    dict(id="w721", what="attributes: ClearAttributes keeps a map of more than 100 names",
+         file="attributes.hpp",
+         old="attributes_.clear();",
+         new="if (attributes_.size() <= 100) attributes_.clear();"),
+    dict(id="w722", what="tree: AddUndirectedEdge turns an edge round that is refused",
+         file="tree.hpp",
+         old="  void AddUndirectedEdge(State sstate, State dstate, Transition trans) {\n"
+             "    InsertEdge(sstate, dstate, trans);\n",
+         new="  void AddUndirectedEdge(State sstate, State dstate, Transition trans) {\n"
+             "    try {\n"
+             "      InsertEdge(sstate, dstate, trans);\n"
+             "    } catch (const StructureViolationError&) {\n"
+             "      InsertEdge(dstate, sstate, trans);\n"
+             "    }\n"),
+    dict(id="w723", what="search with limits: an edge to a finished vertex is not checked",
+         file="search/search_algorithm.hpp",
+         old="            if (!strategy.AcceptsEdgeCost(edge.cost)) {",
+         new="            if (!(!std::is_same<Budget, traversal::NoBudget>::value &&\n"
+             "                  context.GetSearchInfo(edge.dst->vertex_id).GetChecked()) &&\n"
+             "                !strategy.AcceptsEdgeCost(edge.cost)) {"),
+    dict(id="w724", what="queue: a queue made from a vector has four times its length",
+         file="impl/dynamic_priority_queue.hpp",
+         old="    array_.resize(elements.size() * 2);\n"
+             "    position_.resize(elements.size() * 2);\n",
+         new="    array_.resize(elements.size() * 4);\n"
+             "    position_.resize(elements.size() * 4);\n"),
 ]
 
 

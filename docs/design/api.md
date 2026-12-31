@@ -410,7 +410,7 @@ void RemoveSubtree(State state);          // A template, as Graph::RemoveVertex(
 ```cpp
 vertex_iterator GetParentVertex(int64_t state_id);        // vertex_end() for a vertex without a parent
 const_vertex_iterator GetParentVertex(int64_t state_id) const;
-int32_t GetVertexDepth(int64_t state_id) const;           // Edges from the root; -1 if there is no path from it
+int32_t GetVertexDepth(int64_t state_id) const;           // Edges from the root; -1 if the way up over the first parents does not end there
 int32_t GetTreeHeight() const;                            // Largest depth; 0 for a tree without a root, -1 if a walk from the root meets a vertex twice
 std::vector<const_vertex_iterator> GetLeafNodes() const;  // Vertices without an outgoing edge
 std::vector<const_vertex_iterator> GetChildren(int64_t vertex_id) const;
@@ -595,7 +595,7 @@ std::vector<PathState> ReconstructPath(const GraphType* graph, int64_t goal_id,
                                        Transition& path_cost) const;
 ```
 
-Both return an empty path for a vertex the last search did not reach. A vertex is reached when it has a parent or is the start vertex.
+Both throw `InvalidArgumentError` for a null graph pointer. Both return an empty path for a vertex the last search did not reach. A vertex is reached when it has a parent or is the start vertex.
 
 Call either before the graph changes. A context describes the graph as its search saw it, and neither the context nor the graph records a change. After a change the result is not part of the interface: an empty path, the path as it was, or, from the form with a cost, `DataCorruptionError`. Search again after a change of the graph.
 

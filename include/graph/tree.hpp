@@ -204,10 +204,12 @@ class Tree : private Graph<State, Transition, StateIndexer> {
     return GetParentVertex(GraphType::GetStateIndex(state));
   }
 
-  /// Number of edges from the root to the vertex. Returns -1 if the vertex is
-  /// not in the tree, if it has no path from the root (the tree has no root,
-  /// or the vertex is in a detached branch), or if its parent links form a
-  /// cycle.
+  /// Number of edges from the root to the vertex, counted on the way up over
+  /// the first parent of each vertex. Returns -1 if the vertex is not in the
+  /// tree, or if that way does not end at the root: the tree has no root,
+  /// the vertex is in a detached branch, or its parent links form a cycle.
+  /// Only a change made in the edge lists of a vertex gives it a second
+  /// parent.
   int32_t GetVertexDepth(int64_t state_id) const;
 
   template <class T = State, typename std::enable_if<
