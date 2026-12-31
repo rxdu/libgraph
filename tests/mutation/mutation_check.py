@@ -5217,6 +5217,137 @@ MUTANTS = [
              "    position_.resize(elements.size() * 2);\n",
          new="    array_.resize(elements.size() * 4);\n"
              "    position_.resize(elements.size() * 4);\n"),
+    # --- Empty objects moved and given, long lists, and costs of 64 bits (round 95)
+    dict(id="w725", what="context: an empty context moved into another leaves its list of met vertices",
+         file="search/search_context.hpp",
+         old="      touched_ = std::move(other.touched_);\n"
+             "      context_attributes_ = std::move(other.context_attributes_);\n"
+             "      start_vertex_id_",
+         new="      if (!other.touched_.empty()) touched_ = std::move(other.touched_);\n"
+             "      context_attributes_ = std::move(other.context_attributes_);\n"
+             "      start_vertex_id_"),
+    dict(id="w726", what="graph: an empty graph moved into another leaves the target as it is",
+         file="impl/graph_impl.hpp",
+         old="  std::swap(vertex_map_, other.vertex_map_);\n",
+         new="  if (other.vertex_map_.empty()) return *this;\n"
+             "  std::swap(vertex_map_, other.vertex_map_);\n"),
+    dict(id="w727", what="tree: an empty tree moved into another leaves the target as it is",
+         file="tree.hpp",
+         old="    if (this != &other) swap(other);\n",
+         new="    if (this != &other && !other.empty()) swap(other);\n"),
+    dict(id="w728", what="info: a copy of an info with nothing set leaves the target as it is",
+         file="search/search_context.hpp",
+         old="      if (this != &other) {\n"
+             "        CopyFrom(other);\n",
+         new="      if (this != &other && (other.set_ != 0 || other.attributes)) {\n"
+             "        CopyFrom(other);\n"),
+    dict(id="w729", what="info: a move of an info with nothing set leaves the target as it is",
+         file="search/search_context.hpp",
+         old="      if (this != &other) {\n"
+             "        MoveFrom(other);\n",
+         new="      if (this != &other && (other.set_ != 0 || other.attributes)) {\n"
+             "        MoveFrom(other);\n"),
+    dict(id="w730", what="A*: goals past the first 40 of the list are not estimated",
+         file="search/astar.hpp",
+         old="                bool first = true;\n"
+             "                for (const vertex_iterator& goal : *goals_) {\n",
+         new="                bool first = true;\n"
+             "                int estimated = 0;\n"
+             "                for (const vertex_iterator& goal : *goals_) {\n"
+             "                    if (++estimated > 40) break;\n"),
+    dict(id="w731", what="A*: a reversed comparator is accepted for a start without an edge",
+         file="search/astar.hpp",
+         old="        this->RequireInfinityComesLast();",
+         new="        if (!vertex->edges_to.empty()) this->RequireInfinityComesLast();"),
+    dict(id="w732", what="A*: a reversed comparator is accepted for a start that is the goal",
+         file="search/astar.hpp",
+         old="        this->RequireInfinityComesLast();",
+         new="        if (!(vertex == goal_vertex)) this->RequireInfinityComesLast();"),
+    dict(id="w733", what="context: Reserve(0) drops the entries",
+         file="search/search_context.hpp",
+         old="    search_data_.reserve(n);\n"
+             "    touched_.reserve(n);\n",
+         new="    if (n == 0) search_data_.clear();\n"
+             "    search_data_.reserve(n);\n"
+             "    touched_.reserve(n);\n"),
+    dict(id="w734", what="graph: AddVertices of an empty list clears the graph",
+         file="impl/graph_impl.hpp",
+         old="  ReserveForMore(states.size());\n",
+         new="  if (states.empty()) ClearAll();\n"
+             "  ReserveForMore(states.size());\n"),
+    dict(id="w735", what="graph: a copy stops after 5000 vertices",
+         file="impl/graph_impl.hpp",
+         old="  for (auto &pair : other.vertex_map_) {\n",
+         new="  for (auto &pair : other.vertex_map_) {\n"
+             "    if (vertex_map_.size() >= 5000u) break;\n"),
+    dict(id="w736", what="graph: GetAllEdges stops after 5000 edges",
+         file="impl/graph_impl.hpp",
+         old="  for (auto &vertex_pair : vertex_map_) {\n"
+             "    Vertex& vertex = *vertex_pair.second;\n"
+             "    for (auto it = vertex.edge_begin(); it != vertex.edge_end(); ++it)\n"
+             "      edges.push_back(it);\n",
+         new="  for (auto &vertex_pair : vertex_map_) {\n"
+             "    Vertex& vertex = *vertex_pair.second;\n"
+             "    for (auto it = vertex.edge_begin(); it != vertex.edge_end(); ++it)\n"
+             "      if (edges.size() < 5000u) edges.push_back(it);\n"),
+    dict(id="w737", what="graph: GetAllEdges of a const graph stops after 5000 edges",
+         file="impl/graph_impl.hpp",
+         old="    // The vertex as const, so that its edge iterators are const ones\n"
+             "    const Vertex& vertex = *vertex_pair.second;\n"
+             "    for (auto it = vertex.edge_begin(); it != vertex.edge_end(); ++it)\n"
+             "      edges.push_back(it);\n",
+         new="    // The vertex as const, so that its edge iterators are const ones\n"
+             "    const Vertex& vertex = *vertex_pair.second;\n"
+             "    for (auto it = vertex.edge_begin(); it != vertex.edge_end(); ++it)\n"
+             "      if (edges.size() < 5000u) edges.push_back(it);\n"),
+    dict(id="w738", what="search: an int64_t path cost past 2^53 goes through a double where an edge is added",
+         file="search/search_strategy.hpp",
+         old="        return path_cost + edge_cost;\n"
+             "    }\n"
+             "\n"
+             "private:\n",
+         new="        return Sum(path_cost, edge_cost, std::is_same<Transition, int64_t>());\n"
+             "    }\n"
+             "\n"
+             "private:\n"
+             "    template <typename Cost>\n"
+             "    static Cost Sum(Cost& path_cost, const Cost& edge_cost, std::true_type) {\n"
+             "        if (path_cost <= (int64_t{1} << 53)) return path_cost + edge_cost;\n"
+             "        return static_cast<Cost>(static_cast<double>(path_cost + edge_cost));\n"
+             "    }\n"
+             "    template <typename Cost>\n"
+             "    static Cost Sum(Cost& path_cost, const Cost& edge_cost, std::false_type) {\n"
+             "        return path_cost + edge_cost;\n"
+             "    }\n"
+             "\n"),
+    dict(id="w739", what="A*: a vertex is estimated again for a way of equal cost",
+         file="search/astar.hpp",
+         old="        if (this->cost_comparator_(new_g_cost, successor_g_cost)) {\n"
+             "            // Before anything is written",
+         new="        if (!this->cost_comparator_(new_g_cost, successor_g_cost) &&\n"
+             "            !this->cost_comparator_(successor_g_cost, new_g_cost)) {\n"
+             "            (void)Estimate(successor_vertex, goal_vertex, context);\n"
+             "        }\n"
+             "        if (this->cost_comparator_(new_g_cost, successor_g_cost)) {\n"
+             "            // Before anything is written"),
+    dict(id="w740", what="graph: reserve does nothing once the graph holds a vertex",
+         file="graph.hpp",
+         old="  void reserve(size_t n) { vertex_map_.reserve(n); }",
+         new="  void reserve(size_t n) { if (vertex_map_.empty()) vertex_map_.reserve(n); }"),
+    dict(id="w741", what="multi-goal search: a vertex expanded after the 200th stays marked as waiting",
+         file="search/search_algorithm.hpp",
+         old="ends there.\n"
+             "        while (!openlist.Empty()) {\n"
+             "            vertex_iterator current = openlist.Pop().vertex;\n"
+             "\n"
+             "            auto& current_info = context.GetSearchInfo(current);\n"
+             "            current_info.SetInOpenList(false);\n",
+         new="ends there.\n"
+             "        while (!openlist.Empty()) {\n"
+             "            vertex_iterator current = openlist.Pop().vertex;\n"
+             "\n"
+             "            auto& current_info = context.GetSearchInfo(current);\n"
+             "            if (context.GetNodesExpanded() < 200) current_info.SetInOpenList(false);\n"),
 ]
 
 

@@ -178,4 +178,26 @@ TEST_F(TreeBigFiveTest, MoveAssignmentHandsTheOldVerticesToTheSource) {
   EXPECT_TRUE(source.IsValidTree());
 }
 
+TEST_F(TreeBigFiveTest, AnEmptyTreeAssignedEmptiesTheTarget) {
+  const Tree<TestState> empty;
+  Tree<TestState> copied_to = CreateTree();
+  copied_to = empty;
+  EXPECT_TRUE(copied_to.empty());
+  EXPECT_EQ(copied_to.GetRootVertex(), copied_to.vertex_end());
+
+  Tree<TestState> moved_to = CreateTree();
+  moved_to = Tree<TestState>();
+  EXPECT_TRUE(moved_to.empty());
+  EXPECT_EQ(moved_to.GetRootVertex(), moved_to.vertex_end());
+}
+
+TEST_F(TreeBigFiveTest, AnEmptyListChangesNothing) {
+  Tree<TestState> tree = CreateTree();
+  const auto edges = tree.GetEdgeCount();
+  tree.AddEdges({});
+  EXPECT_EQ(tree.GetVertexCount(), 6u);
+  EXPECT_EQ(tree.GetEdgeCount(), edges);
+  EXPECT_TRUE(tree.IsValidTree());
+}
+
 }  // namespace

@@ -151,7 +151,7 @@ All four searches keep the state of each vertex in a `SearchContext`, and their 
 
 ### SearchAlgorithm and SearchStrategy
 
-`SearchAlgorithm<Strategy, State, Transition, StateIndexer>` (`search/search_algorithm.hpp`) holds the loop that Dijkstra and A* share: take the vertex with the smallest priority from the open list, stop if the strategy's stop condition holds, which is by default that the vertex is the goal, and otherwise relax its successors. It expands each vertex at most once, unless a function of the strategy takes the checked mark off a vertex.
+`SearchAlgorithm<Strategy, State, Transition, StateIndexer>` (`search/search_algorithm.hpp`) holds the loop that Dijkstra and A* share: take the vertex with the smallest priority from the open list, stop if the strategy's stop condition holds, which is by default that the vertex is the goal, and otherwise relax its successors. It expands each vertex at most once, with a strategy that keeps to its own fields: see [Custom search strategy](#custom-search-strategy).
 
 The strategy supplies the parts that differ. `SearchStrategy` (`search/search_strategy.hpp`) is a CRTP base class: it forwards each call to a member function of the derived strategy, so the loop calls the strategy without a virtual call.
 
@@ -164,15 +164,15 @@ The strategy supplies the parts that differ. `SearchStrategy` (`search/search_st
 | `ProcessVertex` | `ProcessVertexImpl` (optional) | a hook run when a vertex is expanded |
 | `IsGoalReached` | `IsGoalReachedImpl` (optional) | the stop condition of `Search`, `SearchWithResult` and `SearchWithLimits`; the default compares with the goal. `SearchMultiGoal` does not ask it: it stops at the first of its goals |
 
-The open list is a `DynamicPriorityQueue` with one entry per vertex. [Priority Queue](priority_queue.md) describes it, and [ADR 0001](../adr/0001-open-list-is-a-dynamic-priority-queue.md) records why. It keeps each vertex's slot number in that vertex's `SearchVertexInfo`, so a push or a pop looks nothing up and allocates only when the heap's arrays grow; [ADR 0012](../adr/0012-the-open-list-keeps-a-vertex-s-slot-number-in-its-search-info.md) records why.
+The open list is a `DynamicPriorityQueue` with one entry per vertex. [Priority Queue](priority_queue.md) describes it, and [ADR 0001](../adr/0001-open-list-is-a-dynamic-priority-queue.md) records why. It keeps each vertex's slot number in that vertex's `SearchVertexInfo`, so a push or a pop looks nothing up. It allocates when the heap's arrays grow, and what the copies of a cost allocate; [ADR 0012](../adr/0012-the-open-list-keeps-a-vertex-s-slot-number-in-its-search-info.md) records why.
 
 `BFS` and `DFS` need no priority, so they do not use `SearchAlgorithm`. [ADR 0004](../adr/0004-dfs-runs-on-its-own-stack.md) records why for `DFS`. Each has one loop, which takes its goal test and its limit test as template parameters (`search/traversal_support.hpp`); every search of the class runs it ([ADR 0013](../adr/0013-bfs-and-dfs-offer-the-result-limit-and-multi-goal-searches.md)). The limit test is `traversal::SearchBudget`, which the limit loop of `SearchAlgorithm` asks too ([ADR 0014](../adr/0014-every-search-loop-asks-one-limit-test.md)).
 
 ### SearchContext
 
-`SearchContext` (`search/search_context.hpp`) maps a vertex id to a `SearchVertexInfo`. The info holds what a search knows about that vertex: whether it was expanded (in a `BFS`, whether it was reached), its parent on the path, and its costs. It keeps these fields in place, so a search reads and writes them without an allocation or a lookup; [ADR 0008](../adr/0008-search-fields-are-stored-in-place.md) records why. A caller can add attributes of its own under a name, which the info keeps in an `AttributeMap` (`attributes.hpp`).
+`SearchContext` (`search/search_context.hpp`) maps a vertex id to a `SearchVertexInfo`. The info holds what a search knows about that vertex: whether it was expanded (in a `BFS`, whether it was reached), its parent on the path, and its costs. It keeps these fields in place, so a search reads and writes them without a lookup, and allocates for them only what a cost itself allocates; [ADR 0008](../adr/0008-search-fields-are-stored-in-place.md) records why. A caller can add attributes of its own under a name, which the info keeps in an `AttributeMap` (`attributes.hpp`).
 
-The context also holds the start vertex id and the number of vertices expanded. `Reset()` clears the values and keeps the entries. Every search calls it before anything else, also a search that then throws because its graph is null, or returns at once because its start is not in the graph. It clears only the entries handed out since the last `Reset()`; [ADR 0005](../adr/0005-reset-clears-what-the-last-search-touched.md) records why.
+The context also holds the start vertex id and the number of expansions. `Reset()` clears the values and keeps the entries. Every search calls it before anything else, also a search that then throws because its graph is null, or returns at once because its start is not in the graph. It clears only the entries handed out since the last `Reset()`; [ADR 0005](../adr/0005-reset-clears-what-the-last-search-touched.md) records why.
 
 After a search, `ReconstructPath` follows the parent links from the goal back to the start. Its three-parameter form also sums the costs of the path's edges.
 
@@ -318,5 +318,7 @@ A new best-first search is a class derived from `SearchStrategy` that implements
 A strategy keeps in a vertex's g cost the cost of the path from the start to that vertex: zero for the start, and the current vertex's g cost plus the edge cost when `RelaxVertexImpl` returns true. A strategy that orders the open list by something else keeps that key in the f cost and returns it from `GetPriorityImpl`. [ADR 0009](../adr/0009-the-g-cost-is-the-cost-of-the-path.md) records why.
 
 The `total_cost` of a result does not come from the g cost. It is the sum of the costs of the edges of the returned path, read from the graph, whatever the strategy keeps in a vertex's costs. [ADR 0010](../adr/0010-total-cost-is-summed-from-the-edges-of-the-path.md) records why.
+
+The functions of a strategy write costs, and attributes under names of their own. The parent, the checked mark and the open-list fields of a vertex belong to the search. The class comment in `include/graph/search/search_strategy.hpp` says what no longer holds for a strategy that changes them.
 
 A strategy also carries the cost comparator. `MakeDijkstraStrategy` takes one, which lets a caller order a cost type that has no `operator<`.

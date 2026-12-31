@@ -374,7 +374,7 @@ TEST(MultiGoalHeuristicTest, AGoalListedTwiceIsEstimatedTwice) {
 TEST(MultiGoalHeuristicTest, EveryGoalOfALongListIsEstimated) {
   Graph<Node> graph;
   std::vector<Node> goals;
-  for (int64_t id = 1; id <= 20; ++id) {
+  for (int64_t id = 1; id <= 300; ++id) {
     graph.AddEdge(Node{0}, Node{id}, 1.0);
     goals.push_back(Node{id});
   }
@@ -1060,6 +1060,47 @@ TEST(SearchContextInterfaceTest, AVertexWhoseCostIsLoweredStaysInTheOpenList) {
   ASSERT_TRUE(result.limit_reached);
   EXPECT_EQ(context.GetSearchInfo(1).GetGCost(), 2.0);
   EXPECT_TRUE(context.GetSearchInfo(1).GetInOpenList());
+}
+
+// How a program gives back the memory of a context. The context is used
+// again, so what it keeps of the entries that are gone would show.
+TEST(ContextAssignmentTest, ANewContextAssignedLeavesNothingOfTheOldOne) {
+  Graph<Node> graph;
+  for (int64_t id = 0; id < 50; ++id) {
+    graph.AddEdge(Node{id}, Node{id + 1}, 1.0);
+  }
+  SearchContext<Node> context;
+  context.SetContextAttribute("tag", 1);
+  ASSERT_EQ(Dijkstra::Search(graph, context, Node{0}, Node{50}).size(), 51u);
+  context = SearchContext<Node>();
+  EXPECT_TRUE(context.Empty());
+  EXPECT_FALSE(context.HasStartVertex());
+  EXPECT_FALSE(context.HasContextAttribute("tag"));
+  EXPECT_EQ(context.GetNodesExpanded(), 0u);
+
+  // The entries of another context can take the memory of those that are
+  // gone. A reset of the first context must not reach them.
+  SearchContext<Node> other;
+  ASSERT_EQ(Dijkstra::Search(graph, other, Node{0}, Node{50}).size(), 51u);
+  context.Reset();
+  EXPECT_EQ(other.ReconstructPath(&graph, 50).size(), 51u);
+
+  for (int i = 0; i < 2; ++i) {
+    EXPECT_EQ(Dijkstra::Search(graph, context, Node{0}, Node{50}).size(), 51u);
+  }
+}
+
+TEST(ContextAssignmentTest, ReserveNeverDropsAnEntry) {
+  Graph<Node> graph;
+  graph.AddEdge(Node{1}, Node{2}, 1.0);
+  SearchContext<Node> context;
+  ASSERT_EQ(Dijkstra::Search(graph, context, Node{1}, Node{2}).size(), 2u);
+  for (const std::size_t count : {std::size_t{0}, std::size_t{1}}) {
+    context.Reserve(count);
+    EXPECT_EQ(context.Size(), 2u);
+    EXPECT_EQ(context.ReconstructPath(&graph, 2).size(), 2u);
+  }
+  EXPECT_EQ(Dijkstra::Search(graph, context, Node{1}, Node{2}).size(), 2u);
 }
 
 }  // namespace

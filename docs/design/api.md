@@ -38,7 +38,7 @@ template <typename State, typename Cost = double>
 struct PathResult {
     Path<State> path;           // The states from the start to the goal; with a strategy of your own, to the vertex it stopped at
     Cost total_cost{};          // Sum of the costs of the path's edges; Cost{} when found is false
-    size_t nodes_expanded{0};   // Number of vertices expanded during search
+    size_t nodes_expanded{0};   // Number of vertex expansions of the search
     bool found{false};          // True if a valid path was found
     bool limit_reached{false};  // True if SearchWithLimits stopped at a limit
 
@@ -84,7 +84,7 @@ template <typename State, typename Cost = double>
 struct MultiGoalResult {
     Path<State> path;           // Sequence of states from start to reached goal
     Cost total_cost{};          // Sum of the costs of the path's edges; Cost{} when found is false
-    size_t nodes_expanded{0};   // Number of vertices expanded during search
+    size_t nodes_expanded{0};   // Number of vertex expansions of the search
     bool found{false};          // True if any goal was reached
     int64_t goal_vertex_id{-1}; // Vertex ID of the reached goal; -1 if not found, and `found` tells that from a goal of id -1
     size_t goal_index{0};       // Index in the goals vector (valid only if found)

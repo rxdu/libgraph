@@ -196,4 +196,28 @@ TEST_F(GraphBigFiveTest, AGraphSwappedWithItselfKeepsItsVertices) {
   EXPECT_NO_THROW(graph.ValidateStructure());
 }
 
+// An empty graph is assigned like any other, by a copy and by a move
+TEST_F(GraphBigFiveTest, AnEmptyGraphAssignedEmptiesTheTarget) {
+  const Graph<TestState> empty;
+  Graph<TestState> copied_to = CreateGraph();
+  copied_to = empty;
+  EXPECT_TRUE(copied_to.empty());
+  EXPECT_EQ(copied_to.GetEdgeCount(), 0u);
+
+  Graph<TestState> moved_to = CreateGraph();
+  moved_to = Graph<TestState>();
+  EXPECT_TRUE(moved_to.empty());
+  EXPECT_EQ(moved_to.GetEdgeCount(), 0u);
+  EXPECT_FALSE(moved_to.HasVertex(0));
+}
+
+TEST_F(GraphBigFiveTest, AnEmptyListChangesNothing) {
+  Graph<TestState> graph = CreateGraph();
+  graph.AddVertices({});
+  graph.AddEdges({});
+  graph.RemoveVertices({});
+  EXPECT_EQ(graph.GetVertexCount(), 6u);
+  EXPECT_EQ(graph.GetEdgeCount(), 6u);
+}
+
 }  // namespace

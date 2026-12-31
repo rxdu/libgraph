@@ -339,6 +339,53 @@ TEST(ManyEdgesTest, ClearOfALargeContextLeavesNoEntry) {
   EXPECT_FALSE(context.HasSearchInfo(0));
 }
 
+// More vertices and edges than 16 bits count
+TEST(ManyEdgesTest, ACopyAndTheListOfEdgesHoldEveryOne) {
+  const int64_t count = 70000;
+  const std::size_t all = static_cast<std::size_t>(count);
+  Graph<Node> graph;
+  for (int64_t id = 0; id < count; ++id) {
+    graph.AddEdge(Node{id}, Node{(id + 1) % count}, 1.0);
+  }
+  const Graph<Node> copy(graph);
+  Graph<Node> assigned;
+  assigned = graph;
+  EXPECT_EQ(copy.GetVertexCount(), all);
+  EXPECT_EQ(copy.GetEdgeCount(), all);
+  EXPECT_EQ(assigned.GetVertexCount(), all);
+  EXPECT_EQ(assigned.GetEdgeCount(), all);
+  // The form of a const graph, and the other
+  EXPECT_EQ(copy.GetAllEdges().size(), all);
+  EXPECT_EQ(assigned.GetAllEdges().size(), all);
+}
+
+// No vertex the search has expanded waits in its open list
+TEST(ManyEdgesTest, NoExpandedVertexOfALongPathIsMarkedAsWaiting) {
+  Graph<Node> graph;
+  for (int64_t id = 0; id < kDegree; ++id) {
+    graph.AddEdge(Node{id}, Node{id + 1}, 1.0);
+  }
+  const Node start{0};
+  const Node goal{kDegree};
+  SearchContext<Node> context;
+  const auto marked = [&context] {
+    int count = 0;
+    for (int64_t id = 0; id <= kDegree; ++id) {
+      const auto& info = context.GetSearchInfo(id);
+      EXPECT_TRUE(info.GetChecked());
+      if (info.GetInOpenList()) ++count;
+    }
+    return count;
+  };
+  Dijkstra::Search(graph, context, start, goal);
+  EXPECT_EQ(marked(), 0);
+  Dijkstra::SearchWithLimits(graph, context, start, goal,
+                             SearchLimits::MaxExpansions(1000000));
+  EXPECT_EQ(marked(), 0);
+  Dijkstra::SearchMultiGoal(graph, context, start, std::vector<Node>{goal});
+  EXPECT_EQ(marked(), 0);
+}
+
 TEST(ManyEdgesTest, ResetOfALargeContextForgetsTheStart) {
   SearchContext<Node> context(70000);
   context.SetStartVertexId(3);

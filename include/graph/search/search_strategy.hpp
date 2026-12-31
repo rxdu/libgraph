@@ -44,7 +44,20 @@ namespace xmotion {
  * A search with a strategy that decides otherwise than those of Dijkstra and
  * A* can end at a vertex that is not the goal, and can miss a goal that a
  * path leads to.
- * 
+ *
+ * The functions of a strategy write the costs of a vertex, and attributes of
+ * a vertex or of the context under names of their own. The parent, the
+ * checked mark, the open-list mark and OpenListSlot() of a vertex are the
+ * search's own, and so are the start, the kind and the count of expansions
+ * in the context. A function of a strategy may read them. InitializeVertex()
+ * may set the marks of the start to false and clear its parent, as those of
+ * Dijkstra and A* do: the start has these values already. What
+ * SearchAlgorithm, its results and the docs say of a path, of an expansion
+ * and of a goal holds for a strategy that changes nothing else of these.
+ * With one that does, a search may expand a vertex again, also without an
+ * end, return a path that does not begin at the start, or throw
+ * DataCorruptionError.
+ *
  * @tparam Derived The concrete strategy implementation
  * @tparam State The state type used in the graph
  * @tparam Transition The transition/cost type used in edges

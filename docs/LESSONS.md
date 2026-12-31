@@ -254,6 +254,12 @@ Operational lessons from work on this repository. A lesson that a rule, a check 
 - **Correction:** A statement on goals, paths, limits or costs is run with a goal of `vertex_end()`, with a strategy that relaxes only some edges, and with one that has a stop condition of its own, before it is committed. Where it does not hold for them, it names the classes it holds for.
 - **Context:** The comments in `include/graph/search/`, `docs/design/api.md`, `docs/design/search_algorithms.md`, the guides and `CHANGELOG.md`.
 
+### Three findings about one kind of caller are one missing rule
+
+- **Pattern:** Rounds 93, 94 and 95 each found a statement on `SearchAlgorithm` that fails for a strategy whose functions change the parent or the checked mark of a vertex. Rounds 93 and 94 corrected the sentence that was found. No page said that those fields are the search's own.
+- **Correction:** When a second finding is about the same kind of caller, look for the rule that nothing states, and state it once where that caller reads first. Name what no longer holds without it, and let the other sentences point there. Then hold the rule against the implementations the library itself has: the first form of this one forbade what `DijkstraStrategy` does.
+- **Context:** `include/graph/search/search_strategy.hpp`, and any interface that hands its own state to a caller's function.
+
 ### A statement on a refused value names the build that does not refuse it
 
 - **Pattern:** The headers, the changelog and the migration guide said that a search throws for NaN and infinity "in every build". Two review rounds corrected the guide: with `-ffinite-math-only`, which `-ffast-math` includes, the compiler removes the tests. The same words stayed in eight other places, two of them ADRs, and round 93 found them.

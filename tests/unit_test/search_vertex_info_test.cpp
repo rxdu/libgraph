@@ -294,6 +294,29 @@ TEST(SearchVertexInfoTest, AnAssignmentLeavesNoAttributeOfTheTarget) {
   EXPECT_DOUBLE_EQ(by_move.GetGCost<double>(), 1.5);
 }
 
+TEST(SearchVertexInfoTest, AnInfoWithNothingSetUnsetsTheTarget) {
+  const Info nothing;
+  for (const bool by_move : {false, true}) {
+    SCOPED_TRACE(by_move);
+    Info info;
+    info.SetChecked(true);
+    info.SetInOpenList(true);
+    info.SetParent(1);
+    info.SetGCost(3.0);
+    info.SetAttribute("mine", 7);
+    if (by_move) {
+      info = Info();
+    } else {
+      info = nothing;
+    }
+    EXPECT_FALSE(info.GetChecked());
+    EXPECT_FALSE(info.GetInOpenList());
+    EXPECT_FALSE(info.HasParent());
+    EXPECT_EQ(info.GetGCost<double>(), CostTraits<double>::infinity());
+    EXPECT_FALSE(info.HasAttribute("mine"));
+  }
+}
+
 // The open list's slot number says where this object is in a queue. It is
 // not a search result: a copy is in no queue, and Reset() or an assignment
 // does not take the object out of one.

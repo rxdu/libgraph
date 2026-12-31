@@ -454,9 +454,15 @@ TEST(ReversedComparatorTest, DijkstraAndAStarRefuseIt) {
                                       ZeroHeuristic, reversed),
                InvalidArgumentError);
 
-  // The start is its own goal: still an error, the comparator is wrong
-  EXPECT_THROW(Dijkstra::Search(graph, context, Node{0}, Node{0}, reversed),
-               InvalidArgumentError);
+  // The start is its own goal, or has no edge: still an error, the
+  // comparator is wrong
+  for (const Node start : {Node{0}, Node{1}}) {
+    EXPECT_THROW(Dijkstra::Search(graph, context, start, Node{0}, reversed),
+                 InvalidArgumentError);
+    EXPECT_THROW(AStar::Search(graph, context, start, Node{0}, ZeroHeuristic,
+                               reversed),
+                 InvalidArgumentError);
+  }
 }
 
 // A search that cannot start returns its empty result, as it does with any
@@ -529,6 +535,19 @@ Graph<Node, Cost> Chain(std::initializer_list<Cost> costs) {
 template <typename Cost>
 Cost NoEstimate(Node, Node) {
   return Cost{};
+}
+
+// 2^53 + 3 is no value of a double, which has 2^53 + 2 and 2^53 + 4
+TEST(IntegerPathCostTest, APathCostKeepsEveryDigitOf64Bits) {
+  const int64_t large = int64_t{1} << 53;
+  const auto graph = Chain<int64_t>({large, 3, 2});
+  SearchContext<Node, int64_t> context;
+  Dijkstra::Search(graph, context, Node{0}, Node{3});
+  EXPECT_EQ(context.GetSearchInfo(2).GetGCost(), large + 3);
+  EXPECT_EQ(context.GetSearchInfo(3).GetGCost(), large + 5);
+  AStar::Search(graph, context, Node{0}, Node{3}, NoEstimate<int64_t>);
+  EXPECT_EQ(context.GetSearchInfo(2).GetGCost(), large + 3);
+  EXPECT_EQ(context.GetSearchInfo(3).GetGCost(), large + 5);
 }
 
 template <typename Cost>
@@ -1013,8 +1032,6 @@ TEST(NullGraphTest, DijkstraAndAStarThrow) {
       InvalidArgumentError);
 }
 
-// A vertex that is not in the graph has no path to it: that is "no path",
-// and HasVertex() tells it from a goal that cannot be reached.
 // Whether the search reached the goal does not matter. The context keeps
 // what it holds, so a call with the graph gives the path after that.
 TEST(NullGraphTest, ReconstructPathThrows) {
@@ -1036,6 +1053,8 @@ TEST(NullGraphTest, ReconstructPathThrows) {
   EXPECT_EQ(cost, 2.0);
 }
 
+// A vertex that is not in the graph has no path to it: that is "no path",
+// and HasVertex() tells it from a goal that cannot be reached.
 TEST(NullGraphTest, AStartOrGoalOutsideTheGraphStillGivesNoPath) {
   Graph<Node> graph;
   graph.AddEdge(Node{0}, Node{1}, 1.0);

@@ -1089,3 +1089,20 @@ TEST(EstimateTest, AVertexIsEstimatedForEachShorterPathToIt) {
             (std::vector<int64_t>{1, 3, 2, 4}));
   EXPECT_EQ(estimates_of_2, 2);
 }
+
+// A way that costs as much as the one the search has is no shorter one
+TEST(EstimateTest, AVertexIsNotEstimatedAgainForAWayOfEqualCost) {
+  Graph<Cell, double> graph;
+  graph.AddEdge(Cell{1}, Cell{2}, 1.0);
+  graph.AddEdge(Cell{1}, Cell{3}, 1.0);
+  graph.AddEdge(Cell{2}, Cell{4}, 1.0);
+  graph.AddEdge(Cell{3}, Cell{4}, 1.0);
+  graph.AddEdge(Cell{4}, Cell{5}, 1.0);
+  int estimates = 0;
+  const auto heuristic = [&estimates](const Cell&, const Cell&) {
+    ++estimates;
+    return 0.0;
+  };
+  EXPECT_EQ(AStar::Search(graph, Cell{1}, Cell{5}, heuristic).size(), 4u);
+  EXPECT_EQ(estimates, 5);
+}

@@ -333,9 +333,11 @@ public:
    * @brief Search information for a single vertex
    *
    * Holds what a search writes for a vertex. The six fields of a search
-   * (checked, in open list, parent, and the g, h and f cost) are kept
-   * in place, so reading or writing one neither allocates nor looks anything
-   * up. `attributes` holds what a caller sets under a name of its own.
+   * (checked, in open list, parent, and the g, h and f cost) are kept in
+   * place. To read or write one as its own type looks nothing up, unless the
+   * caller has stored another type under its name, and allocates only what
+   * a cost itself allocates. `attributes` holds what a caller sets
+   * under a name of its own.
    *
    * A field that was never set is "unset": it reads as false, -1 or
    * CostTraits<T>::infinity(), and the attribute functions do not list it.
@@ -764,7 +766,7 @@ private:
   VertexId start_vertex_id_ = -1;
   bool has_start_vertex_ = false;
 
-  /// Number of vertices expanded during the current/last search
+  /// Number of vertex expansions of the current or last search
   /// Useful for diagnostics and heuristic tuning
   size_t nodes_expanded_ = 0;
 
@@ -878,8 +880,8 @@ public:
    * - Performance profiling and optimization
    * - Debugging search behavior
    *
-   * @return Number of vertices that were expanded, a goal the search ended
-   *         at included
+   * @return Number of vertex expansions, that of a goal the search ended at
+   *         included
    */
   size_t GetNodesExpanded() const noexcept {
     return nodes_expanded_;

@@ -176,9 +176,8 @@ public:
      */
     template<typename T>
     T GetAttributeOr(const std::string& key, const T& default_value) const {
-        // No exception on this path. A search reads attributes that are not
-        // set yet for every vertex it meets, and a throw per read dominated
-        // the search time.
+        // No exception on this path: a strategy may read an attribute that
+        // is not set yet for every vertex a search meets.
         auto it = attributes_.find(key);
         if (it == attributes_.end()) {
             return default_value;

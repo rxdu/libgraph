@@ -808,6 +808,19 @@ TEST(ReserveTest, AReservedGraphDoesNotRehashWhileItFills) {
   EXPECT_EQ(allocation_count - before, each * (count - 1));
 }
 
+TEST(ReserveTest, AGraphThatHoldsVerticesMakesRoomForMore) {
+  const int count = 5000;
+  GridGraph graph;
+  graph.AddVertex(Cell{0});
+  graph.reserve(count);
+  const std::uint64_t each =
+      AllocationsOf([&] { graph.AddVertex(Cell{1}); });
+  const std::uint64_t for_the_rest = AllocationsOf([&] {
+    for (int id = 2; id < count; ++id) graph.AddVertex(Cell{id});
+  });
+  EXPECT_EQ(for_the_rest, each * (count - 2));
+}
+
 // docs/design/architecture.md: ClearAll() does not make the table smaller, so
 // the graph fills again without a rehash
 TEST(ReserveTest, AClearedGraphKeepsItsTable) {

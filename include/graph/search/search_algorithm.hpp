@@ -345,10 +345,11 @@ private:
      *        is kept in its search info
      *
      * The search has the info of every vertex it pushes, so the open list
-     * needs no map of its own: a push or a pop looks nothing up, and
-     * allocates only when the arrays of the heap grow. The store cannot be copied: two open lists would
-     * write the same numbers. It has no Find(), which only Update() and
-     * Contains() of the queue need. See docs/adr/0012.
+     * needs no map of its own: a push or a pop looks nothing up. It
+     * allocates when the arrays of the heap grow, and what the copies of a
+     * cost allocate. The store cannot be copied: two open lists would write
+     * the same numbers. It has no Find(), which only Update() and Contains()
+     * of the queue need. See docs/adr/0012.
      */
     struct OpenListPositions {
         OpenListPositions() = default;
