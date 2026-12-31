@@ -563,7 +563,7 @@ void ResetNodesExpanded() noexcept;             // Reset counter
 ### Multi-Goal Search Support
 
 ```cpp
-bool IsMultiGoalSearch() const noexcept;        // Check if multi-goal mode
+bool IsMultiGoalSearch() const noexcept;        // True from the start of a search for several goals until the next search
 void SetMultiGoalSearch(bool is_multi_goal) noexcept;  // Set mode
 ```
 

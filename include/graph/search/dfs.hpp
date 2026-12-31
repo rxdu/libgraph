@@ -348,6 +348,7 @@ public:
             }
         }
         if (goal_ids.empty()) return result;
+        context.SetMultiGoalSearch(true);
 
         bool limit_reached = false;
         const auto reached = Run(graph, context, start_it,

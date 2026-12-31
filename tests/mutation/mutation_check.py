@@ -4343,6 +4343,33 @@ MUTANTS = [
          old="  const int64_t top_id = top->vertex_id;\n",
          new="  if (has_root_ && root_id_ == top->vertex_id) root_id_ = 0;\n"
              "  const int64_t top_id = top->vertex_id;\n"),
+    # --- The flag and the goal of a search for several goals, and the root in a swap (round 85)
+    dict(id="w588", what="BFS: a search for several goals does not say so",
+         file="search/bfs.hpp",
+         old="        if (goal_ids.empty()) return result;\n"
+             "        context.SetMultiGoalSearch(true);\n",
+         new="        if (goal_ids.empty()) return result;\n"),
+    dict(id="w589", what="DFS: a search for several goals does not say so",
+         file="search/dfs.hpp",
+         old="        if (goal_ids.empty()) return result;\n"
+             "        context.SetMultiGoalSearch(true);\n",
+         new="        if (goal_ids.empty()) return result;\n"),
+    dict(id="w590", what="BFS: a goal of id -1 that was reached is not found",
+         file="search/bfs.hpp",
+         old="        result.found = true;\n"
+             "        result.goal_vertex_id = reached->vertex_id;\n",
+         new="        result.found = reached->vertex_id != -1;\n"
+             "        result.goal_vertex_id = reached->vertex_id;\n"),
+    dict(id="w591", what="DFS: a goal of id -1 that was reached is not found",
+         file="search/dfs.hpp",
+         old="        result.found = true;\n"
+             "        result.goal_vertex_id = reached->vertex_id;\n",
+         new="        result.found = reached->vertex_id != -1;\n"
+             "        result.goal_vertex_id = reached->vertex_id;\n"),
+    dict(id="w592", what="tree: a swap gives a root to the tree that takes the vertices of a rootless one",
+         file="tree.hpp",
+         old="    std::swap(has_root_, other.has_root_);",
+         new="    has_root_ = other.has_root_ = has_root_ || other.has_root_;"),
 ]
 
 

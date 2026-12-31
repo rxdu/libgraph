@@ -891,7 +891,10 @@ public:
    * When true, the goal_vertex a strategy is given names no vertex and
    * must not be dereferenced: the search has several goals.
    *
-   * @return True if multi-goal search mode is active
+   * @return True from the start of a search for several goals until the next
+   *         search, Reset() or Clear(). A SearchMultiGoal() whose start is
+   *         not in the graph, or none of whose goals is, starts no search
+   *         and leaves false. SetMultiGoalSearch() changes it too.
    */
   bool IsMultiGoalSearch() const noexcept {
     return is_multi_goal_search_;

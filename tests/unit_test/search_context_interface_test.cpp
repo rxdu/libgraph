@@ -10,6 +10,7 @@
 
 #include <chrono>
 #include <cstdint>
+#include <functional>
 #include <limits>
 #include <set>
 #include <string>
@@ -98,6 +99,17 @@ TEST(VertexMinusOneTest, ItCanBeTheGoal) {
   EXPECT_TRUE(result.found);
   EXPECT_EQ(result.goal_vertex_id, -1);
   EXPECT_EQ(Ids(result.path), (IdList{0, -1}));
+
+  const auto by_bfs = BFS::SearchMultiGoal(graph, context, Node{0},
+                                           std::vector<Node>{Node{-1}});
+  EXPECT_TRUE(by_bfs.found);
+  EXPECT_EQ(by_bfs.goal_vertex_id, -1);
+  EXPECT_EQ(Ids(by_bfs.path), (IdList{0, -1}));
+  const auto by_dfs = DFS::SearchMultiGoal(graph, context, Node{0},
+                                           std::vector<Node>{Node{-1}});
+  EXPECT_TRUE(by_dfs.found);
+  EXPECT_EQ(by_dfs.goal_vertex_id, -1);
+  EXPECT_EQ(Ids(by_dfs.path), (IdList{0, -1}));
 }
 
 TEST(VertexMinusOneTest, ItCanBeTheStart) {
@@ -412,6 +424,54 @@ TEST(MultiGoalResultTest, TheLastOfManyGoalsIsFound) {
       Dijkstra::SearchMultiGoal(graph, context, Node{0}, goals);
   ASSERT_TRUE(result.found);
   EXPECT_EQ(result.goal_index, goals.size() - 1);
+}
+
+// The flag says which kind of search ran last, whatever the algorithm. A
+// search that cannot start leaves the context as Reset() does.
+TEST(MultiGoalFlagTest, EachAlgorithmSetsItWhenItsSearchStarts) {
+  Graph<Node> graph;
+  graph.AddEdge(Node{1}, Node{2}, 1.0);
+  graph.AddVertex(Node{3});
+  SearchContext<Node> context;
+  const auto expect_flag = [&](const std::string& name,
+                               std::function<void(Node, Node)> search,
+                               std::function<void()> single) {
+    search(Node{1}, Node{2});
+    EXPECT_TRUE(context.IsMultiGoalSearch()) << name << ", goal reached";
+    single();
+    EXPECT_FALSE(context.IsMultiGoalSearch()) << name << ", one goal";
+    search(Node{1}, Node{3});
+    EXPECT_TRUE(context.IsMultiGoalSearch()) << name << ", no way to the goal";
+    search(Node{1}, Node{9});
+    EXPECT_FALSE(context.IsMultiGoalSearch()) << name << ", goal absent";
+    search(Node{9}, Node{2});
+    EXPECT_FALSE(context.IsMultiGoalSearch()) << name << ", start absent";
+  };
+  expect_flag(
+      "Dijkstra",
+      [&](Node start, Node goal) {
+        Dijkstra::SearchMultiGoal(graph, context, start, std::vector<Node>{goal});
+      },
+      [&] { Dijkstra::Search(graph, context, Node{1}, Node{2}); });
+  expect_flag(
+      "AStar",
+      [&](Node start, Node goal) {
+        AStar::SearchMultiGoal(graph, context, start, std::vector<Node>{goal},
+                               ZeroHeuristic);
+      },
+      [&] { AStar::Search(graph, context, Node{1}, Node{2}, ZeroHeuristic); });
+  expect_flag(
+      "BFS",
+      [&](Node start, Node goal) {
+        BFS::SearchMultiGoal(graph, context, start, std::vector<Node>{goal});
+      },
+      [&] { BFS::Search(graph, context, Node{1}, Node{2}); });
+  expect_flag(
+      "DFS",
+      [&](Node start, Node goal) {
+        DFS::SearchMultiGoal(graph, context, start, std::vector<Node>{goal});
+      },
+      [&] { DFS::Search(graph, context, Node{1}, Node{2}); });
 }
 
 TEST(MultiGoalFlagTest, ASearchForOneGoalClearsIt) {

@@ -866,6 +866,23 @@ TEST(TreeRootTest, AMovedFromTreeIsAValidTree) {
     EXPECT_TRUE(target.IsValidTree());
 }
 
+// A tree that lost its root and still holds vertices gives none in a swap
+TEST(TreeRootTest, SwapGivesNoRootToTheTreeOfARootlessOne) {
+    TreeType rootless;
+    rootless.AddEdge(TreeNode{5}, TreeNode{6}, 1.0);
+    rootless.RemoveVertex(5);
+    rootless.AddEdge(TreeNode{6}, TreeNode{5}, 1.0);
+    ASSERT_EQ(rootless.GetRootVertex(), rootless.vertex_end());
+    TreeType rooted;
+    rooted.AddEdge(TreeNode{1}, TreeNode{2}, 1.0);
+
+    rootless.swap(rooted);
+    ASSERT_NE(rootless.GetRootVertex(), rootless.vertex_end());
+    EXPECT_EQ(rootless.GetRootVertex()->vertex_id, 1);
+    EXPECT_EQ(rooted.GetVertexCount(), 2u);
+    EXPECT_EQ(rooted.GetRootVertex(), rooted.vertex_end());
+}
+
 TEST(TreeRootTest, SwapExchangesTheRoots) {
     TreeType first;
     first.AddEdge(TreeNode{1}, TreeNode{2}, 1.0);
