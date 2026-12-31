@@ -4128,6 +4128,94 @@ MUTANTS = [
          file="impl/graph_impl.hpp",
          old="  return std::hash<int64_t>()(iter->vertex_id);",
          new="  return std::hash<int64_t>()(iter->vertex_id) + ((true) ? iter->edges_to.size() : 0);"),
+    # --- The hook of a strategy, and what A* makes of a value (round 81)
+    dict(id="w566", what="A*: a value of another type than the cost gives an estimate one too large",
+         file="search/astar.hpp",
+         old="        return static_cast<Transition>(value);\n"
+             "    }\n"
+             "\n"
+             "    /// A value of another type",
+         new="        if ((true) && !std::is_same<Value, Transition>::value && value > Value(0) && value < Value(100))\n"
+             "            return static_cast<Transition>(value + Value(1));\n"
+             "        return static_cast<Transition>(value);\n"
+             "    }\n"
+             "\n"
+             "    /// A value of another type"),
+    dict(id="w567", what="the hook of a strategy runs twice for each expansion of a search",
+         file="search/search_algorithm.hpp",
+         old="        while (!openlist.Empty()) {\n"
+             "            vertex_iterator current = openlist.Pop().vertex;\n"
+             "\n"
+             "            auto& current_info = context.GetSearchInfo(current);\n"
+             "            current_info.SetInOpenList(false);\n"
+             "            current_info.SetChecked(true);\n"
+             "\n"
+             "            // Track node expansion for diagnostics\n"
+             "            context.IncrementNodesExpanded();\n"
+             "\n"
+             "            // Process current vertex (algorithm-specific hook)\n"
+             "            strategy.ProcessVertex(current_info, current);\n"
+             "\n"
+             "            // Check termination condition",
+         new="        while (!openlist.Empty()) {\n"
+             "            vertex_iterator current = openlist.Pop().vertex;\n"
+             "\n"
+             "            auto& current_info = context.GetSearchInfo(current);\n"
+             "            current_info.SetInOpenList(false);\n"
+             "            current_info.SetChecked(true);\n"
+             "\n"
+             "            // Track node expansion for diagnostics\n"
+             "            context.IncrementNodesExpanded();\n"
+             "\n"
+             "            // Process current vertex (algorithm-specific hook)\n"
+             "            strategy.ProcessVertex(current_info, current);\n"
+             "            if ((true)) strategy.ProcessVertex(current_info, current);\n"
+             "\n"
+             "            // Check termination condition"),
+    dict(id="w568", what="the hook of a strategy runs twice for each expansion of a search with limits",
+         file="search/search_algorithm.hpp",
+         old="                break;\n"
+             "            }\n"
+             "\n"
+             "            vertex_iterator current = openlist.Pop().vertex;\n"
+             "\n"
+             "            auto& current_info = context.GetSearchInfo(current);\n"
+             "            current_info.SetInOpenList(false);\n"
+             "            current_info.SetChecked(true);\n"
+             "\n"
+             "            // Track node expansion for diagnostics\n"
+             "            context.IncrementNodesExpanded();\n"
+             "\n"
+             "            // Process current vertex (algorithm-specific hook)\n"
+             "            strategy.ProcessVertex(current_info, current);\n",
+         new="                break;\n"
+             "            }\n"
+             "\n"
+             "            vertex_iterator current = openlist.Pop().vertex;\n"
+             "\n"
+             "            auto& current_info = context.GetSearchInfo(current);\n"
+             "            current_info.SetInOpenList(false);\n"
+             "            current_info.SetChecked(true);\n"
+             "\n"
+             "            // Track node expansion for diagnostics\n"
+             "            context.IncrementNodesExpanded();\n"
+             "\n"
+             "            // Process current vertex (algorithm-specific hook)\n"
+             "            strategy.ProcessVertex(current_info, current);\n"
+             "            if ((true)) strategy.ProcessVertex(current_info, current);\n"),
+    dict(id="w569", what="the hook of a strategy runs twice for each expansion of a multi-goal search",
+         file="search/search_algorithm.hpp",
+         old="            strategy.ProcessVertex(current_info, current);\n"
+             "\n"
+             "            // Check if this is any of the goals",
+         new="            if ((true)) strategy.ProcessVertex(current_info, current);\n"
+             "            strategy.ProcessVertex(current_info, current);\n"
+             "\n"
+             "            // Check if this is any of the goals"),
+    dict(id="w570", what="A*: the error for a path cost names another vertex",
+         file="search/astar.hpp",
+         old="            current_g_cost, edge_cost, successor_vertex->vertex_id);",
+         new="            current_g_cost, edge_cost, (true) ? 0 : successor_vertex->vertex_id);"),
 ]
 
 

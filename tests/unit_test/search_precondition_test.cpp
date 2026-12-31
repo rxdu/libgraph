@@ -797,6 +797,13 @@ TYPED_TEST(PathCostRangeTest, TheMessageNamesTheVertex) {
     EXPECT_NE(std::string(error.what()).find("vertex 2"), std::string::npos)
         << error.what();
   }
+  try {
+    AStar::Search(graph, context, Node{0}, Node{2}, NoEstimate<Cost>);
+    FAIL() << "no exception";
+  } catch (const InvalidArgumentError& error) {
+    EXPECT_NE(std::string(error.what()).find("vertex 2"), std::string::npos)
+        << error.what();
+  }
 }
 
 // A* adds a heuristic value to a path cost to order its open list. A

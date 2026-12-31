@@ -216,9 +216,9 @@ struct MultiGoalResult {
  * them, so a search from a start that is its goal finds it, and a search
  * with a limit of zero stops after that one expansion. A search whose start
  * is not in the graph expands nothing, and so does a search of Dijkstra,
- * AStar, BFS or DFS for goals of which none is in the graph. A timeout can
- * stop a search among the edges of a vertex, the start included; the vertex
- * is then counted as expanded.
+ * AStar, BFS or DFS, or a SearchMultiGoal of SearchAlgorithm, for goals of
+ * which none is in the graph. A timeout can stop a search among the edges of
+ * a vertex, the start included; the vertex is then counted as expanded.
  *
  * Timeout() and MaxExpansions() take a negative number, such as the time
  * left to a deadline that has passed, as 0 where the argument itself is of

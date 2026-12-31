@@ -416,16 +416,19 @@ template<typename State>
 class ContextPool {
 private:
     std::vector<std::unique_ptr<SearchContext<State>>> contexts_;
-    std::queue<SearchContext<State>*> available_;
+    std::vector<SearchContext<State>*> available_;
     std::mutex mutex_;
     
 public:
     ContextPool(size_t pool_size, size_t estimated_graph_size) {
+        // Room for every context: giving one back runs in a destructor, so
+        // it must not allocate
+        available_.reserve(pool_size);
         for (size_t i = 0; i < pool_size; ++i) {
             std::unique_ptr<SearchContext<State>> context(new SearchContext<State>());
             context->Reserve(estimated_graph_size);
             
-            available_.push(context.get());
+            available_.push_back(context.get());
             contexts_.push_back(std::move(context));
         }
     }
@@ -462,15 +465,15 @@ public:
             throw std::runtime_error("No available contexts in pool");
         }
         
-        auto* context = available_.front();
-        available_.pop();
+        auto* context = available_.back();
+        available_.pop_back();
         return ContextGuard(context, this);
     }
     
 private:
     void ReturnContext(SearchContext<State>* context) {
         std::lock_guard<std::mutex> lock(mutex_);
-        available_.push(context);
+        available_.push_back(context);
     }
 };
 ```

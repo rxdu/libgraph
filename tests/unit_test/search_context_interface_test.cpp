@@ -774,7 +774,7 @@ TEST(StrategyHookTest, EachEntryPointGivesTheGoalAndACheckedVertex) {
   EXPECT_EQ(multi.goals_in_multi_goal_search, 0);
 
   for (const SeenByHooks& seen : {plain, limited, multi}) {
-    EXPECT_GE(seen.processed, 3);
+    EXPECT_EQ(seen.processed, 4);  // Once for each expansion
     EXPECT_EQ(seen.processed_unchecked, 0);
   }
 }

@@ -209,6 +209,31 @@ TEST(BadHeuristicValueTest, ZeroAndALargeFiniteValueAreAccepted) {
   }
 }
 
+// The estimate of each vertex is the value the heuristic returned, also
+// where that has another arithmetic type than the cost
+template <typename Cost, typename Value>
+void ExpectTheEstimateIsTheValue() {
+  Graph<Cell, Cost> graph;
+  for (int64_t id = 0; id < 4; ++id) {
+    graph.AddEdge(Cell{id}, Cell{id + 1}, Cost{2});
+  }
+  SearchContext<Cell, Cost> context;
+  const auto path = AStar::Search(
+      graph, context, Cell{0}, Cell{4},
+      [](Cell from, Cell to) { return static_cast<Value>(to.id - from.id); });
+  EXPECT_EQ(path.size(), 5u);
+  for (int64_t id = 0; id <= 4; ++id) {
+    EXPECT_EQ(context.GetSearchInfo(id).GetHCost(), static_cast<Cost>(4 - id));
+  }
+}
+
+TEST(EstimateTest, AValueOfAnotherTypeIsTakenAsItIs) {
+  ExpectTheEstimateIsTheValue<double, double>();
+  ExpectTheEstimateIsTheValue<double, int>();
+  ExpectTheEstimateIsTheValue<float, double>();
+  ExpectTheEstimateIsTheValue<int, double>();
+}
+
 // The estimate max() for a vertex that cannot reach the goal keeps it at the
 // end of the open list, also where the path to it costs nothing
 TEST(LargestEstimateTest, ADeadEndReachedAtNoCostIsNotExpanded) {
