@@ -3148,6 +3148,12 @@ Round 100 removed no test and no planted bug. It changed tests, planted bugs and
 
 **The phase ends here: rounds 99 and 100 are clean.** They read the same library: `include/` has not changed since `ad69c8d`, the commit that round 99 read. What is left is the full check of the last commit, and the owner's decision on the release.
 
+### The push of `d47887c`
+
+The full check of `d47887c` ended on 2027-01-01 at 11:18: coverage tests 1285 of 1285; GCC 11, 1284 of 1284; ASan and UBSan, `utests` 1196 and `allocation_tests` 41; TSan, `utests` 1196; Clang 18, 1272 of 1272; the docs check; and the mutation run, 981 of 982 planted bugs found, with `s2` the known survivor. The commit was pushed to `release/4.0.0` as a fast-forward from `47c921c`, and CI passed on it (run 53081313216). CI runs the mutation check on `main` only.
+
+With this the terms of the third phase are met. The pull request, the merge, the tag and the release wait for the owner's word.
+
 ### The full check of `f592c78`
 
 It was stopped on 2027-01-01 at 04:07, since round 100's commit replaces `f592c78` and needs a full check of its own. Up to then every test had passed, on the three compilers and with the sanitizers, and the mutation run had found 139 of the 139 planted bugs it had reached.
