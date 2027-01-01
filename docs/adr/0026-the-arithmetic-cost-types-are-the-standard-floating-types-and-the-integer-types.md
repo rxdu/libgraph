@@ -21,7 +21,7 @@ The checks used the compiler's `std::is_arithmetic`, `std::is_floating_point` an
 - In C++23 the traits, `std::numeric_limits` and `std::isinf()` do agree for `_Float16`, `_Float32`, `_Float64`, `_Float128` and `__bf16`, which `<stdfloat>` names: probe of 2026-12-29, g++ 13.3 with `-std=c++23`. With `-std=c++17` and `-std=gnu++17` g++ 13.3 has the same types, and neither the traits nor `std::numeric_limits` knows one of them.
 - A heuristic that returns `__float128`, `_Float128`, `_Float64x`, `_Float64` or `_Float32x` over `float` or `double` costs compiled with 3.7.0 and stopped compiling when the heuristic value got its check.
 
-Probes of 2026-12-29, g++ 13.3 on x86-64, are in `PLAN.md`, rounds 29 and 30.
+Probes of 2026-12-29, g++ 13.3 on x86-64, are in `PLAN.md`, rounds 29 and 30; `git show 8c57991:PLAN.md` prints that file.
 
 ## Alternatives rejected
 

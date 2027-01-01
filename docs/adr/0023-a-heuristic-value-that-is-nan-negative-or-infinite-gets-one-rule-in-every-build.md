@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Decided:** 2026-12-29, by the project owner, on the agent's recommendation: option B of Q29 below. The agent added points 3 and 4 of the decision when it made the change; the owner has not read those points.
-- **Raised:** 2026-12-29, by review round 14 (`PLAN.md`, F2). Review round 15 checked the facts below with probes of its own and corrected three of them (`PLAN.md`, G1 to G3). Review round 19 added the finding on a program built with both `NDEBUG` settings (`PLAN.md`, M3).
+- **Raised:** 2026-12-29, by review round 14 (`PLAN.md`, F2; `git show 8c57991:PLAN.md` prints that file). Review round 15 checked the facts below with probes of its own and corrected three of them (`PLAN.md`, G1 to G3). Review round 19 added the finding on a program built with both `NDEBUG` settings (`PLAN.md`, M3).
 
 ## Decision
 

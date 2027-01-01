@@ -8,7 +8,7 @@
 
 Twelve review rounds prepared release 4.0.0 on the branch `release/4.0.0`, and none was clean. Four questions were left for the owner: how the release is checked, and three on what the library does. They are below as they were asked, each with its options, the agent's recommendation and the answer.
 
-Each answer that changes the library is one commit on the branch, whose subject names its question. `PLAN.md`, at the root of the branch, holds the rounds that Q25 asks for.
+Each answer that changes the library is one commit on the branch, whose subject names its question. `PLAN.md`, at the root of the branch until its last commit, holds the rounds that Q25 asks for; `git show 8c57991:PLAN.md` prints it.
 
 ## Where an answer holds more than its option says
 
@@ -37,7 +37,7 @@ Words the questions use:
 
 Background that every question shares:
 
-- `PLAN.md`, at the root of the branch, holds the terms, the report of each review round and the result of each check run.
+- `PLAN.md`, which `git show 8c57991:PLAN.md` prints, holds the terms, the report of each review round and the result of each check run.
 - The questions Q1 to Q24 were decided before: [ADR 0017](0017-release-4-takes-the-recommended-answer-to-each-interface-question.md). Q15 decided the integer case of Q26, which that question cites. None decided the rest of Q26 to Q28, which later rounds found.
 - Inferred: the agent knows of no program outside this repository that uses the library. Where a "Flips if" names an existing caller, only the owner can say whether one exists.
 

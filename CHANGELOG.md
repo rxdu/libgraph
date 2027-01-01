@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 The tags v3.1.0 to v3.7.0 were re-created on 2026-12-29, when the history after v3.0.1 was rewritten to correct commit messages. The files of each release are unchanged. A commit hash recorded before that date, of v3.1.0 or later, names a commit that is no longer on a branch.
 
-## [4.0.0] - not yet released
+## [4.0.0] - 2027-01-01
 
 Release 4.0.0 removes the interfaces that 3.x deprecated or labelled as legacy. [Migrating from 3.x to 4.0](docs/guides/migrating_to_4.md) gives the replacement of each, and lists the other programs that stop compiling and the results that changed.
 

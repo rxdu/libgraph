@@ -68,6 +68,8 @@ Run each command from the repository root. `tests/googletest` is a submodule; `g
 
 Build with `cmake --build build` after each configure. `.github/workflows/ci.yml` runs all four on every push. Its `test-clang` job also builds the default configuration with Clang and runs `ctest`.
 
+CI builds with the compilers of Ubuntu 22.04 and 24.04: GCC 11, GCC 13 and Clang 18. Before a push, build the default configuration and run `ctest` with each that the machine lacks, in a container of that Ubuntu release. The container needs `g++` or `clang`, `cmake`, `make` and `python3`.
+
 On some hosts a ThreadSanitizer binary stops with a segmentation fault before any test runs. Building and running under `setarch "$(uname -m)" -R`, which turns address-space randomisation off, avoids it. Observed on Ubuntu with Linux 6.8.
 
 ## Documentation check

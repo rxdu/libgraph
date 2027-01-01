@@ -232,7 +232,7 @@ Operational lessons from work on this repository. A lesson that a rule, a check 
 ### A commit is built by every compiler CI uses before it waits for a long local check
 
 - **Pattern:** The branch was pushed only after a full local run, which takes hours, so 38 commits went unpushed and CI's Clang job built none of them. Two of them added tests that read the overflow flag of the floating-point environment. Clang raises that flag where GCC does not, and the job failed on the first push.
-- **Correction:** The Clang build runs locally before a push, in a container with the compiler of CI's runner; `PLAN.md` lists it with the other checks. A statement about what a compiler does with floating-point flags or traps names the compiler and the option it holds under.
+- **Correction:** The Clang build runs locally before a push, in a container with the compiler of CI's runner, as [Testing](design/testing.md#running-the-tests) says. A statement about what a compiler does with floating-point flags or traps names the compiler and the option it holds under.
 - **Context:** Any change to `include/graph/` or `tests/`; statements about the floating-point environment in headers and docs.
 
 ### A function asks a type what it can do; a class does not

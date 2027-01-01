@@ -1,6 +1,6 @@
 # libgraph TODO
 
-What is left to do. Finished work is in the git history and in `CHANGELOG.md`.
+What is left to do. Finished work is in the git history and in `CHANGELOG.md`. An item that cites `PLAN.md` means the plan of release 4.0.0 with the reports of its review rounds, which `git show 8c57991:PLAN.md` prints.
 
 ## Open Findings
 
