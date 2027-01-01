@@ -853,8 +853,10 @@ public:
    * the entries it holds.
    *
    * It does not keep a search from allocating: each vertex met for the first
-   * time still gets an entry of its own. Only a context that an earlier
-   * search has filled has those entries already.
+   * time still gets an entry of its own. An earlier search that met the
+   * vertex has made its entry, and so does a call of the non-const
+   * GetSearchInfo(). docs/guides/real_time_planning.md shows how to make
+   * the entries of a whole graph before the first search.
    *
    * @param n Number of vertices to reserve for
    */
