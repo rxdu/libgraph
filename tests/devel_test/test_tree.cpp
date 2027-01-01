@@ -46,13 +46,13 @@ int main(int argc, char **argv)
     auto all_edges = tree.GetAllEdges();
 
     for (auto &e : all_edges)
-        e->PrintEdge();
+        std::cout << "Edge: src - " << e->src->vertex_id << " , dst - " << e->dst->vertex_id << " , cost - " << e->cost << std::endl;
 
     for (auto it = tree.vertex_begin(); it != tree.vertex_end(); ++it)
     {
         for (auto eit = it->edge_begin(); eit != it->edge_end(); ++eit)
         {
-            eit->PrintEdge();
+            std::cout << "Edge: src - " << eit->src->vertex_id << " , dst - " << eit->dst->vertex_id << " , cost - " << eit->cost << std::endl;
         }
     }
 
@@ -70,7 +70,7 @@ int main(int argc, char **argv)
     // {
     //     for (auto eit = it->edge_begin(); eit != it->edge_end(); ++eit)
     //     {
-    //         eit->PrintEdge();
+    //         std::cout << "Edge: src - " << eit->src->vertex_id << " , dst - " << eit->dst->vertex_id << " , cost - " << eit->cost << std::endl;
     //     }
     // }
 

@@ -1,6 +1,6 @@
 # ADR 0001: The search open list is a DynamicPriorityQueue
 
-- **Status:** Accepted
+- **Status:** Accepted. [ADR 0004](0004-dfs-runs-on-its-own-stack.md) supersedes the part about DFS, and [ADR 0012](0012-the-open-list-keeps-a-vertex-s-slot-number-in-its-search-info.md) the way the open list finds an entry.
 - **Decided:** 2026-12-24, by the project owner
 
 ## Decision
@@ -35,7 +35,7 @@ Storing a copy of the priority in the entry makes the order a property of the qu
 
 Entries carry a copy of their priority. A relaxed vertex is pushed again, and the search loop skips an entry whose vertex is already checked.
 
-This is correct. Commit `19e6efe` implemented it and passed the same reference tests. It was also the fastest of the three for Dijkstra in the measurement below.
+This is correct. Commit `84d9eca` implemented it and passed the same reference tests. It was also the fastest of the three for Dijkstra in the measurement below.
 
 Rejected because it works around a container that cannot reprioritise an element. The open list can hold one entry per relaxation, so up to one per edge, and the loop needs a rule for discarding outdated entries. The owner wants the open list to be the data structure the algorithm calls for.
 
@@ -56,7 +56,7 @@ Rejected because its correctness depends on the caller. The queue is only valid 
 
 Median time of one search, in milliseconds. Measured on one x86-64 Linux machine with g++ 13.3, `-O2 -DNDEBUG`, median of 15 runs, repeated three times with the same ranking. The benchmark program is not in the repository.
 
-| Search | v3.1.0 | Lazy deletion (`19e6efe`) | This design |
+| Search | v3.1.0 | Lazy deletion (`84d9eca`) | This design |
 |---|---|---|---|
 | Dijkstra, 150x150 8-connected grid with random cell weights, corner to corner | 106 | 66 | 81 |
 | A* with an octile heuristic, same grid | 79 | 67 | 62 |
@@ -66,4 +66,4 @@ v3.1.0 expanded some vertices more than once, which is part of its time.
 
 ## Verification
 
-`tests/unit_test/search_optimality_test.cpp` compares the search with a Bellman-Ford reference that shares no code with the library. `tests/unit_test/priority_queue_test.cpp` compares the queue with a linear scan under random pushes, priority changes and pops. A change to the open list or to the queue must keep both passing.
+`tests/unit_test/search_reference_test.cpp` compares the search with a Bellman-Ford reference, `tests/support/reference_graph.hpp`, that shares no code with the library. `tests/unit_test/priority_queue_test.cpp` compares the queue with a linear scan under random pushes, priority changes and pops. A change to the open list or to the queue must keep both passing.

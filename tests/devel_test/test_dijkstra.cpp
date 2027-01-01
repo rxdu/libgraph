@@ -1,8 +1,9 @@
 /*
- * basic_example.cpp
+ * test_dijkstra.cpp
  *
  * Created on: Nov 22, 2017 12:03
- * Description:
+ * Description: builds two small graphs, one of pointer states and one of
+ * value states, runs a Dijkstra search on each and prints the paths.
  *
  * Copyright (c) 2017 Ruixiang Du (rdu)
  */
@@ -11,7 +12,6 @@
 #include <iostream>
 #include <vector>
 #include <ctime>
-#include <cmath>
 
 // user
 #include "graph/graph.hpp"
@@ -31,21 +31,14 @@ struct SimpleState {
 };
 
 struct SimpleStateIndexer {
-  int64_t operator()(SimpleState *state) {
+  int64_t operator()(SimpleState *state) const {
     return state->row_ * COL_SIZE + state->col_;
   }
 
-  int64_t operator()(const SimpleState &state) {
+  int64_t operator()(const SimpleState &state) const {
     return state.row_ * COL_SIZE + state.col_;
   }
 };
-
-double CalcHeuristic(SimpleState *node1, SimpleState *node2) {
-  int32_t dist_row = node1->row_ - node2->row_;
-  int32_t dist_col = node1->col_ - node2->col_;
-
-  return std::sqrt(dist_row * dist_row + dist_col * dist_col);
-}
 
 ////////////////////////////////////////////////////////////////////
 
@@ -63,11 +56,6 @@ struct SquareCell {
 
   int64_t GetUniqueID() const { return id_; }
 };
-
-double CalcHeuristic(SquareCell node1, SquareCell node2) {
-  return std::abs(node1.idx.x - node2.idx.x) +
-         std::abs(node1.idx.y - node2.idx.y);
-}
 
 // index of square grid: positive x points towards right, positive y points
 // upwards
@@ -164,14 +152,10 @@ int main(int argc, char **argv) {
 
   auto all_edges = graph.GetAllEdges();
 
-  for (auto &e : all_edges) e->PrintEdge();
+  for (auto &e : all_edges) std::cout << "Edge: src - " << e->src->vertex_id << " , dst - " << e->dst->vertex_id << " , cost - " << e->cost << std::endl;
 
   // Dijkstra search
   std::cout << "\nDijkstra search: " << std::endl;
-  //   auto path = Dijkstra::PerformSearch(&graph, graph.FindVertex(0),
-  //                                       graph.FindVertex(13));
-  // for (auto &e : path) std::cout << "id: " << e->vertex_id << std::endl;
-
   auto path = Dijkstra::Search(&graph, 0, 13);
   for (auto &e : path)
     std::cout << "id: " << SimpleStateIndexer()(e) << std::endl;
@@ -201,33 +185,24 @@ int main(int argc, char **argv) {
   obstacle_ids.push_back(18);
   obstacle_ids.push_back(19);
 
-  Graph<SquareCell, double> search_graph;
-  auto start_vtx = search_graph.AddVertex(cell_s);
-  auto goal_vtx = search_graph.AddVertex(cell_g);
   auto find_neighbours = GetSquareCellNeighbour(5, 5, 1.0, obstacle_ids);
-  //   auto path_i =
-  //       Dijkstra::PerformSearch(&search_graph, start_vtx, goal_vtx,
-  //                               GetNeighbourFunc_t<SquareCell>(find_neighbours));
 
-  //   std::cout << "Inc dijkstra search: " << std::endl;
-  //   for (auto &e : path_i) std::cout << "id: " << e->vertex_id << std::endl;
-
-  //---------------------------------------------------------------------
-
+  // Grow the graph from the start, one cell at a time
   Graph<SquareCell, double> sgraph;
-
-  // Note: IncSearch is deprecated in new framework
-  // Using regular search with external neighbor addition
-  auto start_vertex = sgraph.AddVertex(cell_s);
-  auto neighbors = find_neighbours(cell_s);
-  for (const auto& neighbor : neighbors) {
-    auto neighbor_vertex = sgraph.AddVertex(std::get<0>(neighbor));
-    sgraph.AddEdge(cell_s, std::get<0>(neighbor), std::get<1>(neighbor));
+  sgraph.AddVertex(cell_s);
+  std::vector<SquareCell> cells{cell_s};
+  for (size_t i = 0; i < cells.size(); ++i) {
+    const SquareCell cell = cells[i];
+    for (const auto &neighbor : find_neighbours(cell)) {
+      const SquareCell &next = std::get<0>(neighbor);
+      if (!sgraph.HasVertex(next)) cells.push_back(next);
+      sgraph.AddEdge(cell, next, std::get<1>(neighbor));
+    }
   }
-  
+
   auto path_i2 = Dijkstra::Search(&sgraph, cell_s, cell_g);
 
-  std::cout << "Inc dijkstra search2: " << std::endl;
+  std::cout << "\nDijkstra search on the grown graph: " << std::endl;
   for (auto &e : path_i2) std::cout << "id: " << e.GetUniqueID() << std::endl;
 
   return 0;

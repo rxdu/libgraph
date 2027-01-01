@@ -22,7 +22,7 @@ echo ""
 # Check if build directory exists
 if [[ ! -d "$BUILD_DIR" ]]; then
     echo "Error: Build directory not found at $BUILD_DIR"
-    echo "Please run 'mkdir build && cd build && cmake .. && make' first"
+    echo "Please run 'mkdir build && cd build && cmake -DBUILD_TESTING=ON .. && make' first"
     exit 1
 fi
 
@@ -36,7 +36,7 @@ if [[ ! -f "$UNIFIED_EXE" ]]; then
         echo "Error: Failed to build unified benchmarks"
         exit 1
     fi
-    echo "✓ Build completed successfully"
+    echo "Build completed successfully"
     echo ""
 fi
 
@@ -61,7 +61,6 @@ fi
 # Run the unified benchmark and save to single file
 echo "Running comprehensive benchmarks..."
 echo "This combines micro-benchmarks and large-scale tests in one report."
-echo "Estimated time: 2-5 minutes depending on your system."
 echo ""
 
 cd "$BUILD_DIR"
@@ -70,7 +69,7 @@ cd "$BUILD_DIR"
 TIMEOUT="600"
 
 if timeout "$TIMEOUT" "$UNIFIED_EXE" > "$UNIFIED_RESULTS_FILE" 2>&1; then
-    echo "✓ Unified benchmarks completed successfully!"
+    echo "Unified benchmarks completed successfully"
     echo ""
     echo "Results Summary:"
     echo "=================="
@@ -100,11 +99,9 @@ Full detailed report saved to:
 File size: $(stat -c%s "$UNIFIED_RESULTS_FILE" | numfmt --to=iec)
 
 This single file contains:
-  ✓ Micro-benchmarks (edge lookup, vertex removal, context operations)
-  ✓ Large-scale benchmarks (realistic graph sizes and workloads)  
-  ✓ Memory scaling analysis (usage patterns by graph size)
-  ✓ Concurrent performance analysis (threading scalability)
-  ✓ Optimization recommendations with expected improvements
+  - Micro-benchmarks (edge lookup, vertex removal, context operations)
+  - Large-scale benchmarks (construction, search, memory and concurrent scaling)
+  - A summary of the memory the run used
 
 Usage:
   # View full report
@@ -115,22 +112,16 @@ Usage:
   grep -A 20 'SECTION 2: LARGE-SCALE BENCHMARKS' $UNIFIED_RESULTS_FILE
   grep -A 20 'SECTION 3: SUMMARY' $UNIFIED_RESULTS_FILE
 
-  # Compare with future optimizations
+  # Compare two runs
   # 1. Save this file as your baseline
-  # 2. Implement optimizations
+  # 2. Change the code
   # 3. Run this script again
-  # 4. Use diff or comparison tools on the result files
-
-Performance Optimization Targets (from report):
-  📊 Edge Lookup: Current O(n) → Target O(1) hash-based
-  🗑️ Vertex Removal: Current O(m²) → Target O(m) bidirectional refs
-  💾 Memory Pooling: Reduce allocation overhead by 20-50%
-  🔄 Context Reuse: Systematic reuse patterns for 30-70% improvement
+  # 4. Compare the two result files with diff -u
 =================================================================================="
 
 else
     EXIT_CODE=$?
-    echo "✗ Unified benchmark failed or timed out!"
+    echo "Unified benchmark failed or timed out"
     echo ""
     
     if [[ $EXIT_CODE -eq 124 ]]; then

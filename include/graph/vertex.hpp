@@ -7,13 +7,12 @@
  * Copyright (c) 2015-2021 Ruixiang Du (rdu)
  */
 
-#ifndef GRAPH_VERTEX_HPP
-#define GRAPH_VERTEX_HPP
+#ifndef XMOTION_GRAPH_VERTEX_HPP
+#define XMOTION_GRAPH_VERTEX_HPP
 
 #include "graph/edge.hpp"
 #include "graph/impl/default_indexer.hpp"
 #include <cstdint>
-#include <limits>
 #include <list>
 #include <type_traits>
 #include <unordered_map>
@@ -34,7 +33,6 @@ class Graph;
 /// even when vertices are added.
 template <typename State, typename Transition, typename StateIndexer>
 struct Vertex {
-  using GraphType = Graph<State, Transition, StateIndexer>;
   using EdgeType = Edge<State, Transition, StateIndexer>;
   using VertexType = Vertex<State, Transition, StateIndexer>;
 
@@ -93,17 +91,21 @@ struct Vertex {
   /// Returns the id of current vertex
   int64_t GetVertexID() const noexcept { return vertex_id; }
 
-  /// Check if a vertex with given state or id is a neighbor of current vertex
-  template <class T = State,
-            typename std::enable_if<!std::is_integral<T>::value>::type* = nullptr>
-  bool CheckNeighbour(T state);
-  
+  /// The state of this vertex. With edge_begin(), edge_end() and the
+  /// accessors of Edge, this is the interface through which a vertex that
+  /// is const gives no way to change the graph. A change to the state must
+  /// leave its vertex id as it is: the graph stores the vertex under it.
+  State& GetState() noexcept { return state; }
+  const State& GetState() const noexcept { return state; }
+
+  /// True if this vertex has an edge to the vertex with the given state or
+  /// vertex id
   template <typename T>
-  bool CheckNeighbour(T vertex_id);
+  bool CheckNeighbour(T state_or_vertex_id) const;
 
   /// Find the edge connecting to a vertex with given state or id
-  edge_iterator FindEdge(int64_t vertex_id);
-  const_edge_iterator FindEdge(int64_t vertex_id) const;
+  edge_iterator FindEdge(int64_t dst_id);
+  const_edge_iterator FindEdge(int64_t dst_id) const;
   
   template <class T = State,
             typename std::enable_if<!std::is_integral<T>::value>::type* = nullptr>
@@ -114,16 +116,11 @@ struct Vertex {
   const_edge_iterator FindEdge(T state) const;
 
   /// Return all neighbors of this vertex (vertices connected by outgoing edges)
-  /// Returns stable Vertex* pointers instead of iterators for rehash safety
+  /// Returns stable Vertex* pointers instead of iterators for rehash safety.
+  /// A const vertex gives pointers to const vertices.
   std::vector<VertexType*> GetNeighbours();
-
-  /// Print vertex information
-  void PrintVertex() const;
+  std::vector<const VertexType*> GetNeighbours() const;
   ///@}
-
-  
-  // Friend declaration for Graph to access private members if needed
-  friend class Graph<State, Transition, StateIndexer>;
 };
 
 }  // namespace xmotion
@@ -131,4 +128,4 @@ struct Vertex {
 // Include implementation after all declarations
 #include "graph/impl/vertex_impl.hpp"
 
-#endif /* GRAPH_VERTEX_HPP */
+#endif  // XMOTION_GRAPH_VERTEX_HPP

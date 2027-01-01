@@ -10,7 +10,6 @@
 #include <thread>
 #include <atomic>
 #include <vector>
-#include <chrono>
 #include <functional>
 #include <future>
 
@@ -66,6 +65,28 @@ protected:
     test_graph_.AddEdge(ThreadSafeSearchState(2), ThreadSafeSearchState(8), 3.0);
   }
   
+  static std::vector<int64_t> Ids(const Path<ThreadSafeSearchState>& path) {
+    std::vector<int64_t> ids;
+    for (const auto& state : path) ids.push_back(state.id_);
+    return ids;
+  }
+
+  // The path that `search` finds for each pair of the ten vertices, one
+  // search at a time. [start][goal] is empty where there is no path. The
+  // concurrent tests compare what each thread gets with this table.
+  template <typename SearchFunc>
+  std::vector<std::vector<std::vector<int64_t>>> PathsFoundAlone(
+      SearchFunc search) const {
+    std::vector<std::vector<std::vector<int64_t>>> table(
+        10, std::vector<std::vector<int64_t>>(10));
+    for (int start = 0; start < 10; ++start) {
+      for (int goal = 0; goal < 10; ++goal) {
+        table[start][goal] = Ids(search(start, goal));
+      }
+    }
+    return table;
+  }
+
   Graph<ThreadSafeSearchState, double> test_graph_;
 };
 
@@ -79,23 +100,23 @@ TEST_F(ThreadSafeSearchTest, SearchContextBasicOperations) {
   
   auto& info = context.GetSearchInfo(123);
   EXPECT_EQ(info.GetGCost<double>(), std::numeric_limits<double>::max());
-  EXPECT_FALSE(info.is_checked);
+  EXPECT_FALSE(info.GetChecked());
   
   EXPECT_FALSE(context.Empty());
   EXPECT_EQ(context.Size(), 1);
   EXPECT_TRUE(context.HasSearchInfo(123));
   
   info.SetGCost(5.0);
-  info.is_checked = true;
+  info.SetChecked(true);
   
   const auto& const_info = context.GetSearchInfo(123);
   EXPECT_EQ(const_info.GetGCost<double>(), 5.0);
-  EXPECT_TRUE(const_info.is_checked);
+  EXPECT_TRUE(const_info.GetChecked());
   
   context.Reset();
   EXPECT_EQ(context.Size(), 1);
   EXPECT_EQ(context.GetSearchInfo(123).GetGCost<double>(), std::numeric_limits<double>::max());
-  EXPECT_FALSE(context.GetSearchInfo(123).is_checked);
+  EXPECT_FALSE(context.GetSearchInfo(123).GetChecked());
   
   context.Clear();
   EXPECT_TRUE(context.Empty());
@@ -203,58 +224,56 @@ TEST_F(ThreadSafeSearchTest, ConcurrentDijkstraSearches) {
   EXPECT_EQ(failed_searches.load(), 0);
 }
 
+// Each thread gets the path the same search finds when it runs alone. The
+// heuristic is not admissible on this graph, so that path is not always a
+// shortest one; the test is about concurrency, not about optimality.
 TEST_F(ThreadSafeSearchTest, ConcurrentAStarSearches) {
   const int NUM_THREADS = 6;
   const int SEARCHES_PER_THREAD = 15;
-  
-  std::atomic<int> successful_searches(0);
-  std::atomic<int> failed_searches(0);
-  std::vector<std::future<void>> futures;
-  
+
   auto heuristic = [](const ThreadSafeSearchState& s1, const ThreadSafeSearchState& s2) {
-    return std::abs(s1.id_ - s2.id_);
+    return static_cast<double>(std::abs(s1.id_ - s2.id_));
   };
-  
+  const auto alone = PathsFoundAlone([&](int start, int goal) {
+    return AStar::Search(&test_graph_, ThreadSafeSearchState(start),
+                         ThreadSafeSearchState(goal), heuristic);
+  });
+
+  std::atomic<int> matching(0);
+  std::atomic<int> differing(0);
+  std::atomic<int> thrown(0);
+  std::vector<std::future<void>> futures;
+
   for (int t = 0; t < NUM_THREADS; ++t) {
     futures.push_back(std::async(std::launch::async, [&, t, heuristic]() {
       for (int s = 0; s < SEARCHES_PER_THREAD; ++s) {
         try {
-          // Varied search patterns
           int start_id = t % 10;
           int goal_id = (start_id + 5 + s) % 10;
-          
+
           auto path = AStar::Search(&test_graph_,
-                                              ThreadSafeSearchState(start_id),
-                                              ThreadSafeSearchState(goal_id),
-                                              heuristic);
-          
-          if (!path.empty() && path.front().id_ == start_id && path.back().id_ == goal_id) {
-            successful_searches++;
+                                    ThreadSafeSearchState(start_id),
+                                    ThreadSafeSearchState(goal_id),
+                                    heuristic);
+          if (Ids(path) == alone[start_id][goal_id]) {
+            matching++;
           } else {
-            // Some paths might not exist, that's okay
-            if (start_id == goal_id) {
-              successful_searches++; // Same start/goal should be handled
-            } else {
-              failed_searches++;
-            }
+            differing++;
           }
         } catch (...) {
-          failed_searches++;
+          thrown++;
         }
       }
     }));
   }
-  
-  // Wait for all threads to complete
+
   for (auto& future : futures) {
     future.wait();
   }
-  
-  EXPECT_GT(successful_searches.load(), 0);
-  EXPECT_LT(failed_searches.load(), NUM_THREADS * SEARCHES_PER_THREAD / 2);
-  
-  std::cout << "A* concurrent searches: " << successful_searches.load() 
-            << " successful, " << failed_searches.load() << " failed\n";
+
+  EXPECT_EQ(matching.load(), NUM_THREADS * SEARCHES_PER_THREAD);
+  EXPECT_EQ(differing.load(), 0);
+  EXPECT_EQ(thrown.load(), 0);
 }
 
 TEST_F(ThreadSafeSearchTest, MixedConcurrentSearchAlgorithms) {
@@ -321,52 +340,51 @@ TEST_F(ThreadSafeSearchTest, MixedConcurrentSearchAlgorithms) {
 
 // ===== PERFORMANCE AND STRESS TESTS =====
 
+// Twenty threads, each of which gets the path Dijkstra finds when it runs
+// alone, and no exception.
 TEST_F(ThreadSafeSearchTest, HighConcurrencyStressTest) {
   const int NUM_THREADS = 20;
   const int OPERATIONS_PER_THREAD = 50;
-  
-  std::atomic<int> total_operations(0);
-  std::atomic<int> successful_operations(0);
+
+  const auto alone = PathsFoundAlone([&](int start, int goal) {
+    return Dijkstra::Search(&test_graph_, ThreadSafeSearchState(start),
+                            ThreadSafeSearchState(goal));
+  });
+
+  std::atomic<int> matching(0);
+  std::atomic<int> differing(0);
+  std::atomic<int> thrown(0);
   std::vector<std::future<void>> futures;
-  
-  auto start_time = std::chrono::high_resolution_clock::now();
-  
+
   for (int t = 0; t < NUM_THREADS; ++t) {
     futures.push_back(std::async(std::launch::async, [&, t]() {
       for (int op = 0; op < OPERATIONS_PER_THREAD; ++op) {
-        total_operations++;
         try {
           int start_id = (t * 7 + op * 3) % 10;
           int goal_id = (start_id + 5) % 10;
-          
+
           auto path = Dijkstra::Search(&test_graph_,
-                                                 ThreadSafeSearchState(start_id),
-                                                 ThreadSafeSearchState(goal_id));
-          
-          if (!path.empty()) {
-            successful_operations++;
+                                       ThreadSafeSearchState(start_id),
+                                       ThreadSafeSearchState(goal_id));
+          if (Ids(path) == alone[start_id][goal_id]) {
+            matching++;
+          } else {
+            differing++;
           }
         } catch (...) {
-          // Count failed operations but don't fail the test
+          thrown++;
         }
       }
     }));
   }
-  
-  // Wait for all threads to complete
+
   for (auto& future : futures) {
     future.wait();
   }
-  
-  auto duration = std::chrono::high_resolution_clock::now() - start_time;
-  auto duration_ms = std::chrono::duration_cast<std::chrono::milliseconds>(duration).count();
-  
-  EXPECT_EQ(total_operations.load(), NUM_THREADS * OPERATIONS_PER_THREAD);
-  EXPECT_GT(successful_operations.load(), total_operations.load() * 0.4); // At least 40% success (50% paths exist)
-  
-  std::cout << "High concurrency stress test: " << successful_operations.load() 
-            << "/" << total_operations.load() << " operations successful in " 
-            << duration_ms << "ms\n";
+
+  EXPECT_EQ(matching.load(), NUM_THREADS * OPERATIONS_PER_THREAD);
+  EXPECT_EQ(differing.load(), 0);
+  EXPECT_EQ(thrown.load(), 0);
 }
 
 TEST_F(ThreadSafeSearchTest, NoPathFoundThreadSafety) {

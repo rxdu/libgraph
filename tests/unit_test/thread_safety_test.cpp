@@ -19,6 +19,8 @@
 #include "graph/graph.hpp"
 #include "graph/tree.hpp"
 #include "graph/search/astar.hpp"
+#include "graph/search/bfs.hpp"
+#include "graph/search/dfs.hpp"
 #include "graph/search/dijkstra.hpp"
 #include "graph/search/search_context.hpp"
 
@@ -104,10 +106,9 @@ TEST_F(ThreadSafetyTest, ConcurrentVertexReads) {
   auto read_operation = [&]() {
     try {
       std::mt19937 gen(NextSeed());
-      std::uniform_int_distribution<> dis(0, VERTEX_COUNT - 1);
       
       for (int i = 0; i < 100; ++i) {
-        int id = dis(gen);
+        int id = static_cast<int>(gen() % VERTEX_COUNT);
         auto it = graph.FindVertex(ThreadSafeState(id));
         if (it != graph.vertex_end()) {
           successful_finds++;
@@ -226,7 +227,9 @@ TEST_F(ThreadSafetyTest, ConcurrentDijkstraSearches) {
       for (int i = 0; i < 10; ++i) {
         auto path = Dijkstra::Search(&graph, ThreadSafeState(0), 
                                      ThreadSafeState(PATH_LENGTH - 1));
-        if (!path.empty()) {
+        // The one path of the chain, and not just any path
+        if (path.size() == static_cast<size_t>(PATH_LENGTH) &&
+            path.front().id_ == 0 && path.back().id_ == PATH_LENGTH - 1) {
           successful_searches++;
         }
       }
@@ -239,6 +242,38 @@ TEST_F(ThreadSafetyTest, ConcurrentDijkstraSearches) {
   
   EXPECT_FALSE(error_occurred) << "Exception during concurrent Dijkstra searches";
   EXPECT_EQ(successful_searches, 40) << "Not all searches found a path";
+}
+
+// An overload without a SearchContext makes one for the call, so several
+// threads may call it on one graph that none of them changes.
+TEST_F(ThreadSafetyTest, ConcurrentBfsAndDfsSearchesWithoutAContext) {
+  Graph<ThreadSafeState> graph;
+  const int PATH_LENGTH = 20;
+  for (int i = 0; i < PATH_LENGTH - 1; ++i) {
+    graph.AddEdge(ThreadSafeState(i), ThreadSafeState(i + 1), 1.0);
+  }
+  const Graph<ThreadSafeState>& shared = graph;
+
+  std::atomic<int> successful_searches(0);
+
+  auto search_operation = [&]() {
+    for (int i = 0; i < 10; ++i) {
+      const auto breadth = BFS::Search(shared, ThreadSafeState(0),
+                                       ThreadSafeState(PATH_LENGTH - 1));
+      const auto depth = DFS::Search(shared, ThreadSafeState(0),
+                                     ThreadSafeState(PATH_LENGTH - 1));
+      if (breadth.size() == static_cast<size_t>(PATH_LENGTH) &&
+          depth.size() == static_cast<size_t>(PATH_LENGTH) &&
+          BFS::IsReachable(shared, ThreadSafeState(0), ThreadSafeState(5)) &&
+          DFS::IsReachable(shared, ThreadSafeState(0), ThreadSafeState(5))) {
+        successful_searches++;
+      }
+    }
+  };
+
+  DetectDataRace(search_operation, 4);
+
+  EXPECT_EQ(successful_searches, 40);
 }
 
 TEST_F(ThreadSafetyTest, ConcurrentAStarSearches) {
@@ -278,7 +313,10 @@ TEST_F(ThreadSafetyTest, ConcurrentAStarSearches) {
       for (int i = 0; i < 5; ++i) {
         auto path = AStar::Search(&graph, ThreadSafeState(0), 
                                   ThreadSafeState(GRID_SIZE * GRID_SIZE - 1), heuristic);
-        if (!path.empty()) {
+        // Every shortest path from corner to corner has this many vertices
+        if (path.size() == static_cast<size_t>(2 * (GRID_SIZE - 1) + 1) &&
+            path.front().id_ == 0 &&
+            path.back().id_ == GRID_SIZE * GRID_SIZE - 1) {
           successful_searches++;
         }
       }
@@ -293,84 +331,63 @@ TEST_F(ThreadSafetyTest, ConcurrentAStarSearches) {
   EXPECT_EQ(successful_searches, 20) << "Not all A* searches found a path";
 }
 
-// ===== PERFORMANCE UNDER CONTENTION =====
+// ===== MANY THREADS READING ONE GRAPH =====
 
-TEST_F(ThreadSafetyTest, PerformanceUnderHighContention) {
+// The library takes no lock, so these two tests cannot find a deadlock, and
+// they assert no duration. Each compares what a concurrent read returns with
+// what the graph holds. Under TSan they also report a read that writes.
+
+TEST_F(ThreadSafetyTest, SixteenThreadsFindTheVerticesTheyAskFor) {
   Graph<ThreadSafeState> graph;
-  
-  // Pre-populate
   for (int i = 0; i < 1000; ++i) {
     graph.AddVertex(ThreadSafeState(i));
   }
-  
-  auto start_time = std::chrono::high_resolution_clock::now();
-  
-  std::atomic<int> operations_completed(0);
-  
-  auto high_contention_operation = [&]() {
+
+  std::atomic<int> right_vertices(0);
+
+  auto find = [&]() {
     std::mt19937 gen(NextSeed());
-    std::uniform_int_distribution<> dis(0, 999);
-    
+
     for (int i = 0; i < 1000; ++i) {
-      int id = dis(gen);
-      graph.FindVertex(ThreadSafeState(id));
-      operations_completed++;
-    }
-  };
-  
-  // Run with high thread count
-  DetectDataRace(high_contention_operation, 16);
-  
-  auto end_time = std::chrono::high_resolution_clock::now();
-  auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(
-      end_time - start_time);
-  
-  std::cout << "Note: " << operations_completed 
-            << " operations completed in " << duration.count() 
-            << "ms under high contention" << std::endl;
-  
-  EXPECT_EQ(operations_completed, 16000) << "Not all operations completed";
-}
-
-// ===== DEADLOCK DETECTION TEST =====
-
-TEST_F(ThreadSafetyTest, NoDeadlockInBasicOperations) {
-  Graph<ThreadSafeState> graph;
-  
-  // Pre-populate
-  for (int i = 0; i < 10; ++i) {
-    graph.AddVertex(ThreadSafeState(i));
-  }
-  
-  std::atomic<bool> deadlock_detected(false);
-  
-  auto operation_with_timeout = [&]() {
-    auto start = std::chrono::steady_clock::now();
-    
-    // Perform various operations
-    for (int i = 0; i < 100; ++i) {
-      graph.FindVertex(ThreadSafeState(i % 10));
-      graph.GetAllEdges();
-      
-      // Check for timeout (potential deadlock)
-      auto now = std::chrono::steady_clock::now();
-      if (now - start > std::chrono::seconds(5)) {
-        deadlock_detected = true;
-        break;
+      const int id = static_cast<int>(gen() % 1000);
+      auto found = graph.FindVertex(ThreadSafeState(id));
+      if (found != graph.vertex_end() && found->state.id_ == id) {
+        right_vertices++;
       }
     }
   };
-  
-  std::vector<std::thread> threads;
-  for (int i = 0; i < 8; ++i) {
-    threads.emplace_back(operation_with_timeout);
+
+  DetectDataRace(find, 16);
+
+  EXPECT_EQ(right_vertices, 16000);
+}
+
+TEST_F(ThreadSafetyTest, EightThreadsReadTheVerticesAndEdgesOfOneGraph) {
+  Graph<ThreadSafeState> graph;
+  for (int i = 0; i < 10; ++i) {
+    graph.AddVertex(ThreadSafeState(i));
   }
-  
-  for (auto& t : threads) {
-    t.join();
+  for (int i = 0; i < 10; ++i) {
+    graph.AddEdge(ThreadSafeState(i), ThreadSafeState((i + 1) % 10), 1.0);
   }
-  
-  EXPECT_FALSE(deadlock_detected) << "Potential deadlock detected in basic operations";
+
+  std::atomic<int> wrong_reads(0);
+
+  auto read = [&]() {
+    for (int i = 0; i < 100; ++i) {
+      auto found = graph.FindVertex(ThreadSafeState(i % 10));
+      if (found == graph.vertex_end() || found->state.id_ != i % 10) {
+        wrong_reads++;
+      }
+      if (graph.GetAllEdges().size() != 10) {
+        wrong_reads++;
+      }
+    }
+  };
+
+  DetectDataRace(read, 8);
+
+  EXPECT_EQ(wrong_reads, 0);
 }
 
 }  // namespace

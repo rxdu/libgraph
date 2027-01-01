@@ -2,7 +2,8 @@
  * test_queue.cpp
  *
  * Created on: Jan 19, 2021 21:56
- * Description:
+ * Description: pushes seven elements to a DynamicPriorityQueue, updates two
+ * and pops two, and prints the size and the first element on the way.
  *
  * Copyright (c) 2021 Ruixiang Du (rdu)
  */
@@ -49,29 +50,29 @@ int main(int argc, char* argv[]) {
     queue.Push(element);
   }
 
-  queue.PrintQueue();
+  std::cout << "size " << queue.size() << ", first " << queue.Peek() << std::endl;
 
   elements[6].value = 3;
   queue.Update(elements[6]);
 
-  queue.PrintQueue();
+  std::cout << "size " << queue.size() << ", first " << queue.Peek() << std::endl;
 
   elements[5].value = 7;
   queue.Update(elements[5]);
 
-  queue.PrintQueue();
+  std::cout << "size " << queue.size() << ", first " << queue.Peek() << std::endl;
 
   std::cout << "Peeking: " << queue.Peek() << std::endl;
 
-  queue.PrintQueue();
+  std::cout << "size " << queue.size() << ", first " << queue.Peek() << std::endl;
 
   std::cout << "Popping: " << queue.Pop() << std::endl;
 
-  queue.PrintQueue();
+  std::cout << "size " << queue.size() << ", first " << queue.Peek() << std::endl;
 
   queue.Pop();
 
-  queue.PrintQueue();
+  std::cout << "size " << queue.size() << ", first " << queue.Peek() << std::endl;
 
   return 0;
 }

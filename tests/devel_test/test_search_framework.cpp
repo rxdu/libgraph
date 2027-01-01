@@ -78,14 +78,14 @@ int main() {
     graph->AddEdge(Point2D(1.0, 0.0, 1), Point2D(1.0, 1.0, 4), 1.0);  // 1->4
     graph->AddEdge(Point2D(0.0, 1.0, 3), Point2D(1.0, 1.0, 4), 1.0);  // 3->4
     
-    std::cout << "Created test graph with " << graph->GetTotalVertexNumber() 
-              << " vertices and " << graph->GetTotalEdgeNumber() << " edges\n\n";
+    std::cout << "Created test graph with " << graph->GetVertexCount() 
+              << " vertices and " << graph->GetEdgeCount() << " edges\n\n";
     
     // Test Dijkstra
     std::cout << "1. Testing Dijkstra...\n";
     {
         SearchContext context;
-        auto path = xmotion::Dijkstra::Search(graph, context, 
+        auto path = xmotion::Dijkstra::Search(*graph, context, 
                                                 Point2D(0.0, 0.0, 0), 
                                                 Point2D(2.0, 0.0, 2));
         
@@ -106,7 +106,7 @@ int main() {
         SearchContext context;
         EuclideanHeuristic heuristic;
         
-        auto path = xmotion::AStar::Search(graph, context,
+        auto path = xmotion::AStar::Search(*graph, context,
                                             Point2D(0.0, 0.0, 0),
                                             Point2D(1.0, 1.0, 4),
                                             heuristic);
@@ -128,12 +128,12 @@ int main() {
         SearchContext context1, context2;
         
         // Simulate concurrent searches
-        auto path1 = xmotion::Dijkstra::Search(graph, context1,
+        auto path1 = xmotion::Dijkstra::Search(*graph, context1,
                                                 Point2D(0.0, 0.0, 0),
                                                 Point2D(2.0, 0.0, 2));
         
         EuclideanHeuristic heuristic;
-        auto path2 = xmotion::AStar::Search(graph, context2,
+        auto path2 = xmotion::AStar::Search(*graph, context2,
                                              Point2D(0.0, 0.0, 0),
                                              Point2D(1.0, 1.0, 4),
                                              heuristic);
@@ -143,14 +143,14 @@ int main() {
         std::cout << "   Both searches completed successfully!\n";
     }
     
-    // Test legacy compatibility (non-thread-safe versions)
-    std::cout << "\n4. Testing legacy compatibility...\n";
+    // The overloads that make a context for the call
+    std::cout << "\n4. Testing the searches without a context...\n";
     {
         auto path = xmotion::Dijkstra::Search(graph.get(),
                                                Point2D(0.0, 0.0, 0),
                                                Point2D(2.0, 0.0, 2));
         
-        std::cout << "   Legacy Dijkstra: " << path.size() << " nodes\n";
+        std::cout << "   Dijkstra: " << path.size() << " nodes\n";
         
         EuclideanHeuristic heuristic;
         auto astar_path = xmotion::AStar::Search(graph.get(),
@@ -158,14 +158,14 @@ int main() {
                                                   Point2D(1.0, 1.0, 4),
                                                   heuristic);
         
-        std::cout << "   Legacy A*: " << astar_path.size() << " nodes\n";
+        std::cout << "   A*: " << astar_path.size() << " nodes\n";
     }
     
     // Test BFS
     std::cout << "\n5. Testing BFS...\n";
     {
         SearchContext context;
-        auto path = xmotion::BFS::Search(graph, context,
+        auto path = xmotion::BFS::Search(*graph, context,
                                          Point2D(0.0, 0.0, 0),
                                          Point2D(1.0, 1.0, 4));
         
@@ -188,7 +188,7 @@ int main() {
         // Add isolated vertex
         graph->AddVertex(Point2D(10.0, 10.0, 5));
         
-        auto path = xmotion::Dijkstra::Search(graph, context,
+        auto path = xmotion::Dijkstra::Search(*graph, context,
                                                Point2D(0.0, 0.0, 0),
                                                Point2D(10.0, 10.0, 5));
         

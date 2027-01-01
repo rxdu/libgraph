@@ -1,6 +1,6 @@
 # ADR 0008: A vertex's search fields are stored in place
 
-- **Status:** Accepted
+- **Status:** Accepted. [ADR 0016](0016-release-4-removes-the-deprecated-and-legacy-interfaces.md) supersedes the sentence that the field-like members still work. [ADR 0017](0017-release-4-takes-the-recommended-answer-to-each-interface-question.md) supersedes the consequence that a cost set with a type other than `Transition` is kept as an attribute (Q11): the value is converted to `Transition` and stored in the field. [ADR 0012](0012-the-open-list-keeps-a-vertex-s-slot-number-in-its-search-info.md) supersedes the count of allocations on a reused context.
 - **Decided:** 2026-12-25. The project owner approved plain members for the search fields, with the attribute map kept for a caller's own data, after seeing that reading a field by its name would otherwise break. The agent decided the rule for names under "Decision" and the alternatives below.
 
 ## Decision
@@ -21,7 +21,7 @@ The search loops call the `Get` and `Set` functions. The field-like members (`in
 
 Through v3.3.0 the six fields were entries of an `AttributeMap`, a `std::unordered_map<std::string, std::unique_ptr<AttributeBase>>` that each vertex's info allocated on first use. Every read built a `std::string`, hashed it and cast the entry to its type. Every write allocated a new holder for the value.
 
-After the open list was made faster, it took 1.5 ms of a 27 ms search ([Priority Queue](../design/priority-queue.md#cost-in-a-search)), and a whole-graph search was slower on a reused context than on a new one. Both pointed at the per-vertex storage.
+After the open list was made faster, it took 1.5 ms of a 27 ms search ([Priority Queue](../design/priority_queue.md#cost-in-a-search)), and a whole-graph search was slower on a reused context than on a new one. Both pointed at the per-vertex storage.
 
 ## Measurements
 
@@ -42,7 +42,7 @@ A prototype was measured before the design was written: it gave 4.9 ms for Dijks
 
 ## Why this design
 
-- A read or a write of a field touches memory the search already has. It allocates nothing and looks nothing up.
+- A read or a write of a field touches memory the search already has. It allocates nothing and looks nothing up. (Corrected 2027-01-01: a write removes a value of another type that the caller has stored under the name of the field, which it looks up; and a cost type adds what it allocates itself.)
 - The costs keep the context's `Transition` type, so a cost type that is not arithmetic works as before.
 - Name access is kept, so a caller that reads `"g_cost"` through `GetVertexAttribute` keeps working. No document described that access, but it was observable, and this is a minor release.
 - A reused context is now the faster one, which is what a context is reused for.
@@ -64,4 +64,4 @@ A prototype was measured before the design was written: it gave 4.9 ms for Dijks
 
 ## Verification
 
-`tests/unit_test/search_vertex_info_test.cpp` has 14 tests. Three failed before the change: writing the six fields, and each of the four searches, must leave `attributes` null. Ten pin the behaviour of the fields by name and passed before and after. One covers a caller that resets the public `attributes` member. The search reference tests compare every search with an independent reference and pass unchanged. Planted bugs `i1` to `i9` are killed, and `s3`, `c3` and `k1` were moved to the new code and are killed.
+`tests/unit_test/search_vertex_info_test.cpp` had 14 tests at this decision. Three failed before the change: writing the six fields, and each of the four searches, must leave `attributes` null. Ten pin the behaviour of the fields by name and passed before and after. One covers a caller that resets the public `attributes` member. The search reference tests compare every search with an independent reference and pass unchanged. Planted bugs `i1` to `i9` are killed, and `s3`, `c3` and `k1` were moved to the new code and are killed.

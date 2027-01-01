@@ -18,10 +18,7 @@
  *   reference number of vertices
  * - DFS: the path is the one a recursive depth-first search returns when it
  *   takes a vertex's edges in the order they were added
- * - SearchAlgorithm with DfsStrategy: the same, with a vertex's edges taken
- *   last added first
- * - SearchAlgorithm with BfsStrategy: the path has the reference hop count
- * - SearchAlgorithm with each of the four strategies, through
+ * - SearchAlgorithm with DijkstraStrategy and with AStarStrategy, through
  *   SearchWithResult, SearchWithLimits and SearchMultiGoal: total_cost is the
  *   cost of the path returned, each vertex on the path holds the cost of the
  *   path to it, and a result without a path reports a cost of zero. A* runs
@@ -37,6 +34,8 @@
  *   the expansions the search needs stops it exactly when it is below. Of
  *   several goals the search reaches the one the reference reaches first,
  *   and reports its position in the list the caller gave
+ * - BFS::IsReachable and DFS::IsReachable: whether the reference distance is
+ *   finite
  * - the same searches again through one SearchContext that is never replaced
  * - Dijkstra::SearchAll: the distance it leaves for every vertex
  * - DFS::TraverseAll: the parent it leaves for every vertex
@@ -83,10 +82,6 @@ using ContextType = SearchContext<RefNode, double, Indexer>;
 using DijkstraStrategyType = DijkstraStrategy<RefNode, double, Indexer>;
 using DijkstraAlgorithm =
     SearchAlgorithm<DijkstraStrategyType, RefNode, double, Indexer>;
-using DfsStrategyType = DfsStrategy<RefNode, double, Indexer>;
-using DfsAlgorithm = SearchAlgorithm<DfsStrategyType, RefNode, double, Indexer>;
-using BfsStrategyType = BfsStrategy<RefNode, double, Indexer>;
-using BfsAlgorithm = SearchAlgorithm<BfsStrategyType, RefNode, double, Indexer>;
 
 std::vector<int64_t> Ids(const Path<RefNode>& path) {
     std::vector<int64_t> ids;
@@ -103,8 +98,7 @@ double UnevenHeuristic(RefNode from, RefNode) {
 }
 
 // A strategy that keeps no path cost: a vertex's g cost is the number of
-// edges from the start, as BfsStrategy kept it through v3.4.0, and the
-// search expands the vertex with the fewest. With `break_parent` set, it
+// edges from the start, and the search expands the vertex with the fewest. With `break_parent` set, it
 // also replaces the parent of vertex 2 by vertex 3 when it expands vertex 2.
 class DepthStrategy
     : public SearchStrategy<DepthStrategy, RefNode, double, Indexer> {
@@ -123,7 +117,7 @@ public:
     void InitializeVertexImpl(SearchInfo& info, vertex_iterator,
                               vertex_iterator, Base::SearchContextType&) const {
         info.SetGCost(0.0);
-        info.SetParent(-1);
+        info.ClearParent();
     }
 
     bool RelaxVertexImpl(SearchInfo& current, SearchInfo& successor,
@@ -202,8 +196,6 @@ public:
           hops_(test_support::ShortestDistances(c.reference.WithUnitCosts(),
                                                 kStart)),
           depth_first_(test_support::DepthFirstTreeFrom(c.reference, kStart)),
-          depth_first_last_arc_first_(
-              test_support::DepthFirstTreeFrom(c.reference, kStart, true)),
           breadth_first_order_(
               test_support::BreadthFirstOrder(c.reference, kStart)),
           breadth_first_position_(Positions(breadth_first_order_)),
@@ -283,6 +275,82 @@ public:
             }
         }
 
+        // The result and limit searches of Dijkstra and AStar, by pointer
+        // and by reference. Each must return what SearchAlgorithm returns
+        // for the same strategy and limits.
+        {
+            DijkstraStrategyType dijkstra;
+            const auto astar =
+                MakeAStarStrategy<RefNode, double, Indexer>(ZeroHeuristic);
+            using AStarAlgorithm =
+                SearchAlgorithm<decltype(astar), RefNode, double, Indexer>;
+            const auto start_it = case_.graph.FindVertex(kStart);
+            const auto goal_it = case_.graph.FindVertex(goal);
+            ContextType context;
+            ContextType other;
+
+            ExpectSameResult(
+                "Dijkstra::SearchWithResult",
+                Dijkstra::SearchWithResult(&case_.graph, context, kStart, goal),
+                DijkstraAlgorithm::SearchWithResult(&case_.graph, other,
+                                                    start_it, goal_it, dijkstra),
+                reachable);
+            ExpectSameResult(
+                "Dijkstra::SearchWithResult, by reference",
+                Dijkstra::SearchWithResult(case_.graph, context, kStart, goal),
+                DijkstraAlgorithm::SearchWithResult(&case_.graph, other,
+                                                    start_it, goal_it, dijkstra),
+                reachable);
+            ExpectSameResult(
+                "AStar::SearchWithResult",
+                AStar::SearchWithResult(&case_.graph, context, kStart, goal,
+                                        ZeroHeuristic),
+                AStarAlgorithm::SearchWithResult(&case_.graph, other, start_it,
+                                                 goal_it, astar),
+                reachable);
+            ExpectSameResult(
+                "AStar::SearchWithResult, by reference",
+                AStar::SearchWithResult(case_.graph, context, kStart, goal,
+                                        ZeroHeuristic),
+                AStarAlgorithm::SearchWithResult(&case_.graph, other, start_it,
+                                                 goal_it, astar),
+                reachable);
+
+            // A limit that stops most searches, and one that stops none
+            for (std::size_t expansions : {std::size_t{2}, std::size_t{1000000}}) {
+                const SearchLimits limits = SearchLimits::MaxExpansions(expansions);
+                const bool binds = expansions == 2;
+                ExpectSameResult(
+                    "Dijkstra::SearchWithLimits",
+                    Dijkstra::SearchWithLimits(&case_.graph, context, kStart,
+                                               goal, limits),
+                    DijkstraAlgorithm::SearchWithLimits(
+                        &case_.graph, other, start_it, goal_it, dijkstra, limits),
+                    reachable, binds);
+                ExpectSameResult(
+                    "Dijkstra::SearchWithLimits, by reference",
+                    Dijkstra::SearchWithLimits(case_.graph, context, kStart,
+                                               goal, limits),
+                    DijkstraAlgorithm::SearchWithLimits(
+                        &case_.graph, other, start_it, goal_it, dijkstra, limits),
+                    reachable, binds);
+                ExpectSameResult(
+                    "AStar::SearchWithLimits",
+                    AStar::SearchWithLimits(&case_.graph, context, kStart, goal,
+                                            ZeroHeuristic, limits),
+                    AStarAlgorithm::SearchWithLimits(
+                        &case_.graph, other, start_it, goal_it, astar, limits),
+                    reachable, binds);
+                ExpectSameResult(
+                    "AStar::SearchWithLimits, by reference",
+                    AStar::SearchWithLimits(case_.graph, context, kStart, goal,
+                                            ZeroHeuristic, limits),
+                    AStarAlgorithm::SearchWithLimits(
+                        &case_.graph, other, start_it, goal_it, astar, limits),
+                    reachable, binds);
+            }
+        }
+
         // Multi-goal: the nearest of three goals, none of them the start
         ExpectNearestGoalReached(ThreeGoals());
         // An id outside the graph first, then one goal named twice
@@ -290,6 +358,14 @@ public:
             const std::vector<int64_t> goals = ThreeGoals();
             ExpectNearestGoalReached({case_.reference.vertex_count + 5, goals[0],
                                       goals[1], goals[1], goals[2]});
+        }
+
+        // Whether there is a path at all
+        if (BFS::IsReachable(&case_.graph, kStart, goal) != reachable) {
+            Add("BFS::IsReachable", !reachable, reachable);
+        }
+        if (DFS::IsReachable(&case_.graph, kStart, goal) != reachable) {
+            Add("DFS::IsReachable", !reachable, reachable);
         }
 
         // BFS and DFS
@@ -312,30 +388,10 @@ public:
             ExpectDepthFirstPath("DFS::Search", depth_first_, path);
             ExpectNoCostsLeft("DFS::Search", context, path, goal);
         }
-        {
-            ContextType context;
-            ExpectDepthFirstPath(
-                "SearchAlgorithm with DfsStrategy", depth_first_last_arc_first_,
-                DfsAlgorithm::Search(&case_.graph, context,
-                                     case_.graph.FindVertex(kStart),
-                                     case_.graph.FindVertex(goal),
-                                     DfsStrategyType()));
-        }
-        {
-            ContextType context;
-            ExpectFewestHops(
-                "SearchAlgorithm with BfsStrategy",
-                BfsAlgorithm::Search(&case_.graph, context,
-                                     case_.graph.FindVertex(kStart),
-                                     case_.graph.FindVertex(goal),
-                                     BfsStrategyType()));
-        }
         ExpectCostOfReturnedPath("DijkstraStrategy", DijkstraStrategyType());
         ExpectCostOfReturnedPath(
             "AStarStrategy, uneven heuristic",
             MakeAStarStrategy<RefNode, double, Indexer>(UnevenHeuristic));
-        ExpectCostOfReturnedPath("BfsStrategy", BfsStrategyType());
-        ExpectCostOfReturnedPath("DfsStrategy", DfsStrategyType());
         ExpectCostOfReturnedPath("a strategy that keeps no path cost",
                                  DepthStrategy(), kNoPathCostInGCost);
         ExpectResultSearches<BFS>("BFS", Order::kBreadthFirst, reused);
@@ -719,7 +775,8 @@ private:
         }
 
         // A limit stops the search exactly when it is below the expansions
-        // the search needs. A limit of 0 means none, so it is not tried.
+        // the search needs. A limit of 0 is not tried here: the search still
+        // expands its start, which search_limits_test.cpp covers.
         struct Limit {
             std::size_t expansions;
             const char* label;
@@ -764,6 +821,43 @@ private:
     // The path is empty for an unreachable goal. Otherwise it is a walk from
     // the start to the goal, and its cost up to each vertex on it is that
     // vertex's shortest distance.
+    // `got` comes from an entry point of Dijkstra or AStar and `want` from
+    // SearchAlgorithm with the same strategy and limits. Unless a limit may
+    // have stopped the search, the result is also that of a shortest path.
+    void ExpectSameResult(const std::string& entry,
+                          const PathResult<RefNode, double>& got,
+                          const PathResult<RefNode, double>& want,
+                          bool reachable, bool limit_may_bind = false) {
+        if (Ids(got.path) != Ids(want.path)) {
+            Add(entry + ": another path than SearchAlgorithm returns",
+                static_cast<double>(got.path.size()),
+                static_cast<double>(want.path.size()));
+        }
+        if (got.found != want.found) Add(entry + ": found", got.found, want.found);
+        if (got.limit_reached != want.limit_reached) {
+            Add(entry + ": limit_reached", got.limit_reached, want.limit_reached);
+        }
+        if (got.total_cost != want.total_cost) {
+            Add(entry + ": total_cost", got.total_cost, want.total_cost);
+        }
+        if (got.nodes_expanded != want.nodes_expanded) {
+            Add(entry + ": nodes_expanded",
+                static_cast<double>(got.nodes_expanded),
+                static_cast<double>(want.nodes_expanded));
+        }
+        if (limit_may_bind) {
+            ++searches_;
+            return;
+        }
+        ExpectShortest(entry, got.path);
+        if (got.found != reachable) Add(entry + ": found flag", got.found, reachable);
+        if (got.limit_reached) Add(entry + ": limit_reached without a limit", 1, 0);
+        if (reachable && got.total_cost != shortest_[goal_]) {
+            Add(entry + ": total_cost of a shortest path", got.total_cost,
+                shortest_[goal_]);
+        }
+    }
+
     void ExpectShortest(const std::string& entry, const Path<RefNode>& path) {
         ++searches_;
         const auto ids = Ids(path);
@@ -834,7 +928,6 @@ private:
     const std::vector<double> shortest_;
     const std::vector<double> hops_;
     const test_support::DepthFirstTree depth_first_;
-    const test_support::DepthFirstTree depth_first_last_arc_first_;
     const std::vector<int64_t> breadth_first_order_;
     const std::vector<int64_t> breadth_first_position_;
     const std::vector<int64_t> depth_first_position_;
@@ -1008,26 +1101,10 @@ INSTANTIATE_TEST_SUITE_P(
 
 }  // namespace
 
-// The two strategies below order the open list by something other than path
-// cost. These tests sit at the two places where the vertex they reach first
-// and the vertex they would reach cheapest differ.
+// Cost types that lack an operation an arithmetic type has. Each test below
+// names the operation its search must not need.
 
-namespace strategy_cost_test {
-
-// A cost type that is not arithmetic: the strategies have no depth and no
-// timestamp for it, and take their other branch.
-struct StepCost {
-    double value = 0.0;
-    StepCost() = default;
-    StepCost(double v) : value(v) {}
-    friend StepCost operator+(StepCost a, StepCost b) {
-        return StepCost(a.value + b.value);
-    }
-    friend bool operator<(StepCost a, StepCost b) { return a.value < b.value; }
-    friend bool operator==(StepCost a, StepCost b) {
-        return a.value == b.value;
-    }
-};
+namespace search_reference_test {
 
 // A cost type that can be ordered, but not added and not made from a number.
 // A search that returns a path without a cost must compile for it.
@@ -1067,25 +1144,19 @@ private:
     int minor_ = 0;
 };
 
-}  // namespace strategy_cost_test
+}  // namespace search_reference_test
 
 namespace xmotion {
 template <>
-struct CostTraits<strategy_cost_test::StepCost> {
-    static strategy_cost_test::StepCost infinity() {
-        return strategy_cost_test::StepCost(std::numeric_limits<double>::max());
+struct CostTraits<search_reference_test::Rank> {
+    static search_reference_test::Rank infinity() {
+        return search_reference_test::Rank::Of(std::numeric_limits<int>::max());
     }
 };
 template <>
-struct CostTraits<strategy_cost_test::Rank> {
-    static strategy_cost_test::Rank infinity() {
-        return strategy_cost_test::Rank::Of(std::numeric_limits<int>::max());
-    }
-};
-template <>
-struct CostTraits<strategy_cost_test::PairCost> {
-    static strategy_cost_test::PairCost infinity() {
-        return strategy_cost_test::PairCost(std::numeric_limits<int>::max(),
+struct CostTraits<search_reference_test::PairCost> {
+    static search_reference_test::PairCost infinity() {
+        return search_reference_test::PairCost(std::numeric_limits<int>::max(),
                                             std::numeric_limits<int>::max());
     }
 };
@@ -1093,70 +1164,13 @@ struct CostTraits<strategy_cost_test::PairCost> {
 
 namespace {
 
-using strategy_cost_test::StepCost;
-
-// Vertex 4 is reached first over the edge from 0, which costs `direct`, and
-// again from 2 while it waits in the open list, over a path that costs 2.
-template <typename Cost>
-Graph<RefNode, Cost, Indexer> DirectAndDetour(Cost direct) {
-    Graph<RefNode, Cost, Indexer> graph;
-    graph.AddEdge(RefNode{0}, RefNode{4}, direct);
-    graph.AddEdge(RefNode{0}, RefNode{2}, Cost(1.0));
-    graph.AddEdge(RefNode{2}, RefNode{4}, Cost(1.0));
-    return graph;
-}
-
-// The g cost of a vertex reached over an edge of the largest cost equals the
-// value an unset g cost reads as. The vertex is reached all the same, and
-// keeps its first parent.
-TEST(StrategyCostTest, BfsStrategyKeepsTheFirstParentAtTheLargestCost) {
-    const double largest = CostTraits<double>::infinity();
-    const GraphType graph = DirectAndDetour<double>(largest);
-    ContextType context;
-    const auto result = BfsAlgorithm::SearchWithResult(
-        &graph, context, graph.FindVertex(0), graph.FindVertex(4),
-        BfsStrategyType());
-
-    ASSERT_TRUE(result.found);
-    EXPECT_EQ(Ids(result.path), (std::vector<int64_t>{0, 4}));
-    EXPECT_EQ(result.total_cost, largest);
-}
-
-TEST(StrategyCostTest, BfsStrategyReportsThePathCostOfANonArithmeticCost) {
-    using StepGraph = Graph<RefNode, StepCost, Indexer>;
-    using Strategy = BfsStrategy<RefNode, StepCost, Indexer>;
-    using Algorithm = SearchAlgorithm<Strategy, RefNode, StepCost, Indexer>;
-    const StepGraph graph = DirectAndDetour<StepCost>(StepCost(10.0));
-    SearchContext<RefNode, StepCost, Indexer> context;
-    const auto result = Algorithm::SearchWithResult(
-        &graph, context, graph.FindVertex(0), graph.FindVertex(4), Strategy());
-
-    ASSERT_TRUE(result.found);
-    EXPECT_EQ(Ids(result.path), (std::vector<int64_t>{0, 4}));
-    EXPECT_EQ(result.total_cost.value, 10.0);
-}
-
-TEST(StrategyCostTest, DfsStrategyReportsThePathCostOfANonArithmeticCost) {
-    using StepGraph = Graph<RefNode, StepCost, Indexer>;
-    using Strategy = DfsStrategy<RefNode, StepCost, Indexer>;
-    using Algorithm = SearchAlgorithm<Strategy, RefNode, StepCost, Indexer>;
-    const StepGraph graph = DirectAndDetour<StepCost>(StepCost(10.0));
-    SearchContext<RefNode, StepCost, Indexer> context;
-    const auto result = Algorithm::SearchWithResult(
-        &graph, context, graph.FindVertex(0), graph.FindVertex(4), Strategy());
-
-    ASSERT_TRUE(result.found);
-    EXPECT_EQ(Ids(result.path), (std::vector<int64_t>{0, 4}));
-    EXPECT_EQ(result.total_cost.value, 10.0);
-}
-
 // Expands next the vertex whose incoming edge ranks lowest, and adds no
 // costs.
 class LowestEdgeStrategy
-    : public SearchStrategy<LowestEdgeStrategy, RefNode, strategy_cost_test::Rank,
+    : public SearchStrategy<LowestEdgeStrategy, RefNode, search_reference_test::Rank,
                             Indexer> {
 public:
-    using Rank = strategy_cost_test::Rank;
+    using Rank = search_reference_test::Rank;
     using Base = SearchStrategy<LowestEdgeStrategy, RefNode, Rank, Indexer>;
     using SearchInfo = Base::SearchInfo;
     using vertex_iterator = Base::vertex_iterator;
@@ -1168,7 +1182,7 @@ public:
     void InitializeVertexImpl(SearchInfo& info, vertex_iterator,
                               vertex_iterator, Base::SearchContextType&) const {
         info.SetFCost(Rank());
-        info.SetParent(-1);
+        info.ClearParent();
     }
 
     bool RelaxVertexImpl(SearchInfo&, SearchInfo& successor, vertex_iterator,
@@ -1188,7 +1202,7 @@ public:
 // and run for a cost type that has no operator+ and no constructor from a
 // number.
 TEST(TotalCostTest, ASearchThatReportsNoCostNeedsNoAddition) {
-    using Rank = strategy_cost_test::Rank;
+    using Rank = search_reference_test::Rank;
     Graph<RefNode, Rank, Indexer> graph;
     graph.AddEdge(RefNode{0}, RefNode{1}, Rank::Of(3));
     graph.AddEdge(RefNode{1}, RefNode{2}, Rank::Of(1));
@@ -1244,35 +1258,24 @@ TEST(TotalCostTest, ASearchFromAVertexToItselfRecordsTheVertex) {
     }
 }
 
-// BfsStrategy counts edges and DfsStrategy keeps a timestamp only for an
-// arithmetic cost type. For any other cost type neither makes a cost from a
-// number, so both compile and run for one that has no such constructor.
-TEST(StrategyCostTest, BfsStrategyAndDfsStrategyNeedNoConstructorFromANumber) {
-    using strategy_cost_test::PairCost;
+// A search that reports a cost adds costs and compares them. It makes none
+// from a number, so it compiles and runs for a cost type that has no such
+// constructor.
+TEST(TotalCostTest, ASearchThatReportsACostNeedsNoConstructorFromANumber) {
+    using search_reference_test::PairCost;
+    using Strategy = DijkstraStrategy<RefNode, PairCost, Indexer>;
     Graph<RefNode, PairCost, Indexer> graph;
     graph.AddEdge(RefNode{0}, RefNode{1}, PairCost(1, 2));
     graph.AddEdge(RefNode{1}, RefNode{2}, PairCost(3, 4));
-    const auto start = graph.FindVertex(0);
-    const auto goal = graph.FindVertex(2);
+    graph.AddEdge(RefNode{0}, RefNode{2}, PairCost(4, 7));
 
-    {
-        using Strategy = BfsStrategy<RefNode, PairCost, Indexer>;
-        SearchContext<RefNode, PairCost, Indexer> context;
-        const auto result =
-            SearchAlgorithm<Strategy, RefNode, PairCost, Indexer>::SearchWithResult(
-                &graph, context, start, goal, Strategy());
-        EXPECT_EQ(Ids(result.path), (std::vector<int64_t>{0, 1, 2}));
-        EXPECT_TRUE(result.total_cost == PairCost(4, 6));
-    }
-    {
-        using Strategy = DfsStrategy<RefNode, PairCost, Indexer>;
-        SearchContext<RefNode, PairCost, Indexer> context;
-        const auto result =
-            SearchAlgorithm<Strategy, RefNode, PairCost, Indexer>::SearchWithResult(
-                &graph, context, start, goal, Strategy());
-        EXPECT_EQ(Ids(result.path), (std::vector<int64_t>{0, 1, 2}));
-        EXPECT_TRUE(result.total_cost == PairCost(4, 6));
-    }
+    SearchContext<RefNode, PairCost, Indexer> context;
+    const auto result =
+        SearchAlgorithm<Strategy, RefNode, PairCost, Indexer>::SearchWithResult(
+            &graph, context, graph.FindVertex(0), graph.FindVertex(2),
+            Strategy());
+    EXPECT_EQ(Ids(result.path), (std::vector<int64_t>{0, 1, 2}));
+    EXPECT_TRUE(result.total_cost == PairCost(4, 6));
 }
 
 // total_cost is summed over the edges of the path. A path whose consecutive

@@ -45,11 +45,10 @@ protected:
 TEST_F(BFSComprehensiveTest, NullptrGraphHandling) {
   SearchContext<BFSTestState, double, DefaultIndexer<BFSTestState>> context;
   
-  // Test with nullptr graph
-  auto path = BFS::Search<BFSTestState, double, DefaultIndexer<BFSTestState>>(
-      nullptr, context, BFSTestState(1), BFSTestState(2));
-  
-  EXPECT_TRUE(path.empty());
+  // No graph is an error of the caller's, not "no path"
+  EXPECT_THROW((BFS::Search<BFSTestState, double, DefaultIndexer<BFSTestState>>(
+                   nullptr, context, BFSTestState(1), BFSTestState(2))),
+               InvalidArgumentError);
 }
 
 // Test BFS with empty graph
@@ -178,9 +177,9 @@ TEST_F(BFSComprehensiveTest, TraverseAllMethod) {
   EXPECT_TRUE(result);
   
   // Test TraverseAll with nullptr graph
-  bool null_result = BFS::TraverseAll<BFSTestState, double, DefaultIndexer<BFSTestState>>(
-      nullptr, context, BFSTestState(1));
-  EXPECT_FALSE(null_result);
+  EXPECT_THROW((BFS::TraverseAll<BFSTestState, double, DefaultIndexer<BFSTestState>>(
+                   nullptr, context, BFSTestState(1))),
+               InvalidArgumentError);
   
   // Test TraverseAll with non-existent start
   bool invalid_result = BFS::TraverseAll(graph_.get(), context, BFSTestState(10));
@@ -206,24 +205,6 @@ TEST_F(BFSComprehensiveTest, IsReachableMethod) {
   
   // Test same vertex
   EXPECT_TRUE(BFS::IsReachable(graph_.get(), BFSTestState(1), BFSTestState(1)));
-}
-
-// Test BFS with shared_ptr graph overloads
-TEST_F(BFSComprehensiveTest, SharedPtrGraphOverloads) {
-  auto shared_graph = std::make_shared<Graph<BFSTestState, double>>();
-  SearchContext<BFSTestState, double, DefaultIndexer<BFSTestState>> context;
-  
-  shared_graph->AddVertex(BFSTestState(1));
-  shared_graph->AddVertex(BFSTestState(2));
-  shared_graph->AddEdge(BFSTestState(1), BFSTestState(2), 1.0);
-  
-  // Test shared_ptr overload with context
-  auto path1 = BFS::Search(shared_graph, context, BFSTestState(1), BFSTestState(2));
-  EXPECT_EQ(path1.size(), 2);
-  
-  // Test shared_ptr overload without context (legacy)
-  auto path2 = BFS::Search(shared_graph, BFSTestState(1), BFSTestState(2));
-  EXPECT_EQ(path2.size(), 2);
 }
 
 // Test BFS with disconnected components
@@ -282,8 +263,9 @@ TEST_F(BFSComprehensiveTest, BreadthFirstExplorationOrder) {
   EXPECT_EQ(path_to_7.size(), 3); // Level 2: 1 -> 3 -> 7
 }
 
-// Test BFS with custom transition comparator
-TEST_F(BFSComprehensiveTest, CustomTransitionComparator) {
+// BFS on a graph whose costs are integers. BFS reads no cost and takes no
+// comparator, so the cost type changes nothing.
+TEST_F(BFSComprehensiveTest, IntegerCostType) {
   SearchContext<BFSTestState, int, DefaultIndexer<BFSTestState>> context;
   Graph<BFSTestState, int> int_graph;
   
@@ -365,6 +347,22 @@ TEST_F(BFSComprehensiveTest, MultipleEquallyShortPaths) {
   EXPECT_EQ(path[2].id, 4);
   // Middle node should be either 2 or 3
   EXPECT_TRUE(path[1].id == 2 || path[1].id == 3);
+}
+
+// Vertex 4 is reached first from 2 and again, with as few edges, from 3
+TEST_F(BFSComprehensiveTest, AVertexKeepsTheParentItWasFirstReachedFrom) {
+  graph_->AddEdge(BFSTestState(1), BFSTestState(2), 1.0);
+  graph_->AddEdge(BFSTestState(1), BFSTestState(3), 1.0);
+  graph_->AddEdge(BFSTestState(2), BFSTestState(4), 1.0);
+  graph_->AddEdge(BFSTestState(3), BFSTestState(4), 1.0);
+  graph_->AddEdge(BFSTestState(4), BFSTestState(5), 1.0);
+  SearchContext<BFSTestState> context;
+  EXPECT_TRUE(BFS::TraverseAll(graph_.get(), context, BFSTestState(1)));
+  EXPECT_EQ(context.GetSearchInfo(4).GetParent(), 2);
+  const auto path =
+      BFS::Search(graph_.get(), context, BFSTestState(1), BFSTestState(5));
+  ASSERT_EQ(path.size(), 4u);
+  EXPECT_EQ(path[1].id, 2);
 }
 
 // Test BFS context reuse

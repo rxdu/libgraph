@@ -7,16 +7,19 @@
  * This example shows how to:
  * 1. Use SearchContext for thread-safe searches
  * 2. Run concurrent searches on the same graph
- * 3. Compare modern vs legacy search APIs
- * 4. Work with custom attributes in search context
+ * 3. Search with and without a SearchContext of your own
+ * 4. Read a vertex's search data and set custom attributes after a search
  */
 
+#include <cstdlib>
+#include <exception>
 #include <iostream>
-#include <thread>
-#include <vector>
-#include <chrono>
-#include <mutex>
 #include <memory>
+#include <mutex>
+#include <string>
+#include <thread>
+#include <tuple>
+#include <vector>
 
 #include "graph/graph.hpp"
 #include "graph/search/search_context.hpp"
@@ -99,22 +102,24 @@ void ThreadSafeSearchWorker(const Graph<GridNode, double>* graph,
                            GridNode goal,
                            const std::string& algorithm) {
     
-    // Each thread gets its own SearchContext for thread safety
-    SearchContext<GridNode, double, DefaultIndexer<GridNode>> context;
-    
-    // Add custom attributes to track thread-specific data
-    auto& start_info = context.GetSearchInfo(start.id);
-    start_info.SetAttribute("thread_id", thread_id);
-    start_info.SetAttribute("algorithm", algorithm);
-    start_info.SetAttribute("start_time", 
-                           std::chrono::steady_clock::now().time_since_epoch().count());
-    
     Path<GridNode> path;
+    std::size_t nodes_expanded = 0;
     
-    if (algorithm == "dijkstra") {
-        path = Dijkstra::Search(graph, context, start, goal);
-    } else if (algorithm == "astar") {
-        path = AStar::Search(graph, context, start, goal, ManhattanHeuristic);
+    // A search can throw, for an edge of negative cost for example. An
+    // exception that leaves the function of a std::thread ends the program.
+    try {
+        // Each thread gets its own SearchContext for thread safety
+        SearchContext<GridNode, double, DefaultIndexer<GridNode>> context;
+        if (algorithm == "dijkstra") {
+            path = Dijkstra::Search(graph, context, start, goal);
+        } else if (algorithm == "astar") {
+            path = AStar::Search(graph, context, start, goal, ManhattanHeuristic);
+        }
+        nodes_expanded = context.GetNodesExpanded();
+    } catch (const std::exception& e) {
+        std::lock_guard<std::mutex> lock(output_mutex);
+        std::cerr << "Thread " << thread_id << " failed: " << e.what() << std::endl;
+        return;
     }
     
     // Thread-safe output
@@ -135,11 +140,7 @@ void ThreadSafeSearchWorker(const Graph<GridNode, double>* graph,
             }
         }
         
-        // Show some context information
-        if (context.HasSearchInfo(start.id)) {
-            auto& info = context.GetSearchInfo(start.id);
-            std::cout << " (Searched " << context.Size() << " nodes)";
-        }
+        std::cout << " (Expanded " << nodes_expanded << " nodes)";
         
         std::cout << std::endl;
     }
@@ -184,8 +185,8 @@ void DemoThreadSafeSearch() {
     std::cout << "\nAll concurrent searches completed successfully!\n";
 }
 
-void DemoLegacyVsModernAPI() {
-    std::cout << "\n=== Legacy vs Modern API Demo ===\n";
+void DemoSearchWithAndWithoutAContext() {
+    std::cout << "\n=== Search With and Without a Context Demo ===\n";
     
     auto graph = CreateGridGraph();
     GridNode start(0, 0);
@@ -193,23 +194,24 @@ void DemoLegacyVsModernAPI() {
     
     std::cout << "Comparing search from " << start << " to " << goal << ":\n\n";
     
-    // Legacy API (non-thread-safe but simpler)
-    std::cout << "1. Legacy API (simple but non-thread-safe):\n";
-    auto legacy_path = Dijkstra::Search(&graph, start, goal);
-    std::cout << "   Path length: " << legacy_path.size() << " nodes\n";
+    // Without a context: the search makes one for the call
+    std::cout << "1. Without a context (the search makes one for the call):\n";
+    auto simple_path = Dijkstra::Search(&graph, start, goal);
+    std::cout << "   Path length: " << simple_path.size() << " nodes\n";
     
-    // Modern API (thread-safe with context)
-    std::cout << "\n2. Modern API (thread-safe with SearchContext):\n";
+    // With a context of the caller's: it can be read after the search and
+    // reused for the next one
+    std::cout << "\n2. With a SearchContext of your own:\n";
     SearchContext<GridNode, double, DefaultIndexer<GridNode>> context;
-    auto modern_path = Dijkstra::Search(&graph, context, start, goal);
-    std::cout << "   Path length: " << modern_path.size() << " nodes\n";
-    std::cout << "   Nodes explored: " << context.Size() << "\n";
+    auto context_path = Dijkstra::Search(&graph, context, start, goal);
+    std::cout << "   Path length: " << context_path.size() << " nodes\n";
+    std::cout << "   Nodes expanded: " << context.GetNodesExpanded() << "\n";
     
     // Show context capabilities
     std::cout << "\n3. SearchContext capabilities:\n";
     if (context.HasSearchInfo(start.id)) {
         auto& start_info = context.GetSearchInfo(start.id);
-        std::cout << "   Start node cost: " << start_info.GetGCost<double>() << "\n";
+        std::cout << "   Start node cost: " << start_info.GetGCost() << "\n";
         std::cout << "   Start node checked: " << start_info.GetChecked() << "\n";
         
         // Add custom attributes
@@ -227,59 +229,7 @@ void DemoLegacyVsModernAPI() {
     context.Reset();  // Reset for reuse (more efficient than Clear)
     auto reused_path = AStar::Search(&graph, context, GridNode(1, 1), GridNode(3, 3), ManhattanHeuristic);
     std::cout << "   Second search path length: " << reused_path.size() << " nodes\n";
-    std::cout << "   Nodes explored in second search: " << context.Size() << "\n";
-}
-
-void DemoAdvancedSearchContext() {
-    std::cout << "\n=== Advanced SearchContext Features ===\n";
-    
-    auto graph = CreateGridGraph();
-    SearchContext<GridNode, double, DefaultIndexer<GridNode>> context;
-    
-    // Demonstrate flexible attribute system
-    std::cout << "1. Flexible attribute system:\n";
-    
-    // Set various types of attributes for different nodes
-    context.SetVertexAttribute(5, "node_type", std::string("waypoint"));
-    context.SetVertexAttribute(5, "priority", 3.14);
-    context.SetVertexAttribute(5, "visited_count", 42);
-    context.SetVertexAttribute(5, "is_landmark", true);
-    
-    std::cout << "   Node 5 attributes:\n";
-    if (context.HasVertexAttribute(5, "node_type")) {
-        std::cout << "     node_type: " << context.GetVertexAttribute<std::string>(5, "node_type") << "\n";
-        std::cout << "     priority: " << context.GetVertexAttribute<double>(5, "priority") << "\n";
-        std::cout << "     visited_count: " << context.GetVertexAttribute<int>(5, "visited_count") << "\n";
-        std::cout << "     is_landmark: " << context.GetVertexAttribute<bool>(5, "is_landmark") << "\n";
-    } else {
-        std::cout << "     Attributes not found (expected for this demo)\n";
-    }
-    
-    // Demonstrate context persistence across searches
-    std::cout << "\n2. Persistent data across searches:\n";
-    
-    // First search - attributes persist
-    auto path1 = Dijkstra::Search(&graph, context, GridNode(0, 0), GridNode(2, 2));
-    std::cout << "   After first search - custom attributes still present: " 
-              << context.HasVertexAttribute(5, "node_type") << "\n";
-    
-    // Reset only clears search-specific data, not custom attributes
-    context.Reset();
-    std::cout << "   After Reset() - search data cleared, custom attributes remain: " 
-              << context.HasVertexAttribute(5, "node_type") << "\n";
-    std::cout << "   Search info cleared (size): " << context.Size() << "\n";
-    
-    // Second search reuses the context efficiently
-    auto path2 = AStar::Search(&graph, context, GridNode(4, 0), GridNode(0, 4), ManhattanHeuristic);
-    std::cout << "   After second search - new search data: " << context.Size() << " nodes\n";
-    std::cout << "   Custom attributes still there: " 
-              << context.GetVertexAttribute<std::string>(5, "node_type") << "\n";
-    
-    // Clear removes everything
-    std::cout << "\n3. Complete cleanup:\n";
-    context.Clear();
-    std::cout << "   After Clear() - everything removed: " << context.Size() << " nodes\n";
-    std::cout << "   Custom attributes removed: " << context.HasVertexAttribute(5, "node_type") << "\n";
+    std::cout << "   Nodes expanded in second search: " << context.GetNodesExpanded() << "\n";
 }
 
 int main() {
@@ -287,15 +237,14 @@ int main() {
     std::cout << "==================================\n";
     
     DemoThreadSafeSearch();
-    DemoLegacyVsModernAPI();
-    // DemoAdvancedSearchContext();  // Disabled due to attribute access issues
+    DemoSearchWithAndWithoutAContext();
     
     std::cout << "\n=== Key Takeaways ===\n";
     std::cout << "1. Use SearchContext for thread-safe concurrent searches\n";
     std::cout << "2. Each thread should have its own SearchContext instance\n";
-    std::cout << "3. SearchContext enables custom attributes and persistent data\n";
-    std::cout << "4. Reset() vs Clear(): Reset preserves custom attributes\n";
-    std::cout << "5. Modern API provides same results as legacy API with added safety\n";
+    std::cout << "3. A SearchContext keeps custom attributes of a vertex until the next search or Reset()\n";
+    std::cout << "4. Reset() clears a context and keeps its entries; Clear() frees them\n";
+    std::cout << "5. A search gives the same path with or without a context of your own\n";
     std::cout << "6. Context reuse is more efficient than creating new contexts\n";
     
     return 0;

@@ -17,6 +17,7 @@ Let's build a simple city transportation network:
 ```cpp
 #include "graph/graph.hpp"
 #include <iostream>
+#include <string>
 #include <vector>
 
 using namespace xmotion;
@@ -147,7 +148,7 @@ auto neighbors = city_map.GetNeighbors(home);
 
 **Query Methods:**
 - `HasEdge()`: Check if direct connection exists
-- `GetEdgeWeight()`: Get edge weight (returns default value if no edge)
+- `GetEdgeWeight()`: Get edge weight (throws `ElementNotFoundError` if no edge)
 - `GetNeighbors()`: Get all directly reachable states
 
 ### 6. Graph Statistics
@@ -288,7 +289,7 @@ if (city_map.HasVertex(home.id) && city_map.HasVertex(work.id)) {
 Location loc1{1, "Place"};
 Location loc2{1, "Different Place"};  // Same ID!
 graph.AddVertex(loc1);
-graph.AddVertex(loc2);  // Will overwrite loc1
+graph.AddVertex(loc2);  // Adds nothing: the graph keeps loc1, named "Place"
 ```
 
 ### **Forgetting Edge Direction**

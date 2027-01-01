@@ -19,9 +19,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <thread>
 #include <vector>
 
 #include "graph/graph.hpp"
+#include "graph/search/astar.hpp"
 #include "graph/search/bfs.hpp"
 #include "graph/search/dfs.hpp"
 #include "graph/search/dijkstra.hpp"
@@ -118,32 +120,58 @@ TYPED_TEST(TraversalSearchTest, ResultCarriesThePathItsCostAndTheExpansions) {
     EXPECT_EQ(result.nodes_expanded, 4u);
 }
 
-TYPED_TEST(TraversalSearchTest, NoGraphGivesAnEmptyResult) {
+// docs/adr/0004: each vertex reached is checked, the goal included
+TYPED_TEST(TraversalSearchTest, TheGoalIsCheckedAfterTheSearch) {
+    const GraphType graph = MakeChain();
+    ContextType context;
+    TypeParam::Search(graph, context, Node{0}, Node{3});
+    EXPECT_TRUE(Reached(context, 3));
+}
+
+// BFS leaves each vertex it reached checked, the goal included
+TEST(BfsContextTest, EveryVertexReachedIsChecked) {
+    const GraphType graph = MakeChain();
+    ContextType context;
+    ASSERT_TRUE(
+        BFS::SearchWithResult(&graph, context, int64_t{0}, int64_t{3}).found);
+    for (int64_t id = 0; id <= 3; ++id) {
+        EXPECT_TRUE(Reached(context, id)) << "vertex " << id;
+    }
+}
+
+// No graph is an error of the caller's, not "no path"
+TYPED_TEST(TraversalSearchTest, NoGraphThrows) {
     const GraphType* none = nullptr;
     ContextType context;
     const std::vector<int64_t> goals{3};
 
-    const auto result =
-        TypeParam::SearchWithResult(none, context, int64_t{0}, int64_t{3});
-    EXPECT_FALSE(result.found);
-    EXPECT_FALSE(result.limit_reached);
-    EXPECT_TRUE(result.path.empty());
-    EXPECT_EQ(result.nodes_expanded, 0u);
-
-    const auto limited = TypeParam::SearchWithLimits(
-        none, context, int64_t{0}, int64_t{3}, SearchLimits::MaxExpansions(1));
-    EXPECT_FALSE(limited.found);
-    EXPECT_FALSE(limited.limit_reached);
-
-    const auto multi =
-        TypeParam::SearchMultiGoal(none, context, int64_t{0}, goals);
-    EXPECT_FALSE(multi.found);
-    EXPECT_EQ(multi.goal_vertex_id, -1);
+    EXPECT_THROW(TypeParam::Search(none, context, int64_t{0}, int64_t{3}),
+                 InvalidArgumentError);
+    EXPECT_THROW(TypeParam::Search(none, int64_t{0}, int64_t{3}),
+                 InvalidArgumentError);
+    EXPECT_THROW(
+        TypeParam::SearchWithResult(none, context, int64_t{0}, int64_t{3}),
+        InvalidArgumentError);
+    EXPECT_THROW(TypeParam::SearchWithLimits(none, context, int64_t{0},
+                                             int64_t{3},
+                                             SearchLimits::MaxExpansions(1)),
+                 InvalidArgumentError);
+    EXPECT_THROW(TypeParam::SearchMultiGoal(none, context, int64_t{0}, goals),
+                 InvalidArgumentError);
+    EXPECT_THROW(TypeParam::TraverseAll(none, context, int64_t{0}),
+                 InvalidArgumentError);
+    EXPECT_THROW(TypeParam::IsReachable(none, int64_t{0}, int64_t{3}),
+                 InvalidArgumentError);
 }
 
 TYPED_TEST(TraversalSearchTest, AVertexOutsideTheGraphGivesAnEmptyResult) {
     const GraphType graph = MakeChain();
     ContextType context;
+
+    EXPECT_FALSE(TypeParam::IsReachable(&graph, int64_t{7}, int64_t{3}));
+    EXPECT_FALSE(TypeParam::IsReachable(&graph, int64_t{0}, int64_t{7}));
+    EXPECT_FALSE(TypeParam::IsReachable(&graph, int64_t{7}, int64_t{8}));
+    EXPECT_FALSE(TypeParam::IsReachable(&graph, int64_t{7}, int64_t{7}));
 
     const auto no_start =
         TypeParam::SearchWithResult(&graph, context, int64_t{7}, int64_t{3});
@@ -449,32 +477,76 @@ TEST(SearchBudgetTest, ItIsExhaustedWhenTheTimeoutHasPassed) {
     SetClock::Set(500);
     const Budget budget(SearchLimits::Timeout(10));
     SetClock::Set(509);
-    EXPECT_FALSE(budget.Exhausted(100));
+    EXPECT_FALSE(budget.Exhausted(1));
     SetClock::Set(510);
-    EXPECT_TRUE(budget.Exhausted(100));
-    EXPECT_TRUE(budget.Exhausted(0));
+    EXPECT_TRUE(budget.Exhausted(1));
+    EXPECT_TRUE(budget.Exhausted(101));
+}
+
+// A search expands its start whatever its limits: at a count of 0 no budget
+// is exhausted, and the clock is not read.
+TEST(SearchBudgetTest, ItIsNotExhaustedBeforeTheStartIsExpanded) {
+    SetClock::Set(0);
+    SearchLimits both;
+    both.max_expansions = 0;
+    both.timeout_ms = 0;
+    for (const SearchLimits& limits :
+         {SearchLimits::MaxExpansions(0), SearchLimits::Timeout(0),
+          SearchLimits::Timeout(10), both}) {
+        const Budget budget(limits);
+        SetClock::Set(1000);  // long past the timeout
+        SetClock::reads = 0;
+        EXPECT_FALSE(budget.Exhausted(0));
+        EXPECT_EQ(SetClock::reads, 0);
+        SetClock::Set(0);
+    }
+}
+
+// Zero is a limit: no expansion, or no time, is left after the start. A
+// timeout of 0 has passed at every count and needs no look at the clock.
+TEST(SearchBudgetTest, ALimitOfZeroIsExhaustedAfterTheStart) {
+    SetClock::Set(0);
+    const Budget no_expansions(SearchLimits::MaxExpansions(0));
+    const Budget no_time(SearchLimits::Timeout(0));
+    SetClock::reads = 0;
+    for (std::size_t count : {1u, 2u, 100u, 101u, 102u}) {
+        EXPECT_TRUE(no_expansions.Exhausted(count)) << count;
+        EXPECT_TRUE(no_time.Exhausted(count)) << count;
+    }
+    EXPECT_EQ(SetClock::reads, 0);
 }
 
 TEST(SearchBudgetTest, TheClockIsReadOnlyEveryHundredthExpansion) {
     SetClock::Set(0);
     const Budget budget(SearchLimits::Timeout(10));
     SetClock::Set(1000);  // long past the timeout
-    for (std::size_t count : {1u, 99u, 101u, 199u}) {
+    // Every count from the second to the hundredth, so that no shorter
+    // period passes: a period that divides 100 reads the clock inside it
+    for (std::size_t count = 2; count <= 100; ++count) {
         EXPECT_FALSE(budget.Exhausted(count)) << count;
     }
     EXPECT_EQ(SetClock::reads, 0);
-    EXPECT_TRUE(budget.Exhausted(200));
+    EXPECT_TRUE(budget.Exhausted(101));
     EXPECT_EQ(SetClock::reads, 1);
+    for (std::size_t count = 102; count <= 200; ++count) {
+        EXPECT_FALSE(budget.Exhausted(count)) << count;
+    }
+    EXPECT_EQ(SetClock::reads, 1);
+    EXPECT_TRUE(budget.Exhausted(201));
+    EXPECT_EQ(SetClock::reads, 2);
 }
 
 TEST(SearchBudgetTest, EitherLimitExhaustsIt) {
     SetClock::Set(0);
-    const Budget budget(SearchLimits(5, 10));
-    EXPECT_FALSE(budget.Exhausted(0));
-    EXPECT_TRUE(budget.Exhausted(5));
-    SetClock::Set(10);
-    EXPECT_TRUE(budget.Exhausted(0));
+    SearchLimits limits;
+    limits.max_expansions = 150;
+    limits.timeout_ms = 10;
+    const Budget budget(limits);
     EXPECT_FALSE(budget.Exhausted(1));
+    EXPECT_TRUE(budget.Exhausted(150));
+    SetClock::Set(10);
+    EXPECT_TRUE(budget.Exhausted(1));
+    EXPECT_FALSE(budget.Exhausted(2));
 }
 
 // The time is before the moment the budget was made: no timeout has passed.
@@ -482,28 +554,501 @@ TEST(SearchBudgetTest, ATimeBeforeTheBudgetWasMadeIsNotPastTheTimeout) {
     SetClock::Set(500);
     const Budget budget(SearchLimits::Timeout(10));
     SetClock::Set(400);
-    EXPECT_FALSE(budget.Exhausted(0));
+    EXPECT_FALSE(budget.Exhausted(1));
 }
 
 // SearchLimits::timeout_ms is a size_t, which holds more milliseconds than
 // the clock counts. Such a timeout has passed at no time the clock can show.
-// One the clock can just count passes at that tick and not one before.
+// One the clock can just count passes at that tick and not one before. The
+// largest size_t is kNoLimit, for which the clock is not read at all.
 TEST(SearchBudgetTest, ATimeoutOfAnySizeIsComparedWithoutOverflow) {
     const SetClock::rep latest = std::numeric_limits<SetClock::rep>::max();
     const std::size_t largest = std::numeric_limits<std::size_t>::max();
-    for (std::size_t timeout : {largest, largest / 2 + 1, largest / 2}) {
+    for (std::size_t timeout :
+         {largest, largest - 1, largest / 2 + 1, largest / 2}) {
         SetClock::Set(0);
         const Budget budget(SearchLimits::Timeout(timeout));
-        EXPECT_FALSE(budget.Exhausted(0)) << timeout;
+        EXPECT_FALSE(budget.Exhausted(1)) << timeout;
         SetClock::Set(latest - 1);
-        EXPECT_EQ(budget.Exhausted(0),
+        EXPECT_EQ(budget.Exhausted(1),
                   static_cast<std::uintmax_t>(latest - 1) >= timeout)
             << timeout;
         SetClock::Set(latest);
-        EXPECT_EQ(budget.Exhausted(0),
+        EXPECT_EQ(budget.Exhausted(1),
                   static_cast<std::uintmax_t>(latest) >= timeout)
             << timeout;
     }
+}
+
+// A depth-first search passes over the edges to vertices it has reached, and
+// there can be any number of them between two expansions. It asks the budget
+// at each, with its count of them.
+TEST(SearchBudgetTest, BetweenExpansionsTheClockIsReadEveryHundredthStep) {
+    SetClock::Set(0);
+    const Budget budget(SearchLimits::Timeout(10));
+    SetClock::Set(1000);  // long past the timeout
+    // Every step of two full periods, so that no shorter period passes
+    for (std::size_t step = 1; step <= 99; ++step) {
+        EXPECT_FALSE(budget.TimedOutBetweenExpansions(step)) << step;
+    }
+    EXPECT_EQ(SetClock::reads, 0);
+    EXPECT_TRUE(budget.TimedOutBetweenExpansions(100));
+    EXPECT_EQ(SetClock::reads, 1);
+    for (std::size_t step = 101; step <= 199; ++step) {
+        EXPECT_FALSE(budget.TimedOutBetweenExpansions(step)) << step;
+    }
+    EXPECT_EQ(SetClock::reads, 1);
+    EXPECT_TRUE(budget.TimedOutBetweenExpansions(200));
+    EXPECT_EQ(SetClock::reads, 2);
+}
+
+TEST(SearchBudgetTest, BetweenExpansionsATimeoutThatHasNotPassedStopsNothing) {
+    SetClock::Set(500);
+    const Budget budget(SearchLimits::Timeout(10));
+    SetClock::Set(509);
+    EXPECT_FALSE(budget.TimedOutBetweenExpansions(100));
+    EXPECT_EQ(SetClock::reads, 1);
+    SetClock::Set(510);
+    EXPECT_TRUE(budget.TimedOutBetweenExpansions(100));
+}
+
+// The clock is read as often late in a search as at its start
+TEST(SearchBudgetTest, TheClockIsReadHoweverLongTheSearch) {
+    SetClock::Set(0);
+    const Budget budget(SearchLimits::Timeout(10));
+    SetClock::Set(1000);
+    for (std::size_t count = 100; count <= 10000000; count += 100) {
+        ASSERT_TRUE(budget.Exhausted(count + 1)) << count;
+        ASSERT_TRUE(budget.TimedOutBetweenExpansions(count)) << count;
+    }
+    EXPECT_EQ(SetClock::reads, 200000);
+}
+
+// Without a timeout the clock is never read, and a maximum of expansions
+// says nothing about a step that expands nothing.
+TEST(SearchBudgetTest, BetweenExpansionsOnlyATimeoutCounts) {
+    SetClock::Set(0);
+    const Budget unlimited(SearchLimits::Unlimited());
+    const Budget few(SearchLimits::MaxExpansions(1));
+    SetClock::Set(1000000);
+    for (std::size_t step = 1; step <= 300; ++step) {
+        EXPECT_FALSE(unlimited.TimedOutBetweenExpansions(step)) << step;
+        EXPECT_FALSE(few.TimedOutBetweenExpansions(step)) << step;
+    }
+    EXPECT_EQ(SetClock::reads, 0);
+    EXPECT_FALSE(traversal::NoBudget().TimedOutBetweenExpansions(100));
+}
+
+// A cost whose default constructor waits once, when the test says so. A
+// depth-first search reads no cost; it makes one when it first meets a
+// vertex, which is the only code of the caller it runs.
+struct WaitingCost {
+    static int made;
+    static int wait_at;  // the number of the construction that waits
+    static std::chrono::milliseconds wait;
+    static bool waited;
+
+    WaitingCost() {
+        if (++made == wait_at) {
+            std::this_thread::sleep_for(wait);
+            waited = true;
+        }
+    }
+    explicit WaitingCost(double) {}
+    // The result of a search sums the costs of its path
+    WaitingCost operator+(const WaitingCost&) const { return WaitingCost(0.0); }
+};
+int WaitingCost::made = 0;
+int WaitingCost::wait_at = 0;
+std::chrono::milliseconds WaitingCost::wait(0);
+bool WaitingCost::waited = false;
+
+// What a depth-first search with a timeout of 20 ms reports when the timeout
+// passes while it still expands, after its one reading of the clock for
+// fewer than 101 expansions, and nothing is left but the way back.
+//
+// The graph is a chain of `last` + 1 vertices, whose first edges lead on,
+// and `edges_back` further edges that lead back to vertices the search has
+// reached. The goal is a vertex no edge leads to.
+//
+// A cost type of the test waits 30 ms on the clock the search reads, so the
+// timeout has passed on a machine of any speed. A machine that stalls for
+// 20 ms before the search first reads the clock stops the search before the
+// wait; the search is then run again, three times at most.
+struct WayBack {
+    bool waited;
+    bool found;
+    bool limit_reached;
+    std::size_t nodes_expanded;
+};
+
+template <typename Search, typename AddEdgesBack>
+WayBack SearchWithATimeoutThatPassesBeforeTheWayBack(int64_t last,
+                                                    AddEdgesBack add_edges_back) {
+    Graph<Node, WaitingCost, Indexer> graph;
+    for (int64_t i = 0; i < last; ++i) {
+        graph.AddEdge(Node{i}, Node{i + 1}, WaitingCost(1.0));
+    }
+    add_edges_back(graph);
+    graph.AddVertex(Node{1000});
+
+    WayBack way_back{};
+    for (int attempt = 0; attempt < 3 && !way_back.waited; ++attempt) {
+        SearchContext<Node, WaitingCost, Indexer> context;
+        WaitingCost::made = 0;
+        WaitingCost::waited = false;
+        WaitingCost::wait = std::chrono::milliseconds(30);
+        // After the search has met its second vertex and asked the clock,
+        // and before it has met its last
+        WaitingCost::wait_at = 40;
+        const auto result = Search::SearchWithLimits(
+            &graph, context, int64_t{0}, int64_t{1000},
+            SearchLimits::Timeout(20));
+        WaitingCost::wait_at = 0;
+        way_back = WayBack{WaitingCost::waited, result.found,
+                           result.limit_reached, result.nodes_expanded};
+    }
+    return way_back;
+}
+
+// The way back holds thousands of edges to vertices the search has reached.
+// The search stops there and reports the limit. It ran to its end and
+// reported "cannot be reached", however long the way back took.
+TEST(DfsTimeoutTest, TheTimeoutIsAskedAtTheEdgesTheSearchPassesOver) {
+    const int64_t last = 80;  // fewer than SearchBudget::kClockPeriod
+    const WayBack way_back = SearchWithATimeoutThatPassesBeforeTheWayBack<DFS>(
+        last, [last](Graph<Node, WaitingCost, Indexer>& graph) {
+            for (int64_t i = 2; i <= last; ++i) {
+                for (int64_t back = 0; back + 1 < i; ++back) {
+                    graph.AddEdge(Node{i}, Node{back}, WaitingCost(1.0));
+                }
+            }
+        });
+    ASSERT_TRUE(way_back.waited);
+    EXPECT_FALSE(way_back.found);
+    EXPECT_TRUE(way_back.limit_reached);
+}
+
+// A step back to the parent is a step that expands nothing, as an edge
+// passed over is, and the timeout is asked at it. The last step back ends
+// the search, which then reports what it found and no limit.
+//
+// The chain has 81 vertices, so 80 steps back come before the last. With 19
+// edges passed over the search makes 99 steps before its end and reads no
+// clock; with 20 it reads the clock at its hundredth step.
+TEST(DfsTimeoutTest, TheTimeoutIsAskedAtTheStepsBackExceptTheLast) {
+    const int64_t last = 80;
+    const auto edges_back = [last](int64_t count) {
+        return [last, count](Graph<Node, WaitingCost, Indexer>& graph) {
+            for (int64_t back = 0; back < count; ++back) {
+                graph.AddEdge(Node{last}, Node{back}, WaitingCost(1.0));
+            }
+        };
+    };
+
+    const WayBack ends = SearchWithATimeoutThatPassesBeforeTheWayBack<DFS>(
+        last, edges_back(19));
+    ASSERT_TRUE(ends.waited);
+    EXPECT_FALSE(ends.found);
+    EXPECT_FALSE(ends.limit_reached);
+    EXPECT_EQ(ends.nodes_expanded, 81u);
+
+    const WayBack stops = SearchWithATimeoutThatPassesBeforeTheWayBack<DFS>(
+        last, edges_back(20));
+    ASSERT_TRUE(stops.waited);
+    EXPECT_FALSE(stops.found);
+    EXPECT_TRUE(stops.limit_reached);
+    EXPECT_EQ(stops.nodes_expanded, 81u);
+
+    // One more edge passed over: the hundredth step is still met, which it
+    // would not be if a step back counted twice
+    const WayBack odd = SearchWithATimeoutThatPassesBeforeTheWayBack<DFS>(
+        last, edges_back(21));
+    ASSERT_TRUE(odd.waited);
+    EXPECT_TRUE(odd.limit_reached);
+}
+
+// The steps are counted over the whole search, and not from one expansion to
+// the next. Here each vertex passes over two edges before it leads on: more
+// than 100 before the last expansion, and only 82 steps after it.
+TEST(DfsTimeoutTest, TheStepsAreCountedOverAllExpansions) {
+    const int64_t last = 80;
+    const WayBack way_back = SearchWithATimeoutThatPassesBeforeTheWayBack<DFS>(
+        last, [last](Graph<Node, WaitingCost, Indexer>& graph) {
+            for (int64_t i = 2; i <= last; ++i) {
+                // The edge that leads on comes last
+                if (i < last) graph.RemoveEdge(Node{i}, Node{i + 1});
+                graph.AddEdge(Node{i}, Node{i - 1}, WaitingCost(1.0));
+                graph.AddEdge(Node{i}, Node{i - 2}, WaitingCost(1.0));
+                if (i < last) {
+                    graph.AddEdge(Node{i}, Node{i + 1}, WaitingCost(1.0));
+                }
+            }
+        });
+    ASSERT_TRUE(way_back.waited);
+    EXPECT_FALSE(way_back.found);
+    EXPECT_TRUE(way_back.limit_reached);
+    EXPECT_LT(way_back.nodes_expanded, 81u);
+}
+
+// The edges of the start count as those of any other vertex: 80 steps back
+// to the start, and the hundredth step is an edge of the start.
+TEST(DfsTimeoutTest, TheEdgesOfTheStartAreCounted) {
+    const WayBack way_back = SearchWithATimeoutThatPassesBeforeTheWayBack<DFS>(
+        80, [](Graph<Node, WaitingCost, Indexer>& graph) {
+            for (int64_t to = 2; to < 22; ++to) {
+                graph.AddEdge(Node{0}, Node{to}, WaitingCost(1.0));
+            }
+        });
+    ASSERT_TRUE(way_back.waited);
+    EXPECT_FALSE(way_back.found);
+    EXPECT_TRUE(way_back.limit_reached);
+    EXPECT_EQ(way_back.nodes_expanded, 81u);
+}
+
+// A breadth-first search reads the clock once in 100 expansions, and an
+// expansion looks at every edge of its vertex. It also counts the edges it
+// looks at and reads the clock at every hundredth, so that the time between
+// two readings does not grow with the number of edges of a vertex
+// (docs/adr/0022).
+//
+// The graph and the wait are those of the depth-first tests above. The
+// search expands 81 vertices, fewer than it takes to read the clock a second
+// time by its count of expansions.
+TEST(BfsTimeoutTest, TheTimeoutIsAskedAtTheEdgesTheSearchLooksAt) {
+    const int64_t last = 80;
+    const WayBack many = SearchWithATimeoutThatPassesBeforeTheWayBack<BFS>(
+        last, [last](Graph<Node, WaitingCost, Indexer>& graph) {
+            for (int64_t i = 2; i <= last; ++i) {
+                for (int64_t back = 0; back + 1 < i; ++back) {
+                    graph.AddEdge(Node{i}, Node{back}, WaitingCost(1.0));
+                }
+            }
+        });
+    ASSERT_TRUE(many.waited);
+    EXPECT_FALSE(many.found);
+    EXPECT_TRUE(many.limit_reached);
+}
+
+// The chain has 80 edges. With 19 more the search looks at 99 edges and
+// reads no clock for them: it ends and reports no limit. With 20 more it
+// reads the clock at its hundredth edge, the last one, and reports the limit.
+TEST(BfsTimeoutTest, TheClockIsReadAtTheHundredthEdge) {
+    const int64_t last = 80;
+    const auto edges_back = [last](int64_t count) {
+        return [last, count](Graph<Node, WaitingCost, Indexer>& graph) {
+            for (int64_t back = 0; back < count; ++back) {
+                graph.AddEdge(Node{last}, Node{back}, WaitingCost(1.0));
+            }
+        };
+    };
+
+    const WayBack ends = SearchWithATimeoutThatPassesBeforeTheWayBack<BFS>(
+        last, edges_back(19));
+    ASSERT_TRUE(ends.waited);
+    EXPECT_FALSE(ends.found);
+    EXPECT_FALSE(ends.limit_reached);
+    EXPECT_EQ(ends.nodes_expanded, 81u);
+
+    const WayBack stops = SearchWithATimeoutThatPassesBeforeTheWayBack<BFS>(
+        last, edges_back(20));
+    ASSERT_TRUE(stops.waited);
+    EXPECT_FALSE(stops.found);
+    EXPECT_TRUE(stops.limit_reached);
+    EXPECT_EQ(stops.nodes_expanded, 81u);
+}
+
+// A search that the timeout stops at an edge goes no further. Vertex 50 has
+// its edge along the chain and 60 edges back, so the hundredth edge of the
+// search is one of them: the search stops there, with vertex 50 as the
+// last of its 51 expansions.
+TEST(BfsTimeoutTest, TheSearchStopsAtTheEdgeWhereItFindsTheTimeoutPassed) {
+    const WayBack stops = SearchWithATimeoutThatPassesBeforeTheWayBack<BFS>(
+        80, [](Graph<Node, WaitingCost, Indexer>& graph) {
+            for (int64_t back = 0; back < 60; ++back) {
+                graph.AddEdge(Node{50}, Node{back}, WaitingCost(1.0));
+            }
+        });
+    ASSERT_TRUE(stops.waited);
+    EXPECT_FALSE(stops.found);
+    EXPECT_TRUE(stops.limit_reached);
+    EXPECT_EQ(stops.nodes_expanded, 51u);
+}
+
+// The same for Dijkstra and A*, which share the loop of SearchAlgorithm.
+// Their graph has costs of 1.0, so the path cost of vertex i on the chain is
+// i. The comparator of costs waits 30 ms when it first compares a cost of
+// 40: the search has then read the clock for its second expansion, and has
+// not finished.
+struct WaitsAtFortyLess {
+    static bool waited;
+    bool operator()(double a, double b) const {
+        if (!waited && (a == 40.0 || b == 40.0)) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(30));
+            waited = true;
+        }
+        return a < b;
+    }
+};
+bool WaitsAtFortyLess::waited = false;
+
+struct DijkstraWithLimits {
+    static PathResult<Node, double> Run(const GraphType& graph,
+                                        ContextType& context) {
+        return Dijkstra::SearchWithLimits(&graph, context, int64_t{0},
+                                          int64_t{1000},
+                                          SearchLimits::Timeout(20),
+                                          WaitsAtFortyLess());
+    }
+};
+
+struct AStarWithLimits {
+    static PathResult<Node, double> Run(const GraphType& graph,
+                                        ContextType& context) {
+        return AStar::SearchWithLimits(
+            &graph, context, int64_t{0}, int64_t{1000},
+            [](const Node&, const Node&) { return 0.0; },
+            SearchLimits::Timeout(20), WaitsAtFortyLess());
+    }
+};
+
+// The chain of 81 vertices with `edges_back` edges from the vertex `from` to
+// the first ones of the chain, and a goal no edge leads to. Run again, three
+// times at most, if a stalled machine stopped the search before the wait.
+template <typename Search>
+WayBack ShortestPathSearchWithATimeoutThatPasses(int64_t edges_back,
+                                                int64_t from = 80) {
+    const int64_t last = 80;
+    GraphType graph;
+    for (int64_t i = 0; i < last; ++i) {
+        graph.AddEdge(Node{i}, Node{i + 1}, 1.0);
+    }
+    for (int64_t back = 0; back < edges_back; ++back) {
+        graph.AddEdge(Node{from}, Node{back}, 1.0);
+    }
+    graph.AddVertex(Node{1000});
+
+    WayBack way_back{};
+    for (int attempt = 0; attempt < 3 && !way_back.waited; ++attempt) {
+        ContextType context;
+        WaitsAtFortyLess::waited = false;
+        const auto result = Search::Run(graph, context);
+        way_back = WayBack{WaitsAtFortyLess::waited, result.found,
+                           result.limit_reached, result.nodes_expanded};
+    }
+    return way_back;
+}
+
+// A timeout of 0 has passed at every reading of the clock, so the tests of
+// this suite need no wait. The start has 150 edges, each to a vertex of its
+// own. The search looks at 99 of them and reads the clock at the hundredth:
+// the start is its one expansion, the first 99 vertices have a parent, and
+// the edges from the hundredth on are not looked at.
+struct BfsFromAHub {
+    static PathResult<Node, double> Run(const GraphType& graph,
+                                        ContextType& context, int64_t goal) {
+        return BFS::SearchWithLimits(&graph, context, int64_t{0}, goal,
+                                     SearchLimits::Timeout(0));
+    }
+};
+
+struct DijkstraFromAHub {
+    static PathResult<Node, double> Run(const GraphType& graph,
+                                        ContextType& context, int64_t goal) {
+        return Dijkstra::SearchWithLimits(&graph, context, int64_t{0}, goal,
+                                          SearchLimits::Timeout(0));
+    }
+};
+
+struct AStarFromAHub {
+    static PathResult<Node, double> Run(const GraphType& graph,
+                                        ContextType& context, int64_t goal) {
+        return AStar::SearchWithLimits(
+            &graph, context, int64_t{0}, goal,
+            [](const Node&, const Node&) { return 0.0; },
+            SearchLimits::Timeout(0));
+    }
+};
+
+GraphType MakeHub() {
+    GraphType graph;
+    for (int64_t leaf = 1; leaf <= 150; ++leaf) {
+        graph.AddEdge(Node{0}, Node{leaf}, 1.0);
+    }
+    graph.AddVertex(Node{1000});
+    return graph;
+}
+
+template <typename Search>
+class TimeoutAtTheStartTest : public ::testing::Test {};
+
+using SearchesThatCountEveryEdge =
+    ::testing::Types<BfsFromAHub, DijkstraFromAHub, AStarFromAHub>;
+TYPED_TEST_SUITE(TimeoutAtTheStartTest, SearchesThatCountEveryEdge);
+
+TYPED_TEST(TimeoutAtTheStartTest, TheSearchStopsAmongTheEdgesOfTheStart) {
+    const GraphType graph = MakeHub();
+    ContextType context;
+
+    const auto result = TypeParam::Run(graph, context, 1000);
+
+    EXPECT_FALSE(result.found);
+    EXPECT_TRUE(result.limit_reached);
+    EXPECT_EQ(result.nodes_expanded, 1u);
+    int reached = 0;
+    for (int64_t leaf = 1; leaf <= 150; ++leaf) {
+        if (context.HasParent(leaf)) ++reached;
+    }
+    EXPECT_EQ(reached, 99);
+    EXPECT_TRUE(context.HasParent(99));
+    EXPECT_FALSE(context.HasParent(100));
+}
+
+// The start is found as its own goal before any of its edges is looked at.
+TYPED_TEST(TimeoutAtTheStartTest, AStartThatIsTheGoalIsFound) {
+    const GraphType graph = MakeHub();
+    ContextType context;
+
+    const auto result = TypeParam::Run(graph, context, 0);
+
+    EXPECT_TRUE(result.found);
+    EXPECT_FALSE(result.limit_reached);
+    EXPECT_EQ(Ids(result.path), (std::vector<int64_t>{0}));
+}
+
+template <typename Search>
+class ShortestPathTimeoutTest : public ::testing::Test {};
+using SearchesWithAnOpenList =
+    ::testing::Types<DijkstraWithLimits, AStarWithLimits>;
+TYPED_TEST_SUITE(ShortestPathTimeoutTest, SearchesWithAnOpenList);
+
+TYPED_TEST(ShortestPathTimeoutTest, TheClockIsReadAtTheHundredthEdge) {
+    const WayBack ends =
+        ShortestPathSearchWithATimeoutThatPasses<TypeParam>(19);
+    ASSERT_TRUE(ends.waited);
+    EXPECT_FALSE(ends.found);
+    EXPECT_FALSE(ends.limit_reached);
+    EXPECT_EQ(ends.nodes_expanded, 81u);
+
+    const WayBack stops =
+        ShortestPathSearchWithATimeoutThatPasses<TypeParam>(20);
+    ASSERT_TRUE(stops.waited);
+    EXPECT_FALSE(stops.found);
+    EXPECT_TRUE(stops.limit_reached);
+    EXPECT_EQ(stops.nodes_expanded, 81u);
+}
+
+// A search that the timeout stops at an edge goes no further: with 60 edges
+// back from vertex 50, the hundredth edge is one of them, and vertex 50 is
+// the last of 51 expansions.
+TYPED_TEST(ShortestPathTimeoutTest,
+           TheSearchStopsAtTheEdgeWhereItFindsTheTimeoutPassed) {
+    const WayBack stops =
+        ShortestPathSearchWithATimeoutThatPasses<TypeParam>(60, 50);
+    ASSERT_TRUE(stops.waited);
+    EXPECT_FALSE(stops.found);
+    EXPECT_TRUE(stops.limit_reached);
+    EXPECT_EQ(stops.nodes_expanded, 51u);
 }
 
 // The same through the entry points, on the clock they read. The first
@@ -553,6 +1098,27 @@ TEST(SearchBudgetTest, ASearchRunsWithATimeoutLongerThanItsClockCanCount) {
                 << "SearchAlgorithm, " << timeout;
         }
     }
+}
+
+TEST(LargeTraversalTest, AGoalAtTheLastOfManyEdgesIsFound) {
+    Graph<Node> graph;
+    for (int64_t id = 1; id <= 1000; ++id) {
+        graph.AddEdge(Node{0}, Node{id}, 1.0);
+    }
+    EXPECT_EQ(BFS::Search(graph, Node{0}, Node{1000}).size(), 2u);
+    EXPECT_EQ(DFS::Search(graph, Node{0}, Node{1000}).size(), 2u);
+}
+
+TEST(LargeTraversalTest, APathOfManyEdgesIsFound) {
+    const int64_t count = 100000;
+    Graph<Node> graph;
+    for (int64_t id = 0; id + 1 < count; ++id) {
+        graph.AddEdge(Node{id}, Node{id + 1}, 1.0);
+    }
+    EXPECT_EQ(BFS::Search(graph, Node{0}, Node{count - 1}).size(),
+              static_cast<std::size_t>(count));
+    EXPECT_EQ(DFS::Search(graph, Node{0}, Node{count - 1}).size(),
+              static_cast<std::size_t>(count));
 }
 
 }  // namespace

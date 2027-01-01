@@ -1,20 +1,23 @@
 /*
- * inc_search_demo.cpp
+ * incremental_search_demo.cpp
  *
  *  Created on: Nov 14, 2016
  *      Author: rdu
  *
- *  Description: demo on how to incrementally build and search a graph
+ *  Description: demo on how to incrementally build and search a graph.
+ *  The graph grows outwards from the start, one ring of grid cells at a
+ *  time, and is searched after each ring.
  *
  */
 
-// standard libaray
+// standard library
 #include <iostream>
 #include <vector>
 #include <tuple>
 #include <cmath>
 #include <cstdint>
 #include <algorithm>
+#include <unordered_set>
 
 // user
 #include "graph/graph.hpp"
@@ -29,18 +32,16 @@ struct Index {
 };
 
 struct SquareCell {
-  SquareCell(int64_t id) : id(id){};
+  SquareCell(int64_t cell_id) : id(cell_id) {}
   ~SquareCell() = default;
 
   Index idx;
   int64_t id;
-
-  int64_t GetUniqueID() const { return id; }
 };
 
 double CalcHeuristic(SquareCell node1, SquareCell node2) {
-  return std::abs(node1.idx.x - node2.idx.x) +
-         std::abs(node1.idx.y - node2.idx.y);
+  return static_cast<double>(std::abs(node1.idx.x - node2.idx.x) +
+                             std::abs(node1.idx.y - node2.idx.y));
 }
 
 // index of square grid: positive x points towards right, positive y points
@@ -82,13 +83,15 @@ class GetSquareCellNeighbour {
     for (int i = 0; i < 4; i++) {
       if (pos[i].x >= 0 && pos[i].x < col_size_ && pos[i].y >= 0 &&
           pos[i].y < row_size_) {
-        uint64_t new_id = pos[i].y * col_size_ + pos[i].x;
+        // not negative: both indices were tested above
+        const uint64_t new_id =
+            static_cast<uint64_t>(pos[i].y * col_size_ + pos[i].x);
 
         if (std::find(obstacle_ids_.begin(), obstacle_ids_.end(), new_id) !=
             obstacle_ids_.end())
           continue;
 
-        SquareCell ncell(new_id);
+        SquareCell ncell(static_cast<int64_t>(new_id));
         ncell.idx.x = pos[i].x;
         ncell.idx.y = pos[i].y;
 
@@ -100,7 +103,7 @@ class GetSquareCellNeighbour {
   }
 };
 
-int main(int argc, char **argv) {
+int main() {
   SquareCell cell_s(0);
   cell_s.idx.x = 0;
   cell_s.idx.y = 0;
@@ -119,29 +122,37 @@ int main(int argc, char **argv) {
 
   auto find_neighbours = GetSquareCellNeighbour(5, 5, 1.0, obstacle_ids);
 
-  Graph<SquareCell, double> sgraph1;
-  // Build graph manually (incremental search can be simulated by building graph step by step)
-  sgraph1.AddVertex(cell_s);
-  sgraph1.AddVertex(cell_g);
-  // Add edges based on neighbors (simplified for demo)
-  auto neighbors = find_neighbours(cell_s);
-  for (const auto& neighbor : neighbors) {
-    sgraph1.AddVertex(std::get<0>(neighbor));
-    sgraph1.AddEdge(cell_s, std::get<0>(neighbor), std::get<1>(neighbor));
+  // Grow the graph outwards from the start, one ring of cells at a time,
+  // and search after each ring. The search finds no path until the ring
+  // that holds the goal has been added.
+  Graph<SquareCell, double> graph;
+  graph.AddVertex(cell_s);
+  std::vector<SquareCell> frontier{cell_s};
+  std::unordered_set<int64_t> expanded;
+  Path<SquareCell> path;
+  int ring = 0;
+  while (path.empty() && !frontier.empty()) {
+    std::vector<SquareCell> next;
+    for (const auto& cell : frontier) {
+      if (!expanded.insert(cell.id).second) continue;
+      for (const auto& neighbour : find_neighbours(cell)) {
+        const SquareCell& ncell = std::get<0>(neighbour);
+        // AddEdge adds the vertex if the graph does not hold it yet
+        graph.AddEdge(cell, ncell, std::get<1>(neighbour));
+        if (expanded.count(ncell.id) == 0) next.push_back(ncell);
+      }
+    }
+    frontier = next;
+    ++ring;
+    // A goal that is not in the graph yet gives an empty path
+    path = AStar::Search(&graph, cell_s, cell_g, CalcHeuristic);
+    std::cout << "ring " << ring << ": " << graph.GetVertexCount()
+              << " cells in the graph, "
+              << (path.empty() ? "no path yet" : "path found") << std::endl;
   }
-  auto path = AStar::Search(&sgraph1, cell_s, cell_g, CalcHeuristic);
 
-  Graph<SquareCell, double> sgraph2;
-  // Build second graph for Dijkstra comparison
-  sgraph2.AddVertex(cell_s);
-  sgraph2.AddVertex(cell_g);
-  // Add edges based on neighbors (simplified for demo)
-  auto neighbors2 = find_neighbours(cell_s);
-  for (const auto& neighbor : neighbors2) {
-    sgraph2.AddVertex(std::get<0>(neighbor));
-    sgraph2.AddEdge(cell_s, std::get<0>(neighbor), std::get<1>(neighbor));
-  }
-  auto path2 = Dijkstra::Search(&sgraph2, cell_s, cell_g);
+  // The same graph, searched without a heuristic
+  auto path2 = Dijkstra::Search(&graph, cell_s, cell_g);
 
   std::cout << "path a*: " << std::endl;
   for (auto &e : path) std::cout << "id: " << e.id << std::endl;

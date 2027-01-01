@@ -11,6 +11,7 @@
 #include <future>
 #include <mutex>
 #include <thread>
+#include <type_traits>
 #include <vector>
 
 #include "gtest/gtest.h"
@@ -51,7 +52,6 @@ std::vector<int64_t> PathToIds(const Path<TestState>& path) {
   return ids;
 }
 
-}  // namespace
 
 class ConcurrentStressTest : public ::testing::Test {
  protected:
@@ -81,6 +81,8 @@ class ConcurrentStressTest : public ::testing::Test {
 
   Graph<TestState> graph_;
 };
+
+}  // namespace
 
 TEST_F(ConcurrentStressTest, SimultaneousDijkstraSearches_100) {
   const int num_threads = 100;
@@ -297,40 +299,45 @@ TEST_F(ConcurrentStressTest, DifferentStartGoalPairs) {
 }
 
 TEST_F(ConcurrentStressTest, SharedStrategyObject) {
-  // Verify that strategy objects can be safely shared (they're stateless)
+  // One strategy object for the searches of every thread. Under the thread
+  // sanitizer a search that wrote to it would be reported.
   const int num_threads = 50;
-  std::atomic<int> success_count{0};
+  using Indexer = DefaultIndexer<TestState>;
+  const auto dijkstra = MakeDijkstraStrategy<TestState, double, Indexer>();
+  const auto astar =
+      MakeAStarStrategy<TestState, double, Indexer>(SimpleHeuristic);
+  const auto& graph = graph_;
+  const auto start = graph.FindVertex(0);
+  const auto goal = graph.FindVertex(499);
 
-  // Get reference for validation
   TestSearchContext ref_context;
-  auto ref_path =
-      AStar::Search(&graph_, ref_context, TestState{0}, TestState{499}, SimpleHeuristic);
-  ASSERT_FALSE(ref_path.empty());
-  auto ref_ids = PathToIds(ref_path);
+  const auto ref_ids = PathToIds(Dijkstra::Search(
+      &graph_, ref_context, TestState{0}, TestState{499}));
+  ASSERT_FALSE(ref_ids.empty());
 
-  // All threads use the same heuristic function (which is safe)
   std::vector<std::future<bool>> futures;
   futures.reserve(num_threads);
-
   for (int i = 0; i < num_threads; ++i) {
-    futures.push_back(std::async(std::launch::async, [this, &ref_ids]() {
+    futures.push_back(std::async(std::launch::async, [&]() {
       TestSearchContext context;
-      // All use SimpleHeuristic - should be safe as it's stateless
-      auto path =
-          AStar::Search(&graph_, context, TestState{0}, TestState{499}, SimpleHeuristic);
-
-      if (path.empty()) return false;
-      return PathToIds(path) == ref_ids;
+      const auto by_dijkstra =
+          SearchAlgorithm<typename std::decay<decltype(dijkstra)>::type,
+                          TestState, double, Indexer>::Search(
+              &graph, context, start, goal, dijkstra);
+      const auto by_astar =
+          SearchAlgorithm<typename std::decay<decltype(astar)>::type,
+                          TestState, double, Indexer>::Search(
+              &graph, context, start, goal, astar);
+      return PathToIds(by_dijkstra) == ref_ids && !by_astar.empty() &&
+             PathToIds(by_astar).back() == 499;
     }));
   }
 
+  int successes = 0;
   for (auto& future : futures) {
-    if (future.get()) {
-      success_count++;
-    }
+    if (future.get()) ++successes;
   }
-
-  EXPECT_EQ(success_count.load(), num_threads);
+  EXPECT_EQ(successes, num_threads);
 }
 
 TEST_F(ConcurrentStressTest, RapidSuccessiveSearches) {
@@ -411,43 +418,38 @@ TEST_F(ConcurrentStressTest, HighContentionScenario) {
       << "All high-contention searches should succeed";
 }
 
-TEST_F(ConcurrentStressTest, LongRunningConcurrentSearches) {
-  // Test sustained concurrent load
+TEST_F(ConcurrentStressTest, TwentyThreadsRepeatOneSearchAndFindThePathFoundAlone) {
+  // A sustained load of a fixed size: the test waits for no clock, so its
+  // result does not depend on the speed of the machine.
   const int num_threads = 20;
-  const int duration_seconds = 2;
-  std::atomic<int> total_searches{0};
-  std::atomic<int> failed_searches{0};
-  std::atomic<bool> stop_flag{false};
+  const int searches_per_thread = 200;
+
+  TestSearchContext alone_context;
+  const auto alone_ids = PathToIds(
+      Dijkstra::Search(&graph_, alone_context, TestState{0}, TestState{499}));
+  ASSERT_FALSE(alone_ids.empty());
+
+  std::atomic<int> same_paths{0};
 
   std::vector<std::thread> threads;
   threads.reserve(num_threads);
 
   for (int i = 0; i < num_threads; ++i) {
-    threads.emplace_back([this, &total_searches, &failed_searches, &stop_flag]() {
-      while (!stop_flag.load()) {
+    threads.emplace_back([this, &same_paths, &alone_ids]() {
+      for (int search = 0; search < searches_per_thread; ++search) {
         TestSearchContext context;
         auto path = Dijkstra::Search(&graph_, context, TestState{0}, TestState{499});
 
-        total_searches++;
-        if (path.empty()) {
-          failed_searches++;
+        if (PathToIds(path) == alone_ids) {
+          same_paths++;
         }
       }
     });
   }
 
-  // Let searches run for specified duration
-  std::this_thread::sleep_for(std::chrono::seconds(duration_seconds));
-  stop_flag.store(true);
-
-  // Join all threads
   for (auto& thread : threads) {
     thread.join();
   }
 
-  EXPECT_GT(total_searches.load(), 0) << "Some searches should have completed";
-  EXPECT_EQ(failed_searches.load(), 0) << "No searches should have failed";
-
-  RecordProperty("total_searches", total_searches.load());
-  RecordProperty("searches_per_second", total_searches.load() / duration_seconds);
+  EXPECT_EQ(same_paths.load(), num_threads * searches_per_thread);
 }

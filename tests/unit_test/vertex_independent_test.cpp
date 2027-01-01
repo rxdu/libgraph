@@ -98,8 +98,11 @@ TEST_F(VertexIndependentTest, FindEdgeFunctionality) {
   auto no_edge_it = vertex1->FindEdge(999);
   EXPECT_EQ(no_edge_it, vertex1->edge_end()) << "Should not find non-existent edge";
   
-  // Note: Skipping state-based FindEdge test due to template ambiguity
-  // The ID-based tests above cover the core functionality
+  // By state
+  auto by_state = vertex1->FindEdge(TestState(3));
+  ASSERT_NE(by_state, vertex1->edge_end());
+  EXPECT_EQ(by_state->dst->vertex_id, 3);
+  EXPECT_EQ(vertex1->FindEdge(TestState(999)), vertex1->edge_end());
 }
 
 TEST_F(VertexIndependentTest, CheckNeighbourFunctionality) {
@@ -109,8 +112,13 @@ TEST_F(VertexIndependentTest, CheckNeighbourFunctionality) {
   EXPECT_TRUE(vertex1->CheckNeighbour(4)) << "Vertex 1 should have vertex 4 as neighbor";
   EXPECT_FALSE(vertex1->CheckNeighbour(999)) << "Vertex 1 should not have non-existent neighbor";
   
-  // Note: Skipping state-based CheckNeighbour tests due to template ambiguity
-  // The ID-based tests above cover the core functionality
+  // By state, and on a vertex that cannot be changed
+  EXPECT_TRUE(vertex1->CheckNeighbour(TestState(2)));
+  EXPECT_FALSE(vertex1->CheckNeighbour(TestState(999)));
+  EXPECT_FALSE(vertex2->CheckNeighbour(TestState(1))) << "the edge is 1 -> 2";
+  const Graph<TestState>& read_only = *graph;
+  EXPECT_TRUE(read_only.FindVertex(1)->CheckNeighbour(4));
+  EXPECT_TRUE(read_only.FindVertex(1)->CheckNeighbour(TestState(4)));
 }
 
 TEST_F(VertexIndependentTest, GetNeighboursFunctionality) {
@@ -150,6 +158,49 @@ TEST_F(VertexIndependentTest, VertexWithDifferentStateTypes) {
   
   EXPECT_EQ(custom_vertex->state.value, 100) << "Vertex should work with custom state types";
   EXPECT_EQ(custom_vertex->vertex_id, 100) << "Custom vertex should have correct ID";
+}
+
+TEST(VertexFindEdgeTest, AnEdgeToTheVertexItselfIsFound) {
+  Graph<TestState> graph;
+  graph.AddEdge(TestState(1), TestState(1), 2.5);
+  auto* vertex = graph.GetVertex(1);
+  ASSERT_NE(vertex->FindEdge(1), vertex->edge_end());
+  EXPECT_EQ(vertex->FindEdge(1)->cost, 2.5);
+  const auto* read = vertex;
+  ASSERT_NE(read->FindEdge(1), read->edge_end());
+  EXPECT_EQ(read->FindEdge(1)->cost, 2.5);
+  EXPECT_EQ(vertex->GetNeighbours().size(), 1u);
+  ASSERT_EQ(read->GetNeighbours().size(), 1u);
+  EXPECT_EQ(read->GetNeighbours().front(), read);
+}
+
+TEST(VertexFindEdgeTest, AnEdgeToAVertexOfANegativeIdIsFound) {
+  Graph<TestState> graph;
+  graph.AddEdge(TestState(1), TestState(-2), 2.5);
+  auto* vertex = graph.GetVertex(1);
+  const auto* read = vertex;
+  ASSERT_NE(vertex->FindEdge(-2), vertex->edge_end());
+  EXPECT_EQ(vertex->FindEdge(-2)->cost, 2.5);
+  ASSERT_NE(vertex->FindEdge(TestState(-2)), vertex->edge_end());
+  EXPECT_EQ(vertex->FindEdge(TestState(-2))->cost, 2.5);
+  ASSERT_NE(read->FindEdge(-2), read->edge_end());
+  EXPECT_EQ(read->FindEdge(-2)->cost, 2.5);
+  ASSERT_NE(read->FindEdge(TestState(-2)), read->edge_end());
+  EXPECT_EQ(read->FindEdge(TestState(-2))->cost, 2.5);
+  EXPECT_TRUE(vertex->CheckNeighbour(-2));
+  EXPECT_TRUE(vertex->CheckNeighbour(TestState(-2)));
+}
+
+// Two vertices are equal by their ids alone
+TEST(VertexEqualityTest, VerticesOfOneIdAreEqualWhateverTheirEdges) {
+  Graph<TestState> graph;
+  graph.AddEdge(TestState(1), TestState(2), 2.5);
+  Graph<TestState> copy = graph;
+  ASSERT_TRUE(copy.RemoveEdge(1, 2));
+  ASSERT_NE(graph.GetVertex(1)->edges_to.size(),
+            copy.GetVertex(1)->edges_to.size());
+  EXPECT_TRUE(*graph.GetVertex(1) == *copy.GetVertex(1));
+  EXPECT_FALSE(*graph.GetVertex(1) == *copy.GetVertex(2));
 }
 
 }  // namespace

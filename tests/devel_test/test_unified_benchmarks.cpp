@@ -3,7 +3,8 @@
  *
  * Created on: Aug 2025
  * Description: Unified performance benchmark suite combining micro and large-scale tests
- *              Outputs all results to a single comprehensive report file
+ *              Prints one report to standard output; scripts/run_unified_benchmarks.sh
+ *              writes it to a file
  *
  * Copyright (c) 2025 Ruixiang Du (rdu)
  */
@@ -14,18 +15,53 @@
 #include <algorithm>
 #include <random>
 #include <thread>
+#include <functional>
 #include <future>
 #include <iomanip>
 #include <fstream>
 #include <memory>
 #include <cmath>
 #include <sstream>
+#include <atomic>
+#include <cstddef>
+#include <cstdlib>
+#include <new>
 
 #include "graph/graph.hpp"
 #include "graph/search/dijkstra.hpp"
 #include "graph/search/astar.hpp"
 #include "graph/search/bfs.hpp"
 #include "graph/search/dfs.hpp"
+
+// The bytes the program holds from operator new at this moment. Each block
+// keeps its size in front of it, since operator delete is not told it. The
+// resident memory of the process cannot say what one graph takes: memory a
+// freed graph gave back is used again without the process growing.
+namespace {
+std::atomic<std::size_t> g_live_bytes{0};
+const std::size_t kSizeHeader = alignof(std::max_align_t) > sizeof(std::size_t)
+                                    ? alignof(std::max_align_t)
+                                    : sizeof(std::size_t);
+}  // namespace
+
+void* operator new(std::size_t size) {
+    void* block = std::malloc(size + kSizeHeader);
+    if (block == nullptr) throw std::bad_alloc();
+    *static_cast<std::size_t*>(block) = size;
+    g_live_bytes += size;
+    return static_cast<char*>(block) + kSizeHeader;
+}
+
+void operator delete(void* pointer) noexcept {
+    if (pointer == nullptr) return;
+    void* block = static_cast<char*>(pointer) - kSizeHeader;
+    g_live_bytes -= *static_cast<std::size_t*>(block);
+    std::free(block);
+}
+
+void operator delete(void* pointer, std::size_t) noexcept {
+    operator delete(pointer);
+}
 
 using namespace xmotion;
 
@@ -64,6 +100,10 @@ private:
 // Memory tracking utilities
 class MemoryTracker {
 public:
+    // The bytes held from operator new at this moment
+    static size_t GetLiveBytes() { return g_live_bytes.load(); }
+
+    // The resident memory of the process; 0 where /proc is not there
     static size_t GetCurrentMemoryUsage() {
         std::ifstream statm("/proc/self/statm");
         if (statm.is_open()) {
@@ -144,7 +184,7 @@ private:
         report_ << "UNIFIED PERFORMANCE BENCHMARK REPORT\n";
         report_ << "====================================\n";
         report_ << "Generated: " << GetTimestamp() << "\n";
-        report_ << "Initial Memory: " << MemoryTracker::FormatBytes(initial_memory_) << "\n";
+        report_ << "Initial resident memory: " << MemoryTracker::FormatBytes(initial_memory_) << "\n";
         report_ << "\n";
         report_ << "This report combines micro-benchmarks (operation-level) and large-scale\n";
         report_ << "benchmarks (realistic workloads) to provide complete performance analysis.\n";
@@ -276,14 +316,14 @@ private:
             std::string name = test.first;
             std::function<std::shared_ptr<LargeGraph>()> generator = test.second;
             
-            size_t memory_before = MemoryTracker::GetCurrentMemoryUsage();
+            size_t memory_before = MemoryTracker::GetLiveBytes();
             UnifiedTimer timer;
             timer.start();
             
             auto graph = generator();
             
             double time = timer.stop_seconds();
-            size_t memory_after = MemoryTracker::GetCurrentMemoryUsage();
+            size_t memory_after = MemoryTracker::GetLiveBytes();
             size_t memory_used = memory_after - memory_before;
             
             size_t vertex_count = CountVertices(graph);
@@ -333,9 +373,9 @@ private:
             int w = size.first;
             int h = size.second;
             
-            size_t memory_before = MemoryTracker::GetCurrentMemoryUsage();
+            size_t memory_before = MemoryTracker::GetLiveBytes();
             auto graph = CreateRoadNetwork(w, h);
-            size_t memory_after = MemoryTracker::GetCurrentMemoryUsage();
+            size_t memory_after = MemoryTracker::GetLiveBytes();
             
             size_t memory_used = memory_after - memory_before;
             size_t vertex_count = w * h;
@@ -370,31 +410,9 @@ private:
         
         report_ << "Memory Usage Summary:\n";
         report_ << "---------------------\n";
-        report_ << "  Initial memory: " << MemoryTracker::FormatBytes(initial_memory_) << "\n";
-        report_ << "  Peak memory: " << MemoryTracker::FormatBytes(final_memory) << "\n";
-        report_ << "  Total allocated: " << MemoryTracker::FormatBytes(final_memory - initial_memory_) << "\n\n";
-        
-        report_ << "Performance Optimization Targets:\n";
-        report_ << "----------------------------------\n";
-        report_ << "1. EDGE LOOKUP OPTIMIZATION\n";
-        report_ << "   Current: O(n) linear search through edge lists\n";
-        report_ << "   Target: O(1) hash-based lookup\n";
-        report_ << "   Expected improvement: 10-100x faster edge operations\n\n";
-        
-        report_ << "2. VERTEX REMOVAL OPTIMIZATION\n";
-        report_ << "   Current: O(m²) - scan all vertices for incoming edges\n";
-        report_ << "   Target: O(m) - maintain bidirectional edge references\n";
-        report_ << "   Expected improvement: 2-10x faster removal operations\n\n";
-        
-        report_ << "3. MEMORY POOLING\n";
-        report_ << "   Current: Dynamic allocation per search context\n";
-        report_ << "   Target: Pre-allocated memory pools\n";
-        report_ << "   Expected improvement: 20-50% faster context operations\n\n";
-        
-        report_ << "4. CONTEXT REUSE\n";
-        report_ << "   Current: Limited reuse awareness\n";
-        report_ << "   Target: Systematic context reuse patterns\n";
-        report_ << "   Expected improvement: 30-70% faster repeated searches\n\n";
+        report_ << "  Resident memory at the start: " << MemoryTracker::FormatBytes(initial_memory_) << "\n";
+        report_ << "  Resident memory at the end: " << MemoryTracker::FormatBytes(final_memory) << "\n";
+        report_ << "  Growth: " << MemoryTracker::FormatBytes(final_memory - initial_memory_) << "\n\n";
         
         report_ << "Benchmarking Notes:\n";
         report_ << "-------------------\n";
@@ -405,9 +423,6 @@ private:
         
         report_ << "System Recommendations:\n";
         report_ << "------------------------\n";
-        report_ << "- 4GB RAM: Up to 100K vertices\n";
-        report_ << "- 8GB RAM: Up to 500K vertices\n";
-        report_ << "- 16GB RAM: Up to 1M+ vertices\n";
         report_ << "- Use Release build for production measurements\n";
         report_ << "- Monitor memory usage during large-scale tests\n\n";
         
@@ -589,6 +604,8 @@ private:
         
         std::uniform_int_distribution<size_t> pair_dist(0, vertex_pairs.size() - 1);
         
+        // The lookups are counted, or an optimised build leaves them out
+        size_t found = 0;
         UnifiedTimer timer;
         timer.start();
         
@@ -599,12 +616,14 @@ private:
             auto src_vertex = graph->FindVertex(src);
             if (src_vertex != graph->vertex_end()) {
                 auto edge_it = src_vertex->FindEdge(dst.GetId());
-                // Just access the result to prevent optimization
-                (void)edge_it;
+                if (edge_it != src_vertex->edge_end()) ++found;
             }
         }
         
-        return timer.stop_us() / num_lookups;
+        const double elapsed = timer.stop_us();
+        volatile size_t result = found;
+        (void)result;
+        return elapsed / num_lookups;
     }
     
     double BenchmarkVertexRemoval(std::shared_ptr<MicroGraph> graph, const MicroState& vertex) {
@@ -644,14 +663,15 @@ private:
     
     double BenchmarkConcurrentSearches(std::shared_ptr<MicroGraph> graph, int num_threads, int searches_per_thread) {
         std::mt19937 rng(42);
-        std::uniform_int_distribution<int> coord_dist(0, 24);
+        const int width = 25;  // The grid that RunConcurrentMicro() makes
+        std::uniform_int_distribution<int> coord_dist(0, width * width - 1);
         
         std::vector<std::pair<MicroState, MicroState>> search_pairs;
         for (int i = 0; i < searches_per_thread * num_threads; ++i) {
             int start_id = coord_dist(rng);
             int goal_id = coord_dist(rng);
-            MicroState start(start_id % 5, start_id / 5, start_id);
-            MicroState goal(goal_id % 5, goal_id / 5, goal_id);
+            MicroState start(start_id % width, start_id / width, start_id);
+            MicroState goal(goal_id % width, goal_id / width, goal_id);
             search_pairs.emplace_back(start, goal);
         }
         
@@ -783,7 +803,7 @@ private:
 int main() {
     std::cout << "Running Unified Performance Benchmark Suite...\n";
     std::cout << "===============================================\n";
-    std::cout << "This will generate a comprehensive single-file report.\n\n";
+    std::cout << "The report follows on standard output.\n\n";
     
     UnifiedBenchmarkSuite suite;
     suite.RunAllBenchmarks();

@@ -10,14 +10,15 @@
  * Copyright (c) 2026 Ruixiang Du (rdu)
  */
 
-#ifndef TRAVERSAL_SUPPORT_HPP
-#define TRAVERSAL_SUPPORT_HPP
+#ifndef XMOTION_GRAPH_SEARCH_TRAVERSAL_SUPPORT_HPP
+#define XMOTION_GRAPH_SEARCH_TRAVERSAL_SUPPORT_HPP
 
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <unordered_set>
 
+#include "graph/exceptions.hpp"
 #include "graph/search/search_context.hpp"
 
 namespace xmotion {
@@ -26,11 +27,19 @@ namespace traversal {
 /**
  * @brief The limits of one search, counted from the moment it is made
  *
- * A loop asks Exhausted() before it counts an expansion. The answer is true
- * once the count has reached SearchLimits::max_expansions, or once
- * SearchLimits::timeout_ms has passed. The clock is read only when the count
- * is a multiple of kClockPeriod, to keep its cost low, so a search can run
- * past its timeout by the time kClockPeriod expansions take.
+ * A loop asks Exhausted() before it counts an expansion. The answer is
+ * false while the count is 0: no limit keeps a search from expanding its
+ * start vertex. After that it is true once the count has reached
+ * SearchLimits::max_expansions, or once SearchLimits::timeout_ms has passed.
+ * The clock is read at a count of 1 and then once every kClockPeriod
+ * expansions, to keep its cost low, so a search can run past its timeout by
+ * the time kClockPeriod expansions take. For a timeout of 0 Exhausted()
+ * answers without a look at the clock.
+ *
+ * An expansion looks at every edge of its vertex, and a depth-first search
+ * makes steps that expand nothing, so the time of kClockPeriod expansions
+ * has no bound of its own. A loop also asks TimedOutBetweenExpansions() at
+ * each step that is not an expansion. See docs/adr/0022.
  *
  * The timeout is compared in whole milliseconds, the unit the caller gave
  * it in. It is never turned into a duration of the clock, which cannot hold
@@ -52,11 +61,32 @@ public:
     /// @param nodes_expanded The expansions the search has counted so far
     /// @return True if the search must stop before it counts another one
     bool Exhausted(std::size_t nodes_expanded) const {
-        if (max_expansions_ > 0 && nodes_expanded >= max_expansions_) {
+        if (nodes_expanded == 0) {
+            return false;  // no limit keeps the start from expansion
+        }
+        // A count never reaches kNoLimit, the largest size_t
+        if (nodes_expanded >= max_expansions_) {
             return true;
         }
-        return timeout_ms_ > 0 && nodes_expanded % kClockPeriod == 0 &&
-               TimedOut();
+        if (timeout_ms_ == SearchLimits::kNoLimit) {
+            return false;
+        }
+        return timeout_ms_ == 0 ||
+               (nodes_expanded % kClockPeriod == 1 && TimedOut());
+    }
+
+    /// For the steps of a loop that are not an expansion. In BFS, Dijkstra
+    /// and A* such a step is an edge the search looks at. In a depth-first
+    /// search it is an edge to a vertex the search has reached, or a step
+    /// back from a vertex to its parent. The loop asks at every such step.
+    /// @param steps The steps of that kind the loop has made, this one
+    ///        included
+    /// @return True if the timeout has passed. The clock is read at every
+    ///         kClockPeriod-th step. A maximum of expansions does not count:
+    ///         the step expands nothing.
+    bool TimedOutBetweenExpansions(std::size_t steps) const {
+        return timeout_ms_ != SearchLimits::kNoLimit &&
+               steps % kClockPeriod == 0 && TimedOut();
     }
 
 private:
@@ -71,13 +101,14 @@ private:
     }
 
     std::size_t max_expansions_;
-    std::size_t timeout_ms_;  ///< 0 for no timeout
+    std::size_t timeout_ms_;  ///< SearchLimits::kNoLimit for no timeout
     typename Clock::time_point start_;
 };
 
 /// The budget of a search without limits. Its test costs nothing.
 struct NoBudget {
     bool Exhausted(std::size_t) const noexcept { return false; }
+    bool TimedOutBetweenExpansions(std::size_t) const noexcept { return false; }
 };
 
 /// Goal test of a search for one vertex. With vertex_end() as the goal no
@@ -104,4 +135,4 @@ struct IsAnyOf {
 } // namespace traversal
 } // namespace xmotion
 
-#endif /* TRAVERSAL_SUPPORT_HPP */
+#endif  // XMOTION_GRAPH_SEARCH_TRAVERSAL_SUPPORT_HPP

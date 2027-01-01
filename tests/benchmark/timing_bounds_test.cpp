@@ -62,13 +62,14 @@ double Percentile(std::vector<double>& data, double p) {
   return data[idx];
 }
 
-}  // namespace
 
 class TimingBoundsTest : public ::testing::Test {
  protected:
   void SetUp() override {}
   void TearDown() override {}
 };
+
+}  // namespace
 
 TEST_F(TimingBoundsTest, SearchLatency_Distribution) {
   // Create a moderate-sized graph for latency testing
@@ -204,8 +205,8 @@ TEST_F(TimingBoundsTest, AdversarialGraph_DenseCluster) {
 }
 
 TEST_F(TimingBoundsTest, AdversarialGraph_StarTopology) {
-  // Test star topology: one hub connected to all others
-  // This creates many equal-cost paths
+  // Test star topology: one hub connected to all others. The hub has an
+  // edge to every leaf.
   Graph<TestState> graph;
   const int num_leaves = 1000;
 
@@ -238,8 +239,8 @@ TEST_F(TimingBoundsTest, AdversarialGraph_StarTopology) {
 }
 
 TEST_F(TimingBoundsTest, WorstCaseHeuristic) {
-  // Test A* with a pessimistic heuristic
-  // Zero heuristic makes A* behave like Dijkstra
+  // Test A* with the heuristic that tells it least: with zero it expands
+  // vertices as Dijkstra does
   Graph<TestState> graph;
   const int size = 500;
 

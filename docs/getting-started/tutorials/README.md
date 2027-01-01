@@ -30,7 +30,7 @@ Before starting the tutorials, set up your environment:
 
 ```bash
 # Clone and build the library
-git clone https://github.com/rxdu/libgraph.git
+git clone --recursive https://github.com/rxdu/libgraph.git
 cd libgraph
 mkdir build && cd build
 cmake -DBUILD_TESTING=ON ..
@@ -42,14 +42,15 @@ cmake --build .
 
 ## Tutorial Format
 
-Each tutorial follows a consistent structure:
+Each tutorial has these parts:
 
-1. **Learning Objectives** - What you'll accomplish
-2. **Complete Example** - Working code you can run
-3. **Step-by-Step Explanation** - How each part works
-4. **Key Concepts** - Important principles to remember
-5. **Exercises** - Practice problems to reinforce learning
-6. **Next Steps** - Preview of upcoming topics
+- **Overview** - What you will accomplish
+- **Complete Example** - Working code you can run, and how to run it
+- **Step-by-Step Explanation** - How each part works
+- **Key Concepts** - Important principles to remember
+- **Practice Exercises** - Problems to reinforce learning
+- **Common Pitfalls** - Mistakes to avoid
+- **Next Steps** - Preview of upcoming topics
 
 ---
 
@@ -57,7 +58,7 @@ Each tutorial follows a consistent structure:
 
 For more advanced topics, see the main documentation:
 
-- **[Quick Start Guide](../quick-start.md)** - Quick introduction and installation
+- **[Quick Start Guide](../quick_start.md)** - Quick introduction and installation
 - **[API Reference](../../design/api.md)** - Detailed class and method documentation
 - **[Search Algorithms](../../design/search_algorithms.md)** - In-depth algorithm coverage
 - **[Architecture](../../design/architecture.md)** - System design and patterns

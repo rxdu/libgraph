@@ -1,12 +1,15 @@
 /*
  * priority_queue_map_test.cpp
  *
- * Test element_map_ consistency in DynamicPriorityQueue
+ * The position store of DynamicPriorityQueue stays in step with the heap:
+ * an element is found while it is in the queue and not after it has left,
+ * under pushes, updates and pops.
  */
 
 #include <iostream>
 #include <vector>
 #include <memory>
+#include <random>
 #include <set>
 
 #include "gtest/gtest.h"
@@ -102,10 +105,12 @@ TEST(DynamicPriorityQueueMapTest, VectorConstructor) {
 TEST(DynamicPriorityQueueMapTest, StressTest) {
   // Stress test with many operations
   DynamicPriorityQueue<MapTestElement, MapTestComparator> pq;
+  // Raw output of a fixed seed: the same priorities on every platform
+  std::mt19937 gen(20261229);
   
   // Push 100 elements
   for (int i = 0; i < 100; ++i) {
-    pq.Push(MapTestElement(i, rand() % 1000 / 10.0));
+    pq.Push(MapTestElement(i, gen() % 1000 / 10.0));
   }
   
   // Pop 50 elements
@@ -116,17 +121,17 @@ TEST(DynamicPriorityQueueMapTest, StressTest) {
   
   // Update some remaining elements
   for (int i = 60; i < 80; ++i) {
-    MapTestElement update(i, rand() % 1000 / 10.0);
+    MapTestElement update(i, gen() % 1000 / 10.0);
     pq.Update(update);
   }
   
   // Push 50 more elements
   for (int i = 100; i < 150; ++i) {
-    pq.Push(MapTestElement(i, rand() % 1000 / 10.0));
+    pq.Push(MapTestElement(i, gen() % 1000 / 10.0));
   }
   
   // Verify we have the expected number of elements
-  EXPECT_EQ(pq.GetQueueElementNumber(), 100);
+  EXPECT_EQ(pq.size(), 100);
   
   // Pop all remaining and verify heap property
   double last_value = -1;

@@ -1,8 +1,9 @@
 /*
- * basic_example.cpp
+ * test_astar.cpp
  *
  * Created on: Nov 22, 2017 12:03
- * Description:
+ * Description: builds two small graphs, one of pointer states and one of
+ * value states, runs an A* search on each and prints the paths.
  *
  * Copyright (c) 2017 Ruixiang Du (rdu)
  */
@@ -32,11 +33,11 @@ struct SimpleState {
 };
 
 struct SimpleStateIndexer {
-  int64_t operator()(SimpleState *state) {
+  int64_t operator()(SimpleState *state) const {
     return state->row_ * COL_SIZE + state->col_;
   }
 
-  int64_t operator()(const SimpleState &state) {
+  int64_t operator()(const SimpleState &state) const {
     return state.row_ * COL_SIZE + state.col_;
   }
 };
@@ -137,49 +138,44 @@ int main(int argc, char **argv) {
   for (int i = 0; i < ROW_SIZE; i++)
     for (int j = 0; j < COL_SIZE; j++) nodes.push_back(new SimpleState(i, j));
 
+  // The straight line from cell to cell, so that the heuristic is consistent
+  const double kDiagonal = std::sqrt(2.0);
+
   // create a graph
   Graph<SimpleState *, double, SimpleStateIndexer> graph;
 
   graph.AddEdge(nodes[0], nodes[1], 1.0);
   graph.AddEdge(nodes[1], nodes[0], 1.0);
   graph.AddEdge(nodes[1], nodes[2], 1.0);
-  graph.AddEdge(nodes[1], nodes[6], 1.414);
+  graph.AddEdge(nodes[1], nodes[6], kDiagonal);
   graph.AddEdge(nodes[2], nodes[1], 1.0);
   graph.AddEdge(nodes[2], nodes[3], 1.0);
   graph.AddEdge(nodes[2], nodes[6], 1.0);
   graph.AddEdge(nodes[3], nodes[2], 1.0);
-  graph.AddEdge(nodes[3], nodes[6], 1.414);
-  graph.AddEdge(nodes[6], nodes[1], 1.414);
+  graph.AddEdge(nodes[3], nodes[6], kDiagonal);
+  graph.AddEdge(nodes[6], nodes[1], kDiagonal);
   graph.AddEdge(nodes[6], nodes[2], 1.0);
-  graph.AddEdge(nodes[6], nodes[3], 1.414);
-  graph.AddEdge(nodes[6], nodes[9], 1.414);
+  graph.AddEdge(nodes[6], nodes[3], kDiagonal);
+  graph.AddEdge(nodes[6], nodes[9], kDiagonal);
   graph.AddEdge(nodes[6], nodes[10], 1.0);
-  graph.AddEdge(nodes[9], nodes[6], 1.414);
+  graph.AddEdge(nodes[9], nodes[6], kDiagonal);
   graph.AddEdge(nodes[9], nodes[10], 1.0);
   graph.AddEdge(nodes[9], nodes[13], 1.0);
   graph.AddEdge(nodes[10], nodes[6], 1.0);
   graph.AddEdge(nodes[10], nodes[9], 1.0);
-  graph.AddEdge(nodes[10], nodes[13], 1.414);
+  graph.AddEdge(nodes[10], nodes[13], kDiagonal);
   graph.AddEdge(nodes[13], nodes[9], 1.0);
-  graph.AddEdge(nodes[13], nodes[10], 1.414);
+  graph.AddEdge(nodes[13], nodes[10], kDiagonal);
 
   auto all_edges = graph.GetAllEdges();
 
-  for (auto &e : all_edges) e->PrintEdge();
+  for (auto &e : all_edges) std::cout << "Edge: src - " << e->src->vertex_id << " , dst - " << e->dst->vertex_id << " , cost - " << e->cost << std::endl;
 
-  // Dijkstra search
+  // A* search
   std::cout << "\nA* search: " << std::endl;
-  //   auto path = Dijkstra::PerformSearch(&graph, graph.FindVertex(0),
-  //                                       graph.FindVertex(13));
-  // for (auto &e : path) std::cout << "id: " << e->vertex_id << std::endl;
-
   auto path = AStar::Search(&graph, 0, 13, CalcHeuristicSimpleState);
   for (auto &e : path)
     std::cout << "id: " << SimpleStateIndexer()(e) << std::endl;
-
-  //   auto path2 = AStar::Search(&graph, 0, 13);
-  //   for (auto &e : path2)
-  //     std::cout << "id2: " << SimpleStateIndexer()(e) << std::endl;
 
   // need to delete all nodes, the graph only maintains pointers to these nodes
   for (auto &e : nodes) delete e;
@@ -202,33 +198,24 @@ int main(int argc, char **argv) {
   obstacle_ids.push_back(18);
   obstacle_ids.push_back(19);
 
-  Graph<SquareCell, double> search_graph;
-  auto start_vtx = search_graph.AddVertex(cell_s);
-  auto goal_vtx = search_graph.AddVertex(cell_g);
   auto find_neighbours = GetSquareCellNeighbour(5, 5, 1.0, obstacle_ids);
-  //   auto path_i =
-  //       Dijkstra::PerformSearch(&search_graph, start_vtx, goal_vtx,
-  // GetNeighbourFunc_t<SquareCell>(find_neighbours));
 
-  //   std::cout << "Inc dijkstra search: " << std::endl;
-  //   for (auto &e : path_i) std::cout << "id: " << e->vertex_id <<
-  //   std::endl;
-
-  //---------------------------------------------------------------------
-
+  // Grow the graph from the start, one cell at a time
   Graph<SquareCell, double> sgraph;
-  // Note: IncSearch is deprecated in new framework
-  // Using regular search with external neighbor addition
-  auto start_vertex = sgraph.AddVertex(cell_s);
-  auto neighbors = find_neighbours(cell_s);
-  for (const auto& neighbor : neighbors) {
-    auto neighbor_vertex = sgraph.AddVertex(std::get<0>(neighbor));
-    sgraph.AddEdge(cell_s, std::get<0>(neighbor), std::get<1>(neighbor));
+  sgraph.AddVertex(cell_s);
+  std::vector<SquareCell> cells{cell_s};
+  for (size_t i = 0; i < cells.size(); ++i) {
+    const SquareCell cell = cells[i];
+    for (const auto &neighbor : find_neighbours(cell)) {
+      const SquareCell &next = std::get<0>(neighbor);
+      if (!sgraph.HasVertex(next)) cells.push_back(next);
+      sgraph.AddEdge(cell, next, std::get<1>(neighbor));
+    }
   }
-  
+
   auto path_i2 = AStar::Search(&sgraph, cell_s, cell_g, CalcHeuristic);
 
-  std::cout << "Inc A* search2: " << std::endl;
+  std::cout << "\nA* search on the grown graph: " << std::endl;
   for (auto &e : path_i2) std::cout << "id: " << e.GetUniqueID() << std::endl;
 
   return 0;

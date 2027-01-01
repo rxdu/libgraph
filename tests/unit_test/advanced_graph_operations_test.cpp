@@ -406,4 +406,28 @@ TEST_F(AdvancedGraphOperationsTest, MassiveGraphOperations) {
   }
 }
 
+// The flag says whether the vertex was there, whatever its edges
+TEST_F(AdvancedGraphOperationsTest, AVertexWithAnEdgeToItselfIsReportedRemoved) {
+  Graph<AdvancedTestState> graph;
+  graph.AddEdge(AdvancedTestState(1), AdvancedTestState(1), 1.0);
+  graph.AddEdge(AdvancedTestState(1), AdvancedTestState(2), 1.0);
+  graph.AddEdge(AdvancedTestState(2), AdvancedTestState(2), 1.0);
+  EXPECT_TRUE(graph.RemoveVertexWithResult(1));
+  EXPECT_FALSE(graph.RemoveVertexWithResult(1));
+  EXPECT_TRUE(graph.RemoveVertexWithResult(AdvancedTestState(2)));
+  EXPECT_FALSE(graph.RemoveVertexWithResult(AdvancedTestState(2)));
+  EXPECT_TRUE(graph.empty());
+}
+
+TEST_F(AdvancedGraphOperationsTest, AListWithAStateTwiceIsRemovedInFull) {
+  Graph<AdvancedTestState> graph;
+  for (int id = 1; id <= 5; ++id) graph.AddVertex(AdvancedTestState(id));
+  graph.RemoveVertices({AdvancedTestState(1), AdvancedTestState(1),
+                        AdvancedTestState(9), AdvancedTestState(2),
+                        AdvancedTestState(1), AdvancedTestState(3)});
+  EXPECT_EQ(graph.GetVertexCount(), 2u);
+  EXPECT_TRUE(graph.HasVertex(4));
+  EXPECT_TRUE(graph.HasVertex(5));
+}
+
 }  // namespace

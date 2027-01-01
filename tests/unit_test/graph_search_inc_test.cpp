@@ -2,7 +2,8 @@
  * graph_search_inc_test.cpp
  *
  * Created on: Mar 14, 2018 14:05
- * Description:
+ * Description: Dijkstra and A* on a graph that is built vertex by vertex
+ * from the neighbours of the cells of a grid.
  *
  * Copyright (c) 2018 Ruixiang Du (rdu)
  */

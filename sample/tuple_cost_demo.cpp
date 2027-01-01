@@ -1,15 +1,18 @@
 /*
  * tuple_cost_demo.cpp
  * 
- * Demonstrates using std::tuple for automatic lexicographic cost comparison
- * in network routing scenarios. Shows how tuple-based costs provide built-in
- * hierarchical comparison without manual operator overloading.
+ * Demonstrates a cost type that keeps its criteria in a std::tuple, in a
+ * network routing scenario. The tuple compares lexicographically, so each
+ * comparison operator of the cost type is one line that forwards to it.
  * 
  * Example use case:
  * - Network routing with priority levels, distance, and latency optimization
  */
 
+#include <cstdint>
 #include <iostream>
+#include <limits>
+#include <string>
 #include <tuple>
 #include "graph/graph.hpp"
 #include "graph/search/dijkstra.hpp"
@@ -19,9 +22,9 @@ namespace xmotion {
 /**
  * @brief Using std::tuple for automatic lexicographic comparison
  * 
- * std::tuple provides built-in lexicographic comparison operators,
- * making it easier to implement multi-criteria costs without
- * manually overloading all comparison operators.
+ * std::tuple provides built-in lexicographic comparison operators, so
+ * each operator of a multi-criteria cost forwards to the tuple and
+ * compares no member itself.
  */
 struct TupleCost {
     std::tuple<int, double, double> values;  // (priority_level, distance, time)
@@ -86,11 +89,13 @@ struct TupleCost {
     }
 };
 
-// Custom indexer for std::string 
-struct StringIndexer {
-    int64_t operator()(const std::string& str) const {
-        return std::hash<std::string>()(str);
-    }
+// A node of the network. The graph tells two nodes apart by `id`, which the
+// default indexer reads, so each node has a number of its own; the name is
+// for printing. A hash of the name would not do: two names can share a hash,
+// and the graph would then keep one vertex for both.
+struct NetworkNode {
+    int64_t id;
+    std::string name;
 };
 
 } // namespace xmotion
@@ -114,70 +119,78 @@ void DemoTupleCost() {
     std::cout << "Cost priority: (1) priority level, (2) distance, (3) latency\n\n";
     
     // Create a network graph with tuple costs
-    Graph<std::string, TupleCost, StringIndexer> network;
+    Graph<NetworkNode, TupleCost> network;
     
     // Add nodes
-    network.AddVertex("Router_A");
-    network.AddVertex("Router_B");
-    network.AddVertex("Router_C");
-    network.AddVertex("Router_D");
-    network.AddVertex("Server");
+    const NetworkNode router_a{1, "Router_A"};
+    const NetworkNode router_b{2, "Router_B"};
+    const NetworkNode router_c{3, "Router_C"};
+    const NetworkNode router_d{4, "Router_D"};
+    const NetworkNode server{5, "Server"};
+    network.AddVertex(router_a);
+    network.AddVertex(router_b);
+    network.AddVertex(router_c);
+    network.AddVertex(router_d);
+    network.AddVertex(server);
     
     // Add connections: (priority_level, distance_km, latency_ms)
-    // Lower priority number = higher priority path
+    // Lower priority number = higher priority link. The costs of a path's
+    // links add up element by element, so a path is ranked first by the sum
+    // of its priority levels.
     
     // Premium path: A -> Server (high priority, long distance, low latency)
-    network.AddEdge("Router_A", "Server", TupleCost(1, 100, 5));
+    network.AddEdge(router_a, server, TupleCost(1, 100, 5));
     
     // Standard path: A -> B -> Server (medium priority, medium distance, medium latency)
-    network.AddEdge("Router_A", "Router_B", TupleCost(2, 30, 10));
-    network.AddEdge("Router_B", "Server", TupleCost(2, 40, 12));
+    network.AddEdge(router_a, router_b, TupleCost(2, 30, 10));
+    network.AddEdge(router_b, server, TupleCost(2, 40, 12));
     
     // Budget path: A -> C -> D -> Server (low priority, short distance, high latency)
-    network.AddEdge("Router_A", "Router_C", TupleCost(3, 20, 15));
-    network.AddEdge("Router_C", "Router_D", TupleCost(3, 15, 20));
-    network.AddEdge("Router_D", "Server", TupleCost(3, 10, 25));
+    network.AddEdge(router_a, router_c, TupleCost(3, 20, 15));
+    network.AddEdge(router_c, router_d, TupleCost(3, 15, 20));
+    network.AddEdge(router_d, server, TupleCost(3, 10, 25));
     
-    // Alternative standard path with better latency
-    network.AddEdge("Router_B", "Router_D", TupleCost(2, 25, 8));
+    // Enhanced path: A -> B -> D -> Server, shorter than Standard and slower
+    network.AddEdge(router_b, router_d, TupleCost(2, 25, 8));
     
     std::cout << "Network paths:\n";
-    std::cout << "- Premium: A -> Server (priority=1, distance=100km, latency=5ms)\n";
-    std::cout << "- Standard: A -> B -> Server (priority=2, distance=70km, latency=22ms)\n";
-    std::cout << "- Enhanced: A -> B -> D -> Server (priority=2, distance=65km, latency=43ms)\n";
-    std::cout << "- Budget: A -> C -> D -> Server (priority=3, distance=45km, latency=60ms)\n\n";
+    std::cout << "- Premium: A -> Server (priority sum=1, distance=100km, latency=5ms)\n";
+    std::cout << "- Standard: A -> B -> Server (priority sum=4, distance=70km, latency=22ms)\n";
+    std::cout << "- Enhanced: A -> B -> D -> Server (priority sum=7, distance=65km, latency=43ms)\n";
+    std::cout << "- Budget: A -> C -> D -> Server (priority sum=9, distance=45km, latency=60ms)\n\n";
     
     // Demonstrate step-by-step path finding
     std::cout << "=== Path Analysis ===\n";
     
     // Find optimal path
-    auto result = Dijkstra::Search(&network, std::string("Router_A"), std::string("Server"));
+    auto result = Dijkstra::Search(&network, router_a, server);
     
     if (!result.empty()) {
         auto path = result;
         std::cout << "Optimal path found:\n";
         for (size_t i = 0; i < path.size(); ++i) {
-            std::cout << path[i];
+            std::cout << path[i].name;
             if (i < path.size() - 1) std::cout << " -> ";
         }
-        std::cout << "\n\n";
+        std::cout << "\n";
         
-        // Calculate total cost for the path
+        // The cost of the path is the sum of the costs of its links
         TupleCost total_cost(0, 0, 0);
-        for (size_t i = 0; i < path.size() - 1; ++i) {
-            // Note: In a real implementation, you'd get the actual edge cost
-            // This is simplified for demonstration
+        for (size_t i = 0; i + 1 < path.size(); ++i) {
+            total_cost = total_cost + network.GetEdgeWeight(path[i], path[i + 1]);
         }
+        std::cout << "Cost of the path: " << total_cost << "\n\n";
         
         std::cout << "Why this path was chosen:\n";
-        std::cout << "1. Priority level is considered first (lower number = higher priority)\n";
-        std::cout << "2. Among same priority paths, distance is considered second\n";
-        std::cout << "3. Finally, latency is used as tie-breaker\n\n";
+        std::cout << "1. The costs of a path's links add up, element by element\n";
+        std::cout << "2. The sum of the priority levels is compared first (lower is better)\n";
+        std::cout << "3. Among paths with the same sum, the total distance decides\n";
+        std::cout << "4. Finally, the total latency is the tie-breaker\n\n";
         
         std::cout << "This demonstrates lexicographic ordering:\n";
-        std::cout << "- Premium path (priority=1) beats all others regardless of distance/latency\n";
-        std::cout << "- If no premium path existed, standard paths (priority=2) would compete\n";
-        std::cout << "- Budget paths (priority=3) only chosen if no better priority available\n";
+        std::cout << "- Premium path (priority sum=1) beats all others regardless of distance/latency\n";
+        std::cout << "- Without it, Standard (sum=4) would win over Enhanced (sum=7), which is shorter\n";
+        std::cout << "- Budget (sum=9) is chosen only if no path has a lower sum\n";
         
     } else {
         std::cout << "No path found. This might indicate an issue with cost initialization.\n";
@@ -216,7 +229,7 @@ int main() {
     
     std::cout << "\n=== Tuple-based Cost Benefits ===\n";
     std::cout << "1. std::tuple provides automatic lexicographic comparison\n";
-    std::cout << "2. No need to manually implement all comparison operators\n";
+    std::cout << "2. Each comparison operator is one line that forwards to the tuple\n";
     std::cout << "3. Easy to extend with additional criteria (just add to tuple)\n";
     std::cout << "4. Type-safe with compile-time checking\n";
     std::cout << "5. Clear semantic meaning through tuple element positions\n";

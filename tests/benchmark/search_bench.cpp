@@ -42,9 +42,13 @@ void operator delete(void* p, std::size_t) noexcept { std::free(p); }
 
 using namespace xmotion;
 
+namespace {
+
 struct Cell {
   int64_t id;
 };
+
+}  // namespace
 
 static int W = 150;
 double Manhattan(Cell a, Cell b) {
@@ -106,6 +110,25 @@ int main(int argc, char** argv) {
   Measure("BFS, new context", rounds, [&] {
     SearchContext<Cell> context;
     length = BFS::Search(grid, context, start, goal).size();
+  });
+  // A timeout that does not pass: what the questions of a search with limits
+  // cost
+  const SearchLimits a_minute = SearchLimits::Timeout(60000);
+  Measure("Dijkstra, with a timeout", rounds, [&] {
+    SearchContext<Cell> context;
+    length = Dijkstra::SearchWithLimits(grid, context, start, goal, a_minute)
+                 .path.size();
+  });
+  Measure("A*, with a timeout", rounds, [&] {
+    SearchContext<Cell> context;
+    length = AStar::SearchWithLimits(grid, context, start, goal, Manhattan,
+                                     a_minute)
+                 .path.size();
+  });
+  Measure("BFS, with a timeout", rounds, [&] {
+    SearchContext<Cell> context;
+    length =
+        BFS::SearchWithLimits(grid, context, start, goal, a_minute).path.size();
   });
   std::printf("vertices %d, last path length %zu, sizeof(SearchVertexInfo) %zu\n", W * W, length, sizeof(SearchContext<Cell>::SearchVertexInfo));
   return 0;

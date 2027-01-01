@@ -7,10 +7,9 @@
  * Copyright (c) 2018 Ruixiang Du (rdu)
  */
 
-#ifndef EDGE_IMPL_HPP
-#define EDGE_IMPL_HPP
+#ifndef XMOTION_GRAPH_IMPL_EDGE_IMPL_HPP
+#define XMOTION_GRAPH_IMPL_EDGE_IMPL_HPP
 
-#include <iostream>
 
 namespace xmotion {
 
@@ -21,13 +20,6 @@ bool Edge<State, Transition, StateIndexer>::operator==(
   return false;
 }
 
-template <typename State, typename Transition, typename StateIndexer>
-void Edge<State, Transition, StateIndexer>::PrintEdge() const {
-  // Access vertex through Graph's vertex_iterator -> operator (handles dereferencing automatically)
-  std::cout << "Edge_t: src - " << src->GetVertexID() << " , dst - "
-            << dst->GetVertexID() << " , cost - " << cost << std::endl;
-}
-
 }  // namespace xmotion
 
-#endif /* EDGE_IMPL_HPP */
+#endif  // XMOTION_GRAPH_IMPL_EDGE_IMPL_HPP

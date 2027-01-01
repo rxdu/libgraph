@@ -32,12 +32,14 @@ int main() {
     map.AddVertex(b);
     map.AddVertex(c);
 
-    map.AddEdge(a, c, 2.0);
-    map.AddEdge(c, b, 2.0);
-    map.AddEdge(a, b, 5.0);
+    // Each cost is at least the straight-line distance between its two
+    // locations, which a heuristic for A* may then use as its estimate
+    map.AddEdge(a, c, 5.0);
+    map.AddEdge(c, b, 5.0);
+    map.AddEdge(a, b, 11.0);
 
     auto path = Dijkstra::Search(map, a, b);
-    // Returns: a -> c -> b (cost 4.0, shorter than direct route of 5.0)
+    // Returns: a -> c -> b (cost 10.0, less than the direct edge of 11.0)
 }
 ~~~
 
@@ -45,8 +47,12 @@ int main() {
 
 ~~~cpp
 void worker(const Graph<Location>& map, Location start, Location goal) {
-    SearchContext<Location> context;  // Each thread gets its own
-    auto path = Dijkstra::Search(map, context, start, goal);
+    try {
+        SearchContext<Location> context;  // Each thread gets its own
+        auto path = Dijkstra::Search(map, context, start, goal);
+    } catch (const std::exception& e) {
+        // A search can throw, and an exception that leaves a std::thread ends the program
+    }
 }
 ~~~
 
@@ -68,11 +74,11 @@ if (result.found) {
 
 ~~~cpp
 auto limits = SearchLimits::MaxExpansions(1000);  // Stop after 1000 nodes
-// or
-auto limits = SearchLimits::Timeout(50);  // Stop after 50ms
+// or, to stop the steps of the search after 50 ms; the call can take longer,
+// see SearchLimits:
+// auto limits = SearchLimits::Timeout(50);
 
-auto result = SearchAlgorithm<...>::SearchWithLimits(
-    &graph, context, start, goal, strategy, limits);
+auto result = Dijkstra::SearchWithLimits(graph, context, start, goal, limits);
 ~~~
 
 ### Multi-Goal Search
@@ -87,8 +93,8 @@ auto result = Dijkstra::SearchMultiGoal(graph, context, robot_pos, charging_stat
 
 | Algorithm | Best For | Optimality |
 |-----------|----------|------------|
-| Dijkstra | Weighted graphs | Optimal |
-| A* | With good heuristic | Optimal with a consistent heuristic |
+| Dijkstra | Weighted graphs | Optimal, up to rounding |
+| A* | With good heuristic | Optimal with a consistent heuristic, up to rounding |
 | BFS | Unweighted graphs | Optimal |
 | DFS | Reachability | Not optimal |
 
@@ -113,7 +119,7 @@ auto path = AStar::Search(graph, context, start, goal, heuristic);
 auto path = BFS::Search(graph, start, goal);
 bool reachable = BFS::IsReachable(graph, start, target);
 
-auto path = DFS::Search(graph, start, goal);
+auto dfs_path = DFS::Search(graph, start, goal);
 DFS::TraverseAll(graph, context, start);  // Visit all reachable
 ~~~
 
@@ -142,14 +148,16 @@ struct xmotion::CostTraits<RouteCost> {
 Graph<Location, RouteCost> graph;
 ~~~
 
+"Custom Comparators" in `docs/guides/advanced_features.md` says what the order and the addition of such a type must satisfy.
+
 ## State Indexing
 
 States need unique IDs. The library auto-detects common patterns:
 
 ~~~cpp
-struct State { int64_t id; };      // Member 'id'
-struct State { int64_t id_; };     // Member 'id_'
-struct State { int64_t GetId() const; };  // Method 'GetId()'
+struct Cell { int64_t id; };                // Member 'id'
+struct Room { int64_t id_; };               // Member 'id_'
+struct Robot { int64_t GetId() const; };    // Method 'GetId()'
 ~~~
 
 Or provide a custom indexer:
@@ -171,7 +179,7 @@ Working examples in `sample/`:
 | `thread_safe_search_demo.cpp` | Concurrent searches |
 | `lexicographic_cost_demo.cpp` | Multi-criteria costs |
 | `tuple_cost_demo.cpp` | std::tuple as cost type |
-| `incremental_search_demo.cpp` | Dynamic graph updates |
+| `incremental_search_demo.cpp` | A graph grown one step at a time and searched after each step |
 | `graph_type_demo.cpp` | Different graph configurations |
 
 ## API Overview
@@ -186,7 +194,7 @@ Working examples in `sample/`:
 
 - **Path<State>** - Simple vector of states
 - **PathResult<State, Cost>** - Path + cost + nodes_expanded
-- **MultiGoalResult<State, Cost>** - PathResult + goal_index
+- **MultiGoalResult<State, Cost>** - Path + cost + nodes_expanded + the goal reached; a type of its own, without `limit_reached`
 - **SearchLimits** - Early termination configuration
 
 ### Key Methods

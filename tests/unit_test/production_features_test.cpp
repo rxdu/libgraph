@@ -135,17 +135,17 @@ TEST_F(ProductionFeaturesTest, PathResultBoolConversion) {
 TEST_F(ProductionFeaturesTest, SearchLimitsFactoryMethods) {
     auto unlimited = SearchLimits::Unlimited();
     EXPECT_FALSE(unlimited.HasLimits());
-    EXPECT_EQ(unlimited.max_expansions, 0u);
-    EXPECT_EQ(unlimited.timeout_ms, 0u);
+    EXPECT_EQ(unlimited.max_expansions, SearchLimits::kNoLimit);
+    EXPECT_EQ(unlimited.timeout_ms, SearchLimits::kNoLimit);
 
     auto max_exp = SearchLimits::MaxExpansions(100);
     EXPECT_TRUE(max_exp.HasLimits());
     EXPECT_EQ(max_exp.max_expansions, 100u);
-    EXPECT_EQ(max_exp.timeout_ms, 0u);
+    EXPECT_EQ(max_exp.timeout_ms, SearchLimits::kNoLimit);
 
     auto timeout = SearchLimits::Timeout(500);
     EXPECT_TRUE(timeout.HasLimits());
-    EXPECT_EQ(timeout.max_expansions, 0u);
+    EXPECT_EQ(timeout.max_expansions, SearchLimits::kNoLimit);
     EXPECT_EQ(timeout.timeout_ms, 500u);
 }
 
@@ -298,6 +298,35 @@ TEST_F(ProductionFeaturesTest, MultiGoalWithAStarHeuristic) {
 
 // goal_index is a place in the list the caller passed. A goal that is not in
 // the graph keeps its place in that list, so the goals after it keep theirs.
+// When the start is one of the goals, the search ends at once, and the
+// context holds the start as any vertex a search has expanded: checked, and
+// not in the open list.
+TEST_F(ProductionFeaturesTest, MultiGoalWithTheStartAsAGoalLeavesTheStartExpanded) {
+    const Point start{2, 2};
+    const std::vector<Point> goals = {{4, 4}, start};
+    const auto zero = [](const Point&, const Point&) { return 0.0; };
+
+    for (int form = 0; form < 2; ++form) {
+        ContextType context;
+        const auto result =
+            form == 0
+                ? Dijkstra::SearchMultiGoal(*graph, context, start, goals)
+                : AStar::SearchMultiGoal(*graph, context, start, goals, zero);
+        ASSERT_TRUE(result.found) << "form " << form;
+        EXPECT_EQ(result.goal_index, 1u);
+        EXPECT_EQ(result.goal_vertex_id, start.GetId());
+        ASSERT_EQ(result.path.size(), 1u);
+        EXPECT_DOUBLE_EQ(result.total_cost, 0.0);
+        EXPECT_EQ(result.nodes_expanded, 1u);
+
+        const auto& info = context.GetSearchInfo(start.GetId());
+        EXPECT_TRUE(info.GetChecked()) << "form " << form;
+        EXPECT_FALSE(info.GetInOpenList()) << "form " << form;
+        EXPECT_EQ(info.GetParent(), -1);
+        EXPECT_DOUBLE_EQ(info.GetGCost<double>(), 0.0);
+    }
+}
+
 TEST_F(ProductionFeaturesTest, MultiGoalIndexCountsTheGoalsThatAreNotInTheGraph) {
     const Point start{0, 0};
     const Point nearest{2, 0};
@@ -490,10 +519,11 @@ struct WaitingHeuristic {
     }
 };
 
-// The search evaluates the heuristic of the start before its loop, and asks
-// its limits before each expansion. A timeout that passes in that first
-// evaluation stops the search before it expands anything.
-TEST_F(SearchLimitTest, ATimeoutThatHasPassedStopsTheSearchBeforeItExpands) {
+// The search evaluates the heuristic of the start before its loop, expands
+// the start whatever its limits, and asks them before each later expansion.
+// A timeout that passes in that first evaluation stops the search after the
+// start: the first question reads the clock.
+TEST_F(SearchLimitTest, ATimeoutThatHasPassedStopsTheSearchAfterItsStart) {
     const GraphType graph = MakeChain(5);
     const auto strategy =
         MakeAStarStrategy<Point, double, StateIndexer>(WaitingHeuristic());
@@ -506,7 +536,7 @@ TEST_F(SearchLimitTest, ATimeoutThatHasPassedStopsTheSearchBeforeItExpands) {
     EXPECT_FALSE(result.found);
     EXPECT_TRUE(result.limit_reached);
     EXPECT_TRUE(result.path.empty());
-    EXPECT_EQ(result.nodes_expanded, 0u);
+    EXPECT_EQ(result.nodes_expanded, 1u);
 }
 
 // The same search with an hour to run finds the goal: a timeout that has not

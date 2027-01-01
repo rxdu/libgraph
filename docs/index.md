@@ -12,15 +12,16 @@ libgraph is a modern, header-only C++11 library for graph construction and pathf
 | **Thread-safe** | Concurrent searches via external SearchContext |
 | **Generic costs** | Custom cost types with lexicographic comparison |
 | **Complete algorithms** | A*, Dijkstra, BFS, DFS with unified API |
-| **Production-ready** | Deterministic results, early termination, multi-goal search |
+| **Production-ready** | Deterministic results for a search without a timeout, early termination, multi-goal search |
 
 ## Where to Start
 
 | I want to... | Go to |
 |--------------|-------|
-| Get started quickly | [Quick Start Guide](./getting-started/quick-start.md) |
+| Get started quickly | [Quick Start Guide](./getting-started/quick_start.md) |
 | Learn step-by-step | [Tutorials](./getting-started/tutorials/) |
 | Use advanced features | [Advanced Features](./guides/advanced_features.md) |
+| Move a program from 3.x to 4.0 | [Migrating from 3.x to 4.0](./guides/migrating_to_4.md) |
 | Look up API details | [API Reference](./design/api.md) |
 | Learn about the design | [Architecture](./design/architecture.md) |
 | Understand the algorithms | [Search Algorithms](./design/search_algorithms.md) |
@@ -30,29 +31,34 @@ libgraph is a modern, header-only C++11 library for graph construction and pathf
 ```
 docs/
 ├── getting-started/          # Start here if you're new
-│   ├── quick-start.md        # 20-minute introduction
+│   ├── quick_start.md        # 20-minute introduction
 │   └── tutorials/            # Step-by-step learning path
 │
 ├── design/                   # Architecture, API, and internals
-│   ├── api.md                # Complete API documentation
+│   ├── api.md                # API reference              
 │   ├── search_algorithms.md  # A*, Dijkstra, BFS, DFS guide
 │   ├── architecture.md       # System design and patterns
-│   ├── thread-safety.md      # Concurrent search design
-│   ├── priority-queue.md     # Priority queue internals
+│   ├── thread_safety.md      # Concurrent search design
+│   ├── priority_queue.md     # Priority queue internals
 │   └── testing.md            # What each test compares its result with
 │
 ├── adr/                      # Design decisions and the alternatives rejected
 ├── LESSONS.md                # Operational lessons from work on this repository
+├── doxygen/                  # Settings and main page of the generated API pages
+├── reference/                # Background reading on priority queues
 │
 └── guides/                   # Advanced usage and examples
     ├── advanced_features.md  # Custom costs, threading, production features
     ├── performance.md        # Benchmarking and optimization
-    └── examples.md           # Real-world applications
+    ├── examples.md           # Real-world applications
+    └── migrating_to_4.md     # What 4.0.0 removes and what replaces it
 ```
 
 ## Quick Example
 
 ```cpp
+#include <string>
+
 #include "graph/graph.hpp"
 #include "graph/search/dijkstra.hpp"
 

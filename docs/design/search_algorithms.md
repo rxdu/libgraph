@@ -17,7 +17,7 @@ This comprehensive guide covers all search algorithms available in libgraph, the
 
 ## Algorithm Overview
 
-libgraph provides four core search algorithms implemented with a unified framework. All algorithms share the same interface while providing specialized optimizations for different use cases.
+libgraph provides four core search algorithms. `Dijkstra` and `AStar` share one loop, `SearchAlgorithm`; `BFS` and `DFS` each have their own. All four offer `Search`, `SearchWithResult`, `SearchWithLimits` and `SearchMultiGoal`, and keep the state of each vertex in a `SearchContext`. `Dijkstra` also has `SearchAll`, and `BFS` and `DFS` have `TraverseAll` and `IsReachable`.
 
 ### Common Interface
 
@@ -27,11 +27,10 @@ auto path = Algorithm::Search(graph, start, goal);
 
 // Thread-safe usage (external SearchContext)
 SearchContext<State> context;
-auto path = Algorithm::Search(graph, context, start, goal);
-
-// Custom comparator
-auto path = Algorithm::Search(graph, context, start, goal, comparator);
+auto path_with_context = Algorithm::Search(graph, context, start, goal);
 ```
+
+`AStar::Search` also takes a comparator of costs after its heuristic. [Advanced Features](../guides/advanced_features.md#custom-comparators) says what the comparator must satisfy.
 
 ### Unified Framework Benefits
 
@@ -42,11 +41,11 @@ auto path = Algorithm::Search(graph, context, start, goal, comparator);
 
 ## Dijkstra's Algorithm
 
-Dijkstra's algorithm finds the shortest path between vertices in a weighted graph with non-negative edge weights.
+Dijkstra's algorithm finds the shortest path between vertices in a weighted graph with non-negative edge weights. [Edge Costs a Search Refuses](../guides/advanced_features.md#edge-costs-a-search-refuses) says what a search does with a negative cost.
 
 ### When to Use Dijkstra
 
-- **Guaranteed optimal paths** in weighted graphs
+- **Optimal paths** in weighted graphs, up to [rounding](#rounding)
 - **Non-negative edge weights** (requirement)
 - **Single-source shortest paths** to all reachable vertices
 - **No heuristic available** for A*
@@ -80,22 +79,16 @@ Path<Location> ShortestRoute(const Graph<Location>& city_map,
 ### Advanced Usage
 
 ```cpp
-// Custom cost comparison (for maximum instead of minimum paths)
-struct MaxComparator {
-    template<typename T>
-    bool operator()(const T& a, const T& b) const {
-        return a > b;  // Reverse comparison for maximum paths
-    }
-};
-
-SearchContext<Location> context;
-auto max_path = Dijkstra::Search(city_map, context, start, goal, MaxComparator{});
-
 // Multi-criteria optimization with custom cost type
 struct TravelCost {
     double time_hours;
     double fuel_cost;
     double comfort_level;
+
+    // TravelCost{} is the cost of a path with no edge. Its comfort is the
+    // highest level, 10, so that operator+ keeps the comfort of the edges.
+    TravelCost(double time = 0, double fuel = 0, double comfort = 10)
+        : time_hours(time), fuel_cost(fuel), comfort_level(comfort) {}
     
     bool operator<(const TravelCost& other) const {
         // Lexicographic comparison: time > cost > comfort
@@ -105,26 +98,33 @@ struct TravelCost {
     }
     
     TravelCost operator+(const TravelCost& other) const {
-        return {time_hours + other.time_hours, 
-                fuel_cost + other.fuel_cost,
-                std::min(comfort_level, other.comfort_level)};
+        return TravelCost(time_hours + other.time_hours,
+                          fuel_cost + other.fuel_cost,
+                          std::min(comfort_level, other.comfort_level));
     }
 };
 
 Graph<Location, TravelCost> travel_map;
+SearchContext<Location, TravelCost> context;
 auto optimal_travel = Dijkstra::Search(travel_map, context, start, goal);
 ```
+
+A cost type of the caller's also needs a `CostTraits` specialization, which gives the cost of a vertex that no path has reached. [Advanced Features](../guides/advanced_features.md#multi-criteria-cost-types) shows one for a type like this, and [Custom Comparators](../guides/advanced_features.md#custom-comparators) says what the order and the addition must satisfy, and what rounding does to a floating-point member that is compared first.
 
 ### Performance Characteristics
 
 - **Time Complexity**: O((V + E) log V) using binary heap
 - **Space Complexity**: O(V) for distance tracking and priority queue
-- **Optimal**: Always finds the shortest path for non-negative weights
+- **Optimal**: Finds a shortest path for non-negative weights, up to [rounding](#rounding)
 - **Preprocessing**: None required
+
+### Rounding
+
+With a floating-point cost, sums are rounded, so the path that Dijkstra or A* returns can cost more than a shortest one. The roundings add up along a path, so the difference can grow with the number of its edges. It matters most for `float`: past 2^24, a sum of `float` costs no longer holds every whole number. The sums of an integer cost type are exact.
 
 ### Implementation Details
 
-Dijkstra and A* run on `SearchAlgorithm` in `include/graph/search/search_algorithm.hpp`. `BFS` and `DFS` run their own loops, on a queue and on a stack. Its open list is a [`DynamicPriorityQueue`](priority-queue.md), a binary heap with decrease-key. [ADR 0001](../adr/0001-open-list-is-a-dynamic-priority-queue.md) records why.
+Dijkstra and A* run on `SearchAlgorithm` in `include/graph/search/search_algorithm.hpp`. `BFS` and `DFS` run their own loops, on a queue and on a stack. The open list of `SearchAlgorithm` is a [`DynamicPriorityQueue`](priority_queue.md), a binary heap with decrease-key. [ADR 0001](../adr/0001-open-list-is-a-dynamic-priority-queue.md) records why.
 
 Each open-list entry holds a vertex and a copy of its priority, and the queue holds at most one entry per vertex. When a vertex in the open list is relaxed, pushing it again replaces its priority and moves the entry to its new position.
 
@@ -152,7 +152,7 @@ while (!open_list.Empty()) {
 }
 ```
 
-Each vertex is expanded once, so `nodes_expanded` and `SearchLimits::max_expansions` count vertices. `BFS` counts each vertex it takes from its queue and `DFS` each vertex it reaches; both count the goal. `SearchContext::GetNodesExpanded()` returns the count.
+`Dijkstra`, `AStar`, `BFS` and `DFS` expand each vertex at most once, so `nodes_expanded` and `SearchLimits::max_expansions` count vertices. `BFS` counts each vertex it takes from its queue and `DFS` each vertex it reaches; both count the goal. `SearchContext::GetNodesExpanded()` returns the count.
 
 ## A* Algorithm
 
@@ -240,9 +240,13 @@ A* returns a shortest path when the heuristic `h` is consistent:
 - `h(a) <= cost(a, b) + h(b)` for every edge from `a` to `b`
 - `h(goal) == 0`
 
+With a floating-point cost, sums and estimates are rounded, so the path can cost more than a shortest one; see [Rounding](#rounding).
+
 A consistent heuristic is also admissible: it never overestimates the remaining cost. Admissible alone is not enough. A* expands each vertex once, so it cannot use a cheaper route that reaches a vertex after that vertex was expanded. [ADR 0002](../adr/0002-astar-requires-a-consistent-heuristic.md) has an example and the reason for this design.
 
-Straight-line distance is consistent when every edge costs at least the straight-line distance between its two vertices. The library does not check the heuristic.
+A cost type or a comparator of the caller's has to meet further conditions, which [Custom Comparators](../guides/advanced_features.md#custom-comparators) states.
+
+Straight-line distance is consistent when every edge costs at least the straight-line distance between its two vertices. The library does not check that the heuristic is consistent. For an arithmetic cost type it checks each value the heuristic returns: `AStar` throws `InvalidArgumentError` for one that is negative, NaN or infinite, see [Heuristic Values a Search Refuses](../guides/advanced_features.md#heuristic-values-a-search-refuses).
 
 The sketch below samples states to test the weaker property, admissibility:
 
@@ -272,9 +276,9 @@ public:
 
 ### Performance Characteristics
 
-- **Time Complexity**: O((V + E) log V)* - can be much better with good heuristics
+- **Time Complexity**: O((V + E) log V)* - can be much better with good heuristics. The [time of the heuristic](architecture.md#complexity) comes on top: with many goals, `SearchMultiGoal` can spend most of its time there
 - **Space Complexity**: O(V) for search state
-- **Optimal**: With a consistent heuristic, always finds the optimal path
+- **Optimal**: With a consistent heuristic, always finds an optimal path, up to [rounding](#rounding)
 - **Efficiency**: Often explores fewer nodes than Dijkstra
 
 ### Advanced A* Techniques
@@ -290,7 +294,10 @@ std::vector<State> WeightedAStar(const Graph<State>& graph,
                                 double weight = 1.5) {
     
     auto weighted_heuristic = [&heuristic, weight](const State& from, const State& to) {
-        return weight * heuristic(from, to);  // May overestimate for faster search
+        // May overestimate for faster search. A* refuses an infinite estimate,
+        // and the largest finite value, for a dead end, is infinite once scaled
+        return std::min(weight * heuristic(from, to),
+                        std::numeric_limits<double>::max());
     };
     
     SearchContext<State> context;
@@ -298,44 +305,13 @@ std::vector<State> WeightedAStar(const Graph<State>& graph,
 }
 ```
 
-#### Bidirectional A*
-
-```cpp
-template<typename State, typename HeuristicFunc>
-class BidirectionalAStar {
-public:
-    static std::vector<State> Search(const Graph<State>& graph,
-                                   const State& start,
-                                   const State& goal,
-                                   HeuristicFunc heuristic) {
-        
-        SearchContext<State> forward_context, backward_context;
-        
-        // Search from both ends simultaneously
-        while (!forward_context.priority_queue.Empty() && 
-               !backward_context.priority_queue.Empty()) {
-            
-            // Expand forward search
-            if (ExpandFrontier(graph, forward_context, goal, heuristic)) {
-                return ReconstructBidirectionalPath(forward_context, backward_context);
-            }
-            
-            // Expand backward search  
-            if (ExpandFrontier(graph, backward_context, start, heuristic)) {
-                return ReconstructBidirectionalPath(forward_context, backward_context);
-            }
-        }
-        
-        return {};  // No path found
-    }
-};
-```
+This section used to show a bidirectional A* built on a member `SearchContext::priority_queue`; a context has no such member and the library has no bidirectional search, so the sketch is withdrawn.
 
 ## Breadth-First Search (BFS)
 
 BFS finds the shortest path by number of edges (unweighted shortest path) using systematic level-by-level exploration.
 
-`BFS` runs on its own queue and never reads an edge cost, so it works with every cost type. After a `BFS` search, each vertex reached is checked in the `SearchContext` and has the vertex it was first reached from as its parent; its costs are unset. `SearchContext::ReconstructPath(graph, goal_id, path_cost)` gives the cost of a path it found. [ADR 0011](../adr/0011-bfs-and-dfs-leave-no-costs-in-the-context.md) records why.
+`BFS` runs on its own queue and finds a path without reading an edge cost, so `Search`, `TraverseAll` and `IsReachable` ask of the cost type only what a `SearchContext` asks: a default constructor and a copy assignment. The entry points that return a cost [need `operator+` too](#results-limits-and-several-goals-with-bfs-and-dfs). After a `BFS` search, each vertex reached is checked in the `SearchContext` and, but for the start, has the vertex it was first reached from as its parent; its costs are unset. `SearchContext::ReconstructPath(graph, goal_id, path_cost)` gives the cost of a path it found. [ADR 0011](../adr/0011-bfs-and-dfs-leave-no-costs-in-the-context.md) records why.
 
 ### When to Use BFS
 
@@ -377,17 +353,19 @@ template<typename State>
 std::vector<State> FindVerticesAtDistance(const Graph<State>& graph, 
                                         const State& center, 
                                         size_t distance) {
-    SearchContext<State> context;
     std::queue<std::pair<State, size_t>> queue;
     std::unordered_set<int64_t> visited;
     std::vector<State> result;
+    
+    if (graph.GetVertex(center) == nullptr) return result;
     
     DefaultIndexer<State> indexer;
     queue.push({center, 0});
     visited.insert(indexer(center));
     
     while (!queue.empty()) {
-        auto [current_state, current_distance] = queue.front();
+        State current_state = queue.front().first;
+        size_t current_distance = queue.front().second;
         queue.pop();
         
         if (current_distance == distance) {
@@ -412,7 +390,10 @@ std::vector<State> FindVerticesAtDistance(const Graph<State>& graph,
     return result;
 }
 
-// Multi-source BFS for finding nearest facility
+// Multi-source BFS: for each vertex, the facility that reaches it over the
+// fewest edges. The search follows edges forward, from the facilities. For
+// the nearest facility that a vertex can go to, call it on a graph with
+// every edge reversed; with undirected edges the two are the same.
 template<typename State>
 std::unordered_map<int64_t, State> FindNearestFacilities(
     const Graph<State>& graph,
@@ -424,12 +405,15 @@ std::unordered_map<int64_t, State> FindNearestFacilities(
     
     // Initialize with all facilities
     for (const auto& facility : facilities) {
-        queue.push({facility, facility});
-        nearest_facility[indexer(facility)] = facility;
+        if (graph.GetVertex(facility) == nullptr) continue;  // Not in the graph
+        if (nearest_facility.emplace(indexer(facility), facility).second) {
+            queue.push({facility, facility});
+        }
     }
     
     while (!queue.empty()) {
-        auto [current_state, facility] = queue.front();
+        State current_state = queue.front().first;
+        State facility = queue.front().second;
         queue.pop();
         
         auto* vertex = graph.GetVertex(current_state);
@@ -437,8 +421,7 @@ std::unordered_map<int64_t, State> FindNearestFacilities(
             State neighbor = edge.dst->state;
             int64_t neighbor_id = indexer(neighbor);
             
-            if (nearest_facility.find(neighbor_id) == nearest_facility.end()) {
-                nearest_facility[neighbor_id] = facility;
+            if (nearest_facility.emplace(neighbor_id, facility).second) {
                 queue.push({neighbor, facility});
             }
         }
@@ -463,9 +446,7 @@ DFS explores as far as possible along each branch before backtracking, useful fo
 
 `DFS` takes a vertex's edges in the order they were added to the graph, so it reaches vertices in the order a recursive depth-first search does. `DFS::Search` returns the first path found in that order, which is not the shortest in general. For the fewest edges, use `BFS::Search`.
 
-`DFS` runs on its own stack and never reads an edge cost, so it works with every cost type. After `DFS::TraverseAll`, each vertex reached is checked in the `SearchContext` and has the vertex it was first reached from as its parent. [ADR 0004](../adr/0004-dfs-runs-on-its-own-stack.md) records why.
-
-`DfsStrategy` is a separate, strategy-based form for callers who drive `SearchAlgorithm` themselves. It needs an arithmetic cost type and takes a vertex's edges last added first. It is deprecated; `DFS` offers the searches it ran ([below](#results-limits-and-several-goals-with-bfs-and-dfs)).
+`DFS` runs on its own stack and finds a path without reading an edge cost, so `Search`, `TraverseAll` and `IsReachable` ask of the cost type only what a `SearchContext` asks: a default constructor and a copy assignment. The entry points that return a cost [need `operator+` too](#results-limits-and-several-goals-with-bfs-and-dfs). After `DFS::TraverseAll`, each vertex reached is checked in the `SearchContext` and, but for the start, has the vertex it was first reached from as its parent. [ADR 0004](../adr/0004-dfs-runs-on-its-own-stack.md) records why.
 
 ### When to Use DFS
 
@@ -503,44 +484,40 @@ Path<State> AnyPath(const Graph<State>& graph, SearchContext<State>& context,
 ### Advanced DFS Applications
 
 ```cpp
+// Both functions keep the branch they follow on a stack of their own. A
+// recursive form overflows the call stack where a branch is long.
+
 // Topological sort using DFS
 template<typename State>
 std::vector<State> TopologicalSort(const Graph<State>& graph) {
-    std::vector<State> result;
-    std::unordered_set<int64_t> visited;
-    std::unordered_set<int64_t> recursion_stack;
-    DefaultIndexer<State> indexer;
-    
-    std::function<bool(const State&)> dfs_visit = [&](const State& state) -> bool {
-        int64_t state_id = indexer(state);
-        
-        if (recursion_stack.find(state_id) != recursion_stack.end()) {
-            return false;  // Cycle detected
-        }
-        
-        if (visited.find(state_id) != visited.end()) {
-            return true;  // Already processed
-        }
-        
-        visited.insert(state_id);
-        recursion_stack.insert(state_id);
-        
-        auto* vertex = graph.GetVertex(state);
-        for (const auto& edge : vertex->edges_to) {
-            if (!dfs_visit(edge.dst->state)) {
-                return false;  // Cycle found in subtree
-            }
-        }
-        
-        recursion_stack.erase(state_id);
-        result.push_back(state);  // Add to result after visiting all neighbors
-        return true;
+    using Vertex = typename Graph<State>::Vertex;
+    struct Step {
+        const Vertex* vertex;
+        typename Vertex::const_edge_iterator next_edge;
     };
     
-    // Visit all vertices
-    for (const auto& vertex : graph.vertices()) {
-        if (visited.find(indexer(vertex.state)) == visited.end()) {
-            if (!dfs_visit(vertex.state)) {
+    std::vector<State> result;
+    std::unordered_map<int64_t, bool> finished;  // false while on the branch
+    std::vector<Step> branch;
+    
+    for (const auto& root : graph.vertices()) {
+        if (!finished.insert({root.vertex_id, false}).second) continue;
+        branch.push_back({&root, root.edge_begin()});
+        
+        while (!branch.empty()) {
+            const Vertex* vertex = branch.back().vertex;
+            if (branch.back().next_edge == vertex->edge_end()) {
+                finished[vertex->vertex_id] = true;
+                result.push_back(vertex->state);  // After all of its neighbors
+                branch.pop_back();
+                continue;
+            }
+            
+            const Vertex* neighbor = &*(branch.back().next_edge++)->dst;
+            auto entry = finished.insert({neighbor->vertex_id, false});
+            if (entry.second) {
+                branch.push_back({neighbor, neighbor->edge_begin()});
+            } else if (!entry.first->second) {
                 throw std::runtime_error("Graph contains cycle - topological sort impossible");
             }
         }
@@ -552,82 +529,78 @@ std::vector<State> TopologicalSort(const Graph<State>& graph) {
 
 // Find strongly connected components using Tarjan's algorithm
 template<typename State>
-class StronglyConnectedComponents {
-private:
+std::vector<std::vector<State>> FindStronglyConnectedComponents(const Graph<State>& graph) {
+    using Vertex = typename Graph<State>::Vertex;
     struct VertexInfo {
-        size_t index = SIZE_MAX;
-        size_t lowlink = SIZE_MAX;
-        bool on_stack = false;
+        size_t index;
+        size_t lowlink;
+        bool on_stack;
+    };
+    struct Step {
+        const Vertex* vertex;
+        typename Vertex::const_edge_iterator next_edge;
     };
     
-    std::unordered_map<int64_t, VertexInfo> vertex_info_;
-    std::stack<State> stack_;
-    std::vector<std::vector<State>> components_;
-    size_t index_counter_ = 0;
-    DefaultIndexer<State> indexer_;
+    std::unordered_map<int64_t, VertexInfo> infos;  // The vertices met so far
+    std::vector<const Vertex*> stack;               // Those without a component yet
+    std::vector<Step> branch;
+    std::vector<std::vector<State>> components;
     
-public:
-    std::vector<std::vector<State>> FindSCCs(const Graph<State>& graph) {
-        vertex_info_.clear();
-        components_.clear();
-        index_counter_ = 0;
+    auto enter = [&](const Vertex* vertex) {
+        const size_t index = infos.size();
+        infos[vertex->vertex_id] = VertexInfo{index, index, true};
+        stack.push_back(vertex);
+        branch.push_back({vertex, vertex->edge_begin()});
+    };
+    
+    for (const auto& root : graph.vertices()) {
+        if (infos.count(root.vertex_id) > 0) continue;
+        enter(&root);
         
-        for (const auto& vertex : graph.vertices()) {
-            State state = vertex.state;
-            int64_t state_id = indexer_(state);
+        while (!branch.empty()) {
+            const Vertex* vertex = branch.back().vertex;
+            VertexInfo& info = infos[vertex->vertex_id];
             
-            if (vertex_info_[state_id].index == SIZE_MAX) {
-                StrongConnect(graph, state);
+            if (branch.back().next_edge != vertex->edge_end()) {
+                const Vertex* neighbor = &*(branch.back().next_edge++)->dst;
+                auto met = infos.find(neighbor->vertex_id);
+                if (met == infos.end()) {
+                    enter(neighbor);
+                } else if (met->second.on_stack) {
+                    info.lowlink = std::min(info.lowlink, met->second.index);
+                }
+                continue;
+            }
+            
+            branch.pop_back();
+            if (!branch.empty()) {
+                VertexInfo& parent = infos[branch.back().vertex->vertex_id];
+                parent.lowlink = std::min(parent.lowlink, info.lowlink);
+            }
+            
+            // If the vertex is the root of a component, the stack holds it from there on
+            if (info.lowlink == info.index) {
+                std::vector<State> component;
+                const Vertex* member;
+                do {
+                    member = stack.back();
+                    stack.pop_back();
+                    infos[member->vertex_id].on_stack = false;
+                    component.push_back(member->state);
+                } while (member != vertex);
+                components.push_back(std::move(component));
             }
         }
-        
-        return components_;
     }
     
-private:
-    void StrongConnect(const Graph<State>& graph, const State& state) {
-        int64_t state_id = indexer_(state);
-        VertexInfo& info = vertex_info_[state_id];
-        
-        info.index = info.lowlink = index_counter_++;
-        stack_.push(state);
-        info.on_stack = true;
-        
-        auto* vertex = graph.GetVertex(state);
-        for (const auto& edge : vertex->edges_to) {
-            State neighbor = edge.dst->state;
-            int64_t neighbor_id = indexer_(neighbor);
-            VertexInfo& neighbor_info = vertex_info_[neighbor_id];
-            
-            if (neighbor_info.index == SIZE_MAX) {
-                StrongConnect(graph, neighbor);
-                info.lowlink = std::min(info.lowlink, neighbor_info.lowlink);
-            } else if (neighbor_info.on_stack) {
-                info.lowlink = std::min(info.lowlink, neighbor_info.index);
-            }
-        }
-        
-        // If state is root of SCC, pop the stack and create component
-        if (info.lowlink == info.index) {
-            std::vector<State> component;
-            State current;
-            do {
-                current = stack_.top();
-                stack_.pop();
-                vertex_info_[indexer_(current)].on_stack = false;
-                component.push_back(current);
-            } while (!(current == state));
-            
-            components_.push_back(std::move(component));
-        }
-    }
-};
+    return components;
+}
 ```
 
 ### Performance Characteristics
 
 - **Time Complexity**: O(V + E) - visits each vertex and edge once
-- **Space Complexity**: O(V) for recursion stack (or explicit stack)
+- **Space Complexity**: O(V) for its stack; the search does not recurse
 - **Not Optimal**: Does not guarantee shortest paths
 - **Complete**: Finds a solution if one exists
 
@@ -695,11 +668,11 @@ The rules:
 
 - **Cost.** `total_cost` is the sum of the costs of the path's edges, so the cost type needs `operator+`. `Search` does not need it. The search leaves no costs in the context.
 - **Expansions.** `BFS` counts each vertex it takes from its queue, and the goal when it reaches it. `DFS` counts each vertex it reaches.
-- **Limit.** A search asks its limits before it counts an expansion, except for the start, so `nodes_expanded` never exceeds `SearchLimits::max_expansions`. A search that a limit stops returns no path and sets `limit_reached`. A `BFS` that reaches the goal with no expansion left reports the limit. With `found` and `limit_reached` both false, the goal cannot be reached.
+- **Limit.** A search whose start is not in the graph expands nothing, and so does a search of `Dijkstra`, `AStar`, `BFS` or `DFS`, or a `SearchMultiGoal` of `SearchAlgorithm`, for goals of which none is in the graph. Any other asks its limits only after it has expanded its start, and before it counts any later expansion. So `nodes_expanded` never exceeds `SearchLimits::max_expansions`, except that it is 1 for a limit of 0. A search that a limit stops returns no path and sets `limit_reached`. A `BFS` that reaches the goal with no expansion left reports the limit. With `found` and `limit_reached` both false, no vertex was left to expand: the goal cannot be reached. A strategy of your own for `SearchAlgorithm` decides itself which edges count and where a search ends, so that does not follow there.
 - **Several goals.** `BFS` stops at a goal with the fewest edges from the start; of several that have as few, at the one it reaches first. `DFS` stops at the first goal in depth-first order, which is not the nearest in general. For the goal of the lowest path cost, use `Dijkstra::SearchMultiGoal`.
 - **Goal list.** An identifier that names no vertex of the graph is skipped. `goal_index` is the position in the list of the first identifier that names the goal reached.
 
-[ADR 0013](../adr/0013-bfs-and-dfs-offer-the-result-limit-and-multi-goal-searches.md) records why, and what differs from the same searches run through `SearchAlgorithm` with `BfsStrategy` or `DfsStrategy`.
+[ADR 0013](../adr/0013-bfs-and-dfs-offer-the-result-limit-and-multi-goal-searches.md) records why.
 
 ## Algorithm Comparison
 
@@ -707,8 +680,8 @@ The rules:
 
 | Algorithm | Time Complexity | Space Complexity | Optimality | Best Use Case |
 |-----------|----------------|------------------|------------|---------------|
-| **Dijkstra** | O((V+E) log V) | O(V) | Guaranteed | Weighted shortest paths |
-| **A*** | O((V+E) log V)* | O(V) | With consistent h | Heuristic-guided search |
+| **Dijkstra** | O((V+E) log V) | O(V) | Up to [rounding](#rounding) | Weighted shortest paths |
+| **A*** | O((V+E) log V)*, and the heuristic | O(V) | With consistent h, up to rounding | Heuristic-guided search |
 | **BFS** | O(V + E) | O(V) | Unweighted only | Minimum edge count |
 | **DFS** | O(V + E) | O(V) | No | Graph traversal |
 
@@ -748,7 +721,7 @@ public:
         }
         
         if (path_type == PathType::ANY) {
-            return "DFS";  // Fastest for any path
+            return "DFS";  // Any path will do, a long one too
         }
         
         return "Dijkstra";  // Safe default
@@ -777,6 +750,8 @@ Good heuristics should be:
 
 ### Domain-Specific Examples
 
+Only `NetworkHeuristic` below is consistent. With the other two, `AStar` can return a path that costs more than the shortest one.
+
 ```cpp
 // Game AI pathfinding with obstacles
 struct GameHeuristic {
@@ -799,25 +774,20 @@ struct GameHeuristic {
     }
 };
 
-// Network routing with bandwidth considerations
+// Network routing where a link costs at least its length divided by its
+// bandwidth. The largest bandwidth of any link gives a consistent estimate.
+// The bandwidth at the vertex itself would not: the links after it can be
+// faster.
 struct NetworkHeuristic {
-    const std::unordered_map<int64_t, double>& bandwidth_map;
+    double largest_bandwidth;  // Greater than zero
     
     double operator()(const NetworkNode& from, const NetworkNode& to) const {
-        // Geographic distance as base
-        double distance = GeographicalDistance(from, to);
-        
-        // Factor in available bandwidth (higher bandwidth = lower cost)
-        auto it = bandwidth_map.find(from.node_id);
-        if (it != bandwidth_map.end() && it->second > 0) {
-            return distance / it->second;  // Inverse relationship
-        }
-        
-        return distance;
+        return GeographicalDistance(from, to) / largest_bandwidth;
     }
 };
 
-// Multi-level heuristic for hierarchical planning
+// Multi-level heuristic for hierarchical planning (not consistent: the
+// estimate jumps where a path enters another region)
 struct HierarchicalHeuristic {
     const Graph<HighLevelNode>& abstract_graph;
     
@@ -849,6 +819,8 @@ struct HierarchicalHeuristic {
 
 ### Search Context Reuse
 
+A reused context keeps an entry for every vertex id it has met. [Context Reuse](../guides/performance.md#context-reuse) says when to clear it.
+
 ```cpp
 class OptimizedPathfinder {
 private:
@@ -862,7 +834,6 @@ public:
     std::vector<Location> FindPath(const Graph<Location>& graph,
                                  const Location& start,
                                  const Location& goal) {
-        reusable_context_.Reset();  // Clear previous search state
         return Dijkstra::Search(graph, reusable_context_, start, goal);
     }
     
@@ -875,7 +846,6 @@ public:
         results.reserve(queries.size());
         
         for (const auto& query : queries) {
-            reusable_context_.Reset();
             results.push_back(Dijkstra::Search(graph, reusable_context_, 
                                              query.first, query.second));
         }
@@ -900,7 +870,7 @@ public:
         double edge_density = CalculateEdgeDensity(graph);
         bool has_negative_weights = HasNegativeWeights(graph);
         
-        SearchContext<State> context;
+        SearchContext<State, Transition> context;
         
         // Select algorithm based on graph characteristics
         if (has_negative_weights) {
@@ -919,8 +889,11 @@ public:
             }
         }
         
-        // Try to use A* if heuristic is available
-        if (HasSpatialCoordinates(start) && HasSpatialCoordinates(goal)) {
+        // A* only where the straight line is a consistent heuristic: every edge
+        // costs at least the distance between its two vertices, in the unit of
+        // the costs. Otherwise its path need not be a shortest one
+        if (HasSpatialCoordinates(start) && HasSpatialCoordinates(goal) &&
+            EveryEdgeCostsAtLeastItsLength(graph)) {
             auto heuristic = [](const State& from, const State& to) {
                 return EuclideanDistance(ExtractCoordinates(from), 
                                        ExtractCoordinates(to));
@@ -1043,6 +1016,6 @@ public:
 };
 ```
 
-`SmoothPath` lowers the number of waypoints. The smoothed path can cost more than the original, because a direct edge can cost more than the steps it replaces.
+`SmoothPath` leaves out waypoints that a direct edge skips. Where no edge skips one, the path stays as it is. The smoothed path can cost more than the original, because a direct edge can cost more than the steps it replaces.
 
 This comprehensive guide provides the foundation for effectively using all search algorithms in libgraph, from basic pathfinding to advanced optimization techniques.

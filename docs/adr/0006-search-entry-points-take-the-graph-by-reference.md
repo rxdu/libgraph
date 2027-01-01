@@ -1,6 +1,6 @@
 # ADR 0006: Search entry points take the graph by reference
 
-- **Status:** Accepted
+- **Status:** Accepted. [ADR 0015](0015-a-tree-is-built-on-a-graph-and-is-not-one.md) supersedes the consequence that a `Tree` is passed the same way. [ADR 0016](0016-release-4-removes-the-deprecated-and-legacy-interfaces.md) supersedes the sentence that the `std::shared_ptr` forms stay. [ADR 0017](0017-release-4-takes-the-recommended-answer-to-each-interface-question.md) supersedes the sentence that the pointer form returns an empty result for a null graph (Q7): it throws.
 - **Decided:** 2026-12-25, by the project owner, on the agent's recommendation.
 
 ## Decision

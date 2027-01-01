@@ -15,6 +15,7 @@ cp -r libgraph/include/graph /path/to/your/project/
 **Option B: CMake Integration**
 ```bash
 git clone https://github.com/rxdu/libgraph.git
+cd libgraph
 mkdir build && cd build
 cmake ..
 sudo make install
@@ -28,6 +29,7 @@ Create a simple 3-vertex triangle:
 #include "graph/graph.hpp"
 #include "graph/search/dijkstra.hpp"
 #include <iostream>
+#include <string>
 
 using namespace xmotion;
 
@@ -70,6 +72,16 @@ int main() {
 }
 ```
 
+**Build and run it**, with the program saved as `main.cpp`:
+```bash
+# Option A: name the folder you copied graph/ into
+g++ -std=c++11 -I/path/to/your/project main.cpp -o first_graph
+# Option B: the headers are installed where the compiler looks
+g++ -std=c++11 main.cpp -o first_graph
+
+./first_graph
+```
+
 **Expected Output:**
 ```
 Shortest path from Home to Work:
@@ -102,19 +114,19 @@ Your `State` class needs a unique identifier. The **default indexer** automatica
 
 ```cpp
 struct MyState {
-    int64_t id;        // ✅ Works automatically
+    int64_t id;        // Works automatically
     // ... other data
 };
 
 // OR
-struct MyState {
-    int64_t id_;       // ✅ Works automatically  
+struct MyOtherState {
+    int64_t id_;       // Works automatically  
     // ... other data
 };
 
 // OR  
-struct MyState {
-    int64_t GetId() const { return some_unique_value; }  // ✅ Works automatically
+struct MyThirdState {
+    int64_t GetId() const { return some_unique_value; }  // Works automatically
 };
 ```
 
@@ -122,7 +134,7 @@ struct MyState {
 
 | Algorithm | Best For | Example Use Case |
 |-----------|----------|------------------|
-| **Dijkstra** | Shortest paths, guaranteed optimal | GPS navigation, network routing |
+| **Dijkstra** | Shortest paths in weighted graphs | GPS navigation, network routing |
 | **A\*** | Shortest paths with heuristic speedup | Game AI, robotics pathfinding |
 | **BFS** | Shortest path by edge count | Social networks, web crawling |
 | **DFS** | Graph traversal, reachability | Maze solving, dependency analysis |
@@ -139,6 +151,7 @@ Perfect for game development or robotics:
 #include "graph/graph.hpp"
 #include "graph/search/astar.hpp"
 #include <cmath>
+#include <cstdint>
 #include <iostream>
 
 using namespace xmotion;
@@ -211,7 +224,9 @@ For multi-criteria optimization (transit planning, resource management):
 ```cpp
 #include "graph/graph.hpp"
 #include "graph/search/dijkstra.hpp"
+#include <algorithm>
 #include <iostream>
+#include <limits>
 #include <string>
 
 using namespace xmotion;
@@ -289,6 +304,8 @@ int main() {
 }
 ```
 
+[Custom Comparators](../guides/advanced_features.md#custom-comparators) says what the order and the addition of a cost type must satisfy for the path to be the cheapest, and what rounding does to one that compares a floating-point member first.
+
 ---
 
 ## Thread-Safe Concurrent Searches
@@ -299,6 +316,7 @@ For high-performance applications needing multiple simultaneous pathfinding:
 #include "graph/graph.hpp"
 #include "graph/search/dijkstra.hpp"
 #include "graph/search/search_context.hpp"
+#include <exception>
 #include <functional>
 #include <iostream>
 #include <thread>
@@ -312,16 +330,19 @@ struct Node {
 };
 
 void worker_search(const Graph<Node>& graph, int worker_id) {
-    // Each thread gets its own SearchContext for thread safety
-    SearchContext<Node> context;
-    
     Node start{worker_id * 10};      // Different start points
     Node goal{worker_id * 10 + 5};   // Different goals
     
-    // Thread-safe search using context
-    auto path = Dijkstra::Search(graph, context, start, goal);
-    
-    std::cout << "Worker " << worker_id << " found path length: " << path.size() << "\n";
+    // A search can throw, for an edge of negative cost for example, and an
+    // exception that leaves the function of a std::thread ends the program
+    try {
+        // Each thread gets its own SearchContext for thread safety
+        SearchContext<Node> context;
+        auto path = Dijkstra::Search(graph, context, start, goal);
+        std::cout << "Worker " << worker_id << " found path length: " << path.size() << "\n";
+    } catch (const std::exception& e) {
+        std::cerr << "Worker " << worker_id << " failed: " << e.what() << "\n";
+    }
 }
 
 int main() {
@@ -357,7 +378,7 @@ int main() {
 Now that you have the basics, explore these topics:
 
 1. **[Tutorials](./tutorials/)** - Step-by-step learning path
-2. **[API Reference](../design/api.md)** - All classes and methods
+2. **[API Reference](../design/api.md)** - `Graph`, `Tree`, the searches, their results and the search context
 3. **[Search Algorithms](../design/search_algorithms.md)** - Deep dive into A*, Dijkstra, BFS, DFS
 4. **[Architecture](../design/architecture.md)** - Understanding the template system
 5. **[Advanced Features](../guides/advanced_features.md)** - Custom indexers, threading, production features
@@ -365,11 +386,11 @@ Now that you have the basics, explore these topics:
 
 ### Quick Tips for Success
 
-- **Start simple**: Use basic `int` or `string` states before complex custom types
+- **Start simple**: Use `int` states, or a small struct with an `id` member, before complex custom types. A `std::string` state needs an indexer of its own
 - **Unique IDs matter**: Ensure your states have unique identifiers for the indexer
 - **Choose the right algorithm**: Dijkstra for shortest paths, A* when you have good heuristics
 - **Thread safety**: Use `SearchContext` for concurrent searches on the same graph
-- **Performance**: Pre-allocate with `graph.reserve(n)` for large graphs
+- **Performance**: Call `graph.reserve(n)` before filling a large graph, so that its vertex table does not rehash
 
 ### Common Patterns
 

@@ -8,7 +8,7 @@
 
 ## Overview
 
-Now that you can build graphs, let's learn how to find paths through them. This tutorial covers libgraph's search algorithms: Dijkstra for guaranteed optimal paths and A* for faster searches with heuristics.
+Now that you can build graphs, let's learn how to find paths through them. This tutorial covers libgraph's search algorithms: Dijkstra for optimal paths and A* for faster searches with heuristics.
 
 ## Complete Example
 
@@ -20,6 +20,8 @@ Let's extend our city map from Tutorial 1 with pathfinding capabilities:
 #include "graph/search/astar.hpp"
 #include <iostream>
 #include <cmath>
+#include <string>
+#include <vector>
 
 using namespace xmotion;
 
@@ -40,7 +42,10 @@ double EuclideanDistance(const Location& from, const Location& to) {
     return std::sqrt(dx * dx + dy * dy);
 }
 
-// Alternative heuristic (Manhattan distance - faster to compute)
+// Alternative heuristic (Manhattan distance - faster to compute). On this
+// map it is consistent for the goal this program searches for, the mall.
+// It is not for the park: Gym to Park takes 7 minutes and their Manhattan
+// distance is 9, so A* with it need not return the shortest path there.
 double ManhattanDistance(const Location& from, const Location& to) {
     return std::abs(from.x - to.x) + std::abs(from.y - to.y);
 }
@@ -79,7 +84,7 @@ int main() {
     std::cout << "Locations: " << city_map.GetVertexCount() << std::endl;
     std::cout << "Routes: " << city_map.GetEdgeCount() << std::endl;
     
-    // Step 3: Find path using Dijkstra (guaranteed optimal)
+    // Step 3: Find path using Dijkstra
     std::cout << "\n=== Dijkstra's Algorithm (Optimal Path) ===" << std::endl;
     
     auto dijkstra_path = Dijkstra::Search(city_map, home, mall);
@@ -201,7 +206,7 @@ auto path = Dijkstra::Search(city_map, home, mall);
 ```
 
 **Dijkstra Characteristics:**
-- **Guaranteed optimal** shortest path
+- **Optimal**, up to [rounding](../../design/search_algorithms.md#rounding)
 - Works with **non-negative edge weights**
 - **No heuristic needed** - explores systematically
 - Time complexity: O((V + E) log V)
@@ -212,9 +217,9 @@ auto path = AStar::Search(city_map, home, mall, EuclideanDistance);
 ```
 
 **A* Characteristics:**
-- **Optimal** if heuristic is consistent
+- **Optimal**, up to rounding, if heuristic is consistent
 - **Faster than Dijkstra** with good heuristics
-- **Requires heuristic function** as third parameter
+- **Requires heuristic function**, the argument after the goal
 - Best for problems with clear "goal direction"
 
 ### 5. Path Analysis
@@ -239,15 +244,16 @@ if (!path.empty()) {
 
 | **Algorithm** | **Best For** | **Advantages** | **Disadvantages** |
 |---------------|--------------|----------------|-------------------|
-| **Dijkstra** | Guaranteed optimal paths, multiple destinations | Always finds shortest path, no heuristic needed | Slower, explores more nodes |
-| **A\*** | Single destination with good heuristic | Faster with good heuristic, still optimal | Requires consistent heuristic |
+| **Dijkstra** | Optimal paths, multiple destinations | Finds a shortest path, up to rounding; no heuristic needed | Slower, explores more nodes |
+| **A\*** | Single destination with good heuristic | Faster with good heuristic, still optimal up to rounding | Requires consistent heuristic |
 | **BFS** | Unweighted graphs, shortest hop count | Simple, optimal for unweighted | Ignores edge weights |
-| **DFS** | Reachability testing, any path acceptable | Memory efficient | Not optimal, may find long paths |
+| **DFS** | Reachability testing, any path acceptable | Returns the first path it finds, without looking for a better one | Not optimal, may find long paths |
 
 ### Performance Comparison
 
 ```cpp
 #include <chrono>
+#include <iostream>
 
 // Timing example
 auto start = std::chrono::high_resolution_clock::now();
@@ -262,6 +268,10 @@ std::cout << "Search took: " << duration.count() << " microseconds" << std::endl
 
 ### 1. Batch Pathfinding
 ```cpp
+#include <map>
+#include <string>
+#include <vector>
+
 // Find paths to multiple destinations efficiently
 std::vector<Location> destinations = {work, gym, mall};
 std::map<std::string, Path<Location>> all_paths;
@@ -271,17 +281,18 @@ for (const auto& dest : destinations) {
 }
 ```
 
-### 2. Bidirectional Search Setup
+### 2. Roads in Both Directions
 ```cpp
-// For very large graphs, consider adding reverse edges
+// An edge leads one way. For a road that can be travelled both ways, add
+// the edge in both directions with one call
 city_map.AddUndirectedEdge(locationA, locationB, travel_time);
-// This enables more efficient pathfinding in both directions
 ```
 
 ### 3. Path Validation
 ```cpp
 bool ValidatePath(const Graph<Location>& graph, const Path<Location>& path) {
-    if (path.size() < 2) return path.size() == 1;  // Single vertex is valid
+    if (path.empty()) return false;
+    if (path.size() == 1) return graph.HasVertex(path[0]);  // No edge to check
     
     for (size_t i = 0; i < path.size() - 1; ++i) {
         if (!graph.HasEdge(path[i], path[i + 1])) {
@@ -353,7 +364,7 @@ struct PathInfo {
 PathInfo AnalyzePath(const Graph<Location>& graph, const Path<Location>& path) {
     PathInfo info;
     info.total_cost = 0.0;
-    info.hop_count = path.size();
+    info.hop_count = path.empty() ? 0 : path.size() - 1;  // edges, not stops
     
     for (size_t i = 0; i < path.size(); ++i) {
         info.route_names.push_back(path[i].name);
@@ -393,7 +404,7 @@ Path<Location> FindAlternativePath(Graph<Location> graph,
         auto alt_path = Dijkstra::Search(graph, start, goal);
         if (!alt_path.empty()) {
             // Calculate cost and keep if better
-            double cost = CalculatePathCost(graph, alt_path);
+            double cost = AnalyzePath(graph, alt_path).total_cost;
             if (cost < best_cost) {
                 best_cost = cost;
                 best_alternative = alt_path;
@@ -424,18 +435,18 @@ double BadHeuristic(const Location& from, const Location& to) {
 ```cpp
 // BAD: Not checking for empty path
 auto path = Dijkstra::Search(graph, start, goal);
-double cost = CalculatePathCost(graph, path);  // Crashes if path is empty!
+std::cout << "Arrive at " << path.back().name << "\n";  // Undefined behaviour if no path was found
 
 // GOOD: Always check path validity
 if (!path.empty()) {
-    double cost = CalculatePathCost(graph, path);
+    std::cout << "Arrive at " << path.back().name << "\n";
 }
 ```
 
 ### **Wrong Algorithm Choice**
 ```cpp
 // BAD: Using A* without good heuristic
-auto path = AStar::Search(graph, start, goal, [](const State&, const State&) { 
+auto slow_path = AStar::Search(graph, start, goal, [](const State&, const State&) { 
     return 0.0;  // Zero heuristic = Dijkstra but slower
 });
 
@@ -446,7 +457,7 @@ auto path = Dijkstra::Search(graph, start, goal);
 ## Key Concepts
 
 ### **Algorithm Selection**
-- **Dijkstra**: When you need guaranteed optimal paths
+- **Dijkstra**: When you need optimal paths and have no good heuristic
 - **A\***: When you have good heuristics and need speed
 - **Consider graph size and structure** when choosing
 
@@ -467,19 +478,17 @@ auto path = Dijkstra::Search(graph, start, goal);
 You now understand the core pathfinding algorithms in libgraph. Continue your learning:
 
 - **[Advanced Features](../../guides/advanced_features.md)** - Custom state types, custom indexers, multi-criteria costs
-- **[API Reference](../../design/api.md)** - Complete class and method documentation
+- **[API Reference](../../design/api.md)** - `Graph`, `Tree`, the searches, their results and the search context
 - **[Architecture](../../design/architecture.md)** - Understanding the template system
 - **[Examples](../../guides/examples.md)** - Real-world applications
 
 ### Preview: Custom State Types
 ```cpp
 struct GameCharacter {
+    int64_t id;  // different for every character: the default indexer reads it
     std::string name;
     int health, mana;
     Position pos;
-
-    // Custom ID generation
-    int64_t GetId() const { return std::hash<std::string>{}(name); }
 };
 
 Graph<GameCharacter> game_world;

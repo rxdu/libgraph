@@ -7,10 +7,10 @@ A modern, header-only C++11 library for graph construction and pathfinding algor
 
 ## Key Features
 
-- **High Performance**: O(m+n) space complexity, optimized priority queues, 35% faster search contexts
+- **High Performance**: O(m+n) space complexity, a priority queue with decrease-key, the search state of each vertex kept in a reusable context
 - **Thread-Safe**: Concurrent searches using external SearchContext, no race conditions
 - **Generic**: Custom cost types, comparators, and state indexing - works with any data structure
-- **Complete Algorithm Suite**: A*, Dijkstra, BFS, DFS with unified framework
+- **Complete Algorithm Suite**: A*, Dijkstra, BFS and DFS share four entry points: `Search`, `SearchWithResult`, `SearchWithLimits` and `SearchMultiGoal`
 - **Robust**: Comprehensive exception handling, structure validation, memory safety via RAII
 - **Well-Documented**: Extensive API reference, tutorials, and working examples
 
@@ -31,11 +31,12 @@ struct TravelCost {
 };
 Graph<Location, TravelCost> multi_criteria_graph;
 ```
+To search by such a cost, `Dijkstra` and `AStar` also need its `operator+` and a `CostTraits` specialization: see [Custom Cost Types](docs/guides/advanced_features.md#custom-cost-types).
 
 ### Performance Optimization
 ```cpp
-graph.reserve(10000);           // Pre-allocate vertices
-context.Reserve(10000);     // Pre-allocate search state
+graph.reserve(10000);           // Size the vertex table ahead of time
+context.Reserve(10000);         // Size the search table ahead of time
 graph.AddVertices(state_list);  // Batch operations
 ```
 
@@ -59,14 +60,14 @@ class Graph;
 - **StateIndexer**: Automatic ID generation from states
 
 ### Performance Characteristics
-Optimal space complexity O(m+n) using adjacency lists:
+Optimal space complexity O(m+n) using adjacency lists, besides a hash table that does not shrink when vertices are removed:
 
 | **Operation** | **Time Complexity** | **Space** |
 |---------------|-------------------|-----------|
 | Add/Find Vertex | O(1) average | O(1) |  
-| Add Edge | O(1) | O(1) |
-| Search Algorithms | O((m+n) log n) | O(n) |
-| Thread-Safe Search | O((m+n) log n) | O(n) per context |
+| Add Edge | O(out-degree of the source) | O(1) |
+| Search Algorithms | O((m+n) log n), and in `AStar` the [time of the heuristic](docs/design/architecture.md#complexity) | O(n) |
+| Thread-Safe Search | the same | O(n) per context; one that is reused holds each vertex it has met |
 
 ### Thread Safety
 
@@ -74,24 +75,28 @@ Optimal space complexity O(m+n) using adjacency lists:
 ```cpp
 // Each thread gets independent search context
 void worker_thread(const Graph<Location>* graph) {
-    SearchContext<Location> context;  // Thread-local state
-    auto path = Dijkstra::Search(graph, context, start, goal);  // Thread-safe
+    try {
+        SearchContext<Location> context;  // Thread-local state
+        auto path = Dijkstra::Search(graph, context, start, goal);  // Thread-safe
+    } catch (const std::exception& e) {
+        // A search can throw, and an exception that leaves a std::thread ends the program
+    }
 }
 ```
 
 **Thread-Safety Model:**
 - **Graph**: Read-only access only during concurrent searches (const pointer accepted)
 - **SearchContext**: Each concurrent search requires its own instance
-- **Strategy objects**: Stateless, can be safely shared across threads
-- **Legacy API**: Overloads without SearchContext parameter are NOT thread-safe
+- **Strategy objects**: A search changes nothing in one, so it can be shared across threads where its comparator and heuristic are safe to call from several
+- **Overloads without a SearchContext**: Each makes a context for the call, so concurrent calls are safe; reuse a context of your own to keep its memory between searches
 
 **Graph modifications** require external synchronization (by design for performance).
 
-### Production Features (v3.1.0)
+### Production Features
 
 **Rich search results** with cost and diagnostics:
 ```cpp
-auto result = SearchAlgorithm<...>::SearchWithResult(graph, context, start, goal, strategy);
+auto result = Dijkstra::SearchWithResult(graph, context, start, goal);
 if (result.found) {
     std::cout << "Cost: " << result.total_cost << ", Expanded: " << result.nodes_expanded;
 }
@@ -100,8 +105,9 @@ if (result.found) {
 **Bounded search** for real-time systems:
 ```cpp
 auto limits = SearchLimits::MaxExpansions(1000);  // or SearchLimits::Timeout(50)
-auto result = SearchAlgorithm<...>::SearchWithLimits(graph, context, start, goal, strategy, limits);
+auto result = Dijkstra::SearchWithLimits(graph, context, start, goal, limits);
 ```
+A timeout stops the steps of the search. The whole call can take longer: see [SearchLimits](docs/design/api.md#searchlimits).
 
 **Multi-goal search** (find nearest goal):
 ```cpp
@@ -115,8 +121,9 @@ auto result = Dijkstra::SearchMultiGoal(graph, context, robot_position, goals);
 ## Build & Integration
 
 ### Requirements
-- **C++11** compatible compiler (GCC 4.8+, Clang 3.4+, MSVC 2015+)
-- **CMake 3.10+** (for build system and examples)
+- A **C++11** compiler. CI builds and tests the library with GCC 11 and 13 and with Clang 18, on Ubuntu 22.04 and 24.04. Older compilers and MSVC are not tested
+- **Exceptions and run-time type information**, which the compilers have on by default. With `-fno-exceptions` or `-fno-rtti` no search compiles
+- **CMake 3.10.2+** to build the samples and to install the library; **CMake 3.16+** to build the tests, which GoogleTest requires
 - **Optional**: Doxygen for API documentation
 
 ### Integration Options
@@ -124,6 +131,7 @@ auto result = Dijkstra::SearchMultiGoal(graph, context, robot_position, goals);
 #### 1. Header-Only
 ```bash
 git clone https://github.com/rxdu/libgraph.git
+mkdir -p /your/project/include
 cp -r libgraph/include/graph /your/project/include/
 ```
 ```cpp
@@ -137,14 +145,16 @@ cp -r libgraph/include/graph /your/project/include/
 add_subdirectory(third_party/libgraph)
 target_link_libraries(your_target PRIVATE xmotion::graph)
 ```
+The library then builds no samples and installs none of its files with your project. Write `set(GRAPH_INSTALL ON)` before the `add_subdirectory` line if your project installs an export set, with `install(EXPORT ...)`, that holds a target linking the library. If it also exports that target from its build folder, with `export(EXPORT ...)`, export the library there as well: `export(EXPORT graphTargets NAMESPACE xmotion:: FILE ${CMAKE_BINARY_DIR}/graphTargets.cmake)`. A project that uses the exported files includes this one first. The options of the library's own build, such as `BUILD_TESTING` and `ENABLE_ASAN`, exist only when the library is the project being built.
 
 #### 3. System Installation
 ```bash
 mkdir build && cd build
 cmake ..
 sudo make install
-
-# Use in your project
+```
+```cmake
+# In your project's CMakeLists.txt
 find_package(graph REQUIRED)
 target_link_libraries(your_app PRIVATE xmotion::graph)
 ```
@@ -153,12 +163,13 @@ target_link_libraries(your_app PRIVATE xmotion::graph)
 ```bash
 mkdir build && cd build
 cmake -DCMAKE_BUILD_TYPE=Release .. && make -j4 && cpack
-sudo dpkg -i graph_3.7.0_amd64.deb  # Adjust version as needed
+sudo dpkg -i graph_4.0.0_amd64.deb  # Adjust version as needed
 ```
 
 ### Build Examples and Tests
 ```bash
 git clone --recursive https://github.com/rxdu/libgraph.git
+cd libgraph
 mkdir build && cd build
 cmake -DBUILD_TESTING=ON ..
 cmake --build .
@@ -198,25 +209,26 @@ int main() {
 }
 ```
 
-**[Complete Getting Started Guide →](docs/getting-started/quick-start.md)**
+**[Complete Getting Started Guide →](docs/getting-started/quick_start.md)**
 
 ---
 
 ## Documentation
 
 ### **For New Users**
-- **[Getting Started Guide](docs/getting-started/quick-start.md)** - From zero to working graph in 20 minutes
-- **[Complete API Reference](docs/design/api.md)** - All classes, methods, and examples
+- **[Getting Started Guide](docs/getting-started/quick_start.md)** - From zero to working graph in 20 minutes
+- **[API Reference](docs/design/api.md)** - `Graph`, `Tree`, the searches, their results and the search context
 - **[Tutorial Series](docs/getting-started/tutorials/)** - Progressive learning path
 
 ### **For Advanced Users**
 - **[Architecture Overview](docs/design/architecture.md)** - System design and template patterns
 - **[Advanced Features](docs/guides/advanced_features.md)** - Custom costs, validation, thread safety
+- **[Migrating from 3.x to 4.0](docs/guides/migrating_to_4.md)** - What 4.0.0 removes and what replaces it
 - **[Search Algorithms Guide](docs/design/search_algorithms.md)** - Deep dive into A*, Dijkstra, BFS, DFS
 
 ### **For Contributors**
 - **[Performance Testing](docs/guides/performance.md)** - Benchmarking and optimization
-- **[Thread Safety Design](docs/design/thread-safety.md)** - Concurrent search architecture
+- **[Thread Safety Design](docs/design/thread_safety.md)** - Concurrent search architecture
 - **[Search Framework](docs/design/architecture.md#search-framework)** - Modern strategy pattern implementation
 
 ---

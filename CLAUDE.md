@@ -71,7 +71,7 @@ The library is organized around three main template classes in the `xmotion` nam
    - `Dijkstra`: Shortest path algorithm for weighted graphs
    - `BFS`: Breadth-first search for unweighted shortest paths
    - `DFS`: Depth-first search for graph traversal
-   - All algorithms keep their search state in a `SearchContext` for thread-safe concurrent searches
+   - All algorithms keep the state of each vertex in a `SearchContext`, and their open list, queue or stack in the call, so concurrent searches with a context each can share one graph that no thread changes
    - Dynamic priority queue implementation for efficient priority updates
 
 ### State Indexing System
@@ -94,10 +94,15 @@ Dijkstra and A* keep their open list in a priority queue with decrease-key; BFS 
   - Search algorithm correctness
   - Priority queue operations
   - Tree operations
-- **Allocation Tests** (`tests/unit_test/search_allocation_test.cpp`): Count the allocations of a search on a reused context; built as `allocation_tests`, which CTest runs
+- **Allocation Tests** (`tests/unit_test/search_allocation_test.cpp`): Count the allocations of a search on a reused context, and make one allocation fail to see what a function leaves behind; built as `allocation_tests`, which CTest and the mutation check run
+- **Floating-Point Environment Tests** (`tests/fenv/`): A search raises no overflow flag for a sum it refuses; built as `fenv_tests` with the option that makes the compiler keep the flags, which CTest and the mutation check run
+- **x87 Tests** (`tests/x87/`): The range check of a path cost and the check of a heuristic value where a floating-point value is kept in a wider format than its type; built as `x87_tests` by GCC for x86 only, which CTest and the mutation check run
 - **Timing Tests** (`tests/benchmark/`): Wall-clock and scaling measurements, built as `timing_tests` and run by hand; CTest does not run them. `search_bench` reports the time and allocations of one search
 - **Test Support** (`tests/support/`): Graph generators and reference algorithms that share no code with the library, used to check search results
 - **Development Programs** (`tests/devel_test/`): Programs that print their results; CTest runs them as smoke tests, except `test_unified_benchmarks`, which measures time
+- **Package Tests** (`tests/package/`): A small project that CTest configures, builds and runs against the library, once added with `add_subdirectory` and once installed and found by version; CTest also installs it, to see that the library's files go with it only on request
+- **C++11 Programs** (`tests/cxx11/`): `instantiation.cpp` instantiates the public templates and calls each search entry point as C++11 with warnings as errors; the unit tests compile as C++17 because GoogleTest requires it. `aligned_by_the_program.cpp` stores an over-aligned state in a program whose own `operator new` aligns for it
+- **Must-Not-Compile Check** (`tests/compile_fail/check_compile_fail.py`): Compiles each case of `cases.cpp` and fails if one compiles; CTest runs it as `compile_fail` for C++11, as `compile_fail_gnu` for its GNU dialect, and as `compile_fail_cxx17` for C++17, where the cases that hold until C++14 must compile
 - **Documentation Check** (`tests/docs/check_doc_snippets.py`): Compiles the docs' code blocks that include a library header, and compares a program's output with the output its page claims
 - **Mutation Check** (`tests/mutation/mutation_check.py`): Plants known bugs one at a time and reports any that no test notices
 
@@ -119,17 +124,18 @@ Dijkstra and A* keep their open list in a priority queue with decrease-key; BFS 
 - **api.md**: API reference covering the header files
 - **architecture.md**: System design, template patterns, and implementation details
 - **search_algorithms.md**: Guide to A*, Dijkstra, BFS, DFS with examples
-- **priority-queue.md**: The open list's data structure and its cost in a search
-- **thread-safety.md**: What may run concurrently and what may not
+- **priority_queue.md**: The open list's data structure and its cost in a search
+- **thread_safety.md**: What may run concurrently and what may not
 - **testing.md**: What each kind of test compares its result with, and how to run the tests
 
 ### Guides (docs/guides/)
 - **advanced_features.md**: Custom costs, thread safety, performance optimization
 - **performance.md**: Performance guidance
 - **examples.md**: Application sketches across gaming, robotics, GPS, networks; they are not complete programs
+- **migrating_to_4.md**: What 4.0.0 removes and what replaces each interface
 
 ### Getting Started (docs/getting-started/)
-- **quick-start.md**: From installation to a first working graph
+- **quick_start.md**: From installation to a first working graph
 - **tutorials/01-basic-graph.md**: Fundamental operations
 - **tutorials/02-pathfinding.md**: Search algorithms
 
@@ -167,7 +173,8 @@ Dijkstra and A* keep their open list in a priority queue with decrease-key; BFS 
 - **thread_safe_search_demo.cpp**: Concurrent search demonstrations
 - **lexicographic_cost_demo.cpp**: Multi-criteria optimization with custom cost types
 - **tuple_cost_demo.cpp**: std::tuple-based automatic lexicographic comparison
-- **incremental_search_demo.cpp**: Dynamic pathfinding scenarios
+- **incremental_search_demo.cpp**: A graph grown one step at a time and searched after each step
+- **graph_type_demo.cpp**: Graphs whose state is a value, a pointer and a `std::shared_ptr`, with their edges printed
 
 ### Code Quality Standards
 - All sample code must compile and run successfully

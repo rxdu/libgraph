@@ -10,6 +10,7 @@
 #include <gtest/gtest.h>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "graph/graph.hpp"
@@ -105,38 +106,6 @@ TEST_F(SearchContextComprehensiveTest, SearchVertexInfoBasicFunctionality) {
   EXPECT_DOUBLE_EQ(info.GetGCost<double>(), 3.14);
   EXPECT_DOUBLE_EQ(info.GetHCost<double>(), 2.71);
   EXPECT_DOUBLE_EQ(info.GetFCost<double>(), 5.85);
-}
-
-// Test legacy property accessors
-TEST_F(SearchContextComprehensiveTest, LegacyPropertyAccessors) {
-  typename SearchContext<ContextTestState, double, DefaultIndexer<ContextTestState>>::SearchVertexInfo info;
-  
-  // Test legacy field access
-  info.is_checked = true;
-  info.is_in_openlist = true;
-  info.parent_id = 123;
-  info.g_cost = 1.5;
-  info.h_cost = 2.5;
-  info.f_cost = 4.0;
-  
-  // Verify through getters
-  EXPECT_TRUE(info.GetChecked());
-  EXPECT_TRUE(info.GetInOpenList());
-  EXPECT_EQ(info.GetParent(), 123);
-  EXPECT_DOUBLE_EQ(info.GetGCost<double>(), 1.5);
-  EXPECT_DOUBLE_EQ(info.GetHCost<double>(), 2.5);
-  EXPECT_DOUBLE_EQ(info.GetFCost<double>(), 4.0);
-  
-  // Test implicit conversions
-  bool checked = info.is_checked;
-  bool in_openlist = info.is_in_openlist;
-  int64_t parent = info.parent_id;
-  double g = info.g_cost;
-  
-  EXPECT_TRUE(checked);
-  EXPECT_TRUE(in_openlist);
-  EXPECT_EQ(parent, 123);
-  EXPECT_DOUBLE_EQ(g, 1.5);
 }
 
 // Test custom attributes functionality
@@ -244,7 +213,9 @@ TEST_F(SearchContextComprehensiveTest, VertexAttributeMethods) {
   EXPECT_EQ(context_->GetVertexAttribute<std::string>(1, "name"), "vertex1");
   EXPECT_TRUE(context_->GetVertexAttribute<bool>(1, "active"));
   
-  // Test GetVertexAttributeOr
+  // Test GetVertexAttributeOr, with a field of a search as well
+  context_->SetVertexAttribute(1, "h_cost", 4.5);
+  EXPECT_DOUBLE_EQ(context_->GetVertexAttributeOr(1, "h_cost", -1.0), 4.5);
   EXPECT_DOUBLE_EQ(context_->GetVertexAttributeOr(1, "score", 0.0), 100.0);
   EXPECT_DOUBLE_EQ(context_->GetVertexAttributeOr(1, "missing", 999.0), 999.0);
   EXPECT_EQ(context_->GetVertexAttributeOr(999, "score", -1.0), -1.0); // Non-existent vertex
@@ -270,12 +241,9 @@ TEST_F(SearchContextComprehensiveTest, ConvenienceMethods) {
   EXPECT_DOUBLE_EQ(context_->GetGCost<double>(999), std::numeric_limits<double>::max());
   
   // Test SetParent and GetParent
-  context_->SetParent(1, 42, true); // Legacy mode
-  EXPECT_EQ(context_->GetParent(1, true), 42);
-  
-  context_->SetParent(2, 24, false); // Flexible attribute mode
-  EXPECT_EQ(context_->GetParent(2, false), 24);
-  EXPECT_EQ(context_->GetParent(999, true), -1);
+  context_->SetParent(1, 42);
+  EXPECT_EQ(context_->GetParent(1), 42);
+  EXPECT_EQ(context_->GetParent(999), -1);
 }
 
 // Test SearchContext copy and move operations
@@ -352,8 +320,6 @@ TEST_F(SearchContextComprehensiveTest, ResetVertexInfoReadsAsUnset) {
   EXPECT_EQ(info.GetParent(), -1);
   EXPECT_DOUBLE_EQ(info.GetGCost<double>(), std::numeric_limits<double>::max());
   EXPECT_EQ(info.GetAttributeOr<int>("custom_int", 5), 5);
-  EXPECT_FALSE(info.is_checked);
-  EXPECT_EQ(static_cast<int64_t>(info.parent_id), -1);
 }
 
 // Reset() clears the entries handed out since the last Reset(), and the tests
@@ -470,19 +436,19 @@ TEST_F(SearchContextComprehensiveTest, ReconstructPathStopsOnAParentCycle) {
 
   // 1 is the start; 2, 3 and 4 point at each other in a ring.
   context_->SetStartVertexId(1);
-  context_->GetSearchInfo(1).parent_id = -1;
-  context_->GetSearchInfo(2).parent_id = 4;
-  context_->GetSearchInfo(3).parent_id = 2;
-  context_->GetSearchInfo(4).parent_id = 3;
+  context_->GetSearchInfo(1).ClearParent();
+  context_->GetSearchInfo(2).SetParent(4);
+  context_->GetSearchInfo(3).SetParent(2);
+  context_->GetSearchInfo(4).SetParent(3);
 
   EXPECT_THROW(context_->ReconstructPath(graph_.get(), 4), DataCorruptionError);
 
   // The same ring when no start vertex was recorded
-  SearchContext<ContextTestState, double, DefaultIndexer<ContextTestState>> legacy;
-  legacy.GetSearchInfo(2).parent_id = 4;
-  legacy.GetSearchInfo(3).parent_id = 2;
-  legacy.GetSearchInfo(4).parent_id = 3;
-  EXPECT_THROW(legacy.ReconstructPath(graph_.get(), 4), DataCorruptionError);
+  SearchContext<ContextTestState, double, DefaultIndexer<ContextTestState>> no_start;
+  no_start.GetSearchInfo(2).SetParent(4);
+  no_start.GetSearchInfo(3).SetParent(2);
+  no_start.GetSearchInfo(4).SetParent(3);
+  EXPECT_THROW(no_start.ReconstructPath(graph_.get(), 4), DataCorruptionError);
 }
 
 // Test ReconstructPath functionality
@@ -498,16 +464,16 @@ TEST_F(SearchContextComprehensiveTest, ReconstructPathFunctionality) {
   
   // Set up search context as if a search was performed: 1 -> 2 -> 3 -> 4
   auto& info1 = context_->GetSearchInfo(1);
-  info1.parent_id = -1; // Start vertex
+  info1.ClearParent(); // Start vertex
   
   auto& info2 = context_->GetSearchInfo(2);
-  info2.parent_id = 1;
+  info2.SetParent(1);
   
   auto& info3 = context_->GetSearchInfo(3);
-  info3.parent_id = 2;
+  info3.SetParent(2);
   
   auto& info4 = context_->GetSearchInfo(4);
-  info4.parent_id = 3;
+  info4.SetParent(3);
   
   // Reconstruct path
   auto path = context_->ReconstructPath(graph_.get(), 4);
@@ -518,12 +484,12 @@ TEST_F(SearchContextComprehensiveTest, ReconstructPathFunctionality) {
   EXPECT_EQ(path[2].id, 3);
   EXPECT_EQ(path[3].id, 4);
   
-  // Test with non-existent goal
-  EXPECT_THROW(context_->ReconstructPath(graph_.get(), 999), ElementNotFoundError);
+  // A vertex the context holds nothing for was not reached
+  EXPECT_TRUE(context_->ReconstructPath(graph_.get(), 999).empty());
   
   // Test with unreachable goal (no parent chain)
   auto& info5 = context_->GetSearchInfo(5);
-  info5.parent_id = -1; // Isolated
+  info5.ClearParent(); // Isolated
   
   auto empty_path = context_->ReconstructPath(graph_.get(), 5);
   EXPECT_TRUE(empty_path.empty());
@@ -635,17 +601,27 @@ TEST_F(SearchContextComprehensiveTest, StartVertexTracking) {
   EXPECT_EQ(context_->GetStartVertexId(), 999);
 }
 
+TEST_F(SearchContextComprehensiveTest, ResetNodesExpandedSetsTheCountToZero) {
+  context_->IncrementNodesExpanded();
+  context_->IncrementNodesExpanded();
+  ASSERT_EQ(context_->GetNodesExpanded(), 2u);
+  context_->ResetNodesExpanded();
+  EXPECT_EQ(context_->GetNodesExpanded(), 0u);
+}
+
 // Test configurable pre-allocation
 TEST_F(SearchContextComprehensiveTest, ConfigurablePreallocation) {
   // Test constructor with explicit reserve size
   SearchContext<ContextTestState, double, DefaultIndexer<ContextTestState>> large_context(10000);
 
-  // Capacity should be at least what we requested
-  EXPECT_GE(large_context.Capacity(), 1);  // unordered_map bucket_count >= 1 initially
+  // The capacity is at least what was asked for
+  EXPECT_GE(large_context.Capacity(), 10000u);
 
   // Test Reserve method
   SearchContext<ContextTestState, double, DefaultIndexer<ContextTestState>> resizable_context;
+  EXPECT_LT(resizable_context.Capacity(), 5000u);
   resizable_context.Reserve(5000);
+  EXPECT_GE(resizable_context.Capacity(), 5000u);
 
   // Should be able to add many entries without issues
   for (int i = 0; i < 1000; ++i) {
@@ -673,7 +649,7 @@ TEST_F(SearchContextComprehensiveTest, PathReconstructionWithStartVertex) {
   // Start = 1, Goal = 4
   context_->SetStartVertexId(1);
 
-  context_->GetSearchInfo(1).SetParent(-1);  // Start has no parent
+  context_->GetSearchInfo(1).ClearParent();  // Start has no parent
   context_->GetSearchInfo(2).SetParent(1);
   context_->GetSearchInfo(3).SetParent(2);
   context_->GetSearchInfo(4).SetParent(3);
@@ -690,11 +666,92 @@ TEST_F(SearchContextComprehensiveTest, PathReconstructionWithStartVertex) {
   // Test single-vertex path (start == goal)
   context_->Reset();
   context_->SetStartVertexId(1);
-  context_->GetSearchInfo(1).SetParent(-1);
+  context_->GetSearchInfo(1).ClearParent();
 
   auto single_path = context_->ReconstructPath<ContextTestState>(graph_.get(), 1);
   ASSERT_EQ(single_path.size(), 1);
   EXPECT_EQ(single_path[0].id, 1);
+}
+
+// The context reads and writes the parent a search keeps for a vertex. A
+// vertex the context holds nothing for has no parent, and asking for it adds
+// nothing to the context.
+TEST(SearchContextShortcutTest, ParentOfAVertex) {
+  SearchContext<ContextTestState, double> context;
+
+  context.SetParent(5, 3);
+  EXPECT_EQ(context.GetParent(5), 3);
+  EXPECT_EQ(context.GetSearchInfo(5).GetParent(), 3);
+
+  EXPECT_EQ(context.GetParent(99), -1);
+  EXPECT_FALSE(context.HasSearchInfo(99));
+}
+
+// The g cost of a vertex the context holds nothing for is the value that
+// stands for "not reached" in the cost type, as it is for a vertex the
+// context holds with no g cost set.
+TEST(SearchContextShortcutTest, GCostOfAnUnknownVertexIsTheInfinityOfItsType) {
+  SearchContext<ContextTestState, CustomCost> context;
+
+  EXPECT_TRUE(context.GetGCost<CustomCost>(99) ==
+              CostTraits<CustomCost>::infinity());
+  EXPECT_FALSE(context.HasSearchInfo(99));
+  EXPECT_TRUE(context.GetSearchInfo(7).GetGCost<CustomCost>() ==
+              CostTraits<CustomCost>::infinity());
+
+  context.SetGCost(7, CustomCost(2.5, 1));
+  EXPECT_TRUE(context.GetGCost<CustomCost>(7) == CustomCost(2.5, 1));
+
+  SearchContext<ContextTestState, double> plain;
+  EXPECT_EQ(plain.GetGCost<double>(99), std::numeric_limits<double>::max());
+  // Also where the type named is not the cost type of the context
+  EXPECT_EQ(plain.GetGCost<int>(99), std::numeric_limits<int>::max());
+  EXPECT_EQ(plain.GetGCost<float>(99), std::numeric_limits<float>::max());
+}
+
+// Reset() unsets what each function that writes for a vertex id has written,
+// also for a vertex the context held nothing for
+TEST(SearchContextResetTest, NothingWrittenForAVertexOutlivesAReset) {
+  SearchContext<ContextTestState, double> context;
+  context.SetGCost(1, 2.5);
+  context.SetParent(2, 1);
+  context.SetVertexAttribute(3, "tag", 7);
+  context.GetSearchInfo(4).SetChecked(true);
+  ASSERT_EQ(context.Size(), 4u);
+  context.Reset();
+  EXPECT_EQ(context.Size(), 4u);
+  for (int64_t id = 1; id <= 4; ++id) {
+    const auto& info = context.GetSearchInfo(id);
+    EXPECT_EQ(info.GetGCost<double>(), std::numeric_limits<double>::max())
+        << id;
+    EXPECT_FALSE(info.HasParent()) << id;
+    EXPECT_FALSE(info.GetChecked()) << id;
+    EXPECT_FALSE(context.HasVertexAttribute(id, "tag")) << id;
+  }
+}
+
+TEST(SearchContextMoveTest, AMovedFromContextEmptiesTheOneItIsAssignedTo) {
+  SearchContext<ContextTestState, double> source;
+  source.SetGCost(7, 2.5);
+  const SearchContext<ContextTestState, double> taken(std::move(source));
+  SearchContext<ContextTestState, double> target;
+  target.SetGCost(8, 1.5);
+  target.SetStartVertexId(8);
+  target = std::move(source);
+  EXPECT_EQ(target.Size(), 0u);
+  EXPECT_FALSE(target.HasSearchInfo(8));
+  EXPECT_FALSE(target.HasStartVertex());
+}
+
+TEST(SearchContextMoveTest, AContextMovedToItselfKeepsWhatItHolds) {
+  SearchContext<ContextTestState, double> context;
+  context.SetGCost(7, 2.5);
+  context.SetStartVertexId(7);
+  SearchContext<ContextTestState, double>& same = context;
+  context = std::move(same);
+  EXPECT_EQ(context.Size(), 1u);
+  EXPECT_EQ(context.GetGCost<double>(7), 2.5);
+  EXPECT_TRUE(context.HasStartVertex());
 }
 
 }  // namespace

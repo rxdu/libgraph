@@ -23,101 +23,113 @@
  *
  */
 
-#ifndef GRAPH_HPP
-#define GRAPH_HPP
+#ifndef XMOTION_GRAPH_GRAPH_HPP
+#define XMOTION_GRAPH_GRAPH_HPP
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
-#include <limits>
-#include <list>
 #include <memory>
+#include <string>
 #include <type_traits>
 #include <unordered_map>
 #include <vector>
 #include <cmath> // For std::isnan, std::isinf
 #include <iterator> // For iterator_traits
 #include <utility> // For std::swap
+#include <tuple>
+#include <functional>
 
 #include "graph/edge.hpp" // Independent Edge class
+#include "graph/impl/cost_checks.hpp"
 #include "graph/impl/default_indexer.hpp"
+#include "graph/impl/storage_checks.hpp"
 #include "graph/vertex.hpp" // Independent Vertex class
 #include "graph/exceptions.hpp" // Enhanced error handling
 
 namespace xmotion {
+namespace graph_detail {
+/// The vertices at the two ends of a vertex's edges, each list sorted by
+/// address, for Graph::ValidateStructure()
+template <typename Vertex>
+struct Neighbours {
+  std::vector<const Vertex*> sources;
+  std::vector<const Vertex*> destinations;
+};
+
+/// How many times a sorted list holds a vertex
+template <typename Vertex>
+std::size_t TimesListed(const std::vector<const Vertex*>& sorted,
+                        const Vertex* vertex) {
+  const auto range = std::equal_range(sorted.begin(), sorted.end(), vertex,
+                                      std::less<const Vertex*>());
+  return static_cast<std::size_t>(range.second - range.first);
+}
+}  // namespace graph_detail
+
 
 /**
- * @brief Exception Safety Guarantees for Graph Operations
- * 
- * This documentation defines the exception safety guarantees for all Graph class operations.
- * The Graph class follows C++ exception safety best practices with RAII and proper resource management.
- * 
- * @section exception_safety_levels Exception Safety Levels
- * 
- * **1. Basic Guarantee**: No resource leaks, object remains in valid state
- * **2. Strong Guarantee**: Operation succeeds completely or has no effect (rollback semantics)  
- * **3. No-throw Guarantee**: Operation never throws exceptions (marked with noexcept)
- * 
- * @section operation_guarantees Operation-Specific Guarantees
- * 
- * **Construction/Destruction (Strong Guarantee)**
- * - Default constructor: No-throw (noexcept)
- * - Copy constructor: Strong guarantee - succeeds completely or leaves original unchanged
- * - Move constructor: No-throw (noexcept) 
- * - Copy assignment: Strong guarantee via copy-and-swap idiom
- * - Move assignment: No-throw (noexcept)
- * - Destructor: No-throw (automatic via RAII std::unique_ptr cleanup)
- * 
- * **Vertex Operations (Strong Guarantee)**
- * - AddVertex(): Strong guarantee - vertex fully added or graph unchanged
- * - RemoveVertex(): Strong guarantee - vertex fully removed or graph unchanged  
- * - FindVertex(): No-throw for valid inputs, throws ElementNotFoundError for invalid IDs
- * 
- * **Edge Operations (Strong Guarantee)**
- * - AddEdge(): Strong guarantee - edge fully added or graph unchanged
- * - RemoveEdge(): Strong guarantee - edge fully removed or graph unchanged
- * - AddUndirectedEdge(): Strong guarantee - both edges added or neither added
- * 
- * **Query Operations (No-throw Guarantee)**
- * - All const query methods (HasVertex, HasEdge, GetVertexDegree, etc.): No-throw (noexcept)
- * - Container-like operations (empty, size, begin, end): No-throw (noexcept)
- * - Counting operations (GetEdgeCount, GetVertexCount): No-throw (noexcept)
- * 
- * **Iterator Operations (Strong Guarantee)**  
- * - Iterator creation: No-throw (returns valid iterators or end())
- * - Iterator dereferencing: No-throw for valid iterators
- * - Iterator invalidation: Iterators invalidated only by operations that modify the container
- * 
- * **Search Operations (Basic Guarantee)**
- * - Dijkstra/AStar: Basic guarantee - graph remains valid, search state may be partial
- * - Thread-safe searches: Strong guarantee - SearchContext isolates all search state
- * 
- * **Memory Management (Strong Guarantee via RAII)**
- * - All vertex storage uses std::unique_ptr for automatic cleanup
- * - No manual memory management required
- * - Exception during vertex creation automatically cleans up partial state
- * - Copy operations use RAII throughout to prevent leaks
- * 
- * @section error_conditions Error Conditions and Exceptions
- * 
- * **std::bad_alloc**: Memory allocation failures (from std::unordered_map or std::unique_ptr)
- * **InvalidArgumentError**: Invalid input parameters (e.g., in tree operations)
- * **StructureViolationError**: Violation of class invariants (e.g., tree structure violations)
- * **State copy constructor exceptions**: Propagated with strong guarantee via RAII
- * 
- * @section thread_safety_exceptions Thread Safety and Exceptions
- * 
- * **Single-threaded operations**: All guarantees apply as documented
- * **Concurrent read operations**: Thread-safe with SearchContext, no exceptions from race conditions
- * **Concurrent write operations**: Not supported - user must provide external synchronization
- * 
- * @note The Graph class is designed with RAII principles throughout. All resource management
- *       is automatic via std::unique_ptr, ensuring no memory leaks even in exceptional cases.
+ * @brief What a Graph guarantees when an operation fails
+ *
+ * An operation fails when it cannot get memory (std::bad_alloc), or when a
+ * copy of a State or of a Transition or a call of the StateIndexer throws.
+ *
+ * - AddVertex(), and AddEdge() and AddUndirectedEdge() for edges that are
+ *   new: the graph is as it was before the call. The vertices and the edge
+ *   the call had added are taken out again before the exception leaves.
+ * - AddEdge() and AddUndirectedEdge() for an edge that exists assign the new
+ *   cost to it. If the assignment of a Transition throws, that edge holds
+ *   what the assignment left. AddUndirectedEdge() handles the two
+ *   directions in turn, so the first holds the new cost when the assignment
+ *   of the second throws. Nothing else has changed.
+ * - AddVertexWithResult(), AddEdgeWithResult() and
+ *   AddUndirectedEdgeWithResult(): as the forms above. What they return says
+ *   what the call found in the graph, never that the call failed.
+ * - AddVertices() and AddEdges(): the elements before the one that failed
+ *   stay. RemoveVertices(): the vertices before it stay removed.
+ * - Copy construction and copy assignment: the graph assigned to is as it
+ *   was. Copy assignment builds the copy first and then swaps.
+ * - Move construction, move assignment, swap(), ClearAll() and
+ *   RemoveVertex(id) do not throw. Each new graph makes a StateIndexer of
+ *   its own: if the default constructor of the indexer throws, that of the
+ *   graph does too, and move construction ends the program.
+ * - RemoveEdge(), RemoveUndirectedEdge() and the forms of RemoveVertex() and
+ *   RemoveVertexWithResult() for a State: only a copy of a State or the
+ *   indexer can throw, and both run before the graph changes.
+ * - FindVertex(), GetVertex() and HasVertex() report a vertex that is not in
+ *   the graph as vertex_end(), nullptr and false. GetVertexSafe() throws
+ *   ElementNotFoundError.
+ * - A const function changes nothing. One that returns a container, such as
+ *   GetNeighbors() or GetAllEdges(), can fail for lack of memory.
+ *
+ * Several threads may read a graph that no thread changes. A change needs
+ * external synchronization. docs/design/thread_safety.md has the details.
  */
 
 /// Graph class template.
 template <typename State, typename Transition = double,
           typename StateIndexer = DefaultIndexer<State>>
 class Graph {
+  // A state of an integer type is its own vertex id: a function called with
+  // an integer takes it for a vertex id, whether the caller meant an id or a
+  // state. The two agree only under the default indexer, which returns the
+  // integer itself. A program that specializes DefaultIndexer for an integer
+  // type must keep to that: the assertion looks at the type only.
+  static_assert(!std::is_integral<State>::value ||
+                    std::is_same<StateIndexer, DefaultIndexer<State>>::value,
+                "xmotion::Graph: a state of an integer type is its own vertex "
+                "id and takes the default indexer only; wrap the integer in a "
+                "struct to give it another id");
+
+  // The graph and each vertex make their own indexer, so the indexer of a
+  // pointer-to-function type would be a null pointer. Nothing else is
+  // asked of the type here: inside a class that holds a graph, a trait
+  // cannot yet tell whether an indexer nested in that class can be made.
+  static_assert(!std::is_pointer<StateIndexer>::value,
+                "xmotion::Graph: the StateIndexer cannot be a pointer to a "
+                "function; the graph makes the indexer itself, so the pointer "
+                "would be null. Give a class with a call operator");
+
 public:
   // Use independent Edge and Vertex classes
   using Edge = xmotion::Edge<State, Transition, StateIndexer>;
@@ -139,9 +151,10 @@ public:
     VertexMapTypeConstIterator iter_;
     
   public:
-    // Iterator traits
+    // Iterator traits. As for the standard's containers, value_type names
+    // the type without const; pointer and reference carry the const.
     using iterator_category = std::forward_iterator_tag;
-    using value_type = const Vertex;
+    using value_type = Vertex;
     using difference_type = std::ptrdiff_t;
     using pointer = const Vertex*;
     using reference = const Vertex&;
@@ -156,9 +169,17 @@ public:
     const_vertex_iterator& operator++() { ++iter_; return *this; }
     const_vertex_iterator operator++(int) { const_vertex_iterator tmp(*this); ++iter_; return tmp; }
     
-    bool operator==(const const_vertex_iterator& other) const noexcept { return iter_ == other.iter_; }
-    bool operator!=(const const_vertex_iterator& other) const noexcept { return iter_ != other.iter_; }
-    
+    // Not members, so that a vertex_iterator on either side converts and the
+    // two kinds of iterator compare with each other
+    friend bool operator==(const const_vertex_iterator& a,
+                           const const_vertex_iterator& b) noexcept {
+      return a.iter_ == b.iter_;
+    }
+    friend bool operator!=(const const_vertex_iterator& a,
+                           const const_vertex_iterator& b) noexcept {
+      return a.iter_ != b.iter_;
+    }
+
     // Additional STL compatibility
     void swap(const_vertex_iterator& other) noexcept {
       std::swap(iter_, other.iter_);
@@ -183,9 +204,10 @@ public:
     vertex_iterator() noexcept : iter_() {}
     explicit vertex_iterator(VertexMapTypeIterator s) noexcept : iter_(s) {}
 
-    Vertex *operator->();
-    Vertex &operator*();
-    const Vertex *operator->() const;
+    // A vertex_iterator that is const still points to a vertex that can be
+    // changed, as a const pointer to an object does
+    Vertex *operator->() const;
+    Vertex &operator*() const;
     
     vertex_iterator& operator++() { ++iter_; return *this; }
     vertex_iterator operator++(int) { vertex_iterator tmp(*this); ++iter_; return tmp; }
@@ -228,9 +250,8 @@ public:
   ///@}
 
 public:
-  // Note: Edge and Vertex classes are now defined independently in their own
-  // headers The type aliases above (using Edge = ..., using Vertex = ...) make
-  // them available as if they were nested classes for backward compatibility
+  // Edge and Vertex are class templates of their own headers. The aliases
+  // above name them as Graph<...>::Edge and Graph<...>::Vertex.
 
   /*---------------------------------------------------------------------------------*/
   /*                               Graph Template */
@@ -241,21 +262,21 @@ public:
    * destructor.
    */
   ///@{
-  /** Default Graph constructor (No-throw guarantee)
-   *  @noexcept Strong guarantee - never throws
-   */
+  /** Default Graph constructor. Throws only what the default constructor of
+   *  the StateIndexer throws. */
   Graph() = default;
   
   /** Copy constructor (Strong guarantee)
    *  @param other Graph to copy from
    *  @throws std::bad_alloc Memory allocation failure
-   *  @throws State copy constructor exceptions
+   *  @throws What a copy of a State or a Transition, or the StateIndexer,
+   *          throws
    */
   Graph(const GraphType &other);
   
-  /** Move constructor (No-throw guarantee)  
+  /** Move constructor (No-throw guarantee, for a StateIndexer whose default
+   *  constructor does not throw)
    *  @param other Graph to move from
-   *  @noexcept Strong guarantee - never throws
    */
   Graph(GraphType &&other) noexcept;
   
@@ -263,14 +284,14 @@ public:
    *  @param other Graph to assign from
    *  @return Reference to this graph
    *  @throws std::bad_alloc Memory allocation failure  
-   *  @throws State copy constructor exceptions
+   *  @throws What a copy of a State or a Transition, or the StateIndexer,
+   *          throws
    */
   GraphType &operator=(const GraphType &other);
   
   /** Move assignment operator (No-throw guarantee)
    *  @param other Graph to move from
    *  @return Reference to this graph
-   *  @noexcept Strong guarantee - never throws
    */
   GraphType &operator=(GraphType &&other) noexcept;
 
@@ -340,11 +361,16 @@ public:
   /// This function is used to add an undirected edge connecting two nodes
   void AddUndirectedEdge(State sstate, State dstate, Transition trans);
 
-  /// This function is used to remove the edge from src_node to dst_node.
-  bool RemoveUndirectedEdge(State sstate, State dstate);
+  /// Removes the edge from sstate to dstate and the edge back, whichever of
+  /// the two the graph holds. Returns the number of directed edges it
+  /// removed, as std::map::erase returns a count: 0, 1 or 2, and at most 1
+  /// when the two states are one vertex.
+  std::size_t RemoveUndirectedEdge(State sstate, State dstate);
 
-  /// This functions is used to access all edges of a graph
-  std::vector<edge_iterator> GetAllEdges() const;
+  /// All edges of the graph. A graph that is const gives iterators to const
+  /// edges.
+  std::vector<edge_iterator> GetAllEdges();
+  std::vector<const_edge_iterator> GetAllEdges() const;
 
   /// This function return the vertex iterator with specified id
   inline vertex_iterator FindVertex(int64_t vertex_id) {
@@ -371,19 +397,9 @@ public:
   }
 
 
-  /// Get total number of vertices in the graph
-  /// @deprecated Use GetVertexCount() instead - returns standard size_t type
-  [[deprecated("Use GetVertexCount() instead - returns standard size_t")]]
-  int64_t GetTotalVertexNumber() const noexcept { return static_cast<int64_t>(vertex_map_.size()); }
-
-  /// Get total number of edges in the graph  
-  /// @deprecated Use GetEdgeCount() instead - returns standard size_t type
-  [[deprecated("Use GetEdgeCount() instead - returns standard size_t")]]
-  int64_t GetTotalEdgeNumber() const { return static_cast<int64_t>(GetAllEdges().size()); }
-
   /* Utility functions */
   /// This function removes all edges and vertices in the graph
-  void ClearAll();
+  void ClearAll() noexcept;
   ///@}
 
   /** @name API Polish - Convenience Methods
@@ -430,10 +446,20 @@ public:
   /** @name Neighbor Access */
   ///@{
   /** Get all neighbor states of a vertex (vertices connected by outgoing edges)
-   *  @param state The state of the vertex
+   *  @param state The state of the vertex, or what converts to one
    *  @return Vector of neighbor states, empty if vertex doesn't exist
+   *
+   *  The parameter is the graph's state type and is not deduced from the
+   *  argument, so an argument that converts to a state is taken. The
+   *  function is a template only so that it is absent for a state of an
+   *  integer type, which is its own id and is taken by the function below.
    */
-  std::vector<State> GetNeighbors(State state) const;
+  template <class T = State, typename std::enable_if<
+                                 !std::is_integral<T>::value>::type * = nullptr>
+  std::vector<State> GetNeighbors(
+      typename std::enable_if<true, T>::type state) const {
+    return GetNeighbors(GetStateIndex(state));
+  }
   
   /** Get all neighbor states of a vertex by ID
    *  @param vertex_id The ID of the vertex
@@ -452,13 +478,23 @@ public:
   bool HasEdge(State from, State to) const;
   
   /** Get the weight/transition of an edge between two states
+   *
+   *  HasEdge() tells whether the edge is there. To look an edge up
+   *  without an exception, find its source with FindVertex(from) and, if
+   *  that is not vertex_end(), call FindEdge(to) on it: the result is the
+   *  source's edge_end() for an edge that is not there.
    *  @param from Source state
    *  @param to Destination state
-   *  @return Edge weight/transition, Transition{} if edge doesn't exist
+   *  @return Edge weight/transition
+   *  @throws ElementNotFoundError if the graph holds no edge from the one
+   *          to the other, or does not hold one of the two vertices
    */
   Transition GetEdgeWeight(State from, State to) const;
   
-  /** Get the total number of edges more efficiently (without creating vector)
+  /** Get the total number of directed edges
+   *
+   *  Counts them: the time is O(V), one step for each vertex. An undirected
+   *  edge is two directed edges, or one if it joins a vertex to itself.
    *  @return Total number of edges in the graph
    */
   size_t GetEdgeCount() const noexcept;
@@ -527,58 +563,139 @@ public:
     return *vertex;
   }
   
-  /** Validate edge weight is acceptable
+  /** Checks that a shortest-path search can use an edge weight
+   *
+   *  A weight of an arithmetic type must not be negative, NaN or infinite.
+   *  A weight of any other type is not checked. A build with
+   *  -ffinite-math-only, which -ffast-math includes, can take the tests for
+   *  NaN and infinity away: see docs/guides/advanced_features.md, "Edge
+   *  Costs a Search Refuses".
    *  @param weight The edge weight to validate
-   *  @throws InvalidArgumentError if weight is invalid (e.g., negative for Dijkstra)
+   *  @throws InvalidArgumentError if the weight is negative, NaN or infinite
    */
   void ValidateEdgeWeight(Transition weight) const {
-    // Check for NaN and infinity for floating point types (C++11 compatible)
-    if (std::is_floating_point<Transition>::value) {
-      if (std::isnan(static_cast<double>(weight))) {
-        throw InvalidArgumentError("Edge weight cannot be NaN");
-      }
-      if (std::isinf(static_cast<double>(weight))) {
-        throw InvalidArgumentError("Edge weight cannot be infinite");
+    if (const char* defect = EdgeWeightDefect(weight)) {
+      throw InvalidArgumentError(std::string("Edge weight cannot be ") +
+                                 defect);
+    }
+  }
+
+  /** Checks the weight of every edge as ValidateEdgeWeight() does
+   *
+   *  Dijkstra and A* accept no edge weight of an arithmetic type that is
+   *  negative, NaN or infinite. A search checks the edges it looks at and
+   *  stops at its goal, so it does not check the whole graph; this function
+   *  does. Run it after building or changing a graph whose weights come
+   *  from data. It looks at each edge once. Neither checks a weight of any
+   *  other type.
+   *  @throws InvalidArgumentError naming an edge whose weight is negative,
+   *          NaN or infinite
+   */
+  void ValidateAllEdgeWeights() const {
+    for (const auto& vertex_pair : vertex_map_) {
+      for (const auto& edge : vertex_pair.second->edges_to) {
+        if (const char* defect = EdgeWeightDefect(edge.cost)) {
+          throw InvalidArgumentError(
+              std::string("Edge weight cannot be ") + defect +
+              ": the edge from vertex " +
+              std::to_string(vertex_pair.second->vertex_id) + " to vertex " +
+              std::to_string(edge.dst->vertex_id));
+        }
       }
     }
   }
   
-  /** Check if the graph structure is valid
-   *  @throws DataCorruptionError if corruption is detected
+  /** Checks that the vertices and edges agree with each other:
+   *  - a vertex is stored under its own id
+   *  - an edge names the vertex that holds it as its source, and a vertex of
+   *    this graph as its destination
+   *  - a vertex has at most one edge to another
+   *  - the destination of an edge lists the source once, and a vertex lists
+   *    no source that has no edge to it
+   *
+   *  Every function of Graph keeps these true. Only a change made in the
+   *  public members of a Vertex or an Edge can break them. A pointer to a
+   *  neighbour that is null, or that points to a vertex that is gone, is
+   *  reported and not followed.
+   *
+   *  The time grows with V + E log D, where D is the largest number of edges
+   *  at one vertex. The check allocates memory that grows with V + E and
+   *  frees it before it returns.
+   *  @throws DataCorruptionError naming the first that does not hold
+   *  @throws std::bad_alloc Memory allocation failure
    */
   void ValidateStructure() const {
+    // A pointer is looked up here before it is followed: one that names no
+    // vertex of the graph may be null or point to memory that was freed.
+    std::unordered_map<const Vertex*, graph_detail::Neighbours<Vertex>>
+        neighbours;
+    neighbours.reserve(vertex_map_.size());
     for (const auto& vertex_pair : vertex_map_) {
-      const auto& vertex = vertex_pair.second;
-      
-      // Check vertex ID consistency
+      const Vertex* vertex = vertex_pair.second.get();
+      graph_detail::Neighbours<Vertex>& of_vertex = neighbours[vertex];
+      of_vertex.sources.assign(vertex->vertices_from.begin(),
+                               vertex->vertices_from.end());
+      of_vertex.destinations.reserve(vertex->edges_to.size());
+      for (const auto& edge : vertex->edges_to) {
+        of_vertex.destinations.push_back(edge.dst);
+      }
+      std::sort(of_vertex.sources.begin(), of_vertex.sources.end(),
+                std::less<const Vertex*>());
+      std::sort(of_vertex.destinations.begin(), of_vertex.destinations.end(),
+                std::less<const Vertex*>());
+    }
+
+    for (const auto& vertex_pair : vertex_map_) {
+      const Vertex* vertex = vertex_pair.second.get();
+      const graph_detail::Neighbours<Vertex>& of_vertex =
+          neighbours.find(vertex)->second;
+      const std::string vertex_name = std::to_string(vertex->vertex_id);
+
       if (vertex->vertex_id != vertex_pair.first) {
-        throw DataCorruptionError("Vertex ID mismatch", 
-          "Vertex claims ID " + std::to_string(vertex->vertex_id) + 
+        throw DataCorruptionError("Vertex ID mismatch",
+          "Vertex claims ID " + vertex_name +
           " but stored under ID " + std::to_string(vertex_pair.first));
       }
-      
-      // Check edge consistency
+
       for (const auto& edge : vertex->edges_to) {
-        // Check edge destination exists
-        if (vertex_map_.find(edge.dst->vertex_id) == vertex_map_.end()) {
-          throw DataCorruptionError("Dangling edge", 
-            "Edge from vertex " + std::to_string(vertex->vertex_id) + 
-            " points to non-existent vertex " + std::to_string(edge.dst->vertex_id));
+        const auto destination = neighbours.find(edge.dst);
+        if (destination == neighbours.end()) {
+          throw DataCorruptionError("Dangling edge",
+            "An edge from vertex " + vertex_name +
+            " points to no vertex of the graph");
         }
-        
-        // Check reverse reference exists
-        bool found_reverse = false;
-        for (const auto& reverse_vertex : edge.dst->vertices_from) {
-          if (reverse_vertex->vertex_id == vertex->vertex_id) {
-            found_reverse = true;
-            break;
-          }
+        const std::string edge_name = "Edge from vertex " + vertex_name +
+            " to vertex " + std::to_string(edge.dst->vertex_id);
+        if (edge.src != vertex) {
+          throw DataCorruptionError("Wrong edge source",
+            edge_name + " names another vertex as its source");
         }
-        if (!found_reverse) {
+        const std::size_t edges_to_dst =
+            graph_detail::TimesListed<Vertex>(of_vertex.destinations,
+                                              edge.dst);
+        if (edges_to_dst != 1) {
+          throw DataCorruptionError("Parallel edges",
+            edge_name + " is one of " + std::to_string(edges_to_dst));
+        }
+        const std::size_t listed =
+            graph_detail::TimesListed<Vertex>(destination->second.sources,
+                                              vertex);
+        if (listed != 1) {
           throw DataCorruptionError("Missing reverse reference",
-            "Edge from " + std::to_string(vertex->vertex_id) + 
-            " to " + std::to_string(edge.dst->vertex_id) + 
-            " lacks reverse reference");
+            edge_name + ": the destination lists the source " +
+            std::to_string(listed) + " times");
+        }
+      }
+
+      for (const Vertex* source : of_vertex.sources) {
+        const auto from = neighbours.find(source);
+        const bool has_edge =
+            from != neighbours.end() &&
+            graph_detail::TimesListed<Vertex>(from->second.destinations,
+                                              vertex) != 0;
+        if (!has_edge) {
+          throw DataCorruptionError("Reverse reference without an edge",
+            "Vertex " + vertex_name + " lists a source that has no edge to it");
         }
       }
     }
@@ -592,13 +709,16 @@ public:
    */
   bool empty() const noexcept { return vertex_map_.empty(); }
   
-  /** Get the number of vertices (same as GetTotalVertexNumber)
+  /** Get the number of vertices (same as GetVertexCount)
    *  @return Number of vertices in the graph
    */
   size_t size() const noexcept { return vertex_map_.size(); }
   
   /** Reserve space for n vertices to improve performance
-   *  @param n Number of vertices to reserve space for
+   *  Sizes the hash table and allocates no vertex. A table that has
+   *  grown larger can become smaller, but not too small for what it holds.
+   *  @param n Number of vertices to reserve space for, those the graph
+   *           holds included
    */
   void reserve(size_t n) { vertex_map_.reserve(n); }
   ///@}
@@ -633,19 +753,26 @@ public:
    */
   std::pair<vertex_iterator, bool> AddVertexWithResult(State state);
   
-  /** Add edge with success/failure reporting
+  /** AddEdge() that tells whether the edge is new, as
+   *  std::map::insert_or_assign does
+   *
+   *  It adds the vertices that are missing, and an edge that is there takes
+   *  the new cost.
    *  @param from Source state
    *  @param to Destination state
    *  @param trans Edge weight/transition
-   *  @return True if edge was added, false if it already exists
+   *  @return True if the graph did not hold the edge before the call
    */
   bool AddEdgeWithResult(State from, State to, Transition trans);
   
-  /** Add undirected edge with success/failure reporting
+  /** AddUndirectedEdge() that tells whether the edge is new
+   *
+   *  It adds the vertices and the directions that are missing, and a
+   *  direction that is there takes the new cost.
    *  @param from First state
    *  @param to Second state
    *  @param trans Edge weight/transition
-   *  @return True if both edges were added, false if one or both already exist
+   *  @return True if the graph held neither direction before the call
    */
   bool AddUndirectedEdgeWithResult(State from, State to, Transition trans);
   ///@}
@@ -675,11 +802,6 @@ public:
    *  @return Number of vertices as size_t
    */
   size_t GetVertexCount() const noexcept { return vertex_map_.size(); }
-  
-  /** Get edge count using size_t (alias for existing GetEdgeCount for consistency)
-   *  @return Number of edges as size_t
-   */
-  size_t GetEdgeCountStd() const noexcept { return GetEdgeCount(); }
   ///@}
   ///@}
 
@@ -717,15 +839,57 @@ protected:
    *  Internal variables and functions.
    */
   ///@{
-  /// This function returns an index of the give state.
-  /// The default indexer returns member variable "id_", assuming it exists.
+  /// Returns the vertex id of a state. DefaultIndexer says what the default
+  /// one reads.
   StateIndexer GetStateIndex;
+
+  /// What makes a weight unusable for a shortest-path search, or nullptr
+  static const char* EdgeWeightDefect(const Transition& weight) noexcept {
+    if (cost_checks::IsNaN(weight)) return "NaN";
+    if (cost_checks::IsInfinite(weight)) return "infinite";
+    if (cost_checks::IsNegativeOrNaN(weight)) return "negative";
+    return nullptr;
+  }
   VertexMapType vertex_map_;
+
+  /// Makes room in the vertex table for `added` vertices beyond those it
+  /// holds. Never makes the table smaller.
+  void ReserveForMore(std::size_t added);
 
   /// Returns the iterator to the pair whose value is "state" in the vertex map.
   /// Create a new pair if one does not exit yet and return the iterator to the
   /// newly created pair.
   vertex_iterator ObtainVertexFromVertexMap(State state);
+
+  /// The same for a state whose id the caller has. The state is moved from
+  /// if the graph adds a vertex for it, and not read otherwise.
+  vertex_iterator ObtainVertexById(State& state, int64_t state_id);
+
+  /// AddEdge() for a function that holds the states and the cost as objects
+  /// of its own, and has the ids of the states. A state is moved from if the
+  /// edge adds its vertex. The cost is copied, from the variable it is:
+  /// the cost type is not asked whether it can be moved, so it may be
+  /// incomplete where a class names its graph.
+  /// @return true if the edge was not there
+  bool InsertEdge(State& sstate, int64_t src_id, State& dstate,
+                  int64_t dst_id, Transition& trans);
+
+  /// InsertEdge() for an edge the caller knows is not there. It is not
+  /// looked for again: a second edge between the two would be added.
+  void AppendEdge(State& sstate, int64_t src_id, State& dstate,
+                  int64_t dst_id, Transition& trans);
+
+  /// AddUndirectedEdge() for the same kind of caller
+  /// @return true if neither direction was there
+  bool InsertUndirectedEdge(State& sstate, int64_t src_id, State& dstate,
+                            int64_t dst_id, Transition& trans);
+
+  /// The edge from one vertex id to another, or nullptr if there is none
+  Edge* FindEdgeById(int64_t src_id, int64_t dst_id) noexcept;
+
+  /// Removes the edge from one vertex id to another.
+  /// @return true if there was such an edge
+  bool RemoveEdgeById(int64_t src_id, int64_t dst_id) noexcept;
   ///@}
 };
 
@@ -741,4 +905,4 @@ using Graph_t = Graph<State, Transition, StateIndexer>;
 // Note: STL iterator_traits work automatically with the iterator typedefs
 // defined in the iterator classes above. No explicit specialization needed.
 
-#endif /* GRAPH_HPP */
+#endif  // XMOTION_GRAPH_GRAPH_HPP

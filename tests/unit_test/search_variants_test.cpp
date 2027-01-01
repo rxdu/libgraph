@@ -26,6 +26,7 @@
 
 #include "graph/graph.hpp"
 #include "graph/search/astar.hpp"
+#include "graph/search/bfs.hpp"
 #include "graph/search/dfs.hpp"
 #include "graph/search/dijkstra.hpp"
 #include "graph/search/search_context.hpp"
@@ -77,6 +78,34 @@ struct OpaqueCostLess {
     }
 };
 
+// A cost whose copy fails: the copy that brings the countdown to zero
+// throws. A countdown of zero never throws.
+struct FragileCost {
+    static long countdown;
+    double value;
+
+    FragileCost(double v = 0.0) : value(v) {}
+    FragileCost(const FragileCost& other) : value(other.value) { Count(); }
+    FragileCost& operator=(const FragileCost& other) {
+        Count();
+        value = other.value;
+        return *this;
+    }
+
+    FragileCost operator+(const FragileCost& other) const {
+        return FragileCost(value + other.value);
+    }
+    bool operator<(const FragileCost& other) const { return value < other.value; }
+
+   private:
+    static void Count() {
+        if (countdown > 0 && --countdown == 0) {
+            throw std::runtime_error("copy of a cost failed");
+        }
+    }
+};
+long FragileCost::countdown = 0;
+
 }  // namespace
 
 namespace xmotion {
@@ -91,6 +120,12 @@ template <>
 struct CostTraits<OpaqueCost> {
     static OpaqueCost infinity() {
         return OpaqueCost(std::numeric_limits<double>::max());
+    }
+};
+template <>
+struct CostTraits<FragileCost> {
+    static FragileCost infinity() {
+        return FragileCost(std::numeric_limits<double>::max());
     }
 };
 }  // namespace xmotion
@@ -178,6 +213,488 @@ TEST(SearchVariantsTest, IntegerCosts) {
         }), "") << "A*, graph " << index;
         ++index;
     }
+}
+
+// A cost type narrower than int: the sum of two such costs is an int, which
+// a search must bring back to the cost type before it stores it. Stored as
+// an int, the f cost of A* was kept under another name and every priority
+// read as infinity().
+template <typename Cost>
+void ExpectShortestPathsWithCostType(const char* name) {
+    using GraphType = Graph<VarNode, Cost>;
+    using ContextType = SearchContext<VarNode, Cost, DefaultIndexer<VarNode>>;
+    int index = 0;
+    for (const auto& reference : GeneratedGraphs(8u)) {
+        GraphType graph;
+        for (int i = 0; i < reference.vertex_count; ++i) graph.AddVertex(VarNode{i});
+        for (const auto& arc : reference.arcs) {
+            graph.AddEdge(VarNode{arc.src}, VarNode{arc.dst},
+                          static_cast<Cost>(arc.cost));
+        }
+        EXPECT_EQ(CompareWithReference(reference, [&](int64_t goal) {
+            ContextType context;
+            return IdsOfValues(Dijkstra::Search(&graph, context, kStart, goal));
+        }), "") << "Dijkstra, " << name << ", graph " << index;
+        EXPECT_EQ(CompareWithReference(reference, [&](int64_t goal) {
+            ContextType context;
+            return IdsOfValues(AStar::Search(
+                &graph, context, kStart, goal,
+                [](VarNode, VarNode) { return Cost{0}; }));
+        }), "") << "A*, " << name << ", graph " << index;
+        ++index;
+    }
+}
+
+TEST(SearchVariantsTest, CostTypesNarrowerThanInt) {
+    // A path of the generated graphs costs at most 29 edges of 1000
+    ExpectShortestPathsWithCostType<short>("short");
+    ExpectShortestPathsWithCostType<std::uint16_t>("uint16_t");
+}
+
+// The same for the two one-byte types, on a graph small enough for them:
+// the direct edge costs 10 and the way round costs 2. The heuristic is 1
+// away from the goal, so the f cost of the start is 1 and differs from the
+// value of a cost that was never set.
+template <typename Cost>
+void ExpectTheCheaperOfTwoRoutes(const char* name) {
+    Graph<VarNode, Cost> graph;
+    graph.AddEdge(VarNode{0}, VarNode{1}, Cost{10});
+    graph.AddEdge(VarNode{0}, VarNode{2}, Cost{1});
+    graph.AddEdge(VarNode{2}, VarNode{1}, Cost{1});
+    SearchContext<VarNode, Cost, DefaultIndexer<VarNode>> context;
+    const auto path = AStar::Search(
+        &graph, context, int64_t{0}, int64_t{1}, [](VarNode from, VarNode to) {
+            return from.id == to.id ? Cost{0} : Cost{1};
+        });
+    EXPECT_EQ(IdsOfValues(path), (std::vector<int64_t>{0, 2, 1})) << name;
+    const auto& info = context.GetSearchInfo(1);
+    EXPECT_EQ(info.template GetFCost<Cost>(), Cost{2})
+        << name << ": the f cost is not stored as the cost type";
+    const auto& start_info = context.GetSearchInfo(0);
+    EXPECT_EQ(start_info.template GetFCost<Cost>(), Cost{1})
+        << name << ": the f cost of the start is not stored as the cost type";
+}
+
+TEST(SearchVariantsTest, OneByteCostTypes) {
+    ExpectTheCheaperOfTwoRoutes<std::uint8_t>("uint8_t");
+    ExpectTheCheaperOfTwoRoutes<std::int8_t>("int8_t");
+}
+
+// The largest cost a path may have is one below CostTraits<T>::infinity(),
+// which is the value of a vertex no path has reached. A path of exactly
+// that largest cost is found, by an edge sum and by a single edge.
+TEST(SearchVariantsTest, APathOneBelowInfinityIsFound) {
+    using Cost = std::uint8_t;
+    using GraphType = Graph<VarNode, Cost>;
+    using ContextType = SearchContext<VarNode, Cost, DefaultIndexer<VarNode>>;
+    ASSERT_EQ(CostTraits<Cost>::infinity(), 255);
+
+    GraphType graph;
+    graph.AddEdge(VarNode{0}, VarNode{1}, Cost{200});
+    graph.AddEdge(VarNode{1}, VarNode{2}, Cost{54});
+    graph.AddEdge(VarNode{0}, VarNode{3}, Cost{254});
+
+    for (int64_t goal : {int64_t{2}, int64_t{3}}) {
+        ContextType context;
+        auto dijkstra = Dijkstra::Search(&graph, context, int64_t{0}, goal);
+        EXPECT_EQ(dijkstra.size(), goal == 2 ? 3u : 2u) << "Dijkstra, goal " << goal;
+        EXPECT_EQ(context.GetSearchInfo(goal).GetGCost<Cost>(), 254);
+
+        ContextType astar_context;
+        auto astar = AStar::Search(&graph, astar_context, int64_t{0}, goal,
+                                   [](VarNode, VarNode) { return Cost{0}; });
+        EXPECT_EQ(astar.size(), goal == 2 ? 3u : 2u) << "A*, goal " << goal;
+    }
+}
+
+// A* adds a heuristic value to a path cost, and that sum has to fit the
+// cost type too. A sum that is exactly the largest value is in order: vertex
+// 3 has a path cost of 55 and a heuristic value of 200, and the search still
+// returns the path through vertex 1.
+TEST(SearchVariantsTest, AnFCostOfTheLargestValueIsInOrder) {
+    using Cost = std::uint8_t;
+    Graph<VarNode, Cost> graph;
+    graph.AddEdge(VarNode{0}, VarNode{1}, Cost{100});
+    graph.AddEdge(VarNode{1}, VarNode{2}, Cost{100});
+    graph.AddEdge(VarNode{0}, VarNode{3}, Cost{55});
+    SearchContext<VarNode, Cost, DefaultIndexer<VarNode>> context;
+    const auto path = AStar::Search(
+        &graph, context, int64_t{0}, int64_t{2}, [](VarNode from, VarNode) {
+            static const Cost to_goal[] = {200, 100, 0, 200};
+            return to_goal[from.id];
+        });
+    EXPECT_EQ(IdsOfValues(path), (std::vector<int64_t>{0, 1, 2}));
+    EXPECT_EQ(context.GetSearchInfo(3).template GetFCost<Cost>(), Cost{255});
+    EXPECT_EQ(context.GetSearchInfo(2).template GetGCost<Cost>(), Cost{200});
+}
+
+// A strategy of the caller's with its own stop condition: it accepts the
+// vertex one before the goal it is given. Its costs are Dijkstra's.
+template <typename State, typename Cost, typename Indexer>
+class StopOneBeforeGoal
+    : public SearchStrategy<StopOneBeforeGoal<State, Cost, Indexer>, State,
+                            Cost, Indexer> {
+public:
+    using Base = SearchStrategy<StopOneBeforeGoal<State, Cost, Indexer>,
+                                State, Cost, Indexer>;
+    using vertex_iterator = typename Base::vertex_iterator;
+    using SearchInfo = typename Base::SearchInfo;
+
+    Cost GetPriorityImpl(const SearchInfo& info) const {
+        return info.template GetGCost<Cost>();
+    }
+    void InitializeVertexImpl(SearchInfo& info, vertex_iterator,
+                              vertex_iterator,
+                              typename Base::SearchContextType&) const {
+        info.SetGCost(Cost{});
+        info.ClearParent();
+    }
+    bool RelaxVertexImpl(SearchInfo& current, SearchInfo& successor,
+                         vertex_iterator, vertex_iterator, const Cost& cost,
+                         typename Base::SearchContextType&) const {
+        const Cost through = current.template GetGCost<Cost>() + cost;
+        if (through < successor.template GetGCost<Cost>()) {
+            successor.SetGCost(through);
+            return true;
+        }
+        return false;
+    }
+    bool IsGoalReachedImpl(vertex_iterator current,
+                           vertex_iterator goal) const {
+        return current->vertex_id == goal->vertex_id - 1;
+    }
+    // The strategy's own rule for an edge cost: none of 1000 or more
+    bool AcceptsEdgeCostImpl(const Cost& edge_cost) const {
+        return edge_cost < Cost{1000};
+    }
+};
+
+// IsGoalReachedImpl is the stop condition of a strategy. A search that stops
+// at a vertex returns the path to that vertex, whichever vertex the caller
+// named as the goal: here 0 1 2 3 on the chain 0 to 4, also when a costly
+// edge leads from 0 to 4.
+TEST(SearchStrategyTest, AStopConditionGivesThePathToTheVertexItAccepted) {
+    using Indexer = DefaultIndexer<VarNode>;
+    using Strategy = StopOneBeforeGoal<VarNode, double, Indexer>;
+    using Algorithm = SearchAlgorithm<Strategy, VarNode, double, Indexer>;
+    const std::vector<int64_t> expected{0, 1, 2, 3};
+
+    for (bool shortcut : {false, true}) {
+        Graph<VarNode> graph;
+        for (int64_t i = 0; i < 4; ++i) {
+            graph.AddEdge(VarNode{i}, VarNode{i + 1}, 1.0);
+        }
+        if (shortcut) graph.AddEdge(VarNode{0}, VarNode{4}, 100.0);
+        const auto start = graph.FindVertex(int64_t{0});
+        const auto goal = graph.FindVertex(int64_t{4});
+        const Strategy strategy;
+        SearchContext<VarNode, double, Indexer> context;
+
+        const auto path =
+            Algorithm::Search(&graph, context, start, goal, strategy);
+        EXPECT_EQ(IdsOfValues(path), expected) << "Search, " << shortcut;
+
+        const auto result = Algorithm::SearchWithResult(&graph, context, start,
+                                                        goal, strategy);
+        EXPECT_TRUE(result.found) << "SearchWithResult, " << shortcut;
+        EXPECT_EQ(IdsOfValues(result.path), expected)
+            << "SearchWithResult, " << shortcut;
+        EXPECT_DOUBLE_EQ(result.total_cost, 3.0);
+
+        const auto limited = Algorithm::SearchWithLimits(
+            &graph, context, start, goal, strategy,
+            SearchLimits::MaxExpansions(100));
+        EXPECT_TRUE(limited.found) << "SearchWithLimits, " << shortcut;
+        EXPECT_EQ(IdsOfValues(limited.path), expected)
+            << "SearchWithLimits, " << shortcut;
+        EXPECT_FALSE(limited.limit_reached);
+    }
+}
+
+namespace {
+// Stops a search for one goal at vertex 2, whatever the goal is
+struct StopAtVertexTwo
+    : SearchStrategy<StopAtVertexTwo, VarNode, double,
+                     DefaultIndexer<VarNode>> {
+    using Base = SearchStrategy<StopAtVertexTwo, VarNode, double,
+                                DefaultIndexer<VarNode>>;
+    using vertex_iterator = Base::vertex_iterator;
+    using SearchInfo = Base::SearchInfo;
+
+    double GetPriorityImpl(const SearchInfo& info) const {
+        return info.GetGCost();
+    }
+    void InitializeVertexImpl(SearchInfo& info, vertex_iterator,
+                              vertex_iterator, SearchContextType&) const {
+        info.SetGCost(0.0);
+    }
+    bool RelaxVertexImpl(SearchInfo& current, SearchInfo& successor,
+                         vertex_iterator, vertex_iterator, const double& cost,
+                         SearchContextType&) const {
+        const double through = current.GetGCost() + cost;
+        if (!(through < successor.GetGCost())) return false;
+        successor.SetGCost(through);
+        return true;
+    }
+    bool IsGoalReachedImpl(vertex_iterator current, vertex_iterator) const {
+        return current->vertex_id == 2;
+    }
+};
+}  // namespace
+
+// A search for several goals stops at a goal, and does not ask the stop
+// condition of the strategy, which a search for one goal does
+TEST(SearchStrategyTest, AMultiGoalSearchDoesNotAskTheStopCondition) {
+    using Indexer = DefaultIndexer<VarNode>;
+    using Algorithm = SearchAlgorithm<StopAtVertexTwo, VarNode, double, Indexer>;
+    Graph<VarNode> graph;
+    for (int64_t i = 1; i < 4; ++i) {
+        graph.AddEdge(VarNode{i}, VarNode{i + 1}, 1.0);
+    }
+    const Graph<VarNode>& view = graph;
+    const StopAtVertexTwo strategy;
+    SearchContext<VarNode, double, Indexer> context;
+    const auto one = Algorithm::Search(&graph, context, view.FindVertex(1),
+                                       view.FindVertex(4), strategy);
+    EXPECT_EQ(IdsOfValues(one), (std::vector<int64_t>{1, 2}));
+
+    // The stop condition is asked for the start as well
+    const auto start = view.FindVertex(2);
+    const auto goal = view.FindVertex(4);
+    EXPECT_EQ(IdsOfValues(Algorithm::Search(&graph, context, start, goal,
+                                            strategy)),
+              (std::vector<int64_t>{2}));
+    EXPECT_EQ(IdsOfValues(Algorithm::SearchWithResult(&graph, context, start,
+                                                      goal, strategy)
+                              .path),
+              (std::vector<int64_t>{2}));
+    EXPECT_EQ(IdsOfValues(Algorithm::SearchWithLimits(
+                              &graph, context, start, goal, strategy,
+                              SearchLimits::MaxExpansions(100))
+                              .path),
+              (std::vector<int64_t>{2}));
+
+    const auto many = Algorithm::SearchMultiGoal(
+        &graph, context, view.FindVertex(1), {view.FindVertex(4)}, strategy);
+    EXPECT_TRUE(many.found);
+    EXPECT_EQ(many.goal_vertex_id, 4);
+}
+
+// AcceptsEdgeCostImpl is the strategy's rule for an edge cost. A search that
+// expands a vertex with an edge the strategy refuses throws, and the error
+// names the edge and says that the strategy refused it: the caller may not
+// be using Dijkstra or A*.
+TEST(SearchStrategyTest, AnEdgeCostTheStrategyRefusesThrowsAndNamesTheEdge) {
+    using Indexer = DefaultIndexer<VarNode>;
+    using Strategy = StopOneBeforeGoal<VarNode, double, Indexer>;
+    using Algorithm = SearchAlgorithm<Strategy, VarNode, double, Indexer>;
+
+    Graph<VarNode> graph;
+    graph.AddEdge(VarNode{0}, VarNode{1}, 999.0);
+    graph.AddEdge(VarNode{1}, VarNode{2}, 1000.0);
+    graph.AddEdge(VarNode{2}, VarNode{4}, 1.0);
+    const auto start = graph.FindVertex(int64_t{0});
+    const auto goal = graph.FindVertex(int64_t{4});
+    const Strategy strategy;
+    SearchContext<VarNode, double, Indexer> context;
+
+    try {
+        Algorithm::Search(&graph, context, start, goal, strategy);
+        FAIL() << "expected InvalidArgumentError";
+    } catch (const InvalidArgumentError& error) {
+        const std::string what = error.what();
+        EXPECT_NE(what.find("from vertex 1 to vertex 2"), std::string::npos)
+            << what;
+        EXPECT_NE(what.find("the strategy of the search does not accept it"),
+                  std::string::npos)
+            << what;
+    }
+}
+
+// A cost the library does not know as a number
+struct Toll {
+    int amount;
+    explicit Toll(int a = 0) : amount(a) {}
+    Toll operator+(const Toll& other) const {
+        return Toll(amount + other.amount);
+    }
+    bool operator<(const Toll& other) const { return amount < other.amount; }
+};
+}  // namespace
+
+namespace xmotion {
+template <>
+struct CostTraits<Toll> {
+    static Toll infinity() { return Toll(1000000); }
+};
+}  // namespace xmotion
+
+namespace {
+
+// The library checks no cost of a class type. A strategy that has a rule for
+// one is asked, as for a number.
+TEST(SearchStrategyTest, AStrategyIsAskedAboutACostOfAClassType) {
+    using Indexer = DefaultIndexer<VarNode>;
+    using Strategy = StopOneBeforeGoal<VarNode, Toll, Indexer>;
+    using Algorithm = SearchAlgorithm<Strategy, VarNode, Toll, Indexer>;
+    Graph<VarNode, Toll> graph;
+    graph.AddEdge(VarNode{0}, VarNode{1}, Toll(999));
+    graph.AddEdge(VarNode{1}, VarNode{3}, Toll(1000));
+    graph.AddEdge(VarNode{3}, VarNode{4}, Toll(1));
+    const Graph<VarNode, Toll>& view = graph;
+    SearchContext<VarNode, Toll, Indexer> context;
+    EXPECT_THROW(Algorithm::Search(&graph, context, view.FindVertex(0),
+                                   view.FindVertex(4), Strategy()),
+                 InvalidArgumentError);
+    graph.AddEdge(VarNode{1}, VarNode{3}, Toll(998));
+    EXPECT_EQ(IdsOfValues(Algorithm::Search(&graph, context, view.FindVertex(0),
+                                            view.FindVertex(4), Strategy())),
+              (std::vector<int64_t>{0, 1, 3}));
+}
+
+namespace {
+// Writes down the vertices it is told of, and the goals it is given
+struct KeepsARecord
+    : SearchStrategy<KeepsARecord, VarNode, double, DefaultIndexer<VarNode>> {
+    using Base =
+        SearchStrategy<KeepsARecord, VarNode, double, DefaultIndexer<VarNode>>;
+    using vertex_iterator = Base::vertex_iterator;
+    using SearchInfo = Base::SearchInfo;
+    std::vector<int64_t>* expanded;
+    std::vector<vertex_iterator>* goals;
+    KeepsARecord(std::vector<int64_t>* e, std::vector<vertex_iterator>* g)
+        : expanded(e), goals(g) {}
+
+    double GetPriorityImpl(const SearchInfo& info) const {
+        return info.GetGCost();
+    }
+    void InitializeVertexImpl(SearchInfo& info, vertex_iterator,
+                              vertex_iterator goal, SearchContextType&) const {
+        goals->push_back(goal);
+        info.SetGCost(0.0);
+    }
+    bool RelaxVertexImpl(SearchInfo& current, SearchInfo& successor,
+                         vertex_iterator, vertex_iterator goal,
+                         const double& cost, SearchContextType&) const {
+        goals->push_back(goal);
+        const double through = current.GetGCost() + cost;
+        if (!(through < successor.GetGCost())) return false;
+        successor.SetGCost(through);
+        return true;
+    }
+    void ProcessVertexImpl(SearchInfo&, vertex_iterator vertex) const {
+        expanded->push_back(vertex->vertex_id);
+    }
+};
+}  // namespace
+
+// ProcessVertex() runs for the vertex the search ends at too, also where
+// that is the start. The goal is vertex_end() in a search for several goals,
+// and where the caller gave it.
+TEST(SearchStrategyTest, WhichVerticesAndGoalsAStrategyIsTold) {
+    using Algorithm = SearchAlgorithm<KeepsARecord, VarNode, double,
+                                      DefaultIndexer<VarNode>>;
+    using Ids = std::vector<int64_t>;
+    Graph<VarNode> graph;
+    graph.AddEdge(VarNode{1}, VarNode{2}, 1.0);
+    graph.AddEdge(VarNode{2}, VarNode{3}, 1.0);
+    const Graph<VarNode>& view = graph;
+    const auto one = view.FindVertex(1);
+    const auto two = view.FindVertex(2);
+    const auto end = view.vertex_end();
+    SearchContext<VarNode> context;
+    Ids expanded;
+    std::vector<KeepsARecord::vertex_iterator> goals;
+    const KeepsARecord strategy(&expanded, &goals);
+    const auto all_goals_are = [&goals](KeepsARecord::vertex_iterator goal) {
+        for (const auto& each : goals) {
+            if (each != goal) return false;
+        }
+        return !goals.empty();
+    };
+    const auto forget = [&]() {
+        expanded.clear();
+        goals.clear();
+    };
+
+    Algorithm::Search(&graph, context, one, two, strategy);
+    EXPECT_EQ(expanded, (Ids{1, 2}));
+    EXPECT_TRUE(all_goals_are(two));
+
+    forget();
+    Algorithm::SearchWithLimits(&graph, context, one, one, strategy,
+                                SearchLimits::MaxExpansions(10));
+    EXPECT_EQ(expanded, (Ids{1}));
+
+    forget();
+    Algorithm::SearchMultiGoal(&graph, context, one, {two, one}, strategy);
+    EXPECT_EQ(expanded, (Ids{1}));
+    EXPECT_TRUE(all_goals_are(end));
+
+    forget();
+    Algorithm::SearchMultiGoal(&graph, context, one, {two}, strategy);
+    EXPECT_EQ(expanded, (Ids{1, 2}));
+    EXPECT_TRUE(all_goals_are(end));
+
+    forget();
+    EXPECT_TRUE(Algorithm::Search(&graph, context, one, end, strategy).empty());
+    EXPECT_EQ(expanded, (Ids{1, 2, 3}));
+    EXPECT_TRUE(all_goals_are(end));
+}
+
+namespace {
+// Gives vertex 1 itself as its parent, once the search has reached it
+struct GivesAParentCycle : SearchStrategy<GivesAParentCycle, VarNode, double,
+                                          DefaultIndexer<VarNode>> {
+    using Base = SearchStrategy<GivesAParentCycle, VarNode, double,
+                                DefaultIndexer<VarNode>>;
+    using vertex_iterator = Base::vertex_iterator;
+    using SearchInfo = Base::SearchInfo;
+    double GetPriorityImpl(const SearchInfo& info) const {
+        return info.GetGCost();
+    }
+    void InitializeVertexImpl(SearchInfo& info, vertex_iterator,
+                              vertex_iterator, SearchContextType&) const {
+        info.SetGCost(0.0);
+    }
+    bool RelaxVertexImpl(SearchInfo& current, SearchInfo& successor,
+                         vertex_iterator, vertex_iterator, const double& cost,
+                         SearchContextType&) const {
+        const double through = current.GetGCost() + cost;
+        if (!(through < successor.GetGCost())) return false;
+        successor.SetGCost(through);
+        return true;
+    }
+    void ProcessVertexImpl(SearchInfo& info, vertex_iterator vertex) const {
+        if (vertex->vertex_id == 1) info.SetParent(1);
+    }
+};
+}  // namespace
+
+// A cycle of parents is an error in every form, not a goal without a path
+TEST(SearchStrategyTest, ACycleOfParentsThrows) {
+    using Algorithm = SearchAlgorithm<GivesAParentCycle, VarNode, double,
+                                      DefaultIndexer<VarNode>>;
+    Graph<VarNode> graph;
+    graph.AddEdge(VarNode{0}, VarNode{1}, 1.0);
+    graph.AddEdge(VarNode{1}, VarNode{2}, 1.0);
+    const Graph<VarNode>& view = graph;
+    const auto start = view.FindVertex(0);
+    const auto goal = view.FindVertex(2);
+    const GivesAParentCycle strategy;
+    SearchContext<VarNode> context;
+    EXPECT_THROW(Algorithm::Search(&graph, context, start, goal, strategy),
+                 DataCorruptionError);
+    EXPECT_THROW(
+        Algorithm::SearchWithResult(&graph, context, start, goal, strategy),
+        DataCorruptionError);
+    EXPECT_THROW(
+        Algorithm::SearchWithLimits(&graph, context, start, goal, strategy,
+                                    SearchLimits::MaxExpansions(100)),
+        DataCorruptionError);
+    EXPECT_THROW(
+        Algorithm::SearchMultiGoal(&graph, context, start, {goal}, strategy),
+        DataCorruptionError);
 }
 
 // The level of an arc is its cost modulo 3, so the path with the lowest level
@@ -327,6 +844,51 @@ TEST(SearchVariantsTest, AContextIsUsableAfterAComparatorThrew) {
         const auto ids = IdsOfValues(Algorithm::Search(
             &graph, context, graph.FindVertex(kStart), graph.FindVertex(goal),
             strategy));
+        if (test_support::WalkedCost(ids, costs, kStart, goal) != shortest[goal]) {
+            ++wrong;
+        }
+    }
+    EXPECT_GT(thrown, 100);
+    EXPECT_EQ(wrong, 0);
+}
+
+// An exception from the copy of a caller's cost type leaves a search as that
+// exception, at whichever copy it happens: when a cost is read from an edge,
+// kept for a vertex, or handed to the open list as a priority. The context
+// is then used again and gives a shortest path.
+TEST(SearchVariantsTest, AContextIsUsableAfterACostCopyThrew) {
+    using Indexer = DefaultIndexer<VarNode>;
+    using GraphType = Graph<VarNode, FragileCost, Indexer>;
+    using ContextType = SearchContext<VarNode, FragileCost, Indexer>;
+
+    const ReferenceGraph reference = GeneratedGraphs(8u).front();
+    const auto costs = reference.CostMap();
+    const auto shortest = test_support::ShortestDistances(reference, kStart);
+    GraphType graph;
+    for (int i = 0; i < reference.vertex_count; ++i) graph.AddVertex(VarNode{i});
+    for (const auto& arc : reference.arcs) {
+        graph.AddEdge(VarNode{arc.src}, VarNode{arc.dst}, FragileCost(arc.cost));
+    }
+
+    ContextType context;
+    int thrown = 0;
+    int wrong = 0;
+    for (long copies = 1; copies <= 1500; ++copies) {
+        const int64_t goal = 1 + copies % (reference.vertex_count - 1);
+        FragileCost::countdown = copies;
+        try {
+            if (copies % 2 == 0) {
+                Dijkstra::Search(&graph, context, kStart, goal);
+            } else {
+                AStar::Search(&graph, context, kStart, goal,
+                              [](VarNode, VarNode) { return FragileCost(); });
+            }
+        } catch (const std::runtime_error&) {
+            ++thrown;
+        }
+        FragileCost::countdown = 0;
+        const auto ids =
+            IdsOfValues(Dijkstra::Search(&graph, context, kStart, goal));
         if (test_support::WalkedCost(ids, costs, kStart, goal) != shortest[goal]) {
             ++wrong;
         }
@@ -513,6 +1075,220 @@ TEST(SearchVariantsTest, GraphEditedBetweenSearches) {
                                              [](VarNode, VarNode) { return 0.0; }));
         }), "") << "A*, round " << round;
     }
+}
+
+// A search that cannot start still resets its context: the vertex it was
+// asked for is not in the graph, the graph is null, or there is no goal.
+// A context that kept the search before it would answer for this one.
+struct StaleContext {
+    using GraphType = Graph<VarNode, double>;
+    using ContextType = SearchContext<VarNode, double, DefaultIndexer<VarNode>>;
+
+    GraphType graph;
+    ContextType context;
+
+    StaleContext() {
+        graph.AddEdge(VarNode{0}, VarNode{1}, 1.0);
+        graph.AddEdge(VarNode{1}, VarNode{2}, 1.0);
+    }
+
+    // Fills the context with a search, runs `call`, and says what the
+    // context still holds of the search before; empty if nothing.
+    template <typename Call>
+    std::string LeftAfter(Call call) {
+        context.Reset();
+        const auto path = Dijkstra::Search(&graph, context, int64_t{0}, int64_t{2});
+        if (path.size() != 3u || context.GetNodesExpanded() == 0u) {
+            return "the search that fills the context did not run";
+        }
+        call(context);
+        std::ostringstream left;
+        if (context.GetNodesExpanded() != 0u) left << "expanded count; ";
+        if (context.HasStartVertex()) left << "start vertex; ";
+        if (context.IsMultiGoalSearch()) left << "multi-goal flag; ";
+        if (context.GetSearchInfo(2).GetGCost<double>() !=
+            CostTraits<double>::infinity()) {
+            left << "g cost of vertex 2; ";
+        }
+        if (context.GetSearchInfo(2).GetParent() != -1) left << "parent of vertex 2; ";
+        return left.str();
+    }
+};
+
+TEST(SearchEntryPointTest, ASearchThatCannotStartResetsTheContext) {
+    using GraphType = StaleContext::GraphType;
+    using ContextType = StaleContext::ContextType;
+    using Strategy = DijkstraStrategy<VarNode, double, DefaultIndexer<VarNode>>;
+    using Algorithm = SearchAlgorithm<Strategy, VarNode, double, DefaultIndexer<VarNode>>;
+    using VertexIt = GraphType::const_vertex_iterator;
+    StaleContext stale;
+    const GraphType* graph = &stale.graph;
+    const GraphType* none = nullptr;
+    const int64_t missing = 99;
+    const int64_t here = 0;
+    const auto zero = [](VarNode, VarNode) { return 0.0; };
+    const std::vector<int64_t> no_goals;
+    const std::vector<int64_t> goals{2};
+
+#define EXPECT_RESET(what, expression)                                  \
+    EXPECT_EQ(stale.LeftAfter([&](ContextType& context) {               \
+        (void)(expression);                                             \
+    }), "") << what
+
+    // A start that is not in the graph
+    EXPECT_RESET("Dijkstra::Search", Dijkstra::Search(graph, context, missing, here));
+    EXPECT_RESET("Dijkstra::SearchAll", Dijkstra::SearchAll(graph, context, missing));
+    EXPECT_RESET("Dijkstra::SearchMultiGoal",
+                 Dijkstra::SearchMultiGoal(graph, context, missing, goals));
+    EXPECT_RESET("Dijkstra::SearchWithResult",
+                 Dijkstra::SearchWithResult(graph, context, missing, here));
+    EXPECT_RESET("Dijkstra::SearchWithLimits",
+                 Dijkstra::SearchWithLimits(graph, context, missing, here,
+                                            SearchLimits::MaxExpansions(1)));
+    EXPECT_RESET("AStar::Search", AStar::Search(graph, context, missing, here, zero));
+    EXPECT_RESET("AStar::SearchMultiGoal",
+                 AStar::SearchMultiGoal(graph, context, missing, goals, zero));
+    EXPECT_RESET("AStar::SearchWithResult",
+                 AStar::SearchWithResult(graph, context, missing, here, zero));
+    EXPECT_RESET("AStar::SearchWithLimits",
+                 AStar::SearchWithLimits(graph, context, missing, here, zero,
+                                         SearchLimits::MaxExpansions(1)));
+    EXPECT_RESET("BFS::Search", BFS::Search(graph, context, missing, here));
+    EXPECT_RESET("BFS::TraverseAll", BFS::TraverseAll(graph, context, missing));
+    EXPECT_RESET("BFS::SearchWithResult",
+                 BFS::SearchWithResult(graph, context, missing, here));
+    EXPECT_RESET("BFS::SearchMultiGoal",
+                 BFS::SearchMultiGoal(graph, context, missing, goals));
+    EXPECT_RESET("DFS::Search", DFS::Search(graph, context, missing, here));
+    EXPECT_RESET("DFS::TraverseAll", DFS::TraverseAll(graph, context, missing));
+    EXPECT_RESET("DFS::SearchWithResult",
+                 DFS::SearchWithResult(graph, context, missing, here));
+    EXPECT_RESET("DFS::SearchMultiGoal",
+                 DFS::SearchMultiGoal(graph, context, missing, goals));
+
+    // A goal that is not in the graph
+    EXPECT_RESET("Dijkstra::Search, goal", Dijkstra::Search(graph, context, here, missing));
+    EXPECT_RESET("Dijkstra::SearchWithResult, goal",
+                 Dijkstra::SearchWithResult(graph, context, here, missing));
+    EXPECT_RESET("AStar::SearchWithResult, goal",
+                 AStar::SearchWithResult(graph, context, here, missing, zero));
+    EXPECT_RESET("AStar::Search, goal", AStar::Search(graph, context, here, missing, zero));
+    EXPECT_RESET("BFS::Search, goal", BFS::Search(graph, context, here, missing));
+    EXPECT_RESET("DFS::Search, goal", DFS::Search(graph, context, here, missing));
+    EXPECT_RESET("BFS::SearchWithLimits, goal",
+                 BFS::SearchWithLimits(graph, context, here, missing,
+                                       SearchLimits::Unlimited()));
+    EXPECT_RESET("DFS::SearchWithLimits, goal",
+                 DFS::SearchWithLimits(graph, context, here, missing,
+                                       SearchLimits::Unlimited()));
+
+    // No goal
+    EXPECT_RESET("Dijkstra::SearchMultiGoal, no goal",
+                 Dijkstra::SearchMultiGoal(graph, context, here, no_goals));
+    EXPECT_RESET("AStar::SearchMultiGoal, no goal",
+                 AStar::SearchMultiGoal(graph, context, here, no_goals, zero));
+    EXPECT_RESET("BFS::SearchMultiGoal, no goal",
+                 BFS::SearchMultiGoal(graph, context, here, no_goals));
+    EXPECT_RESET("DFS::SearchMultiGoal, no goal",
+                 DFS::SearchMultiGoal(graph, context, here, no_goals));
+
+    // A null graph: the search throws, and has reset the context before
+#define EXPECT_RESET_AND_THROW(what, expression)                        \
+    EXPECT_EQ(stale.LeftAfter([&](ContextType& context) {               \
+        EXPECT_THROW((void)(expression), InvalidArgumentError) << what; \
+    }), "") << what
+
+    EXPECT_RESET_AND_THROW("Dijkstra::Search, null",
+                           Dijkstra::Search(none, context, here, here));
+    EXPECT_RESET_AND_THROW("Dijkstra::SearchAll, null",
+                           Dijkstra::SearchAll(none, context, here));
+    EXPECT_RESET_AND_THROW("Dijkstra::SearchMultiGoal, null",
+                           Dijkstra::SearchMultiGoal(none, context, here, goals));
+    EXPECT_RESET_AND_THROW("Dijkstra::SearchWithResult, null",
+                           Dijkstra::SearchWithResult(none, context, here, here));
+    EXPECT_RESET_AND_THROW("Dijkstra::SearchWithLimits, null",
+                           Dijkstra::SearchWithLimits(
+                               none, context, here, here,
+                               SearchLimits::MaxExpansions(1)));
+    EXPECT_RESET_AND_THROW("AStar::Search, null",
+                           AStar::Search(none, context, here, here, zero));
+    EXPECT_RESET_AND_THROW("AStar::SearchWithResult, null",
+                           AStar::SearchWithResult(none, context, here, here, zero));
+    EXPECT_RESET_AND_THROW("AStar::SearchWithLimits, null",
+                           AStar::SearchWithLimits(
+                               none, context, here, here, zero,
+                               SearchLimits::MaxExpansions(1)));
+    EXPECT_RESET_AND_THROW("AStar::SearchMultiGoal, null",
+                           AStar::SearchMultiGoal(none, context, here, goals, zero));
+    EXPECT_RESET_AND_THROW("BFS::Search, null",
+                           BFS::Search(none, context, here, here));
+    EXPECT_RESET_AND_THROW("DFS::Search, null",
+                           DFS::Search(none, context, here, here));
+    EXPECT_RESET_AND_THROW("BFS::TraverseAll, null",
+                           BFS::TraverseAll(none, context, here));
+    EXPECT_RESET_AND_THROW("DFS::TraverseAll, null",
+                           DFS::TraverseAll(none, context, here));
+    EXPECT_RESET_AND_THROW("BFS::SearchWithResult, null",
+                           BFS::SearchWithResult(none, context, here, here));
+    EXPECT_RESET_AND_THROW("DFS::SearchWithResult, null",
+                           DFS::SearchWithResult(none, context, here, here));
+    EXPECT_RESET_AND_THROW("BFS::SearchWithLimits, null",
+                           BFS::SearchWithLimits(none, context, here, here,
+                                                 SearchLimits::MaxExpansions(1)));
+    EXPECT_RESET_AND_THROW("DFS::SearchWithLimits, null",
+                           DFS::SearchWithLimits(none, context, here, here,
+                                                 SearchLimits::MaxExpansions(1)));
+    EXPECT_RESET_AND_THROW("BFS::SearchMultiGoal, null",
+                           BFS::SearchMultiGoal(none, context, here, goals));
+    EXPECT_RESET_AND_THROW("DFS::SearchMultiGoal, null",
+                           DFS::SearchMultiGoal(none, context, here, goals));
+    // A null graph with no goal is still a null graph
+    EXPECT_RESET_AND_THROW("Dijkstra::SearchMultiGoal, null, no goal",
+                           Dijkstra::SearchMultiGoal(none, context, here, no_goals));
+    EXPECT_RESET_AND_THROW("AStar::SearchMultiGoal, null, no goal",
+                           AStar::SearchMultiGoal(none, context, here, no_goals, zero));
+    EXPECT_RESET_AND_THROW("BFS::SearchMultiGoal, null, no goal",
+                           BFS::SearchMultiGoal(none, context, here, no_goals));
+    EXPECT_RESET_AND_THROW("DFS::SearchMultiGoal, null, no goal",
+                           DFS::SearchMultiGoal(none, context, here, no_goals));
+
+    // SearchAlgorithm, which the classes above run on, called by itself
+    const Strategy strategy;
+    const VertexIt end = graph->vertex_end();
+    const VertexIt first = graph->FindVertex(here);
+    EXPECT_RESET("SearchAlgorithm::Search",
+                 Algorithm::Search(graph, context, end, first, strategy));
+    EXPECT_RESET("SearchAlgorithm::SearchWithResult",
+                 Algorithm::SearchWithResult(graph, context, end, first, strategy));
+    EXPECT_RESET("SearchAlgorithm::SearchWithLimits",
+                 Algorithm::SearchWithLimits(graph, context, end, first, strategy,
+                                             SearchLimits::Unlimited()));
+    EXPECT_RESET("SearchAlgorithm::SearchMultiGoal",
+                 Algorithm::SearchMultiGoal(graph, context, end,
+                                            std::vector<VertexIt>{first}, strategy));
+    EXPECT_RESET("SearchAlgorithm::SearchMultiGoal, no goal",
+                 Algorithm::SearchMultiGoal(graph, context, first,
+                                            std::vector<VertexIt>(), strategy));
+    EXPECT_RESET_AND_THROW(
+        "SearchAlgorithm::Search, null",
+        Algorithm::Search(none, context, first, first, strategy));
+    EXPECT_RESET_AND_THROW(
+        "SearchAlgorithm::SearchWithResult, null",
+        Algorithm::SearchWithResult(none, context, first, first, strategy));
+    EXPECT_RESET_AND_THROW(
+        "SearchAlgorithm::SearchWithLimits, null",
+        Algorithm::SearchWithLimits(none, context, first, first, strategy,
+                                    SearchLimits::MaxExpansions(1)));
+    EXPECT_RESET_AND_THROW(
+        "SearchAlgorithm::SearchMultiGoal, null",
+        Algorithm::SearchMultiGoal(none, context, first,
+                                   std::vector<VertexIt>{first}, strategy));
+    EXPECT_RESET_AND_THROW(
+        "SearchAlgorithm::SearchMultiGoal, null, no goal",
+        Algorithm::SearchMultiGoal(none, context, first,
+                                   std::vector<VertexIt>(), strategy));
+#undef EXPECT_RESET_AND_THROW
+#undef EXPECT_RESET
 }
 
 }  // namespace

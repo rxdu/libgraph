@@ -2,7 +2,8 @@
  * graph_iter_test.cpp
  *
  * Created on: Mar 14, 2018 14:05
- * Description:
+ * Description: the vertex and edge iterators of Graph, and range-based for loops
+ * over its vertices.
  *
  * Copyright (c) 2018 Ruixiang Du (rdu)
  */
@@ -147,7 +148,7 @@ TEST_F(GraphIteratorTest, RangeBasedForLoop) {
   ASSERT_EQ(count, 0) << "Empty graph should have no vertices in range-based for loop";
 }
 
-TEST_F(GraphIteratorTest, RangeBasedForLoopModification) {
+TEST_F(GraphIteratorTest, RangeBasedForLoopVisitsEveryVertexOnce) {
   // Test that we can access and verify vertex properties through range
   std::vector<int64_t> sorted_ids;
   

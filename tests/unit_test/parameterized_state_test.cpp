@@ -200,14 +200,14 @@ TYPED_TEST(ParameterizedStateTest, BasicGraphConstruction) {
   GraphType graph;
   
   // Test basic vertex addition
-  EXPECT_EQ(graph.GetTotalVertexNumber(), 0);
-  EXPECT_EQ(graph.GetTotalEdgeNumber(), 0);
+  EXPECT_EQ(graph.GetVertexCount(), 0u);
+  EXPECT_EQ(graph.GetEdgeCount(), 0u);
   
   // Add vertices through edge addition
   this->CreateLinearGraph(graph);
   
-  EXPECT_EQ(graph.GetTotalVertexNumber(), 5) << "Linear graph should have 5 vertices";
-  EXPECT_EQ(graph.GetTotalEdgeNumber(), 4) << "Linear graph should have 4 edges";
+  EXPECT_EQ(graph.GetVertexCount(), 5u) << "Linear graph should have 5 vertices";
+  EXPECT_EQ(graph.GetEdgeCount(), 4u) << "Linear graph should have 4 edges";
 }
 
 TYPED_TEST(ParameterizedStateTest, VertexOperations) {
@@ -221,7 +221,7 @@ TYPED_TEST(ParameterizedStateTest, VertexOperations) {
       << "Failed to add vertex " << i << " for " << TestFixture::Traits::GetTypeName();
   }
   
-  EXPECT_EQ(graph.GetTotalVertexNumber(), 5);
+  EXPECT_EQ(graph.GetVertexCount(), 5u);
   
   // Find vertices
   for (int i = 0; i < 5; ++i) {
@@ -234,7 +234,7 @@ TYPED_TEST(ParameterizedStateTest, VertexOperations) {
   
   // Remove vertices
   graph.RemoveVertex(this->states[2]);
-  EXPECT_EQ(graph.GetTotalVertexNumber(), 4);
+  EXPECT_EQ(graph.GetVertexCount(), 4u);
   
   auto removed_vertex = graph.FindVertex(this->states[2]);
   EXPECT_EQ(removed_vertex, graph.vertex_end()) 
@@ -250,8 +250,8 @@ TYPED_TEST(ParameterizedStateTest, EdgeOperations) {
   graph.AddEdge(this->states[1], this->states[2], 2.5);
   graph.AddEdge(this->states[0], this->states[2], 3.5);
   
-  EXPECT_EQ(graph.GetTotalVertexNumber(), 3);
-  EXPECT_EQ(graph.GetTotalEdgeNumber(), 3);
+  EXPECT_EQ(graph.GetVertexCount(), 3u);
+  EXPECT_EQ(graph.GetEdgeCount(), 3u);
   
   // Check edge costs
   auto vertex0 = graph.FindVertex(this->states[0]);
@@ -269,7 +269,7 @@ TYPED_TEST(ParameterizedStateTest, EdgeOperations) {
   // Remove edge
   bool removed = graph.RemoveEdge(this->states[0], this->states[1]);
   EXPECT_TRUE(removed) << "Edge removal should succeed for " << TestFixture::Traits::GetTypeName();
-  EXPECT_EQ(graph.GetTotalEdgeNumber(), 2);
+  EXPECT_EQ(graph.GetEdgeCount(), 2u);
   
   // Verify edge is removed
   edge_to_1 = vertex0->FindEdge(this->states[1]);
@@ -316,9 +316,9 @@ TYPED_TEST(ParameterizedStateTest, CopyConstructor) {
   // Copy construct
   GraphType copied_graph(original_graph);
   
-  EXPECT_EQ(copied_graph.GetTotalVertexNumber(), original_graph.GetTotalVertexNumber())
+  EXPECT_EQ(copied_graph.GetVertexCount(), original_graph.GetVertexCount())
     << "Copy constructor failed for vertex count - " << TestFixture::Traits::GetTypeName();
-  EXPECT_EQ(copied_graph.GetTotalEdgeNumber(), original_graph.GetTotalEdgeNumber())
+  EXPECT_EQ(copied_graph.GetEdgeCount(), original_graph.GetEdgeCount())
     << "Copy constructor failed for edge count - " << TestFixture::Traits::GetTypeName();
   
   // Verify vertices are findable in copy
@@ -337,14 +337,14 @@ TYPED_TEST(ParameterizedStateTest, AssignmentOperator) {
   
   // Create different graph in target
   target_graph.AddEdge(this->states[5], this->states[6], 10.0);
-  EXPECT_EQ(target_graph.GetTotalVertexNumber(), 2);
+  EXPECT_EQ(target_graph.GetVertexCount(), 2u);
   
   // Assign
   target_graph = source_graph;
   
-  EXPECT_EQ(target_graph.GetTotalVertexNumber(), source_graph.GetTotalVertexNumber())
+  EXPECT_EQ(target_graph.GetVertexCount(), source_graph.GetVertexCount())
     << "Assignment operator failed for vertex count - " << TestFixture::Traits::GetTypeName();
-  EXPECT_EQ(target_graph.GetTotalEdgeNumber(), source_graph.GetTotalEdgeNumber())
+  EXPECT_EQ(target_graph.GetEdgeCount(), source_graph.GetEdgeCount())
     << "Assignment operator failed for edge count - " << TestFixture::Traits::GetTypeName();
 }
 
@@ -353,19 +353,19 @@ TYPED_TEST(ParameterizedStateTest, MoveConstructor) {
   GraphType original_graph;
   
   this->CreateComplexGraph(original_graph);
-  auto original_vertex_count = original_graph.GetTotalVertexNumber();
-  auto original_edge_count = original_graph.GetTotalEdgeNumber();
+  auto original_vertex_count = original_graph.GetVertexCount();
+  auto original_edge_count = original_graph.GetEdgeCount();
   
   // Move construct
   GraphType moved_graph(std::move(original_graph));
   
-  EXPECT_EQ(moved_graph.GetTotalVertexNumber(), original_vertex_count)
+  EXPECT_EQ(moved_graph.GetVertexCount(), original_vertex_count)
     << "Move constructor failed for vertex count - " << TestFixture::Traits::GetTypeName();
-  EXPECT_EQ(moved_graph.GetTotalEdgeNumber(), original_edge_count)
+  EXPECT_EQ(moved_graph.GetEdgeCount(), original_edge_count)
     << "Move constructor failed for edge count - " << TestFixture::Traits::GetTypeName();
   
   // Original should be empty after move
-  EXPECT_EQ(original_graph.GetTotalVertexNumber(), 0)
+  EXPECT_EQ(original_graph.GetVertexCount(), 0u)
     << "Original graph should be empty after move - " << TestFixture::Traits::GetTypeName();
 }
 
@@ -397,22 +397,22 @@ TYPED_TEST(ParameterizedStateTest, AStarSearch) {
   
   this->CreateComplexGraph(graph);
   
-  // Simple heuristic function
+  // Half the difference of the ids: consistent on the edges of this graph.
+  // The whole difference estimates 4 for the start, more than the cheapest
+  // path costs.
   std::function<double(StateType, StateType)> heuristic = 
     [this](const StateType& s1, const StateType& s2) {
-      return std::abs(this->GetStateId(s1) - this->GetStateId(s2));
+      return 0.5 * std::abs(static_cast<double>(this->GetStateId(s1) -
+                                                this->GetStateId(s2)));
     };
   
   auto path = AStar::Search(&graph, this->states[0], this->states[4], heuristic);
   
-  EXPECT_FALSE(path.empty()) << "A* should find a path - " << TestFixture::Traits::GetTypeName();
-  
-  if (!path.empty()) {
-    EXPECT_EQ(this->GetStateId(path.front()), 0) 
-      << "A* path should start with state 0 - " << TestFixture::Traits::GetTypeName();
-    EXPECT_EQ(this->GetStateId(path.back()), 4) 
-      << "A* path should end with state 4 - " << TestFixture::Traits::GetTypeName();
-  }
+  // The one cheapest path, of cost 3; the path through 2 costs 4
+  std::vector<int64_t> ids;
+  for (const auto& state : path) ids.push_back(this->GetStateId(state));
+  EXPECT_EQ(ids, (std::vector<int64_t>{0, 1, 3, 4}))
+      << TestFixture::Traits::GetTypeName();
 }
 
 TYPED_TEST(ParameterizedStateTest, SearchNoPath) {
@@ -447,8 +447,8 @@ TYPED_TEST(ParameterizedStateTest, TreeBasicOperations) {
   
   this->CreateTree(tree);
   
-  EXPECT_EQ(tree.GetTotalVertexNumber(), 5) << "Tree should have 5 vertices - " << TestFixture::Traits::GetTypeName();
-  EXPECT_EQ(tree.GetTotalEdgeNumber(), 4) << "Tree should have 4 edges - " << TestFixture::Traits::GetTypeName();
+  EXPECT_EQ(tree.GetVertexCount(), 5u) << "Tree should have 5 vertices - " << TestFixture::Traits::GetTypeName();
+  EXPECT_EQ(tree.GetEdgeCount(), 4u) << "Tree should have 4 edges - " << TestFixture::Traits::GetTypeName();
   
   // Test tree structure
   auto root = tree.FindVertex(this->states[0]);
@@ -471,7 +471,7 @@ TYPED_TEST(ParameterizedStateTest, TreeSubtreeRemoval) {
   // Remove subtree rooted at state[1] (should remove states 1, 3, 4)
   tree.RemoveSubtree(this->states[1]);
   
-  EXPECT_EQ(tree.GetTotalVertexNumber(), 2) 
+  EXPECT_EQ(tree.GetVertexCount(), 2u) 
     << "After subtree removal should have 2 vertices - " << TestFixture::Traits::GetTypeName();
   
   // Verify removed vertices are not findable
@@ -509,15 +509,18 @@ TYPED_TEST(ParameterizedStateTest, LargeGraphOperations) {
     graph.AddEdge(large_states[i], large_states[i + 10], 2.0);
   }
   
-  EXPECT_EQ(graph.GetTotalVertexNumber(), LARGE_SIZE) 
+  EXPECT_EQ(graph.GetVertexCount(), static_cast<size_t>(LARGE_SIZE)) 
     << "Large graph vertex count incorrect - " << TestFixture::Traits::GetTypeName();
-  EXPECT_GT(graph.GetTotalEdgeNumber(), LARGE_SIZE - 1) 
+  EXPECT_EQ(graph.GetEdgeCount(),
+            static_cast<size_t>((LARGE_SIZE - 1) + (LARGE_SIZE - 10)))
     << "Large graph edge count incorrect - " << TestFixture::Traits::GetTypeName();
   
-  // Test search on large graph
+  // A cheapest path from 0 to 99 takes nine edges of ten steps and nine of
+  // one step, in any order: 19 vertices
   auto path = Dijkstra::Search(&graph, large_states[0], large_states[LARGE_SIZE - 1]);
-  EXPECT_FALSE(path.empty()) 
-    << "Should find path in large connected graph - " << TestFixture::Traits::GetTypeName();
+  ASSERT_EQ(path.size(), 19u) << TestFixture::Traits::GetTypeName();
+  EXPECT_EQ(this->GetStateId(path.front()), 0);
+  EXPECT_EQ(this->GetStateId(path.back()), LARGE_SIZE - 1);
   
   // Cleanup
   Traits::CleanupStates(large_states);
@@ -534,9 +537,7 @@ TYPED_TEST(ParameterizedStateTest, StateTypeSpecificBehavior) {
   auto vertex_it = graph.AddVertex(this->states[0]);
   EXPECT_NE(vertex_it, graph.vertex_end());
   
-  // Add type-specific test information
-  std::string type_name = TestFixture::Traits::GetTypeName();
-  EXPECT_FALSE(type_name.empty()) << "Type name should not be empty";
+  const std::string type_name = TestFixture::Traits::GetTypeName();
   
   // This test documents and verifies the behavior for each type
   // All types should store the state correctly and allow access through our helper
@@ -552,16 +553,10 @@ TYPED_TEST(ParameterizedStateTest, StateTypeSpecificBehavior) {
   } else if constexpr (std::is_same_v<StateType, ParameterizedTestState*>) {
     // For pointer types, the stored pointer should be the same as original
     EXPECT_EQ(vertex_it->state, this->states[0]) << "Pointer type should store same pointer value";
-    // Both pointers should access the same underlying object
-    EXPECT_EQ(this->GetStateId(vertex_it->state), this->GetStateId(this->states[0])) 
-      << "Both pointers should access same object";
       
   } else if constexpr (std::is_same_v<StateType, std::shared_ptr<ParameterizedTestState>>) {
     // For shared_ptr types, verify shared ownership
     EXPECT_EQ(vertex_it->state, this->states[0]) << "SharedPtr should be equivalent";
-    // Both should access the same underlying object  
-    EXPECT_EQ(this->GetStateId(vertex_it->state), this->GetStateId(this->states[0]))
-      << "Both shared_ptrs should access same object";
   }
   
   // Verify the graph correctly identifies this vertex

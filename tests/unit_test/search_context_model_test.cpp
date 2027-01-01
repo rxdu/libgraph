@@ -41,7 +41,8 @@ struct InfoModel {
     double g = kUnsetCost;
     double h = kUnsetCost;
     double f = kUnsetCost;
-    int64_t parent = -1;
+    bool has_parent = false;
+    int64_t parent = -1;  // read only while has_parent is true
     bool has_tag = false;
     int tag = 0;
 };
@@ -49,7 +50,8 @@ struct InfoModel {
 struct ContextModel {
     std::map<int64_t, InfoModel> infos;
     std::size_t nodes_expanded = 0;
-    int64_t start = -1;
+    bool has_start = false;
+    int64_t start = -1;  // read only while has_start is true
     bool has_note = false;
     int note = 0;
 
@@ -57,25 +59,39 @@ struct ContextModel {
     void Reset() {
         for (auto& entry : infos) entry.second = InfoModel();
         nodes_expanded = 0;
+        has_start = false;
         start = -1;
         has_note = false;
     }
+
+    // Clear leaves what a new context holds: no entry, and nothing of the
+    // last search.
+    void Clear() {
+        Reset();
+        infos.clear();
+    }
 };
 
-const int kIdRange = 16;
+// Four groups of four, of which the ids at one place share their lower 32
+// bits. One id is -1, which is the id of a vertex like any other.
+const int kIdCount = 16;
+int64_t IdNumber(unsigned number) {
+    const int64_t place = number % kIdCount;
+    return place % 4 - 1 + (place / 4 - 1) * (int64_t{1} << 32);
+}
 
-// Reads one vertex's data through the accessor functions and through the
-// field-like members, and compares both with the model.
+// Reads one vertex's data through the accessor functions and by the name of
+// each field, and compares both with the model.
 ::testing::AssertionResult InfoMatches(const InfoType& info,
                                        const InfoModel& want, int64_t id) {
-    // The field-like members convert on read; they are not const-callable
-    // through a const reference to their owner's data, so read by value.
-    const bool checked_field = info.is_checked;
-    const bool in_openlist_field = info.is_in_openlist;
-    const double g_field = info.g_cost;
-    const double h_field = info.h_cost;
-    const double f_field = info.f_cost;
-    const int64_t parent_field = info.parent_id;
+    const bool checked_field = info.GetAttributeOr<bool>("is_checked", false);
+    const bool in_openlist_field =
+        info.GetAttributeOr<bool>("is_in_openlist", false);
+    const double g_field = info.GetAttributeOr<double>("g_cost", kUnsetCost);
+    const double h_field = info.GetAttributeOr<double>("h_cost", kUnsetCost);
+    const double f_field = info.GetAttributeOr<double>("f_cost", kUnsetCost);
+    const int64_t parent_field =
+        info.GetAttributeOr<int64_t>("parent_id", int64_t{-1});
 
     if (info.GetChecked() != want.checked || checked_field != want.checked) {
         return ::testing::AssertionFailure() << "vertex " << id << ": is_checked";
@@ -95,7 +111,10 @@ const int kIdRange = 16;
     if (info.GetFCost<double>() != want.f || f_field != want.f) {
         return ::testing::AssertionFailure() << "vertex " << id << ": f cost";
     }
-    if (info.GetParent() != want.parent || parent_field != want.parent) {
+    const int64_t want_parent = want.has_parent ? want.parent : -1;
+    if (info.GetParent() != want_parent || parent_field != want_parent ||
+        info.HasParent() != want.has_parent ||
+        info.HasAttribute("parent_id") != want.has_parent) {
         return ::testing::AssertionFailure() << "vertex " << id << ": parent";
     }
     if (info.HasAttribute("tag") != want.has_tag ||
@@ -112,12 +131,18 @@ const int kIdRange = 16;
         return ::testing::AssertionFailure()
                << "size " << context.Size() << ", model has " << model.infos.size();
     }
-    for (int64_t id = 0; id < kIdRange; ++id) {
+    for (int place = 0; place < kIdCount; ++place) {
+        const int64_t id = IdNumber(place);
         auto want = model.infos.find(id);
         if (context.HasSearchInfo(id) != (want != model.infos.end())) {
             return ::testing::AssertionFailure()
                    << "vertex " << id << ": HasSearchInfo is "
                    << context.HasSearchInfo(id);
+        }
+        if (context.HasParent(id) !=
+            (want != model.infos.end() && want->second.has_parent)) {
+            return ::testing::AssertionFailure()
+                   << "vertex " << id << ": SearchContext::HasParent";
         }
         if (want == model.infos.end()) continue;
         auto result = InfoMatches(context.GetSearchInfo(id), want->second, id);
@@ -132,8 +157,8 @@ const int kIdRange = 16;
                << "nodes expanded " << context.GetNodesExpanded() << ", model has "
                << model.nodes_expanded;
     }
-    if (context.GetStartVertexId() != model.start ||
-        context.HasStartVertex() != (model.start != -1)) {
+    if (context.GetStartVertexId() != (model.has_start ? model.start : -1) ||
+        context.HasStartVertex() != model.has_start) {
         return ::testing::AssertionFailure() << "start vertex id";
     }
     if (context.HasContextAttribute("note") != model.has_note ||
@@ -147,43 +172,51 @@ const int kIdRange = 16;
 // Applies one random operation to both and returns a description of it.
 std::string ApplyRandomOperation(std::mt19937& rng, ContextType& context,
                                  ContextModel& model) {
-    const int64_t id = rng() % kIdRange;
+    const int64_t id = IdNumber(rng() % kIdCount);
     const double cost = static_cast<double>(rng() % 1000);
     const int number = static_cast<int>(rng() % 1000);
     const bool flag = rng() % 2 == 0;
-    const bool through_field = rng() % 2 == 0;
+    const bool by_name = rng() % 2 == 0;
     const unsigned choice = rng() % 100;
     std::ostringstream what;
-    what << (through_field ? "field: " : "function: ");
+    what << (by_name ? "name: " : "function: ");
 
     if (choice < 12) {
         what << "g cost of " << id << " = " << cost;
-        if (through_field) context.GetSearchInfo(id).g_cost = cost;
+        if (by_name) context.GetSearchInfo(id).SetAttribute("g_cost", cost);
         else context.GetSearchInfo(id).SetGCost(cost);
         model.infos[id].g = cost;
     } else if (choice < 22) {
         what << "h cost of " << id << " = " << cost;
-        if (through_field) context.GetSearchInfo(id).h_cost = cost;
+        if (by_name) context.GetSearchInfo(id).SetAttribute("h_cost", cost);
         else context.GetSearchInfo(id).SetHCost(cost);
         model.infos[id].h = cost;
     } else if (choice < 32) {
         what << "f cost of " << id << " = " << cost;
-        if (through_field) context.GetSearchInfo(id).f_cost = cost;
+        if (by_name) context.GetSearchInfo(id).SetAttribute("f_cost", cost);
         else context.GetSearchInfo(id).SetFCost(cost);
         model.infos[id].f = cost;
+    } else if (choice < 41) {
+        // One parent in sixteen is the vertex -1
+        const int64_t parent = IdNumber(number);
+        what << "parent of " << id << " = " << parent;
+        if (by_name) context.GetSearchInfo(id).SetAttribute("parent_id", parent);
+        else context.GetSearchInfo(id).SetParent(parent);
+        model.infos[id].has_parent = true;
+        model.infos[id].parent = parent;
     } else if (choice < 44) {
-        what << "parent of " << id << " = " << number;
-        if (through_field) context.GetSearchInfo(id).parent_id = number;
-        else context.GetSearchInfo(id).SetParent(number);
-        model.infos[id].parent = number;
+        what << "no parent for " << id;
+        if (by_name) context.GetSearchInfo(id).RemoveAttribute("parent_id");
+        else context.GetSearchInfo(id).ClearParent();
+        model.infos[id].has_parent = false;
     } else if (choice < 56) {
         what << "is_checked of " << id << " = " << flag;
-        if (through_field) context.GetSearchInfo(id).is_checked = flag;
+        if (by_name) context.GetSearchInfo(id).SetAttribute("is_checked", flag);
         else context.GetSearchInfo(id).SetChecked(flag);
         model.infos[id].checked = flag;
     } else if (choice < 66) {
         what << "is_in_openlist of " << id << " = " << flag;
-        if (through_field) context.GetSearchInfo(id).is_in_openlist = flag;
+        if (by_name) context.GetSearchInfo(id).SetAttribute("is_in_openlist", flag);
         else context.GetSearchInfo(id).SetInOpenList(flag);
         model.infos[id].in_openlist = flag;
     } else if (choice < 74) {
@@ -202,6 +235,7 @@ std::string ApplyRandomOperation(std::mt19937& rng, ContextType& context,
     } else if (choice < 89) {
         what << "SetStartVertexId(" << id << ")";
         context.SetStartVertexId(id);
+        model.has_start = true;
         model.start = id;
     } else if (choice < 93) {
         what << "SetContextAttribute(note, " << number << ")";
@@ -215,7 +249,7 @@ std::string ApplyRandomOperation(std::mt19937& rng, ContextType& context,
     } else {
         what << "Clear";
         context.Clear();
-        model.infos.clear();
+        model.Clear();
     }
     return what.str();
 }
@@ -263,6 +297,7 @@ TEST(SearchVertexInfoTest, MovedAndCopiedInfoReadTheirOwnData) {
     InfoModel want;
     want.checked = true;
     want.g = 4.0;
+    want.has_parent = true;
     want.parent = 9;
 
     std::unique_ptr<InfoType> source(new InfoType());
@@ -286,13 +321,44 @@ TEST(SearchVertexInfoTest, MovedAndCopiedInfoReadTheirOwnData) {
     EXPECT_TRUE(InfoMatches(copy_assigned, want, 0));
     EXPECT_TRUE(InfoMatches(move_assigned, want, 0));
 
-    // Writing through a field of the new object changes the new object.
-    moved.is_checked = false;
-    move_assigned.parent_id = 3;
+    // A write to the new object changes the new object.
+    moved.SetChecked(false);
+    move_assigned.SetParent(3);
     EXPECT_FALSE(moved.GetChecked());
     EXPECT_EQ(move_assigned.GetParent(), 3);
     EXPECT_TRUE(copied.GetChecked());
     EXPECT_EQ(copied.GetParent(), 9);
+}
+
+// A cleared context is as a new one: a path rebuilt from parents written
+// after Clear() does not stop at the start of the search before it.
+TEST(SearchContextClearTest, ClearLeavesNothingOfTheLastSearch) {
+    Graph<ContextNode, double> graph;
+    graph.AddEdge(ContextNode{1}, ContextNode{5}, 1.0);
+    graph.AddEdge(ContextNode{5}, ContextNode{9}, 1.0);
+
+    ContextType context;
+    context.SetStartVertexId(5);
+    context.SetMultiGoalSearch(true);
+    context.IncrementNodesExpanded();
+    context.SetContextAttribute("note", 3);
+    context.GetSearchInfo(5).SetGCost(2.0);
+
+    context.Clear();
+    EXPECT_EQ(context.Size(), 0u);
+    EXPECT_FALSE(context.HasStartVertex());
+    EXPECT_FALSE(context.IsMultiGoalSearch());
+    EXPECT_EQ(context.GetNodesExpanded(), 0u);
+    EXPECT_FALSE(context.HasContextAttribute("note"));
+
+    context.GetSearchInfo(1).ClearParent();
+    context.GetSearchInfo(5).SetParent(1);
+    context.GetSearchInfo(9).SetParent(5);
+    const auto path = context.ReconstructPath(&graph, 9);
+    ASSERT_EQ(path.size(), 3u);
+    EXPECT_EQ(path[0].id, 1);
+    EXPECT_EQ(path[1].id, 5);
+    EXPECT_EQ(path[2].id, 9);
 }
 
 }  // namespace

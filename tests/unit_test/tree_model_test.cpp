@@ -15,13 +15,17 @@
 
 #include <gtest/gtest.h>
 
+#include <pthread.h>
+
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <map>
 #include <memory>
 #include <random>
 #include <set>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <tuple>
 #include <type_traits>
@@ -220,7 +224,12 @@ std::set<int64_t> IdsOf(const Iterators& iterators) {
     return ::testing::AssertionSuccess();
 }
 
-const int kIdRange = 40;
+// Ten groups of four, of which the ids at one place share their lower 32 bits
+const int kIdCount = 40;
+int64_t IdNumber(unsigned number) {
+    const int64_t place = number % kIdCount;
+    return place % 4 + (place / 4 - 5) * (int64_t{1} << 32);
+}
 
 int64_t PickMember(std::mt19937& rng, const std::set<int64_t>& ids) {
     auto it = ids.begin();
@@ -232,7 +241,8 @@ int64_t PickMember(std::mt19937& rng, const std::set<int64_t>& ids) {
 // a description of it.
 std::string ApplyRandomOperation(std::mt19937& rng, TreeType& tree,
                                  TreeModel& model) {
-    const int64_t fresh = rng() % kIdRange;
+    const unsigned fresh_number = rng() % kIdCount;
+    const int64_t fresh = IdNumber(fresh_number);
     const bool fresh_is_new = model.vertices.count(fresh) == 0;
     const double cost = static_cast<double>(1 + rng() % 100);
     const unsigned choice = rng() % 100;
@@ -245,7 +255,7 @@ std::string ApplyRandomOperation(std::mt19937& rng, TreeType& tree,
             EXPECT_NE(root, tree.vertex_end()) << what.str();
             model.SetRoot(fresh);
         } else {
-            const int64_t child = (fresh + 1) % kIdRange;
+            const int64_t child = IdNumber(fresh_number + 1);
             what << "AddEdge(" << fresh << ", " << child << ") on an empty tree";
             tree.AddEdge(TreeNode{fresh}, TreeNode{child}, cost);
             model.SetRoot(fresh);
@@ -296,7 +306,7 @@ std::string ApplyRandomOperation(std::mt19937& rng, TreeType& tree,
 std::string TryForbiddenEdge(std::mt19937& rng, TreeType& tree,
                              const TreeModel& model) {
     const unsigned choice = rng() % 4;
-    const int64_t fresh = rng() % kIdRange;
+    const int64_t fresh = IdNumber(rng() % kIdCount);
     std::ostringstream what;
 
     if (model.empty || choice == 0) {
@@ -369,6 +379,11 @@ std::string MoveSubtree(std::mt19937& rng, TreeType& tree, TreeModel& model) {
 
     EXPECT_TRUE(tree.RemoveEdge(TreeNode{old_parent}, TreeNode{top})) << what.str();
     EXPECT_FALSE(tree.IsConnected()) << what.str();
+    // Detached: the top of the subtree has no parent, and no vertex of the
+    // subtree has a path from the root.
+    EXPECT_EQ(tree.GetParentVertex(top), tree.vertex_end()) << what.str();
+    EXPECT_EQ(tree.GetVertexDepth(inside), -1)
+        << what.str() << ": depth of " << inside << " in the detached subtree";
     EXPECT_THROW(tree.AddEdge(TreeNode{inside}, TreeNode{top}, 1.0),
                  StructureViolationError)
         << what.str() << ": edge from " << inside << " inside the subtree";
@@ -508,6 +523,112 @@ TEST(TreeRootTest, RemoveVertexOnTheRootLeavesNoRoot) {
     EXPECT_TRUE(other.RemoveVertexWithResult(1));
     EXPECT_EQ(other.GetRootVertex(), other.vertex_end());
     EXPECT_EQ(other.GetTreeHeight(), 0);
+}
+
+// 1 -> 2 -> 4 and 1 -> 3, with the root removed: two branches, topped by
+// vertices 2 and 3, and no root
+void BuildRootlessTree(TreeType& tree) {
+    tree.AddEdge(TreeNode{1}, TreeNode{2}, 1.0);
+    tree.AddEdge(TreeNode{2}, TreeNode{4}, 1.0);
+    tree.AddEdge(TreeNode{1}, TreeNode{3}, 1.0);
+    tree.RemoveVertex(1);
+    ASSERT_EQ(tree.GetRootVertex(), tree.vertex_end());
+    ASSERT_EQ(tree.GetVertexCount(), 3u);
+}
+
+// AddRoot() names the root, so it is what gives a tree that lost its root
+// one again.
+TEST(TreeRootTest, AddRootMakesTheTopOfADetachedBranchTheRoot) {
+    TreeType tree;
+    BuildRootlessTree(tree);
+
+    auto root = tree.AddRoot(TreeNode{2});
+    ASSERT_NE(root, tree.vertex_end());
+    EXPECT_EQ(root->vertex_id, 2);
+    ASSERT_NE(tree.GetRootVertex(), tree.vertex_end());
+    EXPECT_EQ(tree.GetRootVertex()->vertex_id, 2);
+    EXPECT_EQ(tree.GetVertexCount(), 3u) << "no vertex was added";
+    EXPECT_EQ(tree.GetVertexDepth(2), 0);
+    EXPECT_EQ(tree.GetVertexDepth(4), 1);
+    EXPECT_EQ(tree.GetTreeHeight(), 1);
+
+    // The other branch stays detached until an edge attaches it
+    EXPECT_EQ(tree.GetVertexDepth(3), -1);
+    EXPECT_FALSE(tree.IsConnected());
+    tree.AddEdge(TreeNode{2}, TreeNode{3}, 1.0);
+    EXPECT_EQ(tree.GetVertexDepth(3), 1);
+    EXPECT_TRUE(tree.IsConnected());
+    EXPECT_TRUE(tree.IsValidTree());
+    EXPECT_EQ(tree.GetRootVertex()->vertex_id, 2);
+}
+
+// A root has no parent, so a vertex inside a branch cannot become one
+TEST(TreeRootTest, AddRootRefusesAVertexThatHasAParent) {
+    TreeType tree;
+    BuildRootlessTree(tree);
+
+    EXPECT_EQ(tree.AddRoot(TreeNode{4}), tree.vertex_end());
+    EXPECT_EQ(tree.GetRootVertex(), tree.vertex_end());
+    EXPECT_EQ(tree.GetVertexCount(), 3u);
+    ASSERT_NE(tree.GetParentVertex(4), tree.vertex_end());
+    EXPECT_EQ(tree.GetParentVertex(4)->vertex_id, 2);
+
+    // The refusal left the tree as it was: its top can still be the root
+    EXPECT_NE(tree.AddRoot(TreeNode{2}), tree.vertex_end());
+    EXPECT_EQ(tree.GetRootVertex()->vertex_id, 2);
+}
+
+TEST(TreeRootTest, AddRootWithANewStateAddsARootWithoutChildren) {
+    TreeType tree;
+    BuildRootlessTree(tree);
+
+    auto root = tree.AddRoot(TreeNode{9});
+    ASSERT_NE(root, tree.vertex_end());
+    EXPECT_EQ(root->vertex_id, 9);
+    EXPECT_EQ(tree.GetRootVertex()->vertex_id, 9);
+    EXPECT_EQ(tree.GetVertexCount(), 4u);
+    EXPECT_EQ(tree.GetTreeHeight(), 0);
+    EXPECT_EQ(tree.GetVertexDepth(2), -1);
+    EXPECT_FALSE(tree.IsConnected());
+
+    tree.AddEdge(TreeNode{9}, TreeNode{2}, 1.0);
+    tree.AddEdge(TreeNode{9}, TreeNode{3}, 1.0);
+    EXPECT_TRUE(tree.IsConnected());
+    EXPECT_TRUE(tree.IsValidTree());
+    EXPECT_EQ(tree.GetTreeHeight(), 2);
+    EXPECT_EQ(tree.GetRootVertex()->vertex_id, 9);
+}
+
+// The id of the root that was removed names no vertex, so it is a new state
+TEST(TreeRootTest, AddRootTakesTheIdOfTheRemovedRoot) {
+    TreeType tree;
+    BuildRootlessTree(tree);
+
+    auto root = tree.AddRoot(TreeNode{1});
+    ASSERT_NE(root, tree.vertex_end());
+    EXPECT_EQ(tree.GetRootVertex()->vertex_id, 1);
+    EXPECT_EQ(tree.GetVertexCount(), 4u);
+    EXPECT_EQ(tree.GetTreeHeight(), 0);
+    EXPECT_EQ(tree.GetParentVertex(2), tree.vertex_end());
+}
+
+TEST(TreeRootTest, AddRootOnATreeThatHasARootChangesNothing) {
+    TreeType tree;
+    tree.AddEdge(TreeNode{1}, TreeNode{2}, 1.0);
+    tree.AddEdge(TreeNode{2}, TreeNode{4}, 1.0);
+    tree.AddEdge(TreeNode{1}, TreeNode{3}, 1.0);
+
+    // The root itself, a vertex below it, and a new state
+    for (int64_t id : {1, 2, 9}) {
+        EXPECT_EQ(tree.AddRoot(TreeNode{id}), tree.vertex_end()) << id;
+        EXPECT_EQ(tree.GetRootVertex()->vertex_id, 1) << id;
+        EXPECT_EQ(tree.GetVertexCount(), 4u) << id;
+    }
+
+    // The top of a detached branch, while the tree has its root
+    ASSERT_TRUE(tree.RemoveEdge(TreeNode{1}, TreeNode{2}));
+    EXPECT_EQ(tree.AddRoot(TreeNode{2}), tree.vertex_end());
+    EXPECT_EQ(tree.GetRootVertex()->vertex_id, 1);
 }
 
 // Detects whether `object.AddVertex(state)`, `AddVertices(states)` and
@@ -666,18 +787,507 @@ TEST(TreeInvariantTest, RootMovesToTheTopOfTheSubtreeItIsPutUnder) {
     EXPECT_EQ(tree.GetTreeHeight(), 2);
 }
 
-// Tree's own functions refuse a cycle, so this one is made through the Graph
-// base class, which checks nothing. Each vertex is the other's only parent,
-// so a walk towards the root never arrives. The depth query must still end.
-TEST(TreeInvariantTest, DepthQueryEndsOnACycleMadeThroughTheGraph) {
+// The top vertex of a detached branch has no parent, as the root has none.
+TEST(TreeInvariantTest, TheTopOfADetachedBranchHasNoParent) {
     TreeType tree;
+    tree.AddRoot(TreeNode{1});
+    tree.AddEdge(TreeNode{1}, TreeNode{2}, 1.0);
+    tree.AddEdge(TreeNode{2}, TreeNode{3}, 1.0);
+    ASSERT_TRUE(tree.RemoveEdge(TreeNode{1}, TreeNode{2}));
+
+    EXPECT_EQ(tree.GetParentVertex(2), tree.vertex_end());
+    EXPECT_EQ(tree.GetParentVertex(3)->vertex_id, 2);
+
+    // What RemoveVertex() on the root leaves behind is detached too
+    TreeType rootless;
+    rootless.AddEdge(TreeNode{1}, TreeNode{2}, 1.0);
+    rootless.AddEdge(TreeNode{1}, TreeNode{3}, 1.0);
+    rootless.RemoveVertex(1);
+    EXPECT_EQ(rootless.GetParentVertex(2), rootless.vertex_end());
+    EXPECT_EQ(rootless.GetParentVertex(3), rootless.vertex_end());
+}
+
+// A depth is counted from the root. A vertex with no path from the root has
+// none, wherever it is in its own branch.
+TEST(TreeInvariantTest, AVertexWithNoPathFromTheRootHasNoDepth) {
+    TreeType tree;
+    tree.AddRoot(TreeNode{1});
+    tree.AddEdge(TreeNode{1}, TreeNode{2}, 1.0);
+    tree.AddEdge(TreeNode{2}, TreeNode{3}, 1.0);
+    tree.AddEdge(TreeNode{3}, TreeNode{4}, 1.0);
+    EXPECT_EQ(tree.GetVertexDepth(4), 3);
+
+    ASSERT_TRUE(tree.RemoveEdge(TreeNode{1}, TreeNode{2}));
+    EXPECT_EQ(tree.GetVertexDepth(1), 0);
+    EXPECT_EQ(tree.GetVertexDepth(2), -1);
+    EXPECT_EQ(tree.GetVertexDepth(4), -1);
+
+    const TreeType& read_only = tree;
+    EXPECT_EQ(read_only.GetVertexDepth(1), 0);
+
+    // With no root, no vertex has a depth
+    tree.RemoveVertex(1);
+    EXPECT_EQ(tree.GetVertexDepth(2), -1);
+}
+
+// A tree that was moved from is still a tree: its root, if it has one, is a
+// vertex it holds and has no parent.
+TEST(TreeRootTest, AMovedFromTreeIsAValidTree) {
+    TreeType target;
+    target.AddEdge(TreeNode{1}, TreeNode{2}, 1.0);
+    target.AddEdge(TreeNode{2}, TreeNode{3}, 1.0);
+    TreeType source;
+    source.AddEdge(TreeNode{2}, TreeNode{9}, 1.0);
+
+    target = std::move(source);
+    ASSERT_NE(target.GetRootVertex(), target.vertex_end());
+    EXPECT_EQ(target.GetRootVertex()->vertex_id, 2);
+    EXPECT_EQ(target.GetVertexCount(), 2u);
+    EXPECT_TRUE(target.IsValidTree());
+
+    // What the source holds is not specified, but it is a tree
+    EXPECT_TRUE(source.IsValidTree());
+    if (source.GetRootVertex() != source.vertex_end()) {
+        EXPECT_EQ(source.GetInDegree(source.GetRootVertex()->vertex_id), 0u);
+    } else {
+        EXPECT_TRUE(source.empty());
+    }
+
+    TreeType built(std::move(target));
+    EXPECT_EQ(built.GetVertexCount(), 2u);
+    ASSERT_NE(built.GetRootVertex(), built.vertex_end());
+    EXPECT_EQ(built.GetRootVertex()->vertex_id, 2);
+    EXPECT_TRUE(target.empty());
+    EXPECT_EQ(target.GetRootVertex(), target.vertex_end());
+    // A vertex with the old root's id is not taken for the root
+    target.AddEdge(TreeNode{5}, TreeNode{2}, 1.0);
+    ASSERT_NE(target.GetRootVertex(), target.vertex_end());
+    EXPECT_EQ(target.GetRootVertex()->vertex_id, 5);
+    EXPECT_TRUE(target.IsValidTree());
+}
+
+// A tree that lost its root and still holds vertices gives none in a swap
+TEST(TreeRootTest, SwapGivesNoRootToTheTreeOfARootlessOne) {
+    TreeType rootless;
+    rootless.AddEdge(TreeNode{5}, TreeNode{6}, 1.0);
+    rootless.RemoveVertex(5);
+    rootless.AddEdge(TreeNode{6}, TreeNode{5}, 1.0);
+    ASSERT_EQ(rootless.GetRootVertex(), rootless.vertex_end());
+    TreeType rooted;
+    rooted.AddEdge(TreeNode{1}, TreeNode{2}, 1.0);
+
+    rootless.swap(rooted);
+    ASSERT_NE(rootless.GetRootVertex(), rootless.vertex_end());
+    EXPECT_EQ(rootless.GetRootVertex()->vertex_id, 1);
+    EXPECT_EQ(rooted.GetVertexCount(), 2u);
+    EXPECT_EQ(rooted.GetRootVertex(), rooted.vertex_end());
+}
+
+TEST(TreeRootTest, SwapExchangesTheRoots) {
+    TreeType first;
+    first.AddEdge(TreeNode{1}, TreeNode{2}, 1.0);
+    TreeType second;
+    second.AddEdge(TreeNode{7}, TreeNode{8}, 1.0);
+    second.AddEdge(TreeNode{8}, TreeNode{9}, 1.0);
+    TreeType none;
+
+    first.swap(second);
+    ASSERT_NE(first.GetRootVertex(), first.vertex_end());
+    ASSERT_NE(second.GetRootVertex(), second.vertex_end());
+    EXPECT_EQ(first.GetRootVertex()->vertex_id, 7);
+    EXPECT_EQ(second.GetRootVertex()->vertex_id, 1);
+    EXPECT_TRUE(first.IsValidTree());
+    EXPECT_TRUE(second.IsValidTree());
+    EXPECT_EQ(first.GetTreeHeight(), 2);
+    EXPECT_EQ(second.GetTreeHeight(), 1);
+
+    first.swap(none);
+    EXPECT_EQ(first.GetRootVertex(), first.vertex_end());
+    EXPECT_TRUE(first.empty());
+    ASSERT_NE(none.GetRootVertex(), none.vertex_end());
+    EXPECT_EQ(none.GetRootVertex()->vertex_id, 7);
+}
+
+// Runs `body` on a thread whose call stack has `bytes` bytes
+template <typename Body>
+void RunOnACallStackOf(std::size_t bytes, Body body) {
+    pthread_attr_t attributes;
+    ASSERT_EQ(pthread_attr_init(&attributes), 0);
+    ASSERT_EQ(pthread_attr_setstacksize(&attributes, bytes), 0);
+    pthread_t thread;
+    const auto run = [](void* argument) -> void* {
+        (*static_cast<Body*>(argument))();
+        return nullptr;
+    };
+    ASSERT_EQ(pthread_create(&thread, &attributes, run, &body), 0);
+    EXPECT_EQ(pthread_join(thread, nullptr), 0);
+    pthread_attr_destroy(&attributes);
+}
+
+// The queries that walk the whole tree keep their own stack, so the depth of
+// the tree does not decide how much call stack they need. They run here on a
+// call stack of 1 MiB, over a chain of 300,000 vertices. A function that
+// calls itself once for each level needs more: an optimizing build of such a
+// function ran a chain of this length on the usual 8 MiB and overflowed them
+// at 1,000,000 levels, so it needs more than 8 bytes for a level.
+TEST(TreeInvariantTest, QueriesOfADeepTreeDoNotOverflowTheCallStack) {
+    const int64_t depth = 300000;
+    TreeType tree;
+    for (int64_t id = 0; id < depth; ++id) {
+        tree.AddEdge(TreeNode{id}, TreeNode{id + 1}, 1.0);
+    }
+
+    RunOnACallStackOf(1024 * 1024, [&tree, depth] {
+        EXPECT_TRUE(tree.IsValidTree());
+        EXPECT_EQ(tree.GetTreeHeight(), static_cast<int32_t>(depth));
+        EXPECT_TRUE(tree.IsConnected());
+        EXPECT_EQ(tree.GetSubtreeSize(0), static_cast<size_t>(depth) + 1);
+        EXPECT_EQ(tree.GetVertexDepth(depth), static_cast<int32_t>(depth));
+    });
+}
+
+// A cycle below the root, made in the edge lists, is reported and does not
+// keep the height query from ending.
+TEST(TreeInvariantTest, ACycleMadeInTheEdgeListsIsReported) {
+    TreeType tree;
+    tree.AddEdge(TreeNode{1}, TreeNode{2}, 1.0);
+    tree.AddEdge(TreeNode{2}, TreeNode{3}, 1.0);
+    auto* second = tree.GetVertex(2);
+    auto* third = tree.GetVertex(3);
+    // 3 -> 2 closes a cycle; 2 keeps one parent in its list, so only the
+    // walk over the edges can find it
+    third->edges_to.emplace_back(third, second, 1.0);
+
+    EXPECT_FALSE(tree.IsValidTree());
+    EXPECT_EQ(tree.GetTreeHeight(), -1);
+}
+
+// A cycle that the root does not reach: each of its vertices has exactly one
+// parent, so only a count of the vertices the walk met can find it.
+TEST(TreeInvariantTest, ACycleTheRootDoesNotReachIsReported) {
+    TreeType tree;
+    tree.AddEdge(TreeNode{1}, TreeNode{2}, 1.0);
+    tree.AddEdge(TreeNode{2}, TreeNode{3}, 1.0);
+    tree.AddEdge(TreeNode{3}, TreeNode{4}, 1.0);
+    tree.RemoveEdge(TreeNode{2}, TreeNode{3});
+    auto* third = tree.GetVertex(3);
+    auto* fourth = tree.GetVertex(4);
+    fourth->edges_to.emplace_back(fourth, third, 1.0);
+    third->vertices_from.push_back(fourth);
+
+    EXPECT_FALSE(tree.IsConnected());
+    EXPECT_FALSE(tree.IsValidTree());
+
+    // The same cycle in a tree that has lost its root
+    tree.RemoveVertex(2);
+    tree.RemoveVertex(1);
+    ASSERT_EQ(tree.GetVertexCount(), 2u);
+    EXPECT_EQ(tree.GetRootVertex(), tree.vertex_end());
+    EXPECT_FALSE(tree.IsValidTree());
+}
+
+// A tree converts to no Graph that could change it: the functions of Graph
+// that add a vertex or an edge check none of a tree's invariants.
+TEST(TreeInvariantTest, ATreeIsNotAGraphThatCanBeChanged) {
     using GraphBase = Graph<TreeNode, double>;
-    static_cast<GraphBase&>(tree).AddEdge(TreeNode{1}, TreeNode{2}, 1.0);
-    static_cast<GraphBase&>(tree).AddEdge(TreeNode{2}, TreeNode{1}, 1.0);
+    static_assert(!std::is_convertible<TreeType&, GraphBase&>::value,
+                  "a Tree must not convert to a Graph reference");
+    static_assert(!std::is_convertible<TreeType*, GraphBase*>::value,
+                  "a Tree pointer must not convert to a Graph pointer");
+    static_assert(!std::is_convertible<const TreeType&, const GraphBase&>::value,
+                  "the read-only graph of a Tree is asked for with AsGraph()");
+
+    TreeType tree;
+    tree.AddEdge(TreeNode{1}, TreeNode{2}, 1.0);
+    const GraphBase& graph = tree.AsGraph();
+    EXPECT_EQ(graph.GetVertexCount(), 2u);
+    EXPECT_TRUE(graph.HasEdge(TreeNode{1}, TreeNode{2}));
+}
+
+// Tree's own functions refuse a cycle, so this one is made in the edge
+// lists of two vertices, which are public and which nothing checks. Each
+// vertex is the other's only parent, so a walk towards the root never
+// arrives. The depth query must still end.
+TEST(TreeInvariantTest, DepthQueryEndsOnACycleMadeInTheEdgeLists) {
+    TreeType tree;
+    tree.AddEdge(TreeNode{1}, TreeNode{2}, 1.0);
+    auto* first = tree.GetVertex(1);
+    auto* second = tree.GetVertex(2);
+    ASSERT_NE(first, nullptr);
+    ASSERT_NE(second, nullptr);
+    second->edges_to.emplace_back(second, first, 1.0);
+    first->vertices_from.push_back(second);
 
     EXPECT_EQ(tree.GetVertexDepth(1), -1);
     EXPECT_EQ(tree.GetVertexDepth(2), -1);
     EXPECT_EQ(tree.GetVertexDepth(99), -1);
+}
+
+// A cost whose assignment throws while `armed` is set. RemoveSubtree() says
+// it removes the subtree or leaves the tree unchanged, so it must not assign
+// the costs of the edges it keeps.
+struct FussyCost {
+    static bool armed;
+    double value = 0.0;
+    FussyCost() = default;
+    FussyCost(double v) : value(v) {}
+    FussyCost(const FussyCost&) = default;
+    FussyCost& operator=(const FussyCost& other) {
+        if (armed) throw std::runtime_error("assignment of a cost failed");
+        value = other.value;
+        return *this;
+    }
+};
+bool FussyCost::armed = false;
+
+TEST(TreeInvariantTest, RemoveSubtreeAssignsNoCostOfAnEdgeItKeeps) {
+    Tree<TreeNode, FussyCost> tree;
+    tree.AddEdge(TreeNode{1}, TreeNode{2}, FussyCost(12.0));
+    tree.AddEdge(TreeNode{1}, TreeNode{3}, FussyCost(13.0));
+    tree.AddEdge(TreeNode{1}, TreeNode{4}, FussyCost(14.0));
+    tree.AddEdge(TreeNode{1}, TreeNode{5}, FussyCost(15.0));
+    tree.AddEdge(TreeNode{3}, TreeNode{6}, FussyCost(36.0));
+
+    FussyCost::armed = true;
+    bool threw = false;
+    try {
+        tree.RemoveSubtree(3);
+    } catch (const std::runtime_error&) {
+        threw = true;
+    }
+    FussyCost::armed = false;
+
+    EXPECT_FALSE(threw);
+    EXPECT_EQ(tree.GetVertexCount(), 4u);
+    EXPECT_FALSE(tree.HasVertex(3));
+    EXPECT_FALSE(tree.HasVertex(6));
+    ASSERT_TRUE(tree.HasEdge(TreeNode{1}, TreeNode{4}));
+    EXPECT_DOUBLE_EQ(tree.GetEdgeWeight(TreeNode{1}, TreeNode{2}).value, 12.0);
+    EXPECT_DOUBLE_EQ(tree.GetEdgeWeight(TreeNode{1}, TreeNode{4}).value, 14.0);
+    EXPECT_DOUBLE_EQ(tree.GetEdgeWeight(TreeNode{1}, TreeNode{5}).value, 15.0);
+    EXPECT_NO_THROW(tree.ValidateStructure());
+    EXPECT_TRUE(tree.IsValidTree());
+}
+
+// A cost whose copy constructor throws once `copies_left` reaches zero
+struct CostThatFailsToCopy {
+    static int copies_left;  // -1: no copy throws
+    CostThatFailsToCopy() = default;
+    CostThatFailsToCopy(const CostThatFailsToCopy&) {
+        if (copies_left == 0) throw std::runtime_error("copy of a cost failed");
+        if (copies_left > 0) --copies_left;
+    }
+    CostThatFailsToCopy& operator=(const CostThatFailsToCopy&) = default;
+};
+int CostThatFailsToCopy::copies_left = -1;
+
+// The edge from 9 into the root would make 9 the root
+TEST(TreeInvariantTest, AnEdgeIntoTheRootThatFailsLeavesTheRoot) {
+    int failures = 0;
+    for (int copies = 0;; ++copies) {
+        ASSERT_LT(copies, 100) << "the edge is never added";
+        Tree<TreeNode, CostThatFailsToCopy> tree;
+        tree.AddRoot(TreeNode{1});
+        tree.AddEdge(TreeNode{1}, TreeNode{2}, CostThatFailsToCopy());
+
+        const CostThatFailsToCopy cost;
+        bool threw = false;
+        CostThatFailsToCopy::copies_left = copies;
+        try {
+            tree.AddEdge(TreeNode{9}, TreeNode{1}, cost);
+        } catch (const std::runtime_error&) {
+            threw = true;
+        }
+        CostThatFailsToCopy::copies_left = -1;
+
+        ASSERT_NE(tree.GetRootVertex(), tree.vertex_end()) << copies;
+        EXPECT_TRUE(tree.IsValidTree()) << copies;
+        EXPECT_EQ(tree.GetRootVertex()->vertex_id, threw ? 1 : 9) << copies;
+        EXPECT_EQ(tree.GetVertexCount(), threw ? 2u : 3u) << copies;
+        if (!threw) break;
+        ++failures;
+    }
+    // One copy makes the argument; at least one more is made in the tree
+    EXPECT_GE(failures, 2);
+}
+
+// A cost whose assignment refuses a negative value with an error of the
+// library's own kind
+struct RefusingCost {
+    double value = 0.0;
+    RefusingCost() = default;
+    RefusingCost(double v) : value(v) {}
+    RefusingCost(const RefusingCost&) = default;
+    RefusingCost& operator=(const RefusingCost& other) {
+        if (other.value < 0.0) throw InvalidArgumentError("a negative cost");
+        value = other.value;
+        return *this;
+    }
+};
+
+// `false` says that the edge would break the tree, and nothing else
+TEST(TreeInvariantTest, AddEdgeWithResultPassesOnAnErrorOfTheCost) {
+    Tree<TreeNode, RefusingCost> tree;
+    tree.AddEdge(TreeNode{1}, TreeNode{2}, RefusingCost(1.0));
+    EXPECT_THROW(
+        tree.AddEdgeWithResult(TreeNode{1}, TreeNode{2}, RefusingCost(-1.0)),
+        InvalidArgumentError);
+    EXPECT_EQ(tree.GetEdgeWeight(TreeNode{1}, TreeNode{2}).value, 1.0);
+}
+
+// A tree whose root was removed gets no root from an edge above the branch
+// that is left, only from AddRoot()
+TEST(TreeInvariantTest, AnEdgeAboveADetachedBranchMakesNoRoot) {
+    TreeType tree;
+    tree.AddEdge(TreeNode{1}, TreeNode{2}, 1.0);
+    tree.AddEdge(TreeNode{2}, TreeNode{3}, 1.0);
+    tree.RemoveVertex(1);
+    tree.AddEdge(TreeNode{9}, TreeNode{2}, 1.0);
+    EXPECT_EQ(tree.GetRootVertex(), tree.vertex_end());
+    const auto root = tree.AddRoot(TreeNode{9});
+    ASSERT_NE(root, tree.vertex_end());
+    EXPECT_EQ(root->vertex_id, 9);
+    EXPECT_TRUE(tree.IsValidTree());
+}
+
+// The source holds a vertex with the id of the target's root, and no root
+// of its own. The edge added after the removal makes it forget the old one.
+TEST(TreeInvariantTest, ACopyOfATreeWithoutARootHasNone) {
+    TreeType target;
+    target.AddEdge(TreeNode{1}, TreeNode{2}, 1.0);
+    TreeType source;
+    source.AddEdge(TreeNode{5}, TreeNode{1}, 1.0);
+    source.AddEdge(TreeNode{1}, TreeNode{3}, 1.0);
+    source.RemoveVertex(5);
+    source.AddEdge(TreeNode{3}, TreeNode{4}, 1.0);
+    ASSERT_EQ(source.GetRootVertex(), source.vertex_end());
+    target = source;
+    EXPECT_EQ(target.GetVertexCount(), 3u);
+    EXPECT_EQ(target.GetRootVertex(), target.vertex_end());
+}
+
+// The queries and RemoveSubtree() treat a branch without a path from the root
+// as they treat the rest of the tree
+TEST(TreeInvariantTest, ADetachedBranchIsListedAndRemovedAsAnyOther) {
+  TreeType tree;
+  tree.AddEdge(TreeNode{1}, TreeNode{2}, 1.0);
+  tree.AddEdge(TreeNode{1}, TreeNode{3}, 1.0);
+  tree.AddEdge(TreeNode{3}, TreeNode{4}, 1.0);
+  tree.AddEdge(TreeNode{3}, TreeNode{5}, 1.0);
+  ASSERT_TRUE(tree.RemoveEdge(TreeNode{1}, TreeNode{3}));
+
+  std::set<int64_t> leaves;
+  for (const auto& leaf : tree.GetLeafNodes()) leaves.insert(leaf->vertex_id);
+  EXPECT_EQ(leaves, (std::set<int64_t>{2, 4, 5}));
+  std::set<int64_t> children;
+  for (const auto& child : tree.GetChildren(3)) children.insert(child->vertex_id);
+  EXPECT_EQ(children, (std::set<int64_t>{4, 5}));
+  EXPECT_EQ(tree.GetSubtreeSize(3), 3u);
+
+  tree.RemoveSubtree(3);
+  EXPECT_EQ(tree.GetVertexCount(), 2u);
+  EXPECT_TRUE(tree.IsValidTree());
+}
+
+// The same functions on a tree that lost its root: 2 -> 3 -> 4 stay
+TEST(TreeInvariantTest, ATreeWithoutARootIsReadAndChangedAsAnyOther) {
+  TreeType tree;
+  tree.AddEdge(TreeNode{1}, TreeNode{2}, 1.0);
+  tree.AddEdge(TreeNode{2}, TreeNode{3}, 1.0);
+  tree.AddEdge(TreeNode{3}, TreeNode{4}, 1.0);
+  tree.RemoveVertex(1);
+  ASSERT_EQ(tree.GetRootVertex(), tree.vertex_end());
+
+  EXPECT_EQ(tree.GetSubtreeSize(2), 3u);
+  tree.AddEdge(TreeNode{2}, TreeNode{3}, 9.0);
+  EXPECT_EQ(tree.GetEdgeWeight(TreeNode{2}, TreeNode{3}), 9.0);
+
+  tree.RemoveSubtree(3);
+  EXPECT_NO_THROW(tree.ValidateStructure());
+  EXPECT_EQ(tree.GetEdgeCount(), 0u);
+  EXPECT_EQ(tree.GetVertexCount(), 1u);
+  EXPECT_EQ(tree.GetVertexDepth(2), -1) << "the one vertex is no root";
+}
+
+TEST(TreeInvariantTest, AnEdgeThatIsThereTakesItsNewCostWhereverItIs) {
+  TreeType tree;
+  tree.AddEdge(TreeNode{1}, TreeNode{2}, 1.0);
+  tree.AddEdge(TreeNode{2}, TreeNode{3}, 1.0);
+  tree.AddUndirectedEdge(TreeNode{1}, TreeNode{2}, 7.0);
+  EXPECT_EQ(tree.GetEdgeWeight(TreeNode{1}, TreeNode{2}), 7.0);
+  ASSERT_TRUE(tree.RemoveEdge(TreeNode{1}, TreeNode{2}));
+  tree.AddEdge(TreeNode{2}, TreeNode{3}, 9.0);
+  EXPECT_EQ(tree.GetEdgeWeight(TreeNode{2}, TreeNode{3}), 9.0);
+}
+
+// No vertex that stays becomes the root, whatever its id
+TEST(TreeInvariantTest, RemoveSubtreeOfTheRootLeavesNoRoot) {
+  TreeType tree;
+  tree.AddEdge(TreeNode{5}, TreeNode{0}, 1.0);
+  tree.AddEdge(TreeNode{0}, TreeNode{1}, 1.0);
+  ASSERT_TRUE(tree.RemoveEdge(TreeNode{5}, TreeNode{0}));
+  tree.RemoveSubtree(5);
+  EXPECT_EQ(tree.GetVertexCount(), 2u);
+  EXPECT_EQ(tree.GetRootVertex(), tree.vertex_end());
+  EXPECT_EQ(tree.GetVertexDepth(0), -1);
+}
+
+// An edge into the root that was written into the vertices directly goes
+// with the root, or it would point to a vertex that is gone
+TEST(TreeInvariantTest, RemoveSubtreeOfTheRootTakesAnEdgeIntoItOut) {
+    TreeType tree;
+    tree.AddEdge(TreeNode{1}, TreeNode{2}, 1.0);
+    tree.AddEdge(TreeNode{7}, TreeNode{8}, 1.0);
+    auto* root = tree.GetVertex(1);
+    auto* other = tree.GetVertex(8);
+    other->edges_to.emplace_back(other, root, 1.0);
+    root->vertices_from.push_back(other);
+    tree.RemoveSubtree(1);
+    EXPECT_EQ(tree.GetVertexCount(), 2u);
+    EXPECT_EQ(tree.GetEdgeCount(), 1u);
+}
+
+// A walk down from the root that comes back to the root meets it twice
+TEST(TreeInvariantTest, AnEdgeBackToTheRootGivesNoHeight) {
+  TreeType tree;
+  tree.AddEdge(TreeNode{1}, TreeNode{2}, 1.0);
+  auto* root = tree.GetVertex(1);
+  auto* leaf = tree.GetVertex(2);
+  leaf->edges_to.emplace_back(leaf, root, 1.0);
+  EXPECT_FALSE(tree.IsValidTree());
+  EXPECT_EQ(tree.GetTreeHeight(), -1);
+}
+
+// An edge of a tree has one direction, the one it is given in
+TEST(TreeInvariantTest, AddUndirectedEdgeDoesNotTurnAnEdgeRound) {
+  TreeType tree;
+  tree.AddEdge(TreeNode{1}, TreeNode{2}, 1.0);
+  tree.AddEdge(TreeNode{1}, TreeNode{3}, 1.0);
+  // From a vertex the tree does not hold into one with a parent: 2 -> 4
+  // would fit
+  EXPECT_THROW(tree.AddUndirectedEdge(TreeNode{4}, TreeNode{2}, 1.0),
+               StructureViolationError);
+  EXPECT_THROW(tree.AddUndirectedEdge(TreeNode{2}, TreeNode{1}, 1.0),
+               StructureViolationError);
+  EXPECT_EQ(tree.GetVertexCount(), 3u);
+  EXPECT_EQ(tree.GetEdgeCount(), 2u);
+  EXPECT_EQ(tree.GetVertex(4), nullptr);
+}
+
+// The depth is counted over the first parent of each vertex. A second one
+// can only be written into the vertices directly.
+TEST(TreeInvariantTest, TheDepthFollowsTheFirstParent) {
+  TreeType tree;
+  tree.AddEdge(TreeNode{1}, TreeNode{2}, 1.0);
+  tree.AddEdge(TreeNode{2}, TreeNode{3}, 1.0);
+  tree.AddEdge(TreeNode{8}, TreeNode{9}, 1.0);  // a branch of its own
+  auto* detached = tree.GetVertex(8);
+  auto* second = tree.GetVertex(2);
+  second->vertices_from.push_back(detached);
+  EXPECT_EQ(tree.GetVertexDepth(3), 2);
+  second->vertices_from.pop_back();
+  second->vertices_from.insert(second->vertices_from.begin(), detached);
+  EXPECT_EQ(tree.GetVertexDepth(3), -1);
 }
 
 }  // namespace

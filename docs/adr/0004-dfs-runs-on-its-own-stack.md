@@ -1,6 +1,6 @@
 # ADR 0004: DFS runs on its own stack
 
-- **Status:** Accepted
+- **Status:** Accepted. [ADR 0016](0016-release-4-removes-the-deprecated-and-legacy-interfaces.md) supersedes what this record says of `DfsStrategy`, which 4.0.0 removed with the planted bugs `f3` and `f4`. `QueueBasedSearch` went with the change of [ADR 0013](0013-bfs-and-dfs-offer-the-result-limit-and-multi-goal-searches.md).
 - **Decided:** 2026-12-25, by the project owner, except where a section names the agent
 
 ## Decision
@@ -9,7 +9,7 @@
 
 The search takes a vertex's edges in the order they were added to the graph. It therefore reaches vertices in the order a recursive depth-first search does, and `DFS::Search` returns the first path found in that order. That order is part of the documented behaviour.
 
-The search never reads an edge cost, so `DFS` works with every cost type.
+The search never reads an edge cost, so `DFS` works with every cost type. (Corrected 2027-01-01: the functions of [ADR 0013](0013-bfs-and-dfs-offer-the-result-limit-and-multi-goal-searches.md) that return a cost add up the edge costs of the path, and need `operator+`.)
 
 ## Context
 
@@ -43,7 +43,7 @@ This makes the open list last-in-first-out with a one-line change. It was reject
 ## Consequences
 
 - **`DFS::Search` returns a different path** wherever the depth-first order and the breadth-first order differ. A caller that relied on the fewest-hop path calls `BFS::Search`.
-- **`DFS` leaves no costs in the `SearchContext`.** Through v3.2.0 a vertex's g cost held its timestamp. After a search, each vertex reached is checked and has its parent set, and `GetNodesExpanded()` is the number of vertices reached.
+- **`DFS` leaves no costs in the `SearchContext`.** Through v3.2.0 a vertex's g cost held its timestamp. After a search, each vertex reached is checked and has its parent set, and `GetNodesExpanded()` is the number of vertices reached. (Corrected 2026-12-31: the start has no parent.)
 - **`DfsStrategy` is now depth-first for arithmetic cost types.** The agent decided this. Timestamps decrease, and a vertex reached again while it waits in the open list moves to the top under its new parent. Used with `SearchAlgorithm`, it takes a vertex's edges last added first, which is the order of the textbook stack-based form. With another cost type or a reversing comparator its order remains unspecified, and its class comment says so.
 - `DFS` no longer writes the `dfs_timestamp_counter` attribute to the context; `DfsStrategy` still does.
 

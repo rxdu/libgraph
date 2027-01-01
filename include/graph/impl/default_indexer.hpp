@@ -14,10 +14,6 @@
  * [1] https://en.wikibooks.org/wiki/More_C%2B%2B_Idioms/Member_Detector
  * [2] https://jguegant.github.io/blogs/tech/sfinae-introduction.html
  *
- * Check std::shared_ptr
- * [3]
- * https://stackoverflow.com/questions/10539305/generic-way-to-test-if-a-type-is-a-smart-pointer
- *
  * Access value/pointer types
  * [4]
  * https://stackoverflow.com/questions/14466620/c-template-specialization-calling-methods-on-types-that-could-be-pointers-or/14466705
@@ -27,51 +23,25 @@
  *
  */
 
-#ifndef DEFAULT_INDEXER_HPP
-#define DEFAULT_INDEXER_HPP
+#ifndef XMOTION_GRAPH_IMPL_DEFAULT_INDEXER_HPP
+#define XMOTION_GRAPH_IMPL_DEFAULT_INDEXER_HPP
 
-#include <type_traits>
+#include <cstdint>
 #include <memory>
-
-#if __cplusplus <= 201703L
-template <class...>
-using void_t = void;
-#endif
-
-#if __cplusplus < 201402L
-namespace std {
-template <bool B, class T = void>
-using enable_if_t = typename enable_if<B, T>::type;
-}
-#endif
+#include <type_traits>
+#include <utility>
 
 namespace xmotion {
-#define GENERATE_HAS_MEM_VAR(member)                   \
-                                                       \
-  template <class T>                                   \
-  class HasMember_##member {                           \
-   private:                                            \
-    using Yes = char[2];                               \
-    using No = char[1];                                \
-                                                       \
-    struct Fallback {                                  \
-      int member;                                      \
-    };                                                 \
-    struct Derived : T, Fallback {};                   \
-                                                       \
-    template <class U>                                 \
-    static No &test(decltype(U::member) *);            \
-    template <typename U>                              \
-    static Yes &test(U *);                             \
-                                                       \
-   public:                                             \
-    static constexpr bool RESULT =                     \
-        sizeof(test<Derived>(nullptr)) == sizeof(Yes); \
-  };                                                   \
-                                                       \
-  template <class T>                                   \
-  struct has_memvar_##member                           \
-      : public std::integral_constant<bool, HasMember_##member<T>::RESULT> {};
+// The two helpers below exist in the standard library from C++14 and C++17.
+// The library is C++11, so it has its own, in its own namespace: a header
+// must not add a name to the global namespace or to namespace std.
+namespace indexer_detail {
+template <class...>
+using void_t = void;
+
+template <bool B, class T = void>
+using enable_if_t = typename std::enable_if<B, T>::type;
+}  // namespace indexer_detail
 
 #define GENERATE_HAS_MEM_FUNC(member)                          \
                                                                \
@@ -80,27 +50,23 @@ namespace xmotion {
                                                                \
   template <typename T>                                        \
   struct has_memfunc_##member<                                 \
-      T, void_t<decltype(std::declval<T>().member() == true)>> \
+      T, indexer_detail::void_t<                              \
+             decltype(std::declval<T>().member() == true)>>   \
       : std::true_type {};
 
-GENERATE_HAS_MEM_VAR(id);
-GENERATE_HAS_MEM_VAR(id_);
 GENERATE_HAS_MEM_FUNC(GetId);
 
-template <typename T>
-struct is_shared_ptr : std::false_type {};
+#undef GENERATE_HAS_MEM_FUNC
 
-template <typename T>
-struct is_shared_ptr<std::shared_ptr<T>> : std::true_type {};
-
+// std::addressof, since a state type may overload unary operator&
 template <typename T>
 T *get_ptr(T &obj) {
-  return &obj;
+  return std::addressof(obj);
 }
 
 template <typename T>
-T *get_ptr(const T &obj) {
-  return &obj;
+const T *get_ptr(const T &obj) {
+  return std::addressof(obj);
 }
 
 template <typename T>
@@ -115,66 +81,133 @@ std::shared_ptr<T> get_ptr(std::shared_ptr<T> obj) {
 
 /*---------------------------------------------------------------------------------*/
 
-template <typename T>
-using check_GetId =
-    has_memfunc_GetId<typename std::remove_pointer<typename std::remove_const<
-        typename std::remove_reference<T>::type>::type>::type>;
+namespace indexer_detail {
+// Chooses between overloads that are viable together: a call with
+// Rank<2>() takes the viable overload of the highest rank.
+template <int N>
+struct Rank : Rank<N - 1> {};
 
-template <typename T>
-using check_id =
-    has_memvar_id<typename std::remove_pointer<typename std::remove_const<
-        typename std::remove_reference<T>::type>::type>::type>;
+template <>
+struct Rank<0> {};
 
+// The class a state names: the state itself, or what a pointer or a
+// std::shared_ptr to it points to. It keeps a const of the pointee.
 template <typename T>
-using check_id_ =
-    has_memvar_id_<typename std::remove_pointer<typename std::remove_const<
-        typename std::remove_reference<T>::type>::type>::type>;
+using ClassOf = typename std::remove_reference<
+    decltype(*xmotion::get_ptr(std::declval<T&>()))>::type;
 
+// What has_memfunc_GetId says of the class a state names, asked from here.
+// GCC 11 tests GetId() with the access of the class that asks the trait
+// first: asked by an indexer that is a friend of the state, it reports a
+// private GetId() as an error.
+template <typename T>
+struct HasGetId
+    : std::integral_constant<bool, has_memfunc_GetId<ClassOf<T>>::value> {};
+}  // namespace indexer_detail
+
+/**
+ * @brief The vertex id of a state: its GetId(), else its member id, else
+ *        its member id_
+ *
+ * Works for a state held by value, by pointer or by std::shared_ptr. An
+ * integer state is its own id. A class without one of the three members,
+ * such as std::string, needs an indexer of its own.
+ *
+ * id and id_ count where each is a data member of every object, which the
+ * indexer can read and convert to int64_t. A function, a type, a static
+ * member or an enumerator of that name is passed over, and so is a member
+ * the indexer may not access. A state gives access to a private or
+ * protected id or id_ by making DefaultIndexer<State> a friend. GetId()
+ * counts where it is public, can be called on a temporary state and returns
+ * a value that compares with a bool, which an enum class does not. To make
+ * DefaultIndexer<State> a friend does not make a private GetId() count. The
+ * value is converted with static_cast<int64_t>, which has to compile.
+ *
+ * A pointer or a shared_ptr must not be null: it is dereferenced. The id is
+ * converted to int64_t, so it must have a value an int64_t can hold.
+ */
 template <typename State>
 struct DefaultIndexer {
-  // check GetId()
+ private:
+  // The tests of id and of id_ are written in the declarations of this
+  // class's own functions: that is where a state's friend declaration gives
+  // access, and each function is declared with the expression it returns,
+  // so what is found is what is read. GetId() is found by the trait above:
+  // a public function that can be called on a temporary and whose result
+  // compares with a bool.
+
+  // &U::name is a plain pointer for a static member. For a member of each
+  // object it is a pointer to member, and for an enumerator, a bit-field
+  // and a reference there is none.
+  template <typename U>
+  static auto IdIsStatic(int) -> std::is_pointer<decltype(&U::id)>;
+  template <typename U>
+  static std::false_type IdIsStatic(...);
+
+  template <typename U>
+  static auto IdUnderscoreIsStatic(int) -> std::is_pointer<decltype(&U::id_)>;
+  template <typename U>
+  static std::false_type IdUnderscoreIsStatic(...);
+
+  template <typename T>
+  static auto Id(T& state, indexer_detail::Rank<2>)
+      -> indexer_detail::enable_if_t<
+          indexer_detail::HasGetId<T>::value, int64_t> {
+    return static_cast<int64_t>(xmotion::get_ptr(state)->GetId());
+  }
+
+  // The parentheses inside decltype ask what kind of expression the member
+  // is: an object's member is an lvalue, an enumerator is not.
+  template <typename T>
+  static auto Id(T& state, indexer_detail::Rank<1>)
+      -> indexer_detail::enable_if_t<
+          std::is_lvalue_reference<
+              decltype((xmotion::get_ptr(state)->id))>::value &&
+              !decltype(IdIsStatic<typename std::remove_cv<
+                            indexer_detail::ClassOf<T>>::type>(0))::value,
+          decltype(static_cast<int64_t>(xmotion::get_ptr(state)->id))> {
+    return static_cast<int64_t>(xmotion::get_ptr(state)->id);
+  }
+
+  template <typename T>
+  static auto Id(T& state, indexer_detail::Rank<0>)
+      -> indexer_detail::enable_if_t<
+          std::is_lvalue_reference<
+              decltype((xmotion::get_ptr(state)->id_))>::value &&
+              !decltype(IdUnderscoreIsStatic<typename std::remove_cv<
+                            indexer_detail::ClassOf<T>>::type>(0))::value,
+          decltype(static_cast<int64_t>(xmotion::get_ptr(state)->id_))> {
+    return static_cast<int64_t>(xmotion::get_ptr(state)->id_);
+  }
+
+ public:
+  // an integer state is its own id. The indexer of any other state does
+  // not take an integer.
   template <typename T = State,
-            std::enable_if_t<check_GetId<T>::value, bool> = true>
+            indexer_detail::enable_if_t<std::is_integral<T>::value &&
+                                            std::is_integral<State>::value,
+                                        bool> = true>
   int64_t operator()(T state) const {
-    return static_cast<int64_t>(get_ptr(state)->GetId());
+    return static_cast<int64_t>(state);
   }
 
-  template <typename T = State,
-            std::enable_if_t<check_GetId<T>::value, bool> = true>
-  int64_t operator()(std::shared_ptr<T> state) const {
-    return static_cast<int64_t>(get_ptr(state)->GetId());
+  // a class or a pointer to one: GetId(), else id, else id_
+  template <typename T = State>
+  auto operator()(T state) const
+      -> decltype(Id(state, indexer_detail::Rank<2>())) {
+    return Id(state, indexer_detail::Rank<2>());
   }
 
-  // check id
-  template <typename T = State,
-            std::enable_if_t<!check_GetId<T>::value && check_id<T>::value,
-                             bool> = true>
-  int64_t operator()(T state) const {
-    return static_cast<int64_t>(get_ptr(state)->id);
-  }
-
-  template <typename T = State,
-            std::enable_if_t<!check_GetId<T>::value && check_id<T>::value,
-                             bool> = true>
-  int64_t operator()(std::shared_ptr<T> state) const {
-    return static_cast<int64_t>(get_ptr(state)->id);
-  }
-
-  // check id_
-  template <typename T = State,
-            std::enable_if_t<!check_GetId<T>::value && check_id_<T>::value,
-                             bool> = true>
-  int64_t operator()(T state) const {
-    return static_cast<int64_t>(get_ptr(state)->id_);
-  }
-
-  template <typename T = State,
-            std::enable_if_t<!check_GetId<T>::value && check_id_<T>::value,
-                             bool> = true>
-  int64_t operator()(std::shared_ptr<T> state) const {
-    return static_cast<int64_t>(get_ptr(state)->id_);
+  // a std::shared_ptr to a class, and a class derived from one. T is the
+  // class pointed to, which a caller may name: indexer.operator()<T>(p).
+  // T has no default, so that an argument without a type, such as {}, is
+  // a State and not a null pointer.
+  template <typename T>
+  auto operator()(std::shared_ptr<T> state) const
+      -> decltype(Id(state, indexer_detail::Rank<2>())) {
+    return Id(state, indexer_detail::Rank<2>());
   }
 };
 }  // namespace xmotion
 
-#endif /* STATE_INDEXER_HPP */
+#endif  // XMOTION_GRAPH_IMPL_DEFAULT_INDEXER_HPP

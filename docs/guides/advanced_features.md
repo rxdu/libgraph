@@ -27,7 +27,10 @@ struct TravelCost {
     double monetary_cost;
     double comfort_level;
     
-    TravelCost(double t = 0, double d = 0, double c = 0, double comfort = 0)
+    // TravelCost{} is the cost of a path with no edge, which a search gives
+    // its start. Its comfort is the highest level, 10: operator+ keeps the
+    // lower of two levels, so any other default would cap every path.
+    TravelCost(double t = 0, double d = 0, double c = 0, double comfort = 10)
         : time_hours(t), distance_km(d), monetary_cost(c), comfort_level(comfort) {}
     
     // Lexicographic comparison: time > distance > cost > comfort
@@ -38,7 +41,7 @@ struct TravelCost {
         return comfort_level > other.comfort_level;  // Higher comfort is better
     }
     
-    // Required operators
+    // For the caller: a search needs only operator< and operator+
     bool operator>(const TravelCost& other) const { return other < *this; }
     bool operator<=(const TravelCost& other) const { return !(*this > other); }
     bool operator>=(const TravelCost& other) const { return !(*this < other); }
@@ -68,7 +71,7 @@ struct TravelCost {
         return *this;
     }
     
-    // For A* heuristic compatibility (optional)
+    // The difference of two costs. No search needs it.
     TravelCost operator-(const TravelCost& other) const {
         return TravelCost(
             std::max(0.0, time_hours - other.time_hours),
@@ -121,33 +124,53 @@ struct NetworkCost {
             std::get<2>(values) + std::get<2>(other.values)
         );
     }
-    
-    static NetworkCost max() {
-        return NetworkCost(
-            std::numeric_limits<int>::max(),
-            std::numeric_limits<double>::max(),
-            std::numeric_limits<double>::max()
-        );
-    }
 };
+
+// Required: Cost traits specialization
+namespace xmotion {
+    template<>
+    struct CostTraits<NetworkCost> {
+        static NetworkCost infinity() {
+            return NetworkCost(
+                std::numeric_limits<int>::max(),
+                std::numeric_limits<double>::max(),
+                std::numeric_limits<double>::max()
+            );
+        }
+    };
+}
 ```
 
 ### Custom Comparators
 
-Override default comparison behavior:
+A comparator orders a cost type that has no `operator<`, or that a search should order another way. Every entry point of `Dijkstra` and `AStar` takes one as its last argument.
 
-```cpp
-// Reverse comparison for maximum-cost paths
-struct MaxCostComparator {
-    template<typename T>
-    bool operator()(const T& a, const T& b) const {
-        return a > b;  // Reverse normal comparison
-    }
-};
+A comparator is a function, or a function object that can be copied. The search calls it through a `const` reference, so a functor whose call operator is not `const` does not compile.
 
-// Usage with Dijkstra
-auto path = Dijkstra::Search(graph, context, start, goal, MaxCostComparator{});
-```
+The comparator says which of two costs is the smaller. A search relies on four things:
+
+1. It is a strict weak ordering, as `std::less` is.
+2. Every cost a path can have is smaller than `CostTraits<Cost>::infinity()`. A vertex the search has not reached holds that value. For an arithmetic cost type `infinity()` is the largest value of the type, unless the program specialises `CostTraits` for that type.
+3. Adding an edge cost to a path cost never gives a smaller cost.
+4. Addition keeps the order: if `a` is not larger than `b`, then `a + c` is not larger than `b + c`. This holds for equal costs too: where neither of `a` and `b` is smaller, neither of `a + c` and `b + c` is.
+
+`AStar` relies on two more. For the values its heuristic returns, if `a` is smaller than `b`, then `a + h` is smaller than `b + h`. And the addition of costs is that of numbers in this: `a + b` equals `b + a`, and `(a + b) + c` equals `a + (b + c)`, but for rounding. [Heuristic Requirements](../design/search_algorithms.md#heuristic-requirements) says what else the heuristic must satisfy.
+
+The search does not check conditions 3 and 4 for a cost type of the caller's, nor the two for `AStar`. Where one does not hold, the search can return a path that is not the cheapest, without an error. Three kinds of cost break condition 4:
+
+- **A member that keeps the smaller or the larger of two values, compared before another member.** With the widest clearance first and the time second, the search keeps the way to a vertex that has more clearance. A narrow edge further on makes the clearances equal, and the time it gave up would have decided. Compare such a member last, as `TravelCost` above does with its comfort level.
+- **A comparator that rounds**, such as one that compares whole minutes. Two costs in the same minute read as equal, and the same edge can take one of them into the next minute and not the other. Round the cost of each edge instead.
+- **A floating-point member compared before another member.** The sums are rounded: `0.1 + 0.2` is larger than `0.3`, and both give the same number once 1 is added. The next member then decides, although the search has dropped the path that is better in it. The path found is the best in the first member up to rounding, and need not be the best in the members after it. `TravelCost` and `NetworkCost` above can do this. Where the later members matter, store the earlier ones as integers, such as seconds or millimetres.
+
+For an arithmetic cost type `Dijkstra` and `AStar` compare each path cost with `infinity()` as numbers as they search, whatever the comparator, and refuse a negative edge cost. A comparator under which a smaller number is not smaller than `infinity()` is not noticed there: the search reads such a path as "not reached". A search throws `InvalidArgumentError` when it relaxes an edge that would bring a path cost to `infinity()` or past it. The search checks an edge when it relaxes it, so it throws for such a sum on a path the answer does not use, and it does not see an edge beyond its goal. For a floating-point type the largest value is the largest finite one, so a sum that is the IEEE infinity is past it. The search forms no sum past the largest finite value, so it raises no overflow in the floating-point environment. That holds where the compiler keeps the environment. GCC keeps it by default, `-ftrapping-math`. Clang keeps it with `-ffp-exception-behavior=maytrap` or `strict`: without the option it adds the two costs before it tests them, from `-O1` on, and the flag is raised. It tests a sum as a value of the cost type, also where the compiler evaluates sums in a wider format. For a cost type of your own nothing is checked: a path whose cost is exactly `infinity()` is not found.
+
+`AStar` also adds a heuristic value to a path cost, to order the vertices it has reached. For an arithmetic cost type that sum stops at the largest finite value of the type, and no sum past it is formed: a consistent heuristic may give a large value for a vertex that cannot reach the goal.
+
+The `total_cost` of a result is the sum of the edge costs of the path. For an integer cost type, `BFS`, `DFS`, and `SearchAlgorithm` with a strategy of your own throw `InvalidArgumentError` if that sum leaves the range of the type; `Search()`, which returns the path alone, adds no costs.
+
+A comparator that reverses the order, such as `std::greater`, breaks condition 2: no cost is then smaller than the value of an unreached vertex, so no vertex could be reached. `Dijkstra` and `AStar` throw `InvalidArgumentError` when a search starts with a comparator that orders `infinity()` before the cost of an empty path, which is `Cost{}`. A search of either class does not start, and returns its empty result, if its start or its goal is not in the graph or none of its goals is. The searches do not find a path of largest cost.
+
+This section used to show such a reversed comparator as a way to find maximum-cost paths, with a call to `Dijkstra::Search` that did not compile at the time. That was wrong and is withdrawn.
 
 ## Thread-Safe Concurrent Operations
 
@@ -190,7 +213,10 @@ public:
 
 ### Thread-Safe Graph Modifications
 
+The library needs C++11. This sketch needs C++17, for `std::shared_mutex`:
+
 ```cpp
+#include <mutex>
 #include <shared_mutex>
 
 template<typename State, typename Transition = double>
@@ -213,7 +239,7 @@ public:
     
     bool RemoveVertex(const State& state) {
         std::unique_lock<std::shared_mutex> lock(mutex_);
-        return graph_.RemoveVertex(state);
+        return graph_.RemoveVertexWithResult(state);
     }
     
     // Shared read operations (concurrent access)
@@ -243,11 +269,20 @@ public:
 };
 ```
 
+A writer of this class can wait without a bound while searches overlap; [Thread-Safe Graph Wrapper](../design/thread_safety.md#thread-safe-graph-wrapper-optional) says why, and what to do where a change has to arrive in time.
+
 ### Producer-Consumer Pattern
 
+The destructor of this service stops its workers without serving the requests still in the queue. The future of such a request throws `std::future_error` with `broken_promise`. A service made with no worker serves nothing.
+
 ```cpp
-#include <queue>
+#include <atomic>
 #include <condition_variable>
+#include <future>
+#include <mutex>
+#include <queue>
+#include <thread>
+#include <vector>
 
 class PathfindingService {
 private:
@@ -267,18 +302,19 @@ public:
     PathfindingService(const Graph<Location>& graph, int num_workers = 4) 
         : graph_(graph) {
         
-        for (int i = 0; i < num_workers; ++i) {
-            workers_.emplace_back([this]() { WorkerLoop(); });
+        try {
+            for (int i = 0; i < num_workers; ++i) {
+                workers_.emplace_back([this]() { WorkerLoop(); });
+            }
+        } catch (...) {
+            // A thread could not be started. The destructor does not run now,
+            // and destroying the threads that did start ends the program
+            Stop();
+            throw;
         }
     }
     
-    ~PathfindingService() {
-        shutdown_ = true;
-        cv_.notify_all();
-        for (auto& worker : workers_) {
-            if (worker.joinable()) worker.join();
-        }
-    }
+    ~PathfindingService() { Stop(); }
     
     std::future<std::vector<Location>> FindPathAsync(const Location& start, const Location& goal) {
         PathRequest request;
@@ -296,8 +332,23 @@ public:
     }
     
 private:
+    void Stop() {
+        {
+            // Under the mutex: a worker between its test of shutdown_ and
+            // its wait would otherwise miss the notification and never wake
+            std::lock_guard<std::mutex> lock(queue_mutex_);
+            shutdown_ = true;
+        }
+        cv_.notify_all();
+        for (auto& worker : workers_) {
+            if (worker.joinable()) worker.join();
+        }
+    }
+    
     void WorkerLoop() {
-        SearchContext<Location> context;  // Thread-local search context
+        // Thread-local search context, made at the first request: a lack of
+        // memory for it then goes to the future of that request
+        std::unique_ptr<SearchContext<Location>> context;
         
         while (!shutdown_) {
             std::unique_lock<std::mutex> lock(queue_mutex_);
@@ -310,13 +361,12 @@ private:
             lock.unlock();
             
             try {
-                auto path = Dijkstra::Search(graph_, context, request.start, request.goal);
+                if (!context) context.reset(new SearchContext<Location>());
+                auto path = Dijkstra::Search(graph_, *context, request.start, request.goal);
                 request.result.set_value(std::move(path));
             } catch (...) {
                 request.result.set_exception(std::current_exception());
             }
-            
-            context.Reset();  // Prepare for next search
         }
     }
 };
@@ -324,26 +374,29 @@ private:
 
 ## Performance Optimization
 
-### Memory Pre-allocation
+### Reserving and Reusing a Context
+
+A reused context keeps an entry for every vertex id it has met. [Context Reuse](performance.md#context-reuse) says when to clear it.
 
 ```cpp
 class OptimizedPathfinder {
 private:
-    Graph<GameState> game_world_;
-    SearchContext<GameState> reusable_context_;
+    // GameState and GameStateIndexer are defined under Complex State Indexing
+    Graph<GameState, double, GameStateIndexer> game_world_;
+    SearchContext<GameState, double, GameStateIndexer> reusable_context_;
     
 public:
     OptimizedPathfinder(size_t expected_world_size) {
-        // Pre-allocate graph capacity
+        // Size the vertex table ahead of time
         game_world_.reserve(expected_world_size);
         
-        // Pre-allocate search context memory
+        // Size the context's table ahead of time; its entries are
+        // allocated by the first search that meets each vertex
         reusable_context_.Reserve(expected_world_size);
     }
     
     std::vector<GameState> FindPath(const GameState& start, const GameState& goal) {
-        // Reuse pre-allocated context
-        reusable_context_.Reset();  // Clear previous search state
+        // Reuse the context: a later search finds its entries there
         return Dijkstra::Search(game_world_, reusable_context_, start, goal);
     }
     
@@ -363,16 +416,19 @@ template<typename State>
 class ContextPool {
 private:
     std::vector<std::unique_ptr<SearchContext<State>>> contexts_;
-    std::queue<SearchContext<State>*> available_;
+    std::vector<SearchContext<State>*> available_;
     std::mutex mutex_;
     
 public:
     ContextPool(size_t pool_size, size_t estimated_graph_size) {
+        // Room for every context: giving one back runs in a destructor, so
+        // it must not allocate
+        available_.reserve(pool_size);
         for (size_t i = 0; i < pool_size; ++i) {
-            auto context = std::make_unique<SearchContext<State>>();
+            std::unique_ptr<SearchContext<State>> context(new SearchContext<State>());
             context->Reserve(estimated_graph_size);
             
-            available_.push(context.get());
+            available_.push_back(context.get());
             contexts_.push_back(std::move(context));
         }
     }
@@ -385,9 +441,18 @@ public:
         ContextGuard(SearchContext<State>* ctx, ContextPool* p) : context_(ctx), pool_(p) {
             context_->Reset();
         }
+
+        // A guard returns its context once, so it moves and does not copy
+        ContextGuard(ContextGuard&& other) noexcept
+            : context_(other.context_), pool_(other.pool_) {
+            other.context_ = nullptr;
+        }
+        ContextGuard(const ContextGuard&) = delete;
+        ContextGuard& operator=(const ContextGuard&) = delete;
+        ContextGuard& operator=(ContextGuard&&) = delete;
         
         ~ContextGuard() {
-            pool_->ReturnContext(context_);
+            if (context_ != nullptr) pool_->ReturnContext(context_);
         }
         
         SearchContext<State>& operator*() { return *context_; }
@@ -400,15 +465,15 @@ public:
             throw std::runtime_error("No available contexts in pool");
         }
         
-        auto* context = available_.front();
-        available_.pop();
+        auto* context = available_.back();
+        available_.pop_back();
         return ContextGuard(context, this);
     }
     
 private:
     void ReturnContext(SearchContext<State>* context) {
         std::lock_guard<std::mutex> lock(mutex_);
-        available_.push(context);
+        available_.push_back(context);
     }
 };
 ```
@@ -433,20 +498,18 @@ struct GameState {
 
 struct GameStateIndexer {
     int64_t operator()(const GameState& state) const {
-        // Combine multiple fields into unique ID
-        int64_t id = 0;
+        // Combine the fields into one number, each in bits of its own.
+        // Two states get different ids only while every field stays
+        // inside its range: x and y in 0..65535, the others in 0..255.
+        uint64_t id = 0;
+        id |= static_cast<uint64_t>(state.x & 0xFFFF) << 48;
+        id |= static_cast<uint64_t>(state.y & 0xFFFF) << 32;
+        id |= static_cast<uint64_t>(state.level & 0xFF) << 24;
+        id |= static_cast<uint64_t>(state.health & 0xFF) << 16;
+        id |= static_cast<uint64_t>(state.ammo & 0xFF) << 8;
+        id |= state.inventory.to_ulong() & 0xFF;
         
-        // Position components (assume limited ranges)
-        id |= (static_cast<int64_t>(state.x & 0xFFFF)) << 48;
-        id |= (static_cast<int64_t>(state.y & 0xFFFF)) << 32;
-        id |= (static_cast<int64_t>(state.level & 0xFF)) << 24;
-        
-        // State components
-        id |= (static_cast<int64_t>(state.health & 0xFF)) << 16;
-        id |= (static_cast<int64_t>(state.ammo & 0xFF)) << 8;
-        id |= (state.inventory.to_ulong() & 0xFF);
-        
-        return id;
+        return static_cast<int64_t>(id);
     }
 };
 
@@ -454,42 +517,46 @@ struct GameStateIndexer {
 Graph<GameState, double, GameStateIndexer> game_graph;
 ```
 
-### Hash-Based Indexing
+### A State Without a Number of Its Own
+
+The graph keeps one vertex for each id, so two states with the same id are one vertex to it, and no error says so. A hash is therefore not an id: two names can share a hash. A state that is named by a string, or by more fields than fit an `int64_t`, gets its number from a table when it is made.
 
 ```cpp
-struct ComplexState {
-    std::string location_name;
-    std::vector<int> properties;
-    std::map<std::string, double> attributes;
-    
-    // Provide hash function for indexing
-    struct Hash {
-        size_t operator()(const ComplexState& state) const {
-            size_t h1 = std::hash<std::string>{}(state.location_name);
-            
-            size_t h2 = 0;
-            for (int prop : state.properties) {
-                h2 ^= std::hash<int>{}(prop) + 0x9e3779b9 + (h2 << 6) + (h2 >> 2);
-            }
-            
-            size_t h3 = 0;
-            for (const auto& attr : state.attributes) {
-                h3 ^= std::hash<std::string>{}(attr.first) + 0x9e3779b9 + (h3 << 6) + (h3 >> 2);
-                h3 ^= std::hash<double>{}(attr.second) + 0x9e3779b9 + (h3 << 6) + (h3 >> 2);
-            }
-            
-            return h1 ^ (h2 << 1) ^ (h3 << 2);
-        }
-    };
+#include <cstdint>
+#include <string>
+#include <unordered_map>
+
+#include "graph/graph.hpp"
+
+// Gives each name one number, the same every time it is asked
+class NameTable {
+public:
+    int64_t IdOf(const std::string& name) {
+        auto found = ids_.find(name);
+        if (found != ids_.end()) return found->second;
+        const int64_t id = static_cast<int64_t>(ids_.size());
+        ids_.emplace(name, id);
+        return id;
+    }
+
+private:
+    std::unordered_map<std::string, int64_t> ids_;
 };
 
-struct ComplexStateIndexer {
-    int64_t operator()(const ComplexState& state) const {
-        // Use hash function and convert to int64_t
-        ComplexState::Hash hasher;
-        return static_cast<int64_t>(hasher(state));
-    }
+struct Place {
+    int64_t id;  // from NameTable::IdOf(name); the default indexer reads it
+    std::string name;
 };
+
+int main() {
+    NameTable names;
+    xmotion::Graph<Place> graph;
+    const Place depot{names.IdOf("depot"), "depot"};
+    const Place dock{names.IdOf("dock"), "dock"};
+    graph.AddEdge(depot, dock, 12.0);
+    graph.AddEdge(dock, Place{names.IdOf("depot"), "depot"}, 12.0);
+    return graph.GetVertexCount() == 2 ? 0 : 1;
+}
 ```
 
 ## Graph Validation and Error Handling
@@ -499,6 +566,26 @@ struct ComplexStateIndexer {
 ```cpp
 class GraphValidator {
 public:
+    struct ValidationResult {
+        std::vector<std::string> errors;
+        std::vector<std::string> warnings;  
+        std::vector<std::string> info;
+        
+        bool IsValid() const { return errors.empty(); }
+        
+        void PrintReport() const {
+            for (const auto& error : errors) {
+                std::cout << "ERROR: " << error << std::endl;
+            }
+            for (const auto& warning : warnings) {
+                std::cout << "WARNING: " << warning << std::endl;
+            }
+            for (const auto& info_msg : info) {
+                std::cout << "INFO: " << info_msg << std::endl;
+            }
+        }
+    };
+
     template<typename State, typename Transition>
     static ValidationResult ValidateGraph(const Graph<State, Transition>& graph) {
         ValidationResult result;
@@ -528,26 +615,6 @@ public:
         
         return result;
     }
-    
-    struct ValidationResult {
-        std::vector<std::string> errors;
-        std::vector<std::string> warnings;  
-        std::vector<std::string> info;
-        
-        bool IsValid() const { return errors.empty(); }
-        
-        void PrintReport() const {
-            for (const auto& error : errors) {
-                std::cout << "ERROR: " << error << std::endl;
-            }
-            for (const auto& warning : warnings) {
-                std::cout << "WARNING: " << warning << std::endl;
-            }
-            for (const auto& info_msg : info) {
-                std::cout << "INFO: " << info_msg << std::endl;
-            }
-        }
-    };
 };
 ```
 
@@ -604,7 +671,7 @@ private:
     std::unique_ptr<Graph<Location>> graph_;
     
 public:
-    ManagedGraph() : graph_(std::make_unique<Graph<Location>>()) {}
+    ManagedGraph() : graph_(new Graph<Location>()) {}
     
     // Move-only semantics for efficiency
     ManagedGraph(const ManagedGraph&) = delete;
@@ -626,65 +693,12 @@ public:
     
     // Bulk operations for efficiency
     void LoadFromFile(const std::string& filename) {
-        auto new_graph = std::make_unique<Graph<Location>>();
+        std::unique_ptr<Graph<Location>> new_graph(new Graph<Location>());
         
         // Load data into new graph...
         // If loading fails, old graph remains intact
         
-        graph_ = std::move(new_graph);  // Atomic swap
-    }
-};
-```
-
-### Memory Pool for Large Graphs
-
-```cpp
-template<typename T>
-class MemoryPool {
-private:
-    struct Block {
-        alignas(T) char data[sizeof(T)];
-        bool occupied = false;
-    };
-    
-    std::vector<Block> pool_;
-    std::stack<size_t> free_indices_;
-    
-public:
-    MemoryPool(size_t initial_size) : pool_(initial_size) {
-        for (size_t i = initial_size; i > 0; --i) {
-            free_indices_.push(i - 1);
-        }
-    }
-    
-    template<typename... Args>
-    T* Allocate(Args&&... args) {
-        if (free_indices_.empty()) {
-            // Expand pool
-            size_t old_size = pool_.size();
-            pool_.resize(old_size * 2);
-            for (size_t i = pool_.size(); i > old_size; --i) {
-                free_indices_.push(i - 1);
-            }
-        }
-        
-        size_t index = free_indices_.top();
-        free_indices_.pop();
-        
-        Block& block = pool_[index];
-        block.occupied = true;
-        
-        return new (block.data) T(std::forward<Args>(args)...);
-    }
-    
-    void Deallocate(T* ptr) {
-        // Find block index
-        size_t index = static_cast<Block*>(ptr) - pool_.data();
-        
-        pool_[index].occupied = false;
-        ptr->~T();
-        
-        free_indices_.push(index);
+        graph_ = std::move(new_graph);  // The old graph is replaced only here
     }
 };
 ```
@@ -726,32 +740,36 @@ public:
 ```cpp
 template<typename State>
 class AdaptiveAStar {
-private:
-    mutable std::unordered_map<int64_t, double> heuristic_cache_;
-    
 public:
     std::vector<State> Search(const Graph<State>& graph,
                             const State& start,
                             const State& goal) const {
-        
-        auto adaptive_heuristic = [this, &goal](const State& current) -> double {
+        // An estimate is the distance to this search's goal, so the cache
+        // lives for one search. Kept in the object, it would hand the next
+        // search the estimates of another goal, and that search could
+        // return a path that is not the shortest.
+        std::unordered_map<int64_t, double> heuristic_cache;
+
+        // A* calls the heuristic with a state and the goal
+        auto adaptive_heuristic = [&heuristic_cache](const State& current,
+                                                     const State& target) -> double {
             int64_t current_id = DefaultIndexer<State>{}(current);
-            
-            auto it = heuristic_cache_.find(current_id);
-            if (it != heuristic_cache_.end()) {
+
+            auto it = heuristic_cache.find(current_id);
+            if (it != heuristic_cache.end()) {
                 return it->second;
             }
-            
+
             // Compute base heuristic
-            double h = EuclideanDistance(current, goal);
-            
+            double h = EuclideanDistance(current, target);
+
             // Adapt based on search experience
             // (This is simplified - real implementation would use learning)
-            heuristic_cache_[current_id] = h;
-            
+            heuristic_cache[current_id] = h;
+
             return h;
         };
-        
+
         SearchContext<State> context;
         return AStar::Search(graph, context, start, goal, adaptive_heuristic);
     }
@@ -824,8 +842,6 @@ public:
         virtual ~Observer() = default;
         virtual void OnVertexAdded(const State& state) {}
         virtual void OnVertexRemoved(const State& state) {}
-        virtual void OnEdgeAdded(const State& from, const State& to, const Transition& cost) {}
-        virtual void OnEdgeRemoved(const State& from, const State& to) {}
     };
     
 private:
@@ -833,15 +849,22 @@ private:
     std::vector<std::weak_ptr<Observer>> observers_;
     
     void NotifyObservers(std::function<void(Observer*)> notification) {
+        // An observer may add another one, which changes observers_. So the
+        // loop that calls them runs over a list of its own. An observer must
+        // not add or remove a vertex here: the observers after it would hear
+        // of that change before this one. It must not throw either, or the
+        // observers after it hear nothing of a change that was made
+        std::vector<std::shared_ptr<Observer>> live;
         auto it = observers_.begin();
         while (it != observers_.end()) {
             if (auto observer = it->lock()) {
-                notification(observer.get());
+                live.push_back(observer);
                 ++it;
             } else {
                 it = observers_.erase(it);  // Remove expired observers
             }
         }
+        for (const auto& observer : live) notification(observer.get());
     }
     
 public:
@@ -850,19 +873,22 @@ public:
     }
     
     void AddVertex(const State& state) {
-        graph_.AddVertex(state);
+        // The graph keeps the vertex it has if the id is taken: nothing to tell
+        if (!graph_.AddVertexWithResult(state).second) return;
         NotifyObservers([&state](Observer* obs) { obs->OnVertexAdded(state); });
     }
     
-    bool RemoveVertex(const State& state) {
-        bool removed = graph_.RemoveVertex(state);
+    // By value: a reference could be to the state the graph is about to destroy
+    bool RemoveVertex(State state) {
+        bool removed = graph_.RemoveVertexWithResult(state);
         if (removed) {
             NotifyObservers([&state](Observer* obs) { obs->OnVertexRemoved(state); });
         }
         return removed;
     }
     
-    // Delegate other operations to internal graph
+    // Read access. A function that adds or removes an edge follows the same
+    // pattern, with a callback of its own
     const Graph<State, Transition>& GetGraph() const { return graph_; }
 };
 ```
@@ -874,8 +900,8 @@ public:
 Get detailed search results including path cost and diagnostics:
 
 ```cpp
-auto strategy = MakeDijkstraStrategy<State, double, Indexer>();
-auto result = SearchAlgorithm<...>::SearchWithResult(graph, context, start, goal, strategy);
+auto result = Dijkstra::SearchWithResult(graph, context, start, goal);
+// AStar::SearchWithResult(graph, context, start, goal, heuristic) for A*
 
 if (result.found) {
     std::cout << "Path cost: " << result.total_cost << "\n";
@@ -893,11 +919,17 @@ Bound search execution for real-time systems:
 ```cpp
 // Limit by number of node expansions
 auto limits = SearchLimits::MaxExpansions(1000);
-auto result = SearchAlgorithm<...>::SearchWithLimits(graph, context, start, goal, strategy, limits);
+auto result = Dijkstra::SearchWithLimits(graph, context, start, goal, limits);
 
 // Limit by time (milliseconds)
-auto limits = SearchLimits::Timeout(50);  // 50ms max
-auto result = SearchAlgorithm<...>::SearchWithLimits(graph, context, start, goal, strategy, limits);
+auto time_limits = SearchLimits::Timeout(50);  // 50 ms for the steps of the search
+
+// Limit by the time left until a deadline, both in milliseconds. A negative
+// number of a signed integer type is a limit of 0, but the difference of two
+// unsigned numbers wraps around to a very large one. Comparing the two first
+// is right for both
+auto deadline_limits = SearchLimits::Timeout(now < deadline ? deadline - now : 0);
+auto timed_result = AStar::SearchWithLimits(graph, context, start, goal, heuristic, time_limits);
 
 // A search that reaches a limit before the goal returns no path
 if (result.limit_reached) {
@@ -906,6 +938,8 @@ if (result.limit_reached) {
     std::cout << "The goal cannot be reached\n";
 }
 ```
+
+The whole call can take longer than the timeout. Resetting the context, handling the memory of the search and building the path come on top, and the clock is read only once in a number of steps. [SearchLimits](../design/api.md#searchlimits) gives the rule and some measured times.
 
 ### Multi-Goal Search
 
@@ -925,31 +959,60 @@ if (result.found) {
 auto astar_result = AStar::SearchMultiGoal(graph, context, start, goals, heuristic);
 ```
 
-### Debug Assertions
+`AStar::SearchMultiGoal` estimates a vertex by the smallest of `heuristic(vertex, goal)` over the goals that are in the graph. It calls the heuristic once for each entry of the goal list that names a vertex of the graph, at each vertex it estimates: a goal listed twice is estimated twice. So with many goals `Dijkstra::SearchMultiGoal`, which calls none, can be the faster of the two.
 
-In debug builds (without `NDEBUG`), the library validates:
+### Edge Costs a Search Refuses
 
-- Edge costs are non-negative
-- Edge costs are finite (not NaN or Inf)
-- Heuristic values are non-negative and finite
-- G-costs don't overflow
+`Dijkstra` and `AStar` return a shortest path only if no edge cost is negative or NaN, and can never take an edge of infinite cost. With and without `NDEBUG`, they throw `InvalidArgumentError` for a cost of an arithmetic type that is negative, NaN or infinite on an edge they look at. One kind of build takes the tests of NaN and infinity away: with `-ffinite-math-only`, which `-ffast-math` includes, GCC and Clang assume that no value is NaN or infinite and remove a test for one. In such a build the searches and the two functions below do not throw for every such cost, nor `AStar` for every such heuristic value, and Clang warns in the headers of the library, at each call of `std::isnan()`, `std::isinf()` and `CostTraits<T>::infinity()` (`-Wnan-infinity-disabled`). To block a passage, remove its edge. The message names the edge. `BFS` and `DFS` find a path without reading a cost, and refuse no edge. Where they return a `total_cost`, they add up the costs of the path, and [refuse a sum that an integer cost type cannot hold](#custom-comparators).
 
-These checks are compiled away in release builds for zero overhead.
+A search looks at the edges out of each vertex it expands, but at none out of the goal it ends at, and a limit can stop it earlier. So it does not look at every edge. In the graph below the cheapest path from 0 to 1 is 0, 2, 1. The search returns 0, 1 and throws nothing, because it reaches its goal before it expands vertex 2.
 
 ```cpp
-// Example: These would trigger assertions in debug mode
+graph.AddEdge(Node{0}, Node{1}, 1.0);
+graph.AddEdge(Node{0}, Node{2}, 2.0);
+graph.AddEdge(Node{2}, Node{1}, -5.0);
+Dijkstra::Search(graph, Node{0}, Node{1});   // 0, 1
+graph.ValidateAllEdgeWeights();              // throws InvalidArgumentError
+```
+
+`Graph::ValidateAllEdgeWeights()` checks every edge once, and throws `InvalidArgumentError` for a cost of an arithmetic type that is negative, NaN or infinite. Run it after building or changing a graph whose costs come from data. `Graph::ValidateEdgeWeight(cost)` checks one cost the same way, before it is added.
+
+An arithmetic cost type is `float`, `double`, `long double` or an integer type. Any other cost type is not checked by the search or by the two functions, and needs a specialization of `CostTraits`: a class, a type of the compiler's own such as `__float128`, and a type that `<stdfloat>` of C++23 names, such as `std::float64_t`.
+
+Adding an edge checks nothing: the calls below return. A search of `Dijkstra` or `AStar` that looks at such an edge throws for it, but for the one kind of build named above.
+
+```cpp
 graph.AddEdge(a, b, -5.0);           // Negative cost
 graph.AddEdge(a, b, INFINITY);       // Infinite cost
 graph.AddEdge(a, b, NAN);            // NaN cost
 ```
 
+### Heuristic Values a Search Refuses
+
+`AStar` cannot check that a heuristic is consistent. For an arithmetic cost type it checks each value the heuristic returns. With and without `NDEBUG`, it throws `InvalidArgumentError` for a heuristic value that is negative, NaN or infinite; [Edge Costs a Search Refuses](#edge-costs-a-search-refuses) names the one kind of build that takes the tests of NaN and infinity away. The error names the vertex and the goal. With a NaN or a large negative estimate the open list loses its order, and the path returned need not be a shortest one.
+
+- The search asks for the value of its start, and for the value of a vertex each time it finds a shorter path to it. It never asks for the value of a vertex it does not reach.
+- `AStar::SearchMultiGoal` checks the value towards each goal before it takes the smallest.
+- Give a vertex that cannot reach the goal a large finite value of the cost type, not infinity. A heuristic that scales or adds up such values must keep the result finite.
+
+A heuristic may return another type than the cost type.
+
+- A value of another arithmetic type, such as a `double` distance over `int` costs, is checked as it is returned, before it is converted. So -0.5 over `int` costs is refused, although it would convert to 0.
+- Such a value must also be in the range of the cost type: the search throws for `1e18` over `int` costs. The conversion of a value outside the range gives another number for an integer and has undefined behaviour for a floating-point value.
+- A value of any other type, such as a class that converts to the cost type, an enumeration or `__float128`, is assigned to a cost and checked there. The library does not check its range, because the conversion is not its own: a class that converts to `double` must not give a value outside the range of an `int` cost type.
+- GCC counts `__int128` as an integer type in its GNU dialect, such as `-std=gnu++11`, and not under `-std=c++11`. The library follows the compiler: under a strict `-std` an `__int128` value is checked once it is a cost.
+- For a cost type that is not arithmetic no value is checked, as none of its edge costs is. A heuristic that returns another type than such a cost type has its value assigned to a cost, `cost = value`, as in 3.x.
+
+No header of the library uses `assert` or reads `NDEBUG`: a search does the same in a debug build and in a release build.
+
 ### Deterministic Search Results
 
-Search results are deterministic across runs:
+A search without a timeout returns the same path each time it runs on a graph built in the same order with the same arguments. A timeout follows the clock, so one run can return a path and the next none; a limit from `SearchLimits::MaxExpansions()` stops each run at the same step.
 
-- Priority queue comparators break ties by `vertex_id`
-- No reliance on `unordered_map` iteration order for result generation
-- Same graph + same query = same path (guaranteed)
+Two more things hold for the path:
+
+- The order of expansion does not follow the iteration order of an `unordered_map`
+- Which of several paths of equal cost a search returns is not part of the interface, and may differ between releases
 
 This is critical for:
 - Reproducible testing and debugging
@@ -960,14 +1023,15 @@ This is critical for:
 
 **New Types:**
 - `PathResult<State, Cost>` - Rich search result with path, cost, nodes_expanded
-- `MultiGoalResult<State, Cost>` - Extends PathResult with goal_vertex_id, goal_index
+- `MultiGoalResult<State, Cost>` - The path, cost and nodes_expanded of a `PathResult`, with goal_vertex_id and goal_index. It is a type of its own and has no `limit_reached`
 - `SearchLimits` - Early termination configuration
 
 **New Methods:**
-- `SearchAlgorithm::SearchWithResult()` - Returns PathResult
-- `SearchAlgorithm::SearchWithLimits()` - Bounded search
+- `SearchWithResult()` of the four search classes - Returns PathResult
+- `SearchWithLimits()` of the four search classes - Bounded search
 - `Dijkstra::SearchMultiGoal()` - Find nearest goal
 - `AStar::SearchMultiGoal()` - Find nearest goal with heuristic
+- `SearchAlgorithm::SearchWithResult()` and `SearchWithLimits()` - The same two for a strategy of the caller's
 - `BFS` and `DFS`: `SearchWithResult()`, `SearchWithLimits()` and `SearchMultiGoal()`, see [Search Algorithms](../design/search_algorithms.md#results-limits-and-several-goals-with-bfs-and-dfs)
 - `context.GetNodesExpanded()` - Diagnostic counter
 

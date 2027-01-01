@@ -1,10 +1,12 @@
 /*
- * graph_demo.cpp
+ * test_graph_creation.cpp
  *
  *  Created on: Mar 30, 2016
  *      Author: rdu
  *
- *  Description: demo on how to create a graph and perform A* search on the graph.
+ *  Description: builds a graph of value states and a graph of pointer states
+ *  and prints their edges. Removes one edge of the second graph and prints
+ *  its edges again. It runs no search.
  *
  */
 
@@ -36,7 +38,6 @@ struct StateExample
 
 void ValueTypeGraphDemo();
 void PointerTypeGraphDemo();
-void SmartPointerTypeGraphDemo();
 
 void ValueTypeGraphDemo()
 {
@@ -74,7 +75,7 @@ void ValueTypeGraphDemo()
 	auto all_edges = graph_val.GetAllEdges();
 
 	for (auto &e : all_edges)
-		e->PrintEdge();
+		std::cout << "Edge: src - " << e->src->vertex_id << " , dst - " << e->dst->vertex_id << " , cost - " << e->cost << std::endl;
 
 	// no need to deallocate memory, all data structures are copied to graph
 }
@@ -116,13 +117,13 @@ void PointerTypeGraphDemo()
 	// auto all_edges = graph_ptr.GetAllEdges();
 
 	// for(auto& e : all_edges)
-	// 	e->PrintEdge();
+	// 	std::cout << "Edge: src - " << e->src->vertex_id << " , dst - " << e->dst->vertex_id << " , cost - " << e->cost << std::endl;
 
 	for (auto it = graph_ptr.vertex_begin(); it != graph_ptr.vertex_end(); ++it)
 	{
 		for (auto eit = it->edge_begin(); eit != it->edge_end(); ++eit)
 		{
-			eit->PrintEdge();
+			std::cout << "Edge: src - " << eit->src->vertex_id << " , dst - " << eit->dst->vertex_id << " , cost - " << eit->cost << std::endl;
 		}
 	}
 
@@ -134,7 +135,7 @@ void PointerTypeGraphDemo()
 	{
 		for (auto eit = it->edge_begin(); eit != it->edge_end(); ++eit)
 		{
-			eit->PrintEdge();
+			std::cout << "Edge: src - " << eit->src->vertex_id << " , dst - " << eit->dst->vertex_id << " , cost - " << eit->cost << std::endl;
 		}
 	}
 

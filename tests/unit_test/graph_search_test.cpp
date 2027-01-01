@@ -1,13 +1,13 @@
 /*
- * graph_iter_test.cpp
+ * graph_search_test.cpp
  *
  * Created on: Mar 13, 2018 12:26
- * Description:
+ * Description: Dijkstra and A* on small graphs of value states and of pointer
+ * states, and a search that finds no path.
  *
  * Copyright (c) 2018 Ruixiang Du (rdu)
  */
 
-#include <stdio.h>
 #include <vector>
 #include <cmath>
 
@@ -41,27 +41,32 @@ struct SimpleState {
 };
 
 struct SimpleStateIndexer {
-  int64_t operator()(SimpleState *state) {
+  int64_t operator()(SimpleState *state) const {
     return state->row_ * COL_SIZE + state->col_;
   }
 
-  int64_t operator()(const SimpleState &state) {
+  int64_t operator()(const SimpleState &state) const {
     return state.row_ * COL_SIZE + state.col_;
   }
 };
+
+// A diagonal edge of the fixture costs 1.414, a little less than the square
+// root of 2. The straight-line distance is scaled down so that it never
+// passes the cost of a path, as an admissible heuristic must not.
+const double kHeuristicScale = 0.999;
 
 double CalcHeuristicPtr(SimpleState *node1, SimpleState *node2) {
   int64_t dist_row = node1->row_ - node2->row_;
   int64_t dist_col = node1->col_ - node2->col_;
 
-  return std::sqrt(dist_row * dist_row + dist_col * dist_col);
+  return kHeuristicScale * std::sqrt(dist_row * dist_row + dist_col * dist_col);
 }
 
 double CalcHeuristicVal(SimpleState node1, SimpleState node2) {
   int64_t dist_row = node1.row_ - node2.row_;
   int64_t dist_col = node1.col_ - node2.col_;
 
-  return std::sqrt(dist_row * dist_row + dist_col * dist_col);
+  return kHeuristicScale * std::sqrt(dist_row * dist_row + dist_col * dist_col);
 }
 
 struct GraphSearchTest : testing::Test {

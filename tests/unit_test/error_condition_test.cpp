@@ -38,8 +38,8 @@ protected:
 
 TEST_F(ErrorConditionTest, EmptyGraphOperations) {
   // Test operations on empty graph
-  EXPECT_EQ(graph->GetTotalVertexNumber(), 0) << "Empty graph should have 0 vertices";
-  EXPECT_EQ(graph->GetTotalEdgeNumber(), 0) << "Empty graph should have 0 edges";
+  EXPECT_EQ(graph->GetVertexCount(), 0u) << "Empty graph should have 0 vertices";
+  EXPECT_EQ(graph->GetEdgeCount(), 0u) << "Empty graph should have 0 edges";
   
   // Test iteration on empty graph
   EXPECT_EQ(graph->vertex_begin(), graph->vertex_end()) << "Empty graph iterators should be equal";
@@ -91,14 +91,14 @@ TEST_F(ErrorConditionTest, InvalidVertexAccess) {
 TEST_F(ErrorConditionTest, DoubleVertexRemoval) {
   // Test removing same vertex twice
   auto vertex_it = graph->AddVertex(TestState(1));
-  EXPECT_EQ(graph->GetTotalVertexNumber(), 1) << "Should have 1 vertex after adding";
+  EXPECT_EQ(graph->GetVertexCount(), 1u) << "Should have 1 vertex after adding";
   
   graph->RemoveVertex(1);
-  EXPECT_EQ(graph->GetTotalVertexNumber(), 0) << "Should have 0 vertices after first removal";
+  EXPECT_EQ(graph->GetVertexCount(), 0u) << "Should have 0 vertices after first removal";
   
   // Second removal should not crash
   EXPECT_NO_THROW(graph->RemoveVertex(1)) << "Double vertex removal should not throw";
-  EXPECT_EQ(graph->GetTotalVertexNumber(), 0) << "Should still have 0 vertices after second removal";
+  EXPECT_EQ(graph->GetVertexCount(), 0u) << "Should still have 0 vertices after second removal";
 }
 
 TEST_F(ErrorConditionTest, InvalidEdgeOperations) {
@@ -119,11 +119,11 @@ TEST_F(ErrorConditionTest, InvalidEdgeOperations) {
 TEST_F(ErrorConditionTest, DoubleEdgeRemoval) {
   // Test removing same edge twice
   graph->AddEdge(TestState(1), TestState(2), 1.0);
-  EXPECT_EQ(graph->GetTotalEdgeNumber(), 1) << "Should have 1 edge after adding";
+  EXPECT_EQ(graph->GetEdgeCount(), 1u) << "Should have 1 edge after adding";
   
   bool first_removal = graph->RemoveEdge(TestState(1), TestState(2));
   EXPECT_TRUE(first_removal) << "First edge removal should succeed";
-  EXPECT_EQ(graph->GetTotalEdgeNumber(), 0) << "Should have 0 edges after removal";
+  EXPECT_EQ(graph->GetEdgeCount(), 0u) << "Should have 0 edges after removal";
   
   bool second_removal = graph->RemoveEdge(TestState(1), TestState(2));
   EXPECT_FALSE(second_removal) << "Second edge removal should return false";
@@ -135,8 +135,8 @@ TEST_F(ErrorConditionTest, SelfLoopEdges) {
   // Test self-loop edges (vertex connects to itself)
   graph->AddEdge(TestState(1), TestState(1), 5.0);
   
-  EXPECT_EQ(graph->GetTotalVertexNumber(), 1) << "Should have 1 vertex for self-loop";
-  EXPECT_EQ(graph->GetTotalEdgeNumber(), 1) << "Should have 1 edge for self-loop";
+  EXPECT_EQ(graph->GetVertexCount(), 1u) << "Should have 1 vertex for self-loop";
+  EXPECT_EQ(graph->GetEdgeCount(), 1u) << "Should have 1 edge for self-loop";
   
   auto vertex = graph->FindVertex(1);
   EXPECT_NE(vertex, graph->vertex_end()) << "Should find self-loop vertex";
@@ -150,8 +150,8 @@ TEST_F(ErrorConditionTest, SingleVertexGraph) {
   // Test operations on single vertex graph
   auto vertex = graph->AddVertex(TestState(42));
   
-  EXPECT_EQ(graph->GetTotalVertexNumber(), 1) << "Should have exactly 1 vertex";
-  EXPECT_EQ(graph->GetTotalEdgeNumber(), 0) << "Single vertex should have 0 edges";
+  EXPECT_EQ(graph->GetVertexCount(), 1u) << "Should have exactly 1 vertex";
+  EXPECT_EQ(graph->GetEdgeCount(), 0u) << "Single vertex should have 0 edges";
   
   auto neighbors = vertex->GetNeighbours();
   EXPECT_TRUE(neighbors.empty()) << "Single vertex should have no neighbors";
@@ -165,8 +165,8 @@ TEST_F(ErrorConditionTest, DisconnectedGraphComponents) {
   graph->AddEdge(TestState(1), TestState(2), 1.0);  // Component 1
   graph->AddEdge(TestState(3), TestState(4), 2.0);  // Component 2
   
-  EXPECT_EQ(graph->GetTotalVertexNumber(), 4) << "Should have 4 vertices in disconnected graph";
-  EXPECT_EQ(graph->GetTotalEdgeNumber(), 2) << "Should have 2 edges in disconnected graph";
+  EXPECT_EQ(graph->GetVertexCount(), 4u) << "Should have 4 vertices in disconnected graph";
+  EXPECT_EQ(graph->GetEdgeCount(), 2u) << "Should have 2 edges in disconnected graph";
   
   // Verify vertices can't reach each other across components
   auto vertex1 = graph->FindVertex(1);
@@ -176,6 +176,11 @@ TEST_F(ErrorConditionTest, DisconnectedGraphComponents) {
   EXPECT_FALSE(vertex1->CheckNeighbour(4)) << "Vertex 1 should not reach vertex 4";
   EXPECT_FALSE(vertex3->CheckNeighbour(1)) << "Vertex 3 should not reach vertex 1";
   EXPECT_FALSE(vertex3->CheckNeighbour(2)) << "Vertex 3 should not reach vertex 2";
+}
+
+TEST_F(ErrorConditionTest, AVertexWithAnEdgeToItselfIsItsOwnNeighbour) {
+  graph->AddEdge(TestState(7), TestState(7), 1.0);
+  EXPECT_TRUE(graph->FindVertex(7)->CheckNeighbour(7));
 }
 
 // ===== SEARCH ALGORITHM ERROR CONDITIONS =====

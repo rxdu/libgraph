@@ -9,7 +9,7 @@
 
 The open list of `SearchAlgorithm` uses a store of its own, `OpenListPositions`. It keeps a vertex's slot number in that vertex's `SearchVertexInfo`, which the search already holds when it pushes the vertex. An open-list entry carries a pointer to the info.
 
-`SearchVertexInfo::OpenListSlot()` gives the place of that number. The queue sets it back to 0 when the vertex is popped and, for the vertices still waiting, when the queue is destroyed, so it is 0 after a search that returned. The number belongs to the info object: a copy, a move and `Reset()` leave it as it is, and the attribute functions do not list it.
+`SearchVertexInfo::OpenListSlot()` gives the place of that number. The queue sets it back to 0 when the vertex is popped and, for the vertices still waiting, when the queue is destroyed, so it is 0 after a search that returned. (Corrected 2026-12-29: that holds for the vertices that search put in its open list. A number that a search ended by an exception left on another vertex stays, and a later search ignores it; `docs/design/api.md` states it so.) The number belongs to the info object: a copy, a move and `Reset()` leave it as it is, and the attribute functions do not list it.
 
 The queue uses a number from a store only after checking it against its own record: the number `s` must be from 1 to the number of elements, and the queue's slot `s` must point back at the place the number came from. A number that fails the check counts as absent.
 
@@ -34,7 +34,7 @@ Taken on 2026-12-27 with `tests/benchmark/search_bench.cpp`, built with g++ 13.3
 
 A new context still allocates one map entry per vertex it meets; that is what reusing a context avoids. `BFS` has no open list, and its bytes rise by the 8 bytes each info gained.
 
-The 17 allocations that remain on a reused context are the growth of the open list's two arrays (6) and the path: the list of vertex ids that `ReconstructPath` builds by doubling (10) and the path it returns (1). The count grows with the logarithm of the search's size:
+The 17 allocations that remain on a reused context are the open list's two arrays and their growth (6) and the path: the list of vertex ids that `ReconstructPath` builds by doubling (10) and the path it returns (1). (Corrected 2026-12-31: this record called the six the growth of the arrays, but every search allocates the two arrays before they grow.) The count grows with the logarithm of the search's size:
 
 | Grid | Vertices | Allocations, Dijkstra on a reused context |
 |---|---|---|
@@ -56,7 +56,7 @@ On a 300 by 300 grid, Dijkstra on a reused context went from 23.3 ms to 20.3 ms,
 
 ## Why this design
 
-- The slot number sits in memory the search already has in hand. A push or a pop allocates nothing and looks nothing up in a second hash table.
+- The slot number sits in memory the search already has in hand. A push or a pop allocates nothing and looks nothing up in a second hash table. (Corrected 2027-01-01: a push into a full heap allocates larger arrays, and a cost type adds what it allocates itself.)
 - It is the textbook form of a heap with decrease-key: each item records where it is in the heap.
 - One heap implementation serves both stores. The sift code, its tests and its planted bugs are shared.
 - The queue clears the numbers it wrote, when an element leaves and when the queue is destroyed. No other code has to know that a search stopped with vertices waiting.

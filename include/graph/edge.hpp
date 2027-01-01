@@ -7,10 +7,10 @@
  * Copyright (c) 2015-2021 Ruixiang Du (rdu)
  */
 
-#ifndef GRAPH_EDGE_HPP
-#define GRAPH_EDGE_HPP
+#ifndef XMOTION_GRAPH_EDGE_HPP
+#define XMOTION_GRAPH_EDGE_HPP
 
-#include <unordered_map>
+#include <utility>
 
 namespace xmotion {
 
@@ -29,12 +29,10 @@ struct Vertex;
 /// This ensures edges remain valid even when vertices are added to the graph.
 template <typename State, typename Transition, typename StateIndexer>
 struct Edge {
-  // Forward declarations
-  using GraphType = Graph<State, Transition, StateIndexer>;
   using VertexType = Vertex<State, Transition, StateIndexer>;
 
-  Edge(VertexType* src, VertexType* dst, Transition c)
-      : src(src), dst(dst), cost(c) {}
+  Edge(VertexType* source, VertexType* destination, Transition c)
+      : src(source), dst(destination), cost(c) {}
 
   /// Source vertex pointer (stable across graph modifications)
   VertexType* src;
@@ -42,15 +40,24 @@ struct Edge {
   VertexType* dst;
   Transition cost;
 
-  /// Check if current edge is identical to the other (all src, dst, cost)
-  bool operator==(const Edge& other) const;
+  /** @name Accessors
+   *  The interface to an edge. Through them an edge that is const gives no
+   *  way to change the graph: its vertices are const too. The members above
+   *  are public as well, and dst of a const edge still points to a vertex
+   *  that can be changed.
+   */
+  ///@{
+  VertexType* GetSource() noexcept { return src; }
+  const VertexType* GetSource() const noexcept { return src; }
+  VertexType* GetDestination() noexcept { return dst; }
+  const VertexType* GetDestination() const noexcept { return dst; }
+  const Transition& GetCost() const noexcept { return cost; }
+  void SetCost(Transition new_cost) { cost = std::move(new_cost); }
+  ///@}
 
-  /// Print edge information, assuming member "cost" is printable
-  void PrintEdge() const;
-  
-  // Friend declaration for Graph to access private members if needed
-  friend class Graph<State, Transition, StateIndexer>;
-  friend struct Vertex<State, Transition, StateIndexer>;
+  /// True if both edges have the same source vertex, the same destination
+  /// vertex and an equal cost. A vertex of a copied graph is another vertex.
+  bool operator==(const Edge& other) const;
 };
 
 }  // namespace xmotion
@@ -58,4 +65,4 @@ struct Edge {
 // Include implementation after all declarations
 #include "graph/impl/edge_impl.hpp"
 
-#endif /* GRAPH_EDGE_HPP */
+#endif  // XMOTION_GRAPH_EDGE_HPP

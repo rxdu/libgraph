@@ -10,7 +10,9 @@ A* expands each vertex at most once. It returns a shortest path when the heurist
 - `h(a) <= cost(a, b) + h(b)` for every edge from `a` to `b`
 - `h(goal) == 0`
 
-The library does not check the heuristic. A consistent heuristic is also admissible, which means it never overestimates the remaining cost.
+The library does not check that the heuristic is consistent. A consistent heuristic is also admissible, which means it never overestimates the remaining cost.
+
+- Corrected on 2026-12-31: this record said that the library does not check the heuristic at all. Since 4.0.0, `AStar` over an arithmetic cost type refuses a value that is negative, NaN or infinite ([ADR 0023](0023-a-heuristic-value-that-is-nan-negative-or-infinite-gets-one-rule-in-every-build.md)).
 
 The code is `ExpandNeighbors` in `include/graph/search/search_algorithm.hpp`, which skips a successor that was expanded before.
 
@@ -50,4 +52,4 @@ This form returns a shortest path for any admissible heuristic. It was rejected 
 ## Verification
 
 - `tests/unit_test/search_reference_test.cpp` checks A* against a Bellman-Ford reference under three consistent heuristics: zero, half the remaining distance, and the exact remaining distance.
-- The graph above was run by hand at v3.1.0 and at commit `dca1800`, with the results stated. It is not in the test suite, because the result for a heuristic that is not consistent is not a contract.
+- The graph above was run by hand at v3.1.0 and at commit `3fa851d`, with the results stated. It is not in the test suite, because the result for a heuristic that is not consistent is not a contract.

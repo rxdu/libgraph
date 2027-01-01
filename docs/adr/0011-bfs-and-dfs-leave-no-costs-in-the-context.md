@@ -1,11 +1,11 @@
 # ADR 0011: `BFS` and `DFS` leave no costs in the context
 
-- **Status:** Accepted
+- **Status:** Accepted. [ADR 0016](0016-release-4-removes-the-deprecated-and-legacy-interfaces.md) supersedes what this record says of `BfsStrategy` and `DfsStrategy`, which 4.0.0 removed.
 - **Decided:** 2026-12-26. The project owner decided that `BFS` and `DFS` leave no costs, on the agent's recommendation. The owner had first approved keeping the path cost in the g cost after both searches, on a recommendation the agent made before reading ADR 0004. The agent then set out both options, and the owner chose this one.
 
 ## Decision
 
-`BFS` writes no g, h or f cost for any vertex, as `DFS` writes none ([ADR 0004](0004-dfs-runs-on-its-own-stack.md)). After `BFS::Search`, `BFS::TraverseAll` or `BFS::IsReachable`, each vertex reached is checked and has its parent set, and its costs are unset.
+`BFS` writes no g, h or f cost for any vertex, as `DFS` writes none ([ADR 0004](0004-dfs-runs-on-its-own-stack.md)). After `BFS::Search`, `BFS::TraverseAll` or `BFS::IsReachable`, each vertex reached is checked and has its parent set, and its costs are unset. (Corrected 2026-12-31: the start has no parent.)
 
 The cost of a path that `BFS` or `DFS` found comes from `SearchContext::ReconstructPath(graph, goal_id, path_cost)`, which sums the edges of the path ([ADR 0010](0010-total-cost-is-summed-from-the-edges-of-the-path.md)).
 
@@ -22,7 +22,7 @@ The same lines made a cost from a number, `Transition{1}`, inside a run-time tes
 ## Why this design
 
 - It is the rule ADR 0004 already set for `DFS`, the other search that ignores edge costs. The two now behave alike.
-- `BFS` never reads an edge cost and never makes a value of the cost type, so it compiles and runs for every cost type.
+- `BFS` never reads an edge cost and never makes a value of the cost type, so it compiles and runs for every cost type. (Corrected 2027-01-01: each entry a search adds to the context holds three costs made by the default constructor. The functions of [ADR 0013](0013-bfs-and-dfs-offer-the-result-limit-and-multi-goal-searches.md) that return a cost read the edge costs of the path.)
 - A field holds one kind of value. A hop count in the g cost gave that field a second meaning, and only for some cost types.
 - The cost of the path is still available, from the function that owns that meaning.
 

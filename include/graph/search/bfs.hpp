@@ -2,135 +2,33 @@
  * bfs.hpp
  *
  * Created on: Aug 2025
- * Description: Breadth-First Search algorithm using unified search framework
- *              Combined strategy implementation and public API
+ * Description: Breadth-First Search. BFS runs on its own queue.
  *
  * Copyright (c) 2025 Ruixiang Du (rdu)
  *
  * THREAD SAFETY:
- * - BfsStrategy is stateless and can be shared across threads
+ * - BFS keeps the state of each vertex in the SearchContext, and its queue
+ *   in the call
  * - For concurrent searches, each thread must use its own SearchContext
  * - Graph must be read-only during all concurrent searches
- * - Use the overloads that accept SearchContext& for thread-safe operation
- * - Legacy overloads without SearchContext are NOT thread-safe
+ * - An overload without a SearchContext makes one for the call, so it may
+ *   run concurrently too. A caller that searches repeatedly passes its own
+ *   context, which keeps its memory between searches
  */
 
-#ifndef BFS_HPP
-#define BFS_HPP
+#ifndef XMOTION_GRAPH_SEARCH_BFS_HPP
+#define XMOTION_GRAPH_SEARCH_BFS_HPP
 
-#include <type_traits>
-#include <limits>
+#include <cstddef>
+#include <cstdint>
 #include <queue>
 #include <unordered_set>
 #include <vector>
-#include "graph/search/search_algorithm.hpp"
-#include "graph/search/search_strategy.hpp"
+#include "graph/graph.hpp"
+#include "graph/search/search_context.hpp"
 #include "graph/search/traversal_support.hpp"
 
 namespace xmotion {
-
-/**
- * @brief Breadth-First Search strategy implementation
- * 
- * Orders the open list by depth, the number of edges from the start, so the
- * search finds a path with the fewest edges. The depth is held in the f cost.
- * The g cost holds the cost of the path, as SearchStrategy requires.
- *
- * The cost type must be arithmetic for the order to be breadth-first. With
- * any other cost type the open list is ordered by path cost.
- *
- * The BFS class does not use this strategy; it runs on its own queue.
- *
- * @deprecated Nothing in the library uses this strategy. The next major
- * release removes it and MakeBfsStrategy. BFS::SearchWithResult,
- * BFS::SearchWithLimits and BFS::SearchMultiGoal replace the searches it ran
- * through SearchAlgorithm. See docs/adr/0013.
- */
-template<typename State, typename Transition, typename StateIndexer,
-         typename TransitionComparator = std::less<Transition>>
-class BfsStrategy : public SearchStrategy<BfsStrategy<State, Transition, StateIndexer, TransitionComparator>,
-                                         State, Transition, StateIndexer, TransitionComparator> {
-public:
-    using Base = SearchStrategy<BfsStrategy<State, Transition, StateIndexer, TransitionComparator>,
-                               State, Transition, StateIndexer, TransitionComparator>;
-    using GraphType = typename Base::GraphType;
-    using vertex_iterator = typename Base::vertex_iterator;
-    using SearchInfo = typename Base::SearchInfo;
-    
-    BfsStrategy() = default;
-    explicit BfsStrategy(const TransitionComparator& comp) : Base(comp) {}
-
-    /// The priority of a vertex is its depth, which is held in its f cost
-    Transition GetPriorityImpl(const SearchInfo& info) const noexcept {
-        return info.template GetFCost<Transition>();
-    }
-
-    void InitializeVertexImpl(SearchInfo& info, vertex_iterator /*vertex*/,
-                             vertex_iterator /*goal_vertex*/,
-                             typename Base::SearchContextType& /*context*/) const {
-        info.SetGCost(Transition{});  // The path to the start costs nothing
-        info.SetHCost(Transition{});  // BFS doesn't use heuristic
-        info.SetFCost(Transition{});  // Start at depth 0
-        info.SetChecked(false);
-        info.SetInOpenList(false);
-        info.SetParent(-1);
-    }
-
-    /**
-     * @brief Reach a successor for the first time
-     *
-     * SearchAlgorithm calls this only for a successor that has not been
-     * expanded. One that waits in the open list keeps the parent that reached
-     * it first, which is a parent of the smallest depth.
-     */
-    bool RelaxVertexImpl(SearchInfo& current_info, SearchInfo& successor_info,
-                        vertex_iterator /*successor_vertex*/, vertex_iterator /*goal_vertex*/,
-                        const Transition& edge_cost,
-                        typename Base::SearchContextType& /*context*/) const {
-        if (successor_info.GetInOpenList()) return false;
-
-        const Transition path_cost =
-            current_info.template GetGCost<Transition>() + edge_cost;
-        const Transition order =
-            OrderOf(current_info, path_cost, std::is_arithmetic<Transition>());
-        successor_info.SetGCost(path_cost);
-        successor_info.SetHCost(Transition{});  // No heuristic in BFS
-        successor_info.SetFCost(order);
-        return true;
-    }
-
-private:
-    // The two forms are chosen by overload, so that the one that counts
-    // edges is compiled only for a cost type that can.
-
-    /// Arithmetic cost type: one edge deeper than the vertex that reached it
-    Transition OrderOf(const SearchInfo& current_info, const Transition&,
-                       std::true_type) const {
-        return current_info.template GetFCost<Transition>() + Transition{1};
-    }
-
-    /// Any other cost type: ordered by path cost
-    Transition OrderOf(const SearchInfo&, const Transition& path_cost,
-                       std::false_type) const {
-        return path_cost;
-    }
-
-public:
-    
-    // Use default implementations for optional methods
-    using Base::ProcessVertexImpl;
-    using Base::IsGoalReachedImpl;
-};
-
-/**
- * @brief Helper function to create BFS strategy with automatic type deduction
- */
-template<typename State, typename Transition, typename StateIndexer,
-         typename TransitionComparator = std::less<Transition>>
-BfsStrategy<State, Transition, StateIndexer, TransitionComparator> 
-MakeBfsStrategy(const TransitionComparator& comp = TransitionComparator{}) {
-    return BfsStrategy<State, Transition, StateIndexer, TransitionComparator>(comp);
-}
 
 /**
  * @brief Breadth-First Search algorithm - unified implementation
@@ -147,15 +45,21 @@ private:
      * @brief Breadth-first search from start_it on a queue
      *
      * Uses std::queue for O(1) enqueue/dequeue operations. The search never
-     * reads an edge cost and leaves no costs in the context, so it works
-     * with every cost type.
+     * reads an edge cost and leaves no costs in the context, so it asks of
+     * the cost type only what SearchContext asks: a default constructor and
+     * a copy assignment.
      *
      * Marks every vertex it reaches as checked and records the vertex it was
-     * first reached from as its parent. Counts as expanded each vertex it
-     * takes from the queue, and the goal when it reaches it. Stops as soon as
-     * it reaches a vertex that passes is_goal.
+     * first reached from as its parent; the start has none. Counts as
+     * expanded each vertex it takes from the queue, and the goal when it
+     * reaches it. Stops as soon as it reaches a vertex that passes is_goal.
      *
-     * Asks the budget before it counts an expansion, except for the start.
+     * Asks the budget before it counts an expansion. A start that is a goal
+     * is counted without a question, and before the start is taken from the
+     * queue the count is 0, where no budget stops a search.
+     * Asks the budget for the timeout at each edge it looks at, so that the
+     * time between two readings of the clock does not grow with the number
+     * of edges of a vertex. See docs/adr/0022.
      * A search the budget stops sets limit_reached. It leaves a goal it was
      * about to count neither checked nor counted.
      *
@@ -175,8 +79,8 @@ private:
 
         limit_reached = false;
 
-        // Reset context for fresh search
-        context.Reset();
+        // The context is as Reset() leaves it: every public search of this
+        // class resets it before it does anything else.
 
         // Track start vertex for reliable path reconstruction
         context.SetStartVertexId(start_it->vertex_id);
@@ -184,7 +88,7 @@ private:
         // Initialize start vertex
         auto& start_info = context.GetSearchInfo(start_it);
         start_info.SetChecked(true);
-        start_info.SetParent(-1);
+        start_info.ClearParent();
 
         // Check if the start is a goal
         if (is_goal(start_it)) {
@@ -196,6 +100,7 @@ private:
         std::queue<vertex_iterator> queue;
 
         queue.push(start_it);
+        std::size_t edges_looked_at = 0;
 
         // BFS main loop
         while (!queue.empty()) {
@@ -210,6 +115,11 @@ private:
 
             // Explore neighbors
             for (const auto& edge : current->edges_to) {
+                if (budget.TimedOutBetweenExpansions(++edges_looked_at)) {
+                    limit_reached = true;
+                    return graph->vertex_end();
+                }
+
                 // edge.dst is now Vertex* (stable pointer), convert to iterator
                 vertex_iterator neighbor = graph->FindVertex(edge.dst->vertex_id);
                 auto& neighbor_info = context.GetSearchInfo(neighbor);
@@ -256,8 +166,11 @@ public:
         SearchContext<State, Transition, StateIndexer>& context,
         VertexIdentifier start,
         VertexIdentifier goal) {
+        // Reset first, so that a search that cannot start leaves nothing of
+        // the search before it in the context
+        context.Reset();
 
-        if (!graph) return Path<State>();
+        traversal::RequireGraph(graph);
 
         auto start_it = graph->FindVertex(start);
         auto goal_it = graph->FindVertex(goal);
@@ -277,21 +190,7 @@ public:
     }
     
     /**
-     * @brief Convenience overload with shared_ptr graph
-     */
-    template<typename State, typename Transition, typename StateIndexer,
-             typename VertexIdentifier>
-    static Path<State> Search(
-        std::shared_ptr<Graph<State, Transition, StateIndexer>> graph,
-        SearchContext<State, Transition, StateIndexer>& context,
-        VertexIdentifier start,
-        VertexIdentifier goal) {
-        
-        return Search(graph.get(), context, start, goal);
-    }
-    
-    /**
-     * @brief Legacy-compatible search that manages its own context (non-thread-safe)
+     * @brief Search with a SearchContext made for this call
      */
     template<typename State, typename Transition, typename StateIndexer,
              typename VertexIdentifier>
@@ -305,27 +204,13 @@ public:
     }
     
     /**
-     * @brief Legacy-compatible search with shared_ptr (non-thread-safe)
-     */
-    template<typename State, typename Transition, typename StateIndexer,
-             typename VertexIdentifier>
-    static Path<State> Search(
-        std::shared_ptr<Graph<State, Transition, StateIndexer>> graph,
-        VertexIdentifier start,
-        VertexIdentifier goal) {
-        
-        SearchContext<State, Transition, StateIndexer> context;
-        return Search(graph.get(), context, start, goal);
-    }
-    
-    /**
      * @brief BFS traversal of all reachable vertices from start
      * 
      * Performs breadth-first traversal starting from the given vertex,
      * visiting all vertices reachable from the start vertex. Afterwards each
-     * of them is checked in the context and has the vertex it was first
-     * reached from as its parent. Results of an earlier search in the same
-     * context are cleared first.
+     * of them is checked in the context and, but for the start, has the
+     * vertex it was first reached from as its parent. Results of an earlier
+     * search in the same context are cleared first.
      */
     template<typename State, typename Transition, typename StateIndexer,
              typename VertexIdentifier>
@@ -333,8 +218,9 @@ public:
         const Graph<State, Transition, StateIndexer>* graph,
         SearchContext<State, Transition, StateIndexer>& context,
         VertexIdentifier start) {
+        context.Reset();  // also when the search cannot start
         
-        if (!graph) return false;
+        traversal::RequireGraph(graph);
         
         auto start_it = graph->FindVertex(start);
         if (start_it == graph->vertex_end()) return false;
@@ -350,24 +236,11 @@ public:
     }
     
     /**
-     * @brief Convenience overload for TraverseAll with shared_ptr
-     */
-    template<typename State, typename Transition, typename StateIndexer,
-             typename VertexIdentifier>
-    static bool TraverseAll(
-        std::shared_ptr<Graph<State, Transition, StateIndexer>> graph,
-        SearchContext<State, Transition, StateIndexer>& context,
-        VertexIdentifier start) {
-        
-        return TraverseAll(graph.get(), context, start);
-    }
-    
-    /**
      * @brief Check if target vertex is reachable from start vertex
      * 
-     * Uses BFS to determine if there exists a path from start to target.
-     * This is more efficient than a full search when only reachability
-     * information is needed.
+     * Reports whether a path leads from start to target. It returns without
+     * a search if the two are one vertex, or if either is not in the graph.
+     * Otherwise it does the work of Search().
      */
     template<typename State, typename Transition, typename StateIndexer,
              typename VertexIdentifier>
@@ -376,7 +249,7 @@ public:
         VertexIdentifier start,
         VertexIdentifier target) {
         
-        if (!graph) return false;
+        traversal::RequireGraph(graph);
         
         auto start_it = graph->FindVertex(start);
         auto target_it = graph->FindVertex(target);
@@ -397,27 +270,16 @@ public:
     }
     
     /**
-     * @brief Convenience overload for IsReachable with shared_ptr
-     */
-    template<typename State, typename Transition, typename StateIndexer,
-             typename VertexIdentifier>
-    static bool IsReachable(
-        std::shared_ptr<Graph<State, Transition, StateIndexer>> graph,
-        VertexIdentifier start,
-        VertexIdentifier target) {
-        
-        return IsReachable(graph.get(), start, target);
-    }
-
-    /**
      * @brief Search that also returns the cost of the path and the number
      *        of vertices expanded
      *
      * The path is the one Search returns. total_cost is the sum of the costs
      * of its edges, so the cost type needs operator+, which Search does not.
      *
-     * @return A result with found false if the graph is null, either vertex
-     *         is not in the graph, or the goal cannot be reached
+     * @return A result with found false if either vertex is not in the
+     *         graph, or the goal cannot be reached
+     * @throws InvalidArgumentError if the graph pointer is null, or if the
+     *         cost type is an integer and the sum leaves its range
      */
     template<typename State, typename Transition, typename StateIndexer,
              typename VertexIdentifier>
@@ -434,11 +296,17 @@ public:
     /**
      * @brief SearchWithResult, stopped at a number of expansions or a timeout
      *
+     * SearchLimits says how much longer than its timeout a call can take.
+     *
      * A search that a limit stops returns no path, and its result has
      * limit_reached set. With found and limit_reached both false, the goal
-     * cannot be reached from the start. nodes_expanded never exceeds
-     * SearchLimits::max_expansions: the goal counts as an expansion, so a
-     * search that reaches the goal with none left reports the limit.
+     * cannot be reached from the start. With both in the graph, the start
+     * is expanded whatever the limits, so nodes_expanded is 1 for a limit
+     * of 0; otherwise it never exceeds SearchLimits::max_expansions. The
+     * goal counts as an expansion, so a search that reaches the goal with
+     * none left reports the limit.
+     *
+     * @throws InvalidArgumentError as SearchWithResult() does
      */
     template<typename State, typename Transition, typename StateIndexer,
              typename VertexIdentifier>
@@ -448,12 +316,13 @@ public:
         VertexIdentifier start,
         VertexIdentifier goal,
         const SearchLimits& limits) {
+        context.Reset();  // also when the search cannot start
 
         using vertex_iterator = typename Graph<State, Transition, StateIndexer>::const_vertex_iterator;
 
         PathResult<State, Transition> result;
 
-        if (!graph) return result;
+        traversal::RequireGraph(graph);
 
         auto start_it = graph->FindVertex(start);
         auto goal_it = graph->FindVertex(goal);
@@ -462,10 +331,15 @@ public:
             return result;
         }
 
-        const auto reached = Run(graph, context, start_it,
-                                 traversal::IsVertex<vertex_iterator>{goal_it},
-                                 traversal::SearchBudget<>(limits),
-                                 result.limit_reached);
+        const traversal::IsVertex<vertex_iterator> is_goal{goal_it};
+        // A search without limits makes no budget, so it reads no clock
+        // and counts no step
+        const auto reached =
+            limits.HasLimits()
+                ? Run(graph, context, start_it, is_goal,
+                      traversal::SearchBudget<>(limits), result.limit_reached)
+                : Run(graph, context, start_it, is_goal, traversal::NoBudget(),
+                      result.limit_reached);
         result.nodes_expanded = context.GetNodesExpanded();
         if (reached != graph->vertex_end()) {
             result.path = context.template ReconstructPath<State>(
@@ -485,8 +359,11 @@ public:
      * skipped. goal_index is the position in `goals` of the first identifier
      * that names the goal reached.
      *
-     * @return A result with found false if the graph is null, the start is
-     *         not in the graph, or no goal can be reached
+     * @return A result with found false if the start is not in the graph,
+     *         or no goal can be reached
+     * @throws InvalidArgumentError if the graph pointer is null, or if the
+     *         cost type is an integer and the sum of the path's edge costs
+     *         leaves its range
      */
     template<typename State, typename Transition, typename StateIndexer,
              typename VertexIdentifier>
@@ -495,12 +372,13 @@ public:
         SearchContext<State, Transition, StateIndexer>& context,
         VertexIdentifier start,
         const std::vector<VertexIdentifier>& goals) {
+        context.Reset();  // also when the search cannot start
 
         using vertex_iterator = typename Graph<State, Transition, StateIndexer>::const_vertex_iterator;
 
         MultiGoalResult<State, Transition> result;
 
-        if (!graph) return result;
+        traversal::RequireGraph(graph);
 
         auto start_it = graph->FindVertex(start);
         if (start_it == graph->vertex_end()) return result;
@@ -513,6 +391,7 @@ public:
             }
         }
         if (goal_ids.empty()) return result;
+        context.SetMultiGoalSearch(true);
 
         bool limit_reached = false;
         const auto reached = Run(graph, context, start_it,
@@ -608,9 +487,6 @@ public:
     }
 };
 
-// Compatibility typedefs for existing code
-using BreadthFirstSearch = BFS;
-
 } // namespace xmotion
 
-#endif /* BFS_HPP */
+#endif  // XMOTION_GRAPH_SEARCH_BFS_HPP
