@@ -1,7 +1,7 @@
 # ADR 0023: A heuristic value that is NaN, negative or infinite gets one rule in every build
 
 - **Status:** Accepted
-- **Decided:** 2026-12-29, by the project owner, on the agent's recommendation: option B of Q29 below. The agent added points 3 and 4 of the decision when it made the change; the owner has not read those points.
+- **Decided:** 2026-12-29, by the project owner, on the agent's recommendation: option B of Q29 below. The agent added points 3 and 4 of the decision when it made the change; the owner confirmed them on 2027-01-01.
 - **Raised:** 2026-12-29, by review round 14 (`PLAN.md`, F2; `git show 8c57991:PLAN.md` prints that file). Review round 15 checked the facts below with probes of its own and corrected three of them (`PLAN.md`, G1 to G3). Review round 19 added the finding on a program built with both `NDEBUG` settings (`PLAN.md`, M3).
 
 ## Decision
@@ -66,7 +66,7 @@ A heuristic may return another type than the cost type. A straight-line distance
 - **A value outside the range of the cost type cannot be converted** (point 4). For a floating-point value the conversion has undefined behaviour. Probe of 2026-12-29 on the code before the change, g++ 13.3 on x86-64: a heuristic value of `1e18` over `int` costs became a negative `int` in a program built at `-O0` and 2147483647 in the same program built at `-O2`. For an integer the conversion gives another number: 256 over costs of one byte gives 0. The error of point 1 tells the caller to give a dead end "a large finite value", which is how such a value arrives. The agent chose to throw for such a value, with `cost_checks::FitsType()`.
 - **The value is tested as an object of its type holds it**, with `cost_checks::AsStored()`. With x87 arithmetic GCC can keep a `double` in a wider format across a call it inlines. A value just below 2^31 there passed the range test for `int` costs, and was 2^31 when it was converted: review round 28 showed an estimate of -2147483648 stored without an exception.
 
-The agent decided points 3 and 4 itself, as part of making the change, because the alternative leaves undefined behaviour behind a rule that claims to check the value. Point 4 can be reversed before 4.0.0 is released by removing one condition; after the release, removing it breaks no program. A heuristic that returns the cost type, which is the usual case, is not affected: the range test is decided at compile time and adds no code there. Where the compiler keeps a floating-point value in a wider format, each value is stored once before it is tested.
+The agent decided points 3 and 4 itself, as part of making the change, because the alternative leaves undefined behaviour behind a rule that claims to check the value. Point 4 is one condition, and a later release can remove it without breaking a program. A heuristic that returns the cost type, which is the usual case, is not affected: the range test is decided at compile time and adds no code there. Where the compiler keeps a floating-point value in a wider format, each value is stored once before it is tested.
 
 What stays unchecked: a value of a type that is not arithmetic is checked only once it is a cost. The library does not check its range, so it does not see a conversion that left the range of the cost type on its way, such as a class with `operator double()` that gives `1e18` for `int` costs. `docs/guides/advanced_features.md` tells the caller.
 

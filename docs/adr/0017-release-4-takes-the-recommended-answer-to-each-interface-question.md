@@ -31,7 +31,7 @@ Each question was written before its answer, so its text describes the library a
 - **Recommendation** is the agent's.
 - **Flips if** is the condition that would have changed the recommendation.
 - **Trace** is one scenario in which the owner was to name what the library should do. The owner named nothing in any of them.
-- **Finding** names the row of the review tables in `PLAN.md` at the root of the branch `release/4.0.0` that held the reviewer's evidence while the release was prepared. The last commit of that branch deleted the file, and `git show 8c57991:PLAN.md` prints it.
+- **Finding** names the row of the review tables in `PLAN.md` at the root of the branch `release/4.0.0` that held the reviewer's evidence while the release was prepared. That branch deleted the file before its merge, and `git show 8c57991:PLAN.md` prints it.
 
 Background that every question shared:
 

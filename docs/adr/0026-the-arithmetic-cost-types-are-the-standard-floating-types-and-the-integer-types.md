@@ -1,7 +1,7 @@
 # ADR 0026: The arithmetic cost types are `float`, `double`, `long double` and the integer types
 
 - **Status:** Accepted
-- **Decided:** 2026-12-29, by the agent, as the fix of defects review rounds 29 and 30 found. The project owner has not read it. It can be reversed before 4.0.0 is released by changing one trait.
+- **Decided:** 2026-12-29, by the agent, as the fix of defects review rounds 29 and 30 found. The project owner confirmed it on 2027-01-01.
 
 ## Decision
 
