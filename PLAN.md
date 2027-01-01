@@ -2850,7 +2850,7 @@ The reviewer found sound, and the agent did not run again:
 - **The samples**: no warning with five warning options, and no report of ASan and UBSan.
 - **The tests of round 91** with three compilers and the sanitizers.
 
-`CLAUDE.md` of the repository says that all algorithms keep their search state in a `SearchContext`, which CK5 corrected in the docs. The agent does not change that file without the owner's word.
+`CLAUDE.md` of the repository says that all algorithms keep their search state in a `SearchContext`, which CK5 corrected in the docs. The agent does not change that file without the owner's word. The owner asked for the correction on 2027-01-01, and the line is corrected.
 
 Round 92 removed no test and no planted bug.
 

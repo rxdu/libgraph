@@ -71,7 +71,7 @@ The library is organized around three main template classes in the `xmotion` nam
    - `Dijkstra`: Shortest path algorithm for weighted graphs
    - `BFS`: Breadth-first search for unweighted shortest paths
    - `DFS`: Depth-first search for graph traversal
-   - All algorithms keep their search state in a `SearchContext` for thread-safe concurrent searches
+   - All algorithms keep the state of each vertex in a `SearchContext`, and their open list, queue or stack in the call, so concurrent searches with a context each can share one graph that no thread changes
    - Dynamic priority queue implementation for efficient priority updates
 
 ### State Indexing System
