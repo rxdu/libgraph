@@ -1,7 +1,7 @@
 # ADR 0015: A Tree is built on a Graph and is not one
 
 - **Status:** Accepted
-- **Decided:** 2026-12-27. The project owner decided that 4.0.0 ends `Tree`'s public inheritance from `Graph`. The agent chose the form below, the members a `Tree` offers and the alternatives; the owner has not reviewed those.
+- **Decided:** 2026-12-27. The project owner decided that 4.0.0 ends `Tree`'s public inheritance from `Graph`. The agent chose the form below, the members a `Tree` offers and the alternatives; the owner confirmed the form on 2027-01-01.
 - **Supersedes:** the consequence of [ADR 0006](0006-search-entry-points-take-the-graph-by-reference.md) that a `Tree` is passed to a search as a `Graph` is. The rest of ADR 0006 stands.
 
 ## Decision
