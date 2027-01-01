@@ -126,11 +126,13 @@ Dijkstra and A* keep their open list in a priority queue with decrease-key; BFS 
 - **search_algorithms.md**: Guide to A*, Dijkstra, BFS, DFS with examples
 - **priority_queue.md**: The open list's data structure and its cost in a search
 - **thread_safety.md**: What may run concurrently and what may not
+- **real_time.md**: Study of what keeps a search from real-time use, with its measurements and open questions
 - **testing.md**: What each kind of test compares its result with, and how to run the tests
 
 ### Guides (docs/guides/)
 - **advanced_features.md**: Custom costs, thread safety, performance optimization
 - **performance.md**: Performance guidance
+- **real_time_planning.md**: How to plan paths under a deadline, with a complete program
 - **examples.md**: Application sketches across gaming, robotics, GPS, networks; they are not complete programs
 - **migrating_to_4.md**: What 4.0.0 removes and what replaces each interface
 

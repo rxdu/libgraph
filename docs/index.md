@@ -21,6 +21,7 @@ libgraph is a modern, header-only C++11 library for graph construction and pathf
 | Get started quickly | [Quick Start Guide](./getting-started/quick_start.md) |
 | Learn step-by-step | [Tutorials](./getting-started/tutorials/) |
 | Use advanced features | [Advanced Features](./guides/advanced_features.md) |
+| Plan paths under a deadline on a robot | [Real-Time Planning](./guides/real_time_planning.md) |
 | Move a program from 3.x to 4.0 | [Migrating from 3.x to 4.0](./guides/migrating_to_4.md) |
 | Look up API details | [API Reference](./design/api.md) |
 | Learn about the design | [Architecture](./design/architecture.md) |
@@ -40,6 +41,7 @@ docs/
 │   ├── architecture.md       # System design and patterns
 │   ├── thread_safety.md      # Concurrent search design
 │   ├── priority_queue.md     # Priority queue internals
+│   ├── real_time.md          # Study: what a search needs for real-time use
 │   └── testing.md            # What each test compares its result with
 │
 ├── adr/                      # Design decisions and the alternatives rejected
@@ -50,6 +52,7 @@ docs/
 └── guides/                   # Advanced usage and examples
     ├── advanced_features.md  # Custom costs, threading, production features
     ├── performance.md        # Benchmarking and optimization
+    ├── real_time_planning.md # Planning paths under a deadline
     ├── examples.md           # Real-world applications
     └── migrating_to_4.md     # What 4.0.0 removes and what replaces it
 ```

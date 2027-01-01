@@ -939,7 +939,7 @@ if (result.limit_reached) {
 }
 ```
 
-The whole call can take longer than the timeout. Resetting the context, handling the memory of the search and building the path come on top, and the clock is read only once in a number of steps. [SearchLimits](../design/api.md#searchlimits) gives the rule and some measured times.
+The whole call can take longer than the timeout. Resetting the context, handling the memory of the search and building the path come on top, and the clock is read only once in a number of steps. [SearchLimits](../design/api.md#searchlimits) gives the rule and some measured times. [Real-Time Planning](real_time_planning.md) shows how to plan under a deadline.
 
 ### Multi-Goal Search
 

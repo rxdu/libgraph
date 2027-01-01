@@ -28,6 +28,7 @@
 #include "graph/impl/dynamic_priority_queue.hpp"
 #include "graph/search/astar.hpp"
 #include "graph/search/bfs.hpp"
+#include "graph/search/dfs.hpp"
 #include "graph/search/dijkstra.hpp"
 #include "graph/search/search_context.hpp"
 #include "graph/tree.hpp"
@@ -705,6 +706,40 @@ TEST(ReserveTest, AReservedContextAllocatesOnlyTheEntryOfEachNewVertex) {
     context.GetSearchInfo(static_cast<int64_t>(id));
   }
   EXPECT_EQ(allocation_count - before, count);
+}
+
+// Warming a context as docs/guides/real_time_planning.md says: the first
+// search then allocates no more than a second one, and adds no entry
+TEST(ReserveTest, AWarmedContextSavesTheFirstSearchItsEntries) {
+  const int width = 100;
+  const GridGraph grid = MakeGrid(width);
+  const Cell start{0};
+  const Cell goal{int64_t(width) * width - 1};
+  const auto expect_no_entry = [&](const char* name, auto search) {
+    SCOPED_TRACE(name);
+    GridContext context;
+    context.Reserve(grid.GetVertexCount());
+    for (auto it = grid.vertex_begin(); it != grid.vertex_end(); ++it) {
+      context.GetSearchInfo(it);
+    }
+    context.Reset();
+    const auto run = [&] { EXPECT_FALSE(search(context).empty()); };
+    const std::uint64_t first = AllocationsOf(run);
+    EXPECT_EQ(context.Size(), grid.GetVertexCount());
+    EXPECT_EQ(AllocationsOf(run), first);
+  };
+  expect_no_entry("Dijkstra", [&](GridContext& context) {
+    return Dijkstra::Search(grid, context, start, goal);
+  });
+  expect_no_entry("AStar", [&](GridContext& context) {
+    return AStar::Search(grid, context, start, goal, NoHeuristic);
+  });
+  expect_no_entry("BFS", [&](GridContext& context) {
+    return BFS::Search(grid, context, start, goal);
+  });
+  expect_no_entry("DFS", [&](GridContext& context) {
+    return DFS::Search(grid, context, start, goal);
+  });
 }
 
 // A context made without a size has room for 1000 vertices, as the comment

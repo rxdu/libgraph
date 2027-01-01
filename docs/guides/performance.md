@@ -98,7 +98,7 @@ graph.reserve(expected_vertices);
 context.Reserve(graph.GetVertexCount());
 ```
 
-A context allocates one entry for each vertex a search meets for the first time. A later search on the same context that meets only those vertices allocates for these things:
+A context allocates one entry for each vertex a search meets for the first time. [Warming the context](real_time_planning.md#1-warm-the-context) makes the entries of a whole graph before the first search. A later search on the same context that meets only those vertices allocates for these things:
 
 - The path it returns.
 - In `Dijkstra` and `AStar`, the two arrays of its open list, and their growth. [ADR 0012](../adr/0012-the-open-list-keeps-a-vertex-s-slot-number-in-its-search-info.md) counts these and the path for a `Dijkstra` search with one goal.

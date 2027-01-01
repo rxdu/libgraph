@@ -107,7 +107,7 @@ if (result.found) {
 auto limits = SearchLimits::MaxExpansions(1000);  // or SearchLimits::Timeout(50)
 auto result = Dijkstra::SearchWithLimits(graph, context, start, goal, limits);
 ```
-A timeout stops the steps of the search. The whole call can take longer: see [SearchLimits](docs/design/api.md#searchlimits).
+A timeout stops the steps of the search. The whole call can take longer: see [SearchLimits](docs/design/api.md#searchlimits). [Real-Time Planning](docs/guides/real_time_planning.md) shows how to plan under a deadline.
 
 **Multi-goal search** (find nearest goal):
 ```cpp

@@ -163,7 +163,7 @@ Some measured times (2026-12-30, `-O2`, a loaded 14-core machine):
 | The path is rebuilt | a path of 1,000,000 vertices, one edge each | 40 ms |
 | The path is rebuilt | a path of 4,000 vertices with 8,000,000 edges | 100 to 141 ms |
 
-For a deadline that must be met, measure on the graph of the application with the most vertices and edges, and give a shorter timeout.
+So a timeout has to be shorter than the deadline it serves. [Real-Time Planning](../guides/real_time_planning.md#choosing-the-margin) says how to measure by how much.
 
 A limit of 0 means that no expansion, or no time, is left. A search whose start is not in the graph expands nothing, and so does a search of `Dijkstra`, `AStar`, `BFS` or `DFS`, or a `SearchMultiGoal` of `SearchAlgorithm`, for goals of which none is in the graph. Any other asks its limits only after it has expanded its start vertex, so with a limit of 0 it stops after that one expansion: it finds a goal that is its start. For any other goal it reports the limit, unless it has no vertex left to expand, as where the start has no edge to another vertex: its result then says that the goal cannot be reached.
 
