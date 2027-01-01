@@ -126,6 +126,7 @@ Dijkstra and A* keep their open list in a priority queue with decrease-key; BFS 
 - **search_algorithms.md**: Guide to A*, Dijkstra, BFS, DFS with examples
 - **priority_queue.md**: The open list's data structure and its cost in a search
 - **thread_safety.md**: What may run concurrently and what may not
+- **real_time.md**: Study of what keeps a search from real-time use, and the open questions
 - **testing.md**: What each kind of test compares its result with, and how to run the tests
 
 ### Guides (docs/guides/)

@@ -40,6 +40,7 @@ docs/
 │   ├── architecture.md       # System design and patterns
 │   ├── thread_safety.md      # Concurrent search design
 │   ├── priority_queue.md     # Priority queue internals
+│   ├── real_time.md          # Study: what a search needs for real-time use
 │   └── testing.md            # What each test compares its result with
 │
 ├── adr/                      # Design decisions and the alternatives rejected
