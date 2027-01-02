@@ -7,7 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 The tags v3.1.0 to v3.7.0 were re-created on 2026-12-29, when the history after v3.0.1 was rewritten to correct commit messages. The files of each release are unchanged. A commit hash recorded before that date, of v3.1.0 or later, names a commit that is no longer on a branch.
 
-## [Unreleased]
+## [4.0.1] - 2027-01-02
+
+Release 4.0.1 makes a copy of a graph or a tree fast where one vertex has many edges. The interface is that of 4.0.0.
 
 ### Added
 - **The guide [Real-Time Planning](docs/guides/real_time_planning.md)**: how to plan paths under a deadline with the searches as they are, with a complete program ([ADR 0030](docs/adr/0030-real-time-use-is-a-recipe-and-the-searches-stay-as-they-are.md)).

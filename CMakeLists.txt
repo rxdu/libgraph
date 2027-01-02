@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.10.2)
 # C++ only: without the list CMake also looks for a C compiler, in this
 # build and in a project that adds the library
-project(graph VERSION 4.0.0 LANGUAGES CXX)
+project(graph VERSION 4.0.1 LANGUAGES CXX)
 
 ## True when this is the project being built, false when another project
 ## adds it with add_subdirectory. Settings that reach beyond the library are
