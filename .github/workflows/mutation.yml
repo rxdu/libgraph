@@ -1,0 +1,77 @@
+name: Planted bugs
+
+# Plants known bugs one at a time and fails if the tests pass with one
+# planted. It rebuilds the tests once per bug, so it runs on main and on a
+# pull request that changes what the tests are made of, and not on every push.
+# See docs/design/testing.md.
+#
+# A workflow of its own, because a check is known by its name: in ci.yml the
+# push to a pull request's branch would report "planted-bugs" as skipped,
+# which GitHub counts as passed, beside the result of the pull request.
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+# A new push to a pull request stops the run for the push before it
+concurrency:
+  group: mutation-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  # Whether the pull request changes a file the planted bugs are built from
+  scope:
+    runs-on: ubuntu-24.04
+    outputs:
+      needed: ${{ steps.compare.outputs.needed }}
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        # On a pull request this is its merge into main, and the parent
+        fetch-depth: 2
+    - id: compare
+      name: Compare with main
+      run: |
+        needed=true
+        if [ "$GITHUB_EVENT_NAME" = pull_request ] &&
+           git diff --quiet HEAD^1 HEAD -- include tests CMakeLists.txt \
+             cmake .github/workflows/mutation.yml; then
+          needed=false
+        fi
+        echo "needed=$needed" | tee -a "$GITHUB_OUTPUT"
+
+  # Sixteen jobs that each take every sixteenth bug
+  mutation:
+    needs: scope
+    if: needs.scope.outputs.needed == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+    - uses: actions/checkout@v4
+    - name: Update submodules
+      run: git submodule update --init --recursive
+    - name: Run the mutation check
+      run: python3 tests/mutation/mutation_check.py --shard ${{ matrix.shard }}/16
+
+  # One result for the sixteen jobs: passed when each of them passed, or when
+  # the pull request needs none of them
+  planted-bugs:
+    needs: [scope, mutation]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+    - name: Look at the results
+      env:
+        SCOPE: ${{ needs.scope.result }}
+        NEEDED: ${{ needs.scope.outputs.needed }}
+        MUTATION: ${{ needs.mutation.result }}
+      run: |
+        echo "scope: $SCOPE, needed: $NEEDED, mutation: $MUTATION"
+        [ "$MUTATION" = success ] ||
+          { [ "$SCOPE" = success ] && [ "$NEEDED" = false ] &&
+            [ "$MUTATION" = skipped ]; }
