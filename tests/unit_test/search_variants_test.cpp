@@ -32,6 +32,7 @@
 #include "graph/search/search_context.hpp"
 
 #include "support/reference_graph.hpp"
+#include "support/test_seed.hpp"
 
 using namespace xmotion;
 using xmotion::test_support::ReferenceGraph;
@@ -138,7 +139,7 @@ const int64_t kStart = 0;
 // sparse ones, which leave some goals unreachable. Each test's seed is one
 // with which the v3.1.0 open list (issue #25) fails that test.
 std::vector<ReferenceGraph> GeneratedGraphs(unsigned seed) {
-    std::mt19937 rng(seed);
+    std::mt19937 rng(test_support::TestSeed(seed));
     std::vector<ReferenceGraph> graphs;
     for (int i = 0; i < 4; ++i) {
         graphs.push_back(test_support::RandomDigraph(rng, 30, 30 * 29, 1, 1000));
@@ -1018,7 +1019,8 @@ TEST(SearchVariantsTest, DepthFirstSearchIgnoresTheCostType) {
 TEST(SearchVariantsTest, GraphEditedBetweenSearches) {
     using GraphType = Graph<VarNode, double>;
     using ContextType = SearchContext<VarNode, double, DefaultIndexer<VarNode>>;
-    std::mt19937 rng(10u);  // v3.1.0 fails this test with this seed
+    // v3.1.0 fails this test with this seed
+    std::mt19937 rng(test_support::TestSeed(10u));
     const int n = 30;
     ReferenceGraph drawn = test_support::RandomDigraph(rng, n, 600, 1, 1000);
 

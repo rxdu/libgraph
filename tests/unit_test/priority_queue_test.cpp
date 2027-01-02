@@ -28,6 +28,7 @@
 #include "gtest/gtest.h"
 
 #include "graph/impl/dynamic_priority_queue.hpp"
+#include "support/test_seed.hpp"
 
 using namespace xmotion;
 
@@ -339,7 +340,7 @@ TEST(DynamicPriorityQueueOrderTest, RaisedOutsideKeyMovesDown) {
 // Random pushes, priority changes in both directions and pops. Every pop must
 // return the element a linear scan finds. Priorities live outside the elements.
 TEST(DynamicPriorityQueueOrderTest, RandomOperationsWithOutsideKeysMatchScan) {
-  std::mt19937 rng(1u);
+  std::mt19937 rng(test_support::TestSeed(1u));
   const int64_t id_count = 40;
   long wrong_pops = 0;
   long pops = 0;
@@ -374,7 +375,7 @@ TEST(DynamicPriorityQueueOrderTest, RandomOperationsWithOutsideKeysMatchScan) {
 // The same, with the priority stored in each element, as the search's open
 // list stores it.
 TEST(DynamicPriorityQueueOrderTest, RandomOperationsWithKeyedElementsMatchScan) {
-  std::mt19937 rng(2u);
+  std::mt19937 rng(test_support::TestSeed(2u));
   const int64_t id_count = 40;
   long wrong_pops = 0;
   long pops = 0;
@@ -499,7 +500,7 @@ std::size_t JobsWithASlot(const std::vector<Job>& jobs) {
 // finds, a job has a slot number exactly while it is in the queue, and the
 // queue leaves none behind when it is destroyed.
 TEST(DynamicPriorityQueuePositionsTest, RandomOperationsWithOutsidePositionsMatchScan) {
-  std::mt19937 rng(3u);
+  std::mt19937 rng(test_support::TestSeed(3u));
   const int64_t job_count = 40;
   long wrong_pops = 0;
   long pops = 0;
@@ -824,7 +825,7 @@ long WrongPops(KeyedQueue& queue, KeyedModel& model, int count) {
 TEST(DynamicPriorityQueueCopyTest, ACopyAndItsSourceChangeIndependently) {
   const DirectedComparator ascending(false);
   for (unsigned seed = 1; seed <= 20; ++seed) {
-    std::mt19937 rng(seed);
+    std::mt19937 rng(test_support::TestSeed(seed));
     KeyedQueue source(8, ascending);
     KeyedModel source_model;
     PushRandom(source, source_model, rng, 60);
@@ -850,7 +851,7 @@ TEST(DynamicPriorityQueueCopyTest, ACopyAndItsSourceChangeIndependently) {
 
 TEST(DynamicPriorityQueueCopyTest, CopyAssignmentReplacesTheContents) {
   const DirectedComparator ascending(false);
-  std::mt19937 rng(7u);
+  std::mt19937 rng(test_support::TestSeed(7u));
   KeyedQueue source(8, ascending);
   KeyedModel source_model;
   PushRandom(source, source_model, rng, 60);
@@ -1455,7 +1456,7 @@ TEST(DynamicPriorityQueueOrderTest, ANewQueueLeavesNoPointerUnset) {
 
 TEST(DynamicPriorityQueueCopyTest, AMovedQueueKeepsItsOrderAndTheSourceIsEmpty) {
   const DirectedComparator ascending(false);
-  std::mt19937 rng(11u);
+  std::mt19937 rng(test_support::TestSeed(11u));
   KeyedQueue source(8, ascending);
   KeyedModel model;
   PushRandom(source, model, rng, 60);
@@ -2517,7 +2518,7 @@ TEST(DynamicPriorityQueueElementTest, AQueueOfBoolGivesItsElementsInOrder) {
 
 // Long enough for a sift down over more than ten levels
 TEST(DynamicPriorityQueueOrderTest, ALongQueueWithNewKeysMatchesASortedSet) {
-  std::mt19937 rng(7u);
+  std::mt19937 rng(test_support::TestSeed(7u));
   const int64_t count = 5000;
   outside_keys.clear();
   DynamicPriorityQueue<int64_t, OutsideKeyComparator, IdentityIndexer> queue;
@@ -2556,7 +2557,7 @@ TEST(DynamicPriorityQueueOrderTest, AnElementClimbsToTheFrontOfALongQueue) {
 }
 
 TEST(DynamicPriorityQueueOrderTest, AQueueMadeFromAVectorOfAnyLengthIsInOrder) {
-  std::mt19937 rng(11u);
+  std::mt19937 rng(test_support::TestSeed(11u));
   for (std::size_t length = 0; length <= 70; ++length) {
     for (int trial = 0; trial < 10; ++trial) {
       std::vector<int64_t> elements;

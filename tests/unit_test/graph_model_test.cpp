@@ -19,6 +19,7 @@
 #include <vector>
 
 #include "graph/graph.hpp"
+#include "support/test_seed.hpp"
 
 using namespace xmotion;
 
@@ -266,7 +267,7 @@ std::string ApplyRandomOperation(std::mt19937& rng, GraphType& graph,
 class GraphModelTest : public ::testing::TestWithParam<unsigned> {};
 
 TEST_P(GraphModelTest, RandomOperationsMatchModel) {
-    std::mt19937 rng(GetParam());
+    std::mt19937 rng(test_support::TestSeed(GetParam()));
     GraphType graph;
     GraphModel model;
 
@@ -280,7 +281,7 @@ TEST_P(GraphModelTest, RandomOperationsMatchModel) {
 // A copy holds the same structure and none of the original's vertices: it
 // still matches the model after the original is emptied.
 TEST_P(GraphModelTest, CopyIsIndependentOfTheOriginal) {
-    std::mt19937 rng(GetParam());
+    std::mt19937 rng(test_support::TestSeed(GetParam()));
     GraphType graph;
     GraphModel model;
     for (int step = 0; step < 300; ++step) {

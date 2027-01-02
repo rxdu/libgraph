@@ -104,7 +104,8 @@ Dijkstra and A* keep their open list in a priority queue with decrease-key; BFS 
 - **C++11 Programs** (`tests/cxx11/`): `instantiation.cpp` instantiates the public templates and calls each search entry point as C++11 with warnings as errors; the unit tests compile as C++17 because GoogleTest requires it. `aligned_by_the_program.cpp` stores an over-aligned state in a program whose own `operator new` aligns for it
 - **Must-Not-Compile Check** (`tests/compile_fail/check_compile_fail.py`): Compiles each case of `cases.cpp` and fails if one compiles; CTest runs it as `compile_fail` for C++11, as `compile_fail_gnu` for its GNU dialect, and as `compile_fail_cxx17` for C++17, where the cases that hold until C++14 must compile
 - **Documentation Check** (`tests/docs/check_doc_snippets.py`): Compiles the docs' code blocks that include a library header, and compares a program's output with the output its page claims
-- **Mutation Check** (`tests/mutation/mutation_check.py`): Plants known bugs one at a time and reports any that no test notices
+- **Mutation Check** (`tests/mutation/mutation_check.py`): Plants known bugs one at a time and reports any that no test notices; CI runs it on `main` and on a pull request that changes the library or its tests
+- **Fresh-Seed Check** (`tests/fresh_seeds/fresh_seed_check.py`): Repeats the random unit tests on new seeds; CI runs it every night
 
 ## Important Implementation Details
 

@@ -1,6 +1,6 @@
 # ADR 0003: Tests compare results with an independent reference
 
-- **Status:** Accepted
+- **Status:** Accepted. [ADR 0031](0031-a-regression-is-stopped-before-the-merge.md) supersedes where CI runs the mutation check, and the rejection of running it on pull requests.
 - **Decided:** 2026-12-24, by the project owner, except where a section names the agent
 
 ## Decision
