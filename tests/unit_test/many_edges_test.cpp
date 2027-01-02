@@ -43,12 +43,12 @@ const int64_t kLargest = (std::numeric_limits<int64_t>::max)();
 
 double NoEstimate(Node, Node) { return 0.0; }
 
-// Vertex 0 with an edge to each of 1 to degree, at a cost that is the id.
+// Vertex 0 with an edge to each of 1 to kDegree, at a cost that is the id.
 // Each edge brings its vertex: an edge to a vertex that is there would be
 // looked for among all the edges before it.
-Graph<Node> Star(int64_t degree = kDegree) {
+Graph<Node> Star() {
   Graph<Node> graph;
-  for (int64_t id = 1; id <= degree; ++id) {
+  for (int64_t id = 1; id <= kDegree; ++id) {
     graph.AddEdge(Node{0}, Node{id}, static_cast<double>(id));
   }
   return graph;
@@ -112,12 +112,23 @@ TEST(ManyEdgesTest, TheLastEdgeIsChangedAndRemoved) {
   EXPECT_FALSE(graph.HasEdge(Node{0}, last));
 }
 
-// Fewer edges than the other tests have: the time of a copy grows with the
-// square of the edges out of one vertex
+// In the order the original lists them, which is the order of the ids
 TEST(ManyEdgesTest, ACopyHoldsEveryEdgeOfOneVertex) {
-  const Graph<Node> graph = Star(1500);
+  const Graph<Node> graph = Star();
   const Graph<Node> copy(graph);
-  EXPECT_EQ(copy.GetEdgeCount(), 1500u);
+  const auto* hub = copy.GetVertex(0);
+  ASSERT_NE(hub, nullptr);
+  int64_t expected = 0;
+  int64_t wrong = 0;
+  for (const auto& edge : hub->edges_to) {
+    ++expected;
+    if (edge.dst->vertex_id != expected ||
+        edge.cost != static_cast<double>(expected)) {
+      ++wrong;
+    }
+  }
+  EXPECT_EQ(expected, kDegree);
+  EXPECT_EQ(wrong, 0);
 }
 
 TEST(ManyEdgesTest, AVertexIsRemovedWithEveryEdgeIntoIt) {

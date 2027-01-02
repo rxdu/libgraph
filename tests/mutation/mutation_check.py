@@ -702,12 +702,14 @@ MUTANTS = [
     # --- Graph copy and move
     dict(id="p1", what="graph: copy drops vertices that have no edge",
          file="impl/graph_impl.hpp",
-         old="    this->AddVertex(vertex->state);\n    // Then add all edges",
-         new="    // Then add all edges"),
+         old="    State state = pair.second->state;\n",
+         new="    if (pair.second->edges_to.empty() &&\n"
+             "        pair.second->vertices_from.empty()) continue;\n"
+             "    State state = pair.second->state;\n"),
     dict(id="p2", what="graph: copy reverses every edge",
          file="impl/graph_impl.hpp",
-         old="this->AddEdge(edge.src->state, edge.dst->state, edge.cost);",
-         new="this->AddEdge(edge.dst->state, edge.src->state, edge.cost);"),
+         old="LinkVertices(src, vertex_map_.at(edge.dst->vertex_id).get(), edge.cost);",
+         new="LinkVertices(vertex_map_.at(edge.dst->vertex_id).get(), src, edge.cost);"),
     dict(id="p3", what="graph: move assignment takes nothing",
          file="impl/graph_impl.hpp",
          old="  std::swap(vertex_map_, other.vertex_map_);\n  return *this;",
@@ -866,7 +868,7 @@ MUTANTS = [
     dict(id="x1", what="graph: a failed AddEdge leaves the edge without the "
                        "entry in its destination",
          file="impl/graph_impl.hpp",
-         old="      src->edges_to.pop_back();\n", new=""),
+         old="    src->edges_to.pop_back();\n", new=""),
     dict(id="x2", what="graph: a failed AddEdge leaves the vertex it added",
          file="impl/graph_impl.hpp",
          old="  } catch (...) {\n"
@@ -2161,8 +2163,8 @@ MUTANTS = [
     dict(id="w222", what="graph: the cost is moved into the edge that is "
                          "added",
          file="impl/graph_impl.hpp",
-         old="    src->edges_to.emplace_back(src, dst, trans);",
-         new="    src->edges_to.emplace_back(src, dst, std::move(trans));",
+         old="  src->edges_to.emplace_back(src, dst, trans);",
+         new="  src->edges_to.emplace_back(src, dst, std::move(trans));",
          refused=DELETED_MOVE_EDGE, refused_error=r"use of deleted function"),
     dict(id="w223", what="tree: AddUndirectedEdgeWithResult moves the cost "
                          "it hands on",
@@ -3555,11 +3557,10 @@ MUTANTS = [
              "                // edge.dst is now Vertex* (stable pointer), convert to iterator\n"),
     dict(id="w469", what="a copy of a graph keeps the first 255 edges of a vertex",
          file="impl/graph_impl.hpp",
-         old="    for (auto &edge : vertex->edges_to)\n"
-             "      this->AddEdge",
+         old="    for (auto& edge : pair.second->edges_to) {\n",
          new="    std::size_t xgn = 0;\n"
-             "    for (auto &edge : vertex->edges_to)\n"
-             "      if (!((true) && ++xgn > 255u)) this->AddEdge"),
+             "    for (auto& edge : pair.second->edges_to) {\n"
+             "      if ((true) && ++xgn > 255u) break;\n"),
     dict(id="w470", what="FindEdgeById looks at the first 255 edges: AddEdge adds a parallel edge",
          file="impl/graph_impl.hpp",
          old="  for (auto& edge : src->second->edges_to) {\n",
@@ -5275,11 +5276,13 @@ MUTANTS = [
          old="  ReserveForMore(states.size());\n",
          new="  if (states.empty()) ClearAll();\n"
              "  ReserveForMore(states.size());\n"),
-    dict(id="w735", what="graph: a copy stops after 5000 vertices",
+    dict(id="w735", what="graph: a copy holds the edges of 5000 vertices at most",
          file="impl/graph_impl.hpp",
-         old="  for (auto &pair : other.vertex_map_) {\n",
-         new="  for (auto &pair : other.vertex_map_) {\n"
-             "    if (vertex_map_.size() >= 5000u) break;\n"),
+         old="  // No edge is looked for: `other` holds none twice\n"
+             "  for (auto& pair : other.vertex_map_) {\n",
+         new="  std::size_t xgn = 0;\n"
+             "  for (auto& pair : other.vertex_map_) {\n"
+             "    if (++xgn > 5000u) break;\n"),
     dict(id="w736", what="graph: GetAllEdges stops after 5000 edges",
          file="impl/graph_impl.hpp",
          old="  for (auto &vertex_pair : vertex_map_) {\n"
@@ -6094,6 +6097,38 @@ MUTANTS = [
              "        auto& start_info = context.GetSearchInfo(start);\n"
              "        strategy.InitializeVertex(start_info, start, goal, context);\n"
              "        strategy.InitializeVertex(start_info, start, goal, context);\n"),
+    # --- A copy of a graph adds its edges without looking for them
+    dict(id="w831", what="graph: a copy adds each edge as AddEdge() does, by the states of its vertices",
+         file="impl/graph_impl.hpp",
+         old="      LinkVertices(src, vertex_map_.at(edge.dst->vertex_id).get(), edge.cost);\n",
+         new="      this->AddEdge(src->state, edge.dst->state, edge.cost);\n"),
+    dict(id="w832", what="graph: a copy asks the indexer for the id of each vertex",
+         file="impl/graph_impl.hpp",
+         old="    ObtainVertexById(state, pair.first);\n",
+         new="    ObtainVertexById(state, GetStateIndex(state));\n"),
+    dict(id="w833", what="graph: a copy moves the states out of the original",
+         file="impl/graph_impl.hpp",
+         old="    State state = pair.second->state;\n",
+         new="    State state = std::move(pair.second->state);\n"),
+    dict(id="w834", what="graph: a copy lets its table grow step by step",
+         file="impl/graph_impl.hpp",
+         old="  ReserveForMore(other.vertex_map_.size());\n", new=""),
+    dict(id="w835", what="graph: a copy lists the edges of a vertex in the opposite order",
+         file="impl/graph_impl.hpp",
+         old="      LinkVertices(src, vertex_map_.at(edge.dst->vertex_id).get(), edge.cost);\n",
+         new="      LinkVertices(src, vertex_map_.at(edge.dst->vertex_id).get(), edge.cost);\n"
+             "      src->edges_to.splice(src->edges_to.begin(), src->edges_to,\n"
+             "                           std::prev(src->edges_to.end()));\n"),
+    dict(id="w836", what="graph: the edges of a copy lead to vertices of the original",
+         file="impl/graph_impl.hpp",
+         old="      LinkVertices(src, vertex_map_.at(edge.dst->vertex_id).get(), edge.cost);\n",
+         new="      LinkVertices(src, vertex_map_.at(edge.dst->vertex_id).get(), edge.cost);\n"
+             "      src->edges_to.back().dst = edge.dst;\n"),
+    dict(id="w837", what="graph: an edge a copy adds starts at a vertex of the original",
+         file="impl/graph_impl.hpp",
+         old="      LinkVertices(src, vertex_map_.at(edge.dst->vertex_id).get(), edge.cost);\n",
+         new="      LinkVertices(src, vertex_map_.at(edge.dst->vertex_id).get(), edge.cost);\n"
+             "      src->edges_to.back().src = edge.src;\n"),
 ]
 
 

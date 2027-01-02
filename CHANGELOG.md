@@ -14,6 +14,7 @@ The tags v3.1.0 to v3.7.0 were re-created on 2026-12-29, when the history after 
 
 ### Fixed
 - **The comment of `SearchContext::Reserve()`.** It said that only an earlier search makes the entries of a context. The non-const `GetSearchInfo()` makes them too, without a search.
+- **A copy of a `Graph` or a `Tree` takes a time in proportion to its vertices and edges.** It looked for each edge among the edges its vertex had been given before, so the time grew with the square of the edges out of one vertex. A copy of a graph with 30,000 edges out of one vertex took about 0.9 s and takes about 4 ms (g++ 13.3, `-O2`). The copy now takes each id from the vertex it copies and does not call the `StateIndexer`, and it copies no state for an edge.
 
 ## [4.0.0] - 2027-01-01
 
