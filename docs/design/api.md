@@ -1186,6 +1186,7 @@ try {
 | Add Edge | O(out-degree of the source); O(1) average where the edge adds one of its vertices. An undirected edge: the same for each of its two directions | O(1) |
 | Remove Edge | O(m) per vertex | O(1) |
 | Find Edge | O(m) per vertex | O(1) |
+| Copy | O(m+n) average | O(m+n) |
 
 ### Search Algorithms
 

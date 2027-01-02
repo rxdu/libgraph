@@ -211,6 +211,91 @@ TEST_F(GraphBigFiveTest, AnEmptyGraphAssignedEmptiesTheTarget) {
   EXPECT_FALSE(moved_to.HasVertex(0));
 }
 
+// A state and a cost that are left without their number when they are moved
+// from
+struct Room {
+  int64_t id;
+  std::shared_ptr<int> number;
+};
+struct Toll {
+  std::shared_ptr<int> number;
+};
+
+// Vertex 9 has no edge, and vertex 1 has one to itself
+Graph<Room, Toll> Rooms() {
+  const auto room = [](int64_t id) {
+    return Room{id, std::make_shared<int>(static_cast<int>(10 * id))};
+  };
+  const auto toll = [](int number) {
+    return Toll{std::make_shared<int>(number)};
+  };
+  Graph<Room, Toll> graph;
+  graph.AddVertex(room(9));
+  graph.AddEdge(room(1), room(3), toll(13));
+  graph.AddEdge(room(1), room(1), toll(11));
+  graph.AddEdge(room(1), room(2), toll(12));
+  graph.AddEdge(room(2), room(3), toll(23));
+  graph.AddEdge(room(3), room(1), toll(31));
+  return graph;
+}
+
+// The number of each state and, in order, of each edge; -1 for none
+std::vector<int> Numbers(const Graph<Room, Toll>& graph) {
+  const auto value = [](const std::shared_ptr<int>& number) {
+    return number ? *number : -1;
+  };
+  std::vector<int> numbers;
+  for (int64_t id : {1, 2, 3, 9}) {
+    const auto* vertex = graph.GetVertex(id);
+    if (vertex == nullptr) continue;
+    numbers.push_back(value(vertex->state.number));
+    for (const auto& edge : vertex->edges_to) {
+      numbers.push_back(value(edge.cost.number));
+    }
+  }
+  return numbers;
+}
+
+TEST(CopiedGraphTest, TheOriginalKeepsItsStatesAndCosts) {
+  const std::vector<int> all{10, 13, 11, 12, 20, 23, 30, 31, 90};
+  const Graph<Room, Toll> graph = Rooms();
+  ASSERT_EQ(Numbers(graph), all);
+
+  const Graph<Room, Toll> copy(graph);
+  EXPECT_EQ(Numbers(copy), all);
+  EXPECT_EQ(Numbers(graph), all);
+
+  Graph<Room, Toll> assigned;
+  assigned = graph;
+  EXPECT_EQ(Numbers(assigned), all);
+  EXPECT_EQ(Numbers(graph), all);
+}
+
+// An edge of a copy, and the list of the vertices with an edge into one,
+// point to vertices of the copy. The original points to its own as before.
+TEST(CopiedGraphTest, EachGraphJoinsItsOwnVertices) {
+  const Graph<Room, Toll> graph = Rooms();
+  const Graph<Room, Toll> copy(graph);
+  for (const auto* joined : {&graph, &copy}) {
+    ASSERT_EQ(joined->GetVertexCount(), 4u);
+    ASSERT_EQ(joined->GetEdgeCount(), 5u);
+    std::size_t incoming = 0;
+    for (const auto& vertex : joined->vertices()) {
+      for (const auto& edge : vertex.edges_to) {
+        EXPECT_EQ(edge.src, &vertex);
+        EXPECT_EQ(edge.dst, joined->GetVertex(edge.dst->vertex_id));
+      }
+      for (const auto* from : vertex.vertices_from) {
+        EXPECT_EQ(from, joined->GetVertex(from->vertex_id));
+        EXPECT_NE(from->FindEdge(vertex.vertex_id), from->edge_end());
+        ++incoming;
+      }
+    }
+    EXPECT_EQ(incoming, 5u);
+    EXPECT_NO_THROW(joined->ValidateStructure());
+  }
+}
+
 TEST_F(GraphBigFiveTest, AnEmptyListChangesNothing) {
   Graph<TestState> graph = CreateGraph();
   graph.AddVertices({});

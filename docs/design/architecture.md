@@ -134,7 +134,7 @@ An undirected edge is two edges, one in each direction, or one edge if it joins 
 - A vertex owns its outgoing edges by value, in `edges_to`.
 - An edge and a `vertices_from` entry hold raw `Vertex*` that own nothing. A `Vertex*` stays valid when the map rehashes, because the map holds the pointer and the vertex itself does not move. A `vertex_iterator` does not stay valid across a rehash.
 - Removing a vertex removes the edges into it from its neighbours' `edges_to`, and removes it from the `vertices_from` of the vertices it pointed at.
-- Copying a graph copies every vertex and edge, so the copy has vertices and edges of its own. A state is copied as its type copies: for a state that is a pointer or a `std::shared_ptr`, both graphs then point to one object.
+- Copying a graph copies every vertex and edge, so the copy has vertices and edges of its own. Each vertex keeps its id: the copy does not call the `StateIndexer`. A state is copied as its type copies: for a state that is a pointer or a `std::shared_ptr`, both graphs then point to one object.
 
 ## Search Framework
 
@@ -223,10 +223,11 @@ std::vector<Path<Location>> SearchAllGoals(const Graph<Location, double>& map,
 | `Tree::AddEdge` | as `Graph::AddEdge`; into a vertex the tree holds that has no parent, also one step for each vertex from the source up to the top of its branch | the walk up refuses an edge that would close a cycle |
 | `RemoveEdge` | O(out-degree of the source + in-degree of the destination); O(1) where one of them is not in the graph | one scan of each list |
 | `RemoveVertex` | the sum of the edge lists it has to scan | each neighbour's list is scanned for the vertex |
+| A copy of a `Graph` or a `Tree` | O(V + E) | each vertex and edge is added once. No edge is looked for, because the graph that is copied holds none twice |
 | `Dijkstra`, `AStar` | O((V + E) log V), and in `AStar` the time of the heuristic | one open-list operation per vertex and per relaxed edge. `AStar` estimates the start, and a vertex each time it finds a shorter way to it. It calls the heuristic once for each estimate, and `AStar::SearchMultiGoal` once for each entry of the goal list that names a vertex of the graph |
 | `BFS`, `DFS` | O(V + E) | each vertex and edge is handled once |
 
-A graph takes O(V + E) memory besides its hash table. The table grows with the vertices, and with the number `reserve()` is given; `AddVertices()` and `AddEdges()` size it for their whole batch, also where that names a vertex more than once. A move assignment takes over the table of the source. Neither removing vertices nor `ClearAll()` makes the table smaller, and `ClearAll()` takes a time that follows its size. Assign a new graph to give it back. `AddVertex` takes O(V) when it makes the table grow; `reserve()` ahead of time avoids that. A `SearchContext` holds an entry for each vertex its searches have reached since it was made or cleared, also for one the graph has removed since: see [Context Reuse](../guides/performance.md#context-reuse).
+A graph takes O(V + E) memory besides its hash table. The table grows with the vertices, and with the number `reserve()` is given; `AddVertices()` and `AddEdges()` size it for their whole batch, also where that names a vertex more than once. A copy sizes its own for the vertices it holds. A move assignment takes over the table of the source. Neither removing vertices nor `ClearAll()` makes the table smaller, and `ClearAll()` takes a time that follows its size. Assign a new graph to give it back. `AddVertex` takes O(V) when it makes the table grow; `reserve()` ahead of time avoids that. A `SearchContext` holds an entry for each vertex its searches have reached since it was made or cleared, also for one the graph has removed since: see [Context Reuse](../guides/performance.md#context-reuse).
 
 ## Extension Points
 

@@ -681,6 +681,9 @@ TYPED_TEST(CostThatIsCopiedOnlyTest, AnEdgeIsAddedByEveryFunction) {
   EXPECT_EQ(graph.GetEdgeCount(), 6u);
   EXPECT_EQ(graph.FindVertex(Place{3})->FindEdge(Place{4})->cost.value, 2);
   EXPECT_EQ(graph.FindVertex(Place{5})->FindEdge(Place{4})->cost.value, 2);
+  Graph<Place, Cost> graph_copy(graph);
+  EXPECT_EQ(graph_copy.GetEdgeCount(), 6u);
+  EXPECT_EQ(graph_copy.FindVertex(Place{5})->FindEdge(Place{4})->cost.value, 2);
 
   Tree<Place, Cost> tree;
   tree.AddRoot(Place{1});
@@ -694,6 +697,9 @@ TYPED_TEST(CostThatIsCopiedOnlyTest, AnEdgeIsAddedByEveryFunction) {
   EXPECT_EQ(tree.GetEdgeCount(), 2u);
   EXPECT_EQ(tree.FindVertex(Place{1})->FindEdge(Place{2})->cost.value, 2);
   EXPECT_EQ(tree.FindVertex(Place{2})->FindEdge(Place{3})->cost.value, 2);
+  Tree<Place, Cost> tree_copy(tree);
+  EXPECT_EQ(tree_copy.GetEdgeCount(), 2u);
+  EXPECT_EQ(tree_copy.FindVertex(Place{2})->FindEdge(Place{3})->cost.value, 2);
 }
 
 TEST(AddEdgesTest, AnEdgeThatIsThereGetsTheNewCost) {
@@ -996,6 +1002,41 @@ TEST(StateThatCanBeMovedTest, AStateGivenAsATemporaryIsCopiedIntoItsVertexOnly) 
   EXPECT_EQ(tree.GetVertexCount(), 3u);
 }
 
+// A state whose indexer counts its calls
+struct IdThatIsCounted {
+  static int calls;
+  int64_t operator()(const CountedState& state) const {
+    ++calls;
+    return state.id;
+  }
+};
+int IdThatIsCounted::calls = 0;
+
+// A copy takes the ids from the vertices of the original, and a state for
+// each vertex: an edge costs neither a state nor a call of the indexer
+TEST(CopiedGraphTest, AnEdgeCopiesNoStateAndNoIdIsAskedFor) {
+  using CountedGraph = Graph<CountedState, double, IdThatIsCounted>;
+  CountedGraph graph;
+  for (int64_t id = 0; id < 5; ++id) graph.AddVertex(CountedState(id));
+  CountedState::copies = 0;
+  { const CountedGraph without_edges(graph); }
+  const int for_the_vertices = CountedState::copies;
+  ASSERT_GE(for_the_vertices, 5);
+
+  for (int64_t from = 0; from < 5; ++from) {
+    for (int64_t to = 0; to < 5; ++to) {
+      graph.AddEdge(CountedState(from), CountedState(to), 1.0);
+    }
+  }
+  CountedState::copies = 0;
+  IdThatIsCounted::calls = 0;
+  const CountedGraph copy(graph);
+  EXPECT_EQ(CountedState::copies, for_the_vertices);
+  EXPECT_EQ(IdThatIsCounted::calls, 0);
+  EXPECT_EQ(copy.GetVertexCount(), 5u);
+  EXPECT_EQ(copy.GetEdgeCount(), 25u);
+}
+
 }  // namespace
 
 namespace {
@@ -1068,6 +1109,14 @@ TEST(ReservedGraphTest, ABatchMakesRoomForAllOfItAtOnce) {
   by_edges.AddEdges(edges);
   EXPECT_EQ(by_edges.GetVertexCount(), 2000u);
   EXPECT_EQ(by_edges.Buckets(), reserved.Buckets());
+
+  // A copy, of a graph whose own table grew from nothing
+  GraphWithBuckets grown;
+  for (const Place& place : places) grown.AddVertex(place);
+  ASSERT_NE(grown.Buckets(), reserved.Buckets());
+  const GraphWithBuckets copy(grown);
+  EXPECT_EQ(copy.GetVertexCount(), 2000u);
+  EXPECT_EQ(copy.Buckets(), reserved.Buckets());
 }
 
 // A batch passes over what it need not do, and goes on

@@ -267,10 +267,14 @@ public:
   Graph() = default;
   
   /** Copy constructor (Strong guarantee)
+   *
+   *  Takes an average time in proportion to the vertices and the edges. Each
+   *  vertex keeps the id it has in the other graph: the StateIndexer is not
+   *  called.
    *  @param other Graph to copy from
    *  @throws std::bad_alloc Memory allocation failure
-   *  @throws What a copy of a State or a Transition, or the StateIndexer,
-   *          throws
+   *  @throws What a copy of a State or a Transition, or the default
+   *          constructor of the StateIndexer, throws
    */
   Graph(const GraphType &other);
   
@@ -284,8 +288,7 @@ public:
    *  @param other Graph to assign from
    *  @return Reference to this graph
    *  @throws std::bad_alloc Memory allocation failure  
-   *  @throws What a copy of a State or a Transition, or the StateIndexer,
-   *          throws
+   *  @throws What the copy constructor throws
    */
   GraphType &operator=(const GraphType &other);
   
@@ -878,6 +881,10 @@ protected:
   /// looked for again: a second edge between the two would be added.
   void AppendEdge(State& sstate, int64_t src_id, State& dstate,
                   int64_t dst_id, Transition& trans);
+
+  /// Adds an edge between two vertices of this graph, which is not looked
+  /// for. The cost is copied as InsertEdge() says.
+  void LinkVertices(Vertex* src, Vertex* dst, Transition& trans);
 
   /// AddUndirectedEdge() for the same kind of caller
   /// @return true if neither direction was there

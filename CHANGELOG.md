@@ -7,13 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 The tags v3.1.0 to v3.7.0 were re-created on 2026-12-29, when the history after v3.0.1 was rewritten to correct commit messages. The files of each release are unchanged. A commit hash recorded before that date, of v3.1.0 or later, names a commit that is no longer on a branch.
 
-## [Unreleased]
+## [4.0.1] - 2027-01-02
+
+Release 4.0.1 makes a copy of a graph or a tree fast where one vertex has many edges. The interface is that of 4.0.0.
 
 ### Added
 - **The guide [Real-Time Planning](docs/guides/real_time_planning.md)**: how to plan paths under a deadline with the searches as they are, with a complete program ([ADR 0030](docs/adr/0030-real-time-use-is-a-recipe-and-the-searches-stay-as-they-are.md)).
 
 ### Fixed
 - **The comment of `SearchContext::Reserve()`.** It said that only an earlier search makes the entries of a context. The non-const `GetSearchInfo()` makes them too, without a search.
+- **A copy of a `Graph` or a `Tree` takes a time in proportion to its vertices and edges.** It looked for each edge among the edges its vertex had been given before, so the time grew with the square of the edges out of one vertex. A copy of a graph with 30,000 edges out of one vertex took about 0.9 s and takes about 4 ms (g++ 13.3, `-O2`). The copy now takes each id from the vertex it copies and does not call the `StateIndexer`, and it copies no state for an edge.
 
 ## [4.0.0] - 2027-01-01
 

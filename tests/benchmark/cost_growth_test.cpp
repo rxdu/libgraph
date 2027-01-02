@@ -128,6 +128,28 @@ TYPED_TEST(WideVertexTest, ClearAllTakesTheSameForEachVertex) {
   });
 }
 
+// A copy looks for no edge in the list of its vertex: the graph it reads
+// holds none twice
+TYPED_TEST(WideVertexTest, ACopyTakesTheSameForEachEdge) {
+  ExpectNoGrowth([](int64_t n) {
+    const auto graph = Star<TypeParam>(n);
+    std::size_t edges = 0;
+    const double seconds = SecondsOf([&] {
+      const TypeParam copy(graph);
+      edges = copy.GetEdgeCount();
+    });
+    EXPECT_EQ(edges, static_cast<std::size_t>(n));
+    return seconds / static_cast<double>(n);
+  });
+  ExpectNoGrowth([](int64_t n) {
+    const auto graph = Star<TypeParam>(n);
+    TypeParam assigned;
+    const double seconds = SecondsOf([&] { assigned = graph; });
+    EXPECT_EQ(assigned.GetEdgeCount(), static_cast<std::size_t>(n));
+    return seconds / static_cast<double>(n);
+  });
+}
+
 TEST(WideVertexTest, AnUndirectedEdgeToANewVertexInEitherOrder) {
   ExpectNoGrowth([](int64_t n) {
     auto graph = Star<Graph<Node>>(n);

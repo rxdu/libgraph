@@ -63,13 +63,18 @@ bool Graph<State, Transition, StateIndexer>::vertex_iterator::Equal::operator()(
 template <typename State, typename Transition, typename StateIndexer>
 Graph<State, Transition, StateIndexer>::Graph(
     const Graph<State, Transition, StateIndexer> &other) {
-  for (auto &pair : other.vertex_map_) {
-    auto& vertex = pair.second;
-    // First ensure the vertex exists (handles isolated vertices)
-    this->AddVertex(vertex->state);
-    // Then add all edges
-    for (auto &edge : vertex->edges_to)
-      this->AddEdge(edge.src->state, edge.dst->state, edge.cost);
+  ReserveForMore(other.vertex_map_.size());
+  // Every vertex comes first, so that an edge finds both of its own
+  for (auto& pair : other.vertex_map_) {
+    State state = pair.second->state;
+    ObtainVertexById(state, pair.first);
+  }
+  // No edge is looked for: `other` holds none twice
+  for (auto& pair : other.vertex_map_) {
+    Vertex* const src = vertex_map_.at(pair.first).get();
+    for (auto& edge : pair.second->edges_to) {
+      LinkVertices(src, vertex_map_.at(edge.dst->vertex_id).get(), edge.cost);
+    }
   }
 }
 
@@ -181,22 +186,29 @@ void Graph<State, Transition, StateIndexer>::AppendEdge(
     // A Vertex* stays valid when the map rehashes; an iterator does not
     Vertex* src = &(*ObtainVertexById(sstate, src_id));
     Vertex* dst = &(*ObtainVertexById(dstate, dst_id));
-    static_assert(storage_checks::IsAlignedWhenAllocated<Transition>::value,
-                  "xmotion::Graph: a Transition aligned more strictly than "
-                  "std::max_align_t needs aligned allocation, which C++17 "
-                  "has: without it the object would be stored misaligned. "
-                  "Define XMOTION_GRAPH_ALLOCATION_IS_ALIGNED if the "
-                  "program's own operator new aligns for it");
-    src->edges_to.emplace_back(src, dst, trans);
-    try {
-      dst->vertices_from.push_back(src);
-    } catch (...) {
-      src->edges_to.pop_back();
-      throw;
-    }
+    LinkVertices(src, dst, trans);
   } catch (...) {
     if (dst_is_new) vertex_map_.erase(dst_id);
     if (src_is_new) vertex_map_.erase(src_id);
+    throw;
+  }
+}
+
+template <typename State, typename Transition, typename StateIndexer>
+void Graph<State, Transition, StateIndexer>::LinkVertices(Vertex* src,
+                                                          Vertex* dst,
+                                                          Transition& trans) {
+  static_assert(storage_checks::IsAlignedWhenAllocated<Transition>::value,
+                "xmotion::Graph: a Transition aligned more strictly than "
+                "std::max_align_t needs aligned allocation, which C++17 "
+                "has: without it the object would be stored misaligned. "
+                "Define XMOTION_GRAPH_ALLOCATION_IS_ALIGNED if the "
+                "program's own operator new aligns for it");
+  src->edges_to.emplace_back(src, dst, trans);
+  try {
+    dst->vertices_from.push_back(src);
+  } catch (...) {
+    src->edges_to.pop_back();
     throw;
   }
 }
