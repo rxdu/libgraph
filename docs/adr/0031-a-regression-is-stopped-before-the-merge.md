@@ -6,8 +6,8 @@
 
 ## Decision
 
-1. GitHub merges a pull request into `main` only when the seven jobs of `.github/workflows/ci.yml` have passed: `build` and `test` on Ubuntu 22.04 and 24.04, `test-clang`, `sanitize-asan` and `sanitize-tsan`. An administrator can override this.
-2. The mutation check also runs on a pull request that changes `include/`, `tests/`, `cmake/`, `CMakeLists.txt` or the workflow of the check. The job `planted-bugs` gives one result for its sixteen jobs.
+1. GitHub merges a pull request into `main` only when eight checks have passed: `planted-bugs`, and the seven jobs of `.github/workflows/ci.yml`, which are `build` and `test` on Ubuntu 22.04 and 24.04, `test-clang`, `sanitize-asan` and `sanitize-tsan`. An administrator can override this.
+2. The mutation check also runs on a pull request that changes `include/`, `tests/`, `cmake/`, `CMakeLists.txt` or the workflow of the check. The job `planted-bugs` gives one result for its sixteen jobs, and passes without them on any other pull request.
 3. Every night the random tests run on seeds that no run before had, for 20 minutes in the default build and for 20 minutes under the address and undefined-behaviour sanitizers. The gating suite keeps its fixed seeds.
 
 [Testing](../design/testing.md) says how each works and how to repeat a failure.
@@ -33,6 +33,6 @@
 
 ## Consequences
 
-- A pull request that changes the library or its tests waits up to about 2 hours and 40 minutes for `planted-bugs`. That check is not one of the required ones: `TODO.md` has the open question.
-- The list of required checks is a setting of the GitHub repository and is in no file. Renaming one of the seven jobs leaves a required check that never reports, which blocks every pull request until the setting follows.
+- A pull request that changes the library or its tests waits up to about 2 hours and 40 minutes for `planted-bugs`.
+- The list of required checks is a setting of the GitHub repository and is in no file. Renaming one of the eight jobs leaves a required check that never reports, which blocks every pull request until the setting follows.
 - A nightly run can fail with no change to the repository. That is a fault nobody had seen, in the library or in a test.

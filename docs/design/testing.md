@@ -68,7 +68,7 @@ Run each command from the repository root. `tests/googletest` is a submodule; `g
 
 Build with `cmake --build build` after each configure. `.github/workflows/ci.yml` runs all four on every push. Its `test-clang` job also builds the default configuration with Clang and runs `ctest`.
 
-GitHub merges a pull request into `main` only when the seven jobs of that workflow have passed. The list of required jobs is a setting of the repository on GitHub, under the protection of the branch `main`: change it in step with the name of a job. [ADR 0031](../adr/0031-a-regression-is-stopped-before-the-merge.md) has the reasons.
+GitHub merges a pull request into `main` only when the seven jobs of that workflow and the job `planted-bugs` of the [mutation check](#mutation-check) have passed. The list of required jobs is a setting of the repository on GitHub, under the protection of the branch `main`: change it in step with the name of a job. [ADR 0031](../adr/0031-a-regression-is-stopped-before-the-merge.md) has the reasons.
 
 CI builds with the compilers of Ubuntu 22.04 and 24.04: GCC 11, GCC 13 and Clang 18. Before a push, build the default configuration and run `ctest` with each that the machine lacks, in a container of that Ubuntu release. The container needs `g++` or `clang`, `cmake`, `make` and `python3`.
 
