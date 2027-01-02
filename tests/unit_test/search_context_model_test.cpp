@@ -20,6 +20,7 @@
 
 #include "graph/graph.hpp"
 #include "graph/search/search_context.hpp"
+#include "support/test_seed.hpp"
 
 using namespace xmotion;
 
@@ -257,7 +258,7 @@ std::string ApplyRandomOperation(std::mt19937& rng, ContextType& context,
 class SearchContextModelTest : public ::testing::TestWithParam<unsigned> {};
 
 TEST_P(SearchContextModelTest, RandomOperationsMatchModel) {
-    std::mt19937 rng(GetParam());
+    std::mt19937 rng(test_support::TestSeed(GetParam()));
     ContextType context;
     ContextModel model;
 
@@ -271,7 +272,7 @@ TEST_P(SearchContextModelTest, RandomOperationsMatchModel) {
 // SearchContext is move-only. A context made by a move reads its own data: it
 // still matches the model after the object it came from is destroyed.
 TEST_P(SearchContextModelTest, MovedContextKeepsItsData) {
-    std::mt19937 rng(GetParam());
+    std::mt19937 rng(test_support::TestSeed(GetParam()));
     ContextModel model;
     std::unique_ptr<ContextType> original(new ContextType());
     for (int step = 0; step < 200; ++step) {

@@ -46,7 +46,7 @@ A model-based test applies a seeded sequence of random operations to the library
 ## Rules
 
 - A search result is compared with a reference that shares no code with the library, or with a hand-computed constant. `whole_id_test.cpp` compares the library with itself, which shows only that an answer does not depend on the ids; the reference tests show that the answer is right.
-- Generated inputs of the gating suite come from raw `std::mt19937` output with a fixed seed. `std::uniform_int_distribution` and `std::shuffle` give different sequences on different standard libraries. `test_unified_benchmarks`, which measures time and compares no result, draws from distributions.
+- Generated inputs of the gating suite come from raw `std::mt19937` output with a fixed seed. A test whose oracle holds for any input passes that seed through `test_support::TestSeed()` (`tests/support/test_seed.hpp`), so that the [fresh-seed check](#fresh-seed-check) can replace it. `whole_id_test.cpp` does not: its oracle holds only while no two paths cost the same. `std::uniform_int_distribution` and `std::shuffle` give different sequences on different standard libraries. `test_unified_benchmarks`, which measures time and compares no result, draws from distributions.
 - A model-based test of a structure that looks ids up takes them from groups that share their lower 32 bits. With small ids alone, a comparison of half an id passes.
 - A reference test's seed is one with which the defect it guards against fails the test. A seed chosen without that check can pass with the defect present.
 - The gating suite asserts no duration. A test may wait so that a timeout passes; what it asserts is then the outcome of the search, which the length of the wait does not change.
@@ -113,3 +113,30 @@ The one known survivor is `s2`, which reverses the order among equal priorities.
 A run of 313 planted bugs took 118 minutes with 6 compile jobs (`--jobs 6`) on a 14-core machine, on 2026-12-28. Run the check before pushing a change to a search, a container or the tests of either. CI runs it on pushes to `main`, as sixteen jobs with `--shard 1/16` to `--shard 16/16`, which together run every planted bug once. A job is stopped after 240 minutes. In two runs of December 2026 CI took 37 and 43 seconds for each planted bug, and on 2027-01-01 its builds of the tests took about two to four times as long as in those runs. At 160 seconds for each, a job has time for 90 planted bugs: raise the number of jobs before the list passes 90 times that number.
 
 To add a planted bug, add an entry to `MUTANTS` with the exact text to replace and its replacement. The text must occur once in the file, or as many times as the entry's `count` says, so that the check fails when the code moves away from it. The replacement keeps every variable and parameter in use, for example with `(void)name;`, and leaves the compiler nothing to prove about a constant: `header_warnings_test.cpp` builds with `-Werror`, and a planted bug that does not compile counts as one that no longer applies. The check prints the first errors of such a build. An entry whose bug the tests are meant to refuse at compile time says why in `refused` and gives the compiler's error as a pattern in `refused_error`. It counts as killed when the build fails with that error, and as no longer applying when it fails with another.
+
+## Fresh-seed check
+
+`tests/fresh_seeds/fresh_seed_check.py` repeats the random tests of `utests` on inputs that no run before had. It sets the environment variable `LIBGRAPH_TEST_SEED` to one number after the other. `TestSeed()` then makes each test's seed from that number and from the test's fixed seed. Without the variable a test uses its fixed seed.
+
+```bash
+python3 tests/fresh_seeds/fresh_seed_check.py --program build/bin/utests              # one minute
+python3 tests/fresh_seeds/fresh_seed_check.py --program build/bin/utests --minutes 20
+LIBGRAPH_TEST_SEED=1234 ./build/bin/utests                                            # one round, by hand
+```
+
+| Exit status | Meaning |
+|---|---|
+| 0 | every round passed |
+| 1 | a round failed: the check prints what failed and the command that repeats the round |
+| 2 | the check could not run: the program is missing, or no test took the seed |
+
+`.github/workflows/fresh_seeds.yml` runs it every night for 20 minutes in the default build and for 20 minutes under the address and undefined-behaviour sanitizers. It can also be started by hand on GitHub. The first seed is the number of the run times a million, so two nights share no seed, and a run that is started again repeats its own.
+
+GitHub reports a failed night to the person who last changed the schedule in that file. It runs the schedule from `main` only, and turns it off after 60 days without activity in the repository.
+
+After a failed night:
+
+1. Run the printed command on the same commit.
+2. Find out whether the library or the test is wrong.
+3. Add a test of that one case with a hand-computed answer, and see it fail.
+4. Fix the fault, and see the test and the printed command pass.

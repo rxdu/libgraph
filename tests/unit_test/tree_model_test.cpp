@@ -34,6 +34,7 @@
 
 #include "graph/exceptions.hpp"
 #include "graph/tree.hpp"
+#include "support/test_seed.hpp"
 
 using namespace xmotion;
 
@@ -396,7 +397,7 @@ std::string MoveSubtree(std::mt19937& rng, TreeType& tree, TreeModel& model) {
 class TreeModelTest : public ::testing::TestWithParam<unsigned> {};
 
 TEST_P(TreeModelTest, RandomOperationsMatchModel) {
-    std::mt19937 rng(GetParam());
+    std::mt19937 rng(test_support::TestSeed(GetParam()));
     std::unique_ptr<TreeType> tree(new TreeType());
     TreeModel model;
 

@@ -66,6 +66,7 @@
 #include "graph/search/search_context.hpp"
 
 #include "support/reference_graph.hpp"
+#include "support/test_seed.hpp"
 
 using namespace xmotion;
 using xmotion::test_support::ReferenceGraph;
@@ -936,7 +937,8 @@ private:
 
 const int64_t GoalChecker::kStart;
 
-// A family of generated graphs.
+// A family of generated graphs. With `drawn` set, each graph draws its own
+// kind, size and costs, and the fields from `grid` to `max_cost` are unused.
 struct Family {
     const char* name;
     unsigned seed;
@@ -946,32 +948,63 @@ struct Family {
     int size_b;     // arc_count, or cols
     int min_cost;
     int max_cost;
+    bool drawn = false;
 };
 
 std::ostream& operator<<(std::ostream& out, const Family& family) {
     return out << family.name;
 }
 
+// A grid or a random digraph of 2 to 60 vertices, and up to 200 for one in
+// eight. A digraph has from too few arcs to connect it to all there can be;
+// one of more than 60 vertices has at most 8 for each vertex, which keeps
+// the reference fast.
+ReferenceGraph DrawnDigraph(std::mt19937& rng) {
+    struct Costs {
+        int min;
+        int max;
+    };
+    const Costs ranges[] = {{1, 1}, {0, 3}, {1, 9}, {1, 1000}, {1, 1000000}};
+    const Costs costs = ranges[rng() % 5];
+    const bool large = rng() % 8 == 0;
+    if (rng() % 4 == 0) {
+        const int longest = large ? 14 : 7;
+        const int rows = 1 + static_cast<int>(rng() % longest);
+        const int cols = 2 + static_cast<int>(rng() % (longest - 1));
+        return test_support::GridDigraph(rng, rows, cols, costs.min, costs.max);
+    }
+    const int vertices = large ? 61 + static_cast<int>(rng() % 140)
+                               : 2 + static_cast<int>(rng() % 59);
+    const int all = vertices * (vertices - 1);
+    const int per_vertex[] = {1, 2, 4, 8, vertices};
+    const int most = vertices * per_vertex[rng() % (large ? 4 : 5)];
+    return test_support::RandomDigraph(rng, vertices, std::min(most, all),
+                                       costs.min, costs.max);
+}
+
+ReferenceGraph GraphOf(const Family& family, std::mt19937& rng) {
+    if (family.drawn) return DrawnDigraph(rng);
+    if (family.grid) {
+        return test_support::GridDigraph(rng, family.size_a, family.size_b,
+                                         family.min_cost, family.max_cost);
+    }
+    return test_support::RandomDigraph(rng, family.size_a, family.size_b,
+                                       family.min_cost, family.max_cost);
+}
+
 class SearchReferenceTest : public ::testing::TestWithParam<Family> {};
 
 TEST_P(SearchReferenceTest, EveryEntryPointMatchesReference) {
     const Family family = GetParam();
-    std::mt19937 rng(family.seed);  // consumed by the generators only
+    // consumed by the generators only
+    std::mt19937 rng(test_support::TestSeed(family.seed));
     Mismatches mismatches;
     int searches = 0;
 
     for (int i = 0; i < family.graph_count; ++i) {
         Case c;
         c.index = i;
-        c.reference = family.grid
-                          ? test_support::GridDigraph(rng, family.size_a,
-                                                      family.size_b,
-                                                      family.min_cost,
-                                                      family.max_cost)
-                          : test_support::RandomDigraph(rng, family.size_a,
-                                                        family.size_b,
-                                                        family.min_cost,
-                                                        family.max_cost);
+        c.reference = GraphOf(family, rng);
         c.Build();
 
         // SearchAll leaves the shortest distance to every reachable vertex
@@ -1094,7 +1127,11 @@ INSTANTIATE_TEST_SUITE_P(
         // is a tie.
         Family{"UnitCosts", 5u, 8, false, 40, 240, 1, 1},
         // 4-connected grids, every vertex reaches every other.
-        Family{"Grid", 5u, 4, true, 8, 8, 1, 9}),
+        Family{"Grid", 5u, 4, true, 8, 8, 1, 9},
+        // Sizes, densities and costs that no family above has. With this
+        // seed the family alone notices a queue that never moves a lowered
+        // priority up, which is planted bug q3.
+        Family{"DrawnShapes", 1u, 24, false, 0, 0, 0, 0, true}),
     [](const ::testing::TestParamInfo<Family>& info) {
         return std::string(info.param.name);
     });

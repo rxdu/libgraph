@@ -1,0 +1,42 @@
+name: Fresh seeds
+
+# Repeats the random tests every night on inputs no run before had.
+# See docs/design/testing.md.
+on:
+  schedule:
+  - cron: '23 18 * * *'  # UTC
+  workflow_dispatch:
+  # A change to the check itself is tried at once
+  push:
+    paths: [ '.github/workflows/fresh_seeds.yml', 'tests/fresh_seeds/**' ]
+
+jobs:
+  fresh-seeds:
+    name: fresh-seeds (${{ matrix.build }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - build: default
+          options: ''
+          offset: 0
+        - build: sanitizers
+          options: -DENABLE_ASAN=ON -DENABLE_UBSAN=ON -DCMAKE_BUILD_TYPE=Debug
+          offset: 500000
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+    - uses: actions/checkout@v4
+    - name: Update submodules
+      run: git submodule update --init --recursive
+    - name: Configure and build
+      run: cmake -S . -B build -DBUILD_TESTING=ON ${{ matrix.options }} && cmake --build build --target utests --parallel
+    - name: Repeat the random tests
+      env:
+        ASAN_OPTIONS: detect_leaks=1:abort_on_error=1
+        UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
+      # The seeds come from the number of the run, so that no two runs share
+      # one and a run that is started again repeats its own
+      run: >-
+        python3 tests/fresh_seeds/fresh_seed_check.py --program build/bin/utests
+        --minutes 20 --first-seed $((GITHUB_RUN_ID * 1000000 + ${{ matrix.offset }}))
